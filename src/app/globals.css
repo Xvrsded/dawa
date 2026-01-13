@@ -1,0 +1,574 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+  /* Mengatasi Layar Zoom */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Custom smooth animations */
+.smooth-dropdown {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.smooth-hover {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.smooth-transform {
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Enhanced scroll behavior */
+.scroll-smooth {
+  scroll-behavior: smooth;
+}
+
+/* Custom easing for better animations */
+.ease-smooth {
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Modal animations for payment flow */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+.modal-enter {
+  animation: fadeIn 200ms ease-out;
+}
+
+.modal-exit {
+  animation: fadeOut 150ms ease-in;
+}
+
+/* Zoom-in animation khusus modal produk dashboard */
+@keyframes modalZoomIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.modal-zoom-in {
+  animation: modalZoomIn 0.18s ease-out;
+}
+
+/* Page transition animations */
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pageFadeOut {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+.page-enter {
+  animation: pageFadeIn 150ms ease-out;
+}
+
+.page-exit {
+  animation: pageFadeOut 150ms ease-in;
+}
+
+/* Dropdown animation with stagger effect */
+.dropdown-item {
+  animation: slideInFromTop 0.2s ease-out forwards;
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.dropdown-item:nth-child(1) {
+  animation-delay: 0.05s;
+}
+.dropdown-item:nth-child(2) {
+  animation-delay: 0.1s;
+}
+.dropdown-item:nth-child(3) {
+  animation-delay: 0.15s;
+}
+.dropdown-item:nth-child(4) {
+  animation-delay: 0.2s;
+}
+.dropdown-item:nth-child(5) {
+  animation-delay: 0.25s;
+}
+
+@keyframes slideInFromTop {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Smooth chevron rotation */
+.chevron-smooth {
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Enhanced hover effects */
+.hover-lift {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.hover-lift:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* Ultra-smooth popover animation for collapsed sidebar */
+.popover-panel {
+  transform-origin: left center;
+  animation: popoverIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes popoverIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-6px) scale(0.96);
+    filter: drop-shadow(0 2px 6px rgba(16, 24, 40, 0.06))
+      drop-shadow(0 12px 24px rgba(16, 24, 40, 0.08));
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: drop-shadow(0 10px 24px rgba(16, 24, 40, 0.1));
+  }
+}
+
+.popover-item {
+  opacity: 0;
+  transform: translateY(-4px);
+  animation: itemIn 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.popover-item:nth-child(1) {
+  animation-delay: 60ms;
+}
+.popover-item:nth-child(2) {
+  animation-delay: 90ms;
+}
+.popover-item:nth-child(3) {
+  animation-delay: 120ms;
+}
+.popover-item:nth-child(4) {
+  animation-delay: 150ms;
+}
+.popover-item:nth-child(5) {
+  animation-delay: 180ms;
+}
+
+@keyframes itemIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Smooth modal dropdown (Smart Search) */
+.search-modal-panel {
+  animation: searchPanelIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top center;
+}
+
+@keyframes searchPanelIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.search-result-item {
+  opacity: 0;
+  transform: translateY(-4px);
+  animation: searchItemIn 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.search-result-item:nth-child(1) {
+  animation-delay: 40ms;
+}
+.search-result-item:nth-child(2) {
+  animation-delay: 70ms;
+}
+.search-result-item:nth-child(3) {
+  animation-delay: 100ms;
+}
+.search-result-item:nth-child(4) {
+  animation-delay: 130ms;
+}
+.search-result-item:nth-child(5) {
+  animation-delay: 160ms;
+}
+.search-result-item:nth-child(6) {
+  animation-delay: 190ms;
+}
+.search-result-item:nth-child(7) {
+  animation-delay: 220ms;
+}
+.search-result-item:nth-child(8) {
+  animation-delay: 250ms;
+}
+.search-result-item:nth-child(9) {
+  animation-delay: 280ms;
+}
+.search-result-item:nth-child(10) {
+  animation-delay: 310ms;
+}
+.search-result-item:nth-child(11) {
+  animation-delay: 340ms;
+}
+.search-result-item:nth-child(12) {
+  animation-delay: 370ms;
+}
+.search-result-item:nth-child(13) {
+  animation-delay: 400ms;
+}
+.search-result-item:nth-child(14) {
+  animation-delay: 430ms;
+}
+.search-result-item:nth-child(15) {
+  animation-delay: 460ms;
+}
+.search-result-item:nth-child(16) {
+  animation-delay: 490ms;
+}
+.search-result-item:nth-child(17) {
+  animation-delay: 520ms;
+}
+.search-result-item:nth-child(18) {
+  animation-delay: 550ms;
+}
+.search-result-item:nth-child(19) {
+  animation-delay: 580ms;
+}
+.search-result-item:nth-child(20) {
+  animation-delay: 610ms;
+}
+
+@keyframes searchItemIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Smooth animation for account/store dropdown (top-right) */
+.account-panel {
+  animation: accountPanelIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top right;
+}
+
+@keyframes accountPanelIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.account-item {
+  opacity: 0;
+  transform: translateY(-4px);
+  animation: accountItemIn 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.account-item:nth-child(1) {
+  animation-delay: 40ms;
+}
+.account-item:nth-child(2) {
+  animation-delay: 70ms;
+}
+.account-item:nth-child(3) {
+  animation-delay: 100ms;
+}
+.account-item:nth-child(4) {
+  animation-delay: 130ms;
+}
+.account-item:nth-child(5) {
+  animation-delay: 160ms;
+}
+
+@keyframes accountItemIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Hide scrollbar but keep functionality */
+.scrollbar-hide {
+  -ms-overflow-style: none; /* Internet Explorer 10+ */
+  scrollbar-width: none; /* Firefox */
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none; /* Safari and Chrome */
+}
+
+/* Beautiful Login Page Animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(50px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  10%,
+  30%,
+  50%,
+  70%,
+  90% {
+    transform: translateX(-5px);
+  }
+  20%,
+  40%,
+  60%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.6s ease-out forwards;
+  opacity: 0;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.8s ease-out forwards;
+  opacity: 0;
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+/* Smooth floating animations for SidebarUser background pattern User Kasir (Sidebar.tsx) */
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(45deg);
+  }
+  33% {
+    transform: translate(10px, -15px) rotate(50deg);
+  }
+  66% {
+    transform: translate(-8px, 10px) rotate(40deg);
+  }
+}
+
+@keyframes float-reverse {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(12deg);
+  }
+  50% {
+    transform: translate(-12px, 18px) rotate(8deg);
+  }
+}
+
+@keyframes float-delayed {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(45deg);
+  }
+  25% {
+    transform: translate(8px, -10px) rotate(50deg);
+  }
+  75% {
+    transform: translate(-6px, 12px) rotate(40deg);
+  }
+}
+
+.animate-float-slow {
+  animation: float-slow 8s ease-in-out infinite;
+}
+
+.animate-float-reverse {
+  animation: float-reverse 6s ease-in-out infinite;
+}
+
+.animate-float-delayed {
+  animation: float-delayed 7s ease-in-out infinite;
+  animation-delay: 1s;
+}
+
+.animate-shake {
+  animation: shake 0.5s ease-in-out;
+}
+
+/* slow pulse used on login brand tile */
+@keyframes pulse-slow {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+.animate-pulse\/slow {
+  animation: pulse-slow 3s ease-in-out infinite;
+}
+
+/* cashier/sidebar.tsx */
+
+/* Smooth blinking indicator (1.5s) for warning dots */
+@keyframes blink-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.animate-blink-1_5s {
+  animation: blink-soft 1.5s ease-in-out infinite;
+}
+
+/* Visual box for collapsed dropdown groups */
+.dropdown-collapsed-box {
+  background-color: #f9fafb; /* gray-50 */
+  border: 1px solid #e5e7eb; /* gray-200 */
+  border-radius: 0.5rem; /* rounded-lg */
+  /* padding: 0.375rem; ~p-1.5 */
+}
+
+/* Smart Search Modal Animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out forwards;
+}
+
+.animate-slide-down {
+  animation: slideDown 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Enhanced scrollbar for search results */
+.search-results-container::-webkit-scrollbar {
+  width: 6px;
+}
+
+.search-results-container::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 3px;
+}
+
+.search-results-container::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+  transition: background 0.2s ease;
+}
+
+.search-results-container::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}

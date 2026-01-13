@@ -1,0 +1,478 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+
+type ItemOption = {
+  warehouse_item_id: string;
+  nama: string;
+  satuan: string;
+  sku?: string | null;
+};
+
+type Row = {
+  warehouse_item_id: string;
+  nama: string;
+  satuan: string;
+  jumlah: number;
+  rusak: number;
+};
+
+export default function LaporanSOPage() {
+  const [rows, setRows] = useState<Row[]>([]);
+  const [note, setNote] = useState("");
+  const [period, setPeriod] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [allItems, setAllItems] = useState<ItemOption[]>([]);
+  const [isLoadingItems, setIsLoadingItems] = useState(false);
+  const [isAturBarangOpen, setIsAturBarangOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const draftHydratedRef = useRef(false);
+  const hasSkippedFirstSaveRef = useRef(false);
+
+  // Load daftar item gudang
+  useEffect(() => {
+    const loadItems = async () => {
+      try {
+        setIsLoadingItems(true);
+        const res = await fetch("/api/warehouse/warehouse-item");
+        const json = await res.json();
+        if (res.ok && json?.success && Array.isArray(json.data)) {
+          const mapped: ItemOption[] = json.data.map((it: any) => ({
+            warehouse_item_id: it.warehouse_item_id,
+            nama: it.item_name,
+            satuan: it.unit_name || "",
+            sku: it.sku || null,
+          }));
+          setAllItems(mapped);
+        } else {
+          setAllItems([]);
+        }
+      } catch {
+        setAllItems([]);
+      } finally {
+        setIsLoadingItems(false);
+        draftHydratedRef.current = true;
+      }
+    };
+
+    loadItems();
+  }, []);
+
+  // Load draft stock opname dari localStorage saat pertama kali mount
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem("ckw-laporan-so-draft");
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return;
+
+      if (typeof parsed.period === "string") {
+        setPeriod(parsed.period);
+      }
+      if (typeof parsed.note === "string") {
+        setNote(parsed.note);
+      }
+      if (Array.isArray(parsed.rows)) {
+        const restored: Row[] = parsed.rows
+          .filter((r: any) => r && r.warehouse_item_id)
+          .map((r: any) => ({
+            warehouse_item_id: String(r.warehouse_item_id),
+            nama: String(r.nama || ""),
+            satuan: String(r.satuan || ""),
+            jumlah: Number(r.jumlah || 0),
+            rusak: Number(r.rusak || 0),
+          }));
+        setRows(restored);
+        // Pastikan barang yang sudah ada di tabel tampil sebagai terpilih di popup Atur Barang
+        setSelectedIds(restored.map((r) => r.warehouse_item_id));
+      }
+    } catch {}
+    finally {
+      draftHydratedRef.current = true;
+    }
+  }, []);
+
+  // Simpan draft ke localStorage setiap ada perubahan
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    // Hindari overwrite draft lama dengan state kosong pada render pertama
+    if (!hasSkippedFirstSaveRef.current) {
+      hasSkippedFirstSaveRef.current = true;
+      return;
+    }
+    // Jika ingin tetap pakai flag hydrated, bisa aktifkan ini juga
+    // if (!draftHydratedRef.current) return;
+    try {
+      const payload = {
+        period,
+        note,
+        rows,
+      };
+      window.localStorage.setItem(
+        "ckw-laporan-so-draft",
+        JSON.stringify(payload)
+      );
+    } catch {}
+  }, [period, note, rows]);
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return allItems;
+    return allItems.filter((it) =>
+      it.nama.toLowerCase().includes(q) ||
+      (it.sku || "").toLowerCase().includes(q) ||
+      it.satuan.toLowerCase().includes(q)
+    );
+  }, [allItems, searchQuery]);
+
+  const allVisibleSelected =
+    filteredItems.length > 0 &&
+    filteredItems.every((it) => selectedIds.includes(it.warehouse_item_id));
+
+  const toggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      // hilangkan item visible dari selected
+      setSelectedIds((prev) =>
+        prev.filter((id) =>
+          !filteredItems.some((it) => it.warehouse_item_id === id)
+        )
+      );
+
+    } else {
+      // tambahkan semua visible ke selected
+      setSelectedIds((prev) => {
+        const set = new Set(prev);
+        filteredItems.forEach((it) => set.add(it.warehouse_item_id));
+        return Array.from(set);
+      });
+
+    }
+  };
+
+  const toggleItem = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+
+    );
+  };
+
+  const handleSaveSelection = () => {
+    const selectedItems = allItems.filter((it) =>
+      selectedIds.includes(it.warehouse_item_id)
+    );
+    const newRows: Row[] = selectedItems.map((it) => ({
+      warehouse_item_id: it.warehouse_item_id,
+      nama: it.nama,
+      satuan: it.satuan,
+      jumlah: 0,
+      rusak: 0,
+
+    }));
+    setRows(newRows);
+    setIsAturBarangOpen(false);
+  };
+
+  return (
+    <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-4">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-4">
+        <div className="flex flex-col gap-1">
+        </div>
+
+        {/* Popup Atur Barang */}
+        {isAturBarangOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+            <div className="w-full max-w-lg bg-white rounded-lg shadow-lg p-4 md:p-5">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm md:text-base font-semibold text-gray-800">
+                  Atur Barang Stock Opname
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setIsAturBarangOpen(false)}
+                  className="text-gray-500 hover:text-gray-700 text-lg"
+                >
+                  &times;
+                </button>
+              </div>
+
+              <div className="mb-3">
+                <div className="flex items-center gap-2 h-9 px-3 rounded-md border border-gray-300 bg-white focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 flex-shrink-0"
+                    checked={allVisibleSelected}
+                    onChange={toggleSelectAllVisible}
+                  />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari nama barang atau SKU..."
+                    className="flex-1 h-full border-none outline-none bg-transparent text-xs md:text-sm text-gray-700 placeholder:text-gray-400"
+                  />
+                </div>
+              </div>
+
+              <div className="border rounded-md max-h-64 overflow-auto">
+                {isLoadingItems ? (
+                  <div className="px-3 py-4 text-center text-xs md:text-sm text-gray-500">
+                    Memuat daftar barang...
+                  </div>
+                ) : filteredItems.length === 0 ? (
+                  <div className="px-3 py-4 text-center text-xs md:text-sm text-gray-500">
+                    Tidak ada barang yang cocok dengan pencarian.
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-gray-100">
+                    {filteredItems.map((item) => {
+                      const checked = selectedIds.includes(
+                        item.warehouse_item_id
+                      );
+                      return (
+                        <li
+                          key={item.warehouse_item_id}
+                          className="flex items-center gap-2 px-3 py-2 text-xs md:text-sm text-gray-800 cursor-pointer hover:bg-gray-50"
+                          onClick={() => toggleItem(item.warehouse_item_id)}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={() => toggleItem(item.warehouse_item_id)}
+                            className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          />
+                          <div className="flex-1 flex flex-col min-w-0">
+                            <span className="font-medium truncate">
+                              {item.nama}
+                            </span>
+                            <span className="text-[11px] text-gray-500 truncate">
+                              SKU: {item.sku || "-"}
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+
+              <div className="mt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAturBarangOpen(false)}
+                  className="px-3 py-1.5 rounded-md border text-xs md:text-sm text-gray-700 hover:bg-gray-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveSelection}
+                  className="px-3 py-1.5 rounded-md bg-blue-600 text-white text-xs md:text-sm font-semibold hover:bg-blue-700"
+                >
+                  Simpan
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center justify-end gap-2 md:gap-3">
+          <button
+            type="button"
+            className="px-3 py-1.5 rounded-md bg-blue-600 text-white text-xs md:text-sm font-semibold hover:bg-blue-700"
+            onClick={() => setIsAturBarangOpen(true)}
+          >
+            Atur Barang
+          </button>
+
+          <input
+            type="date"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            className="h-9 px-2 rounded-md border border-gray-300 bg-white text-xs md:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          />
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-xs md:text-sm text-gray-800">
+            <thead className="bg-gray-50 border-b border-gray-200">
+              <tr>
+                <th className="px-3 py-2 text-center font-semibold">
+                  Nama Barang
+                </th>
+                <th className="px-3 py-2 text-center font-semibold">Satuan</th>
+                <th className="px-3 py-2 text-center font-semibold">Rusak</th>
+                <th className="px-3 py-2 text-center font-semibold">Jumlah</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={4}
+                    className="px-3 py-6 text-center text-xs md:text-sm text-gray-500"
+                  >
+                    Belum ada data stock opname untuk ditampilkan.
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row, idx) => (
+                  <tr
+                    key={row.warehouse_item_id}
+                    className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                  >
+                    <td className="px-3 py-2 border-t border-gray-100 text-center">
+                      {row.nama}
+                    </td>
+                    <td className="px-3 py-2 border-t border-gray-100 text-center">
+                      {row.satuan}
+                    </td>
+                    <td className="px-3 py-2 border-t border-gray-100 text-center">
+                      <input
+                        type="number"
+                        min={0}
+                        className="w-20 md:w-24 lg:w-28 text-center border border-gray-300 rounded-md px-2 py-1 text-xs md:text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                        value={row.rusak === 0 ? "" : row.rusak}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const value = raw === "" ? 0 : Number(raw);
+                          setRows((prev) =>
+                            prev.map((r) =>
+                              r.warehouse_item_id === row.warehouse_item_id
+                                ? { ...r, rusak: isNaN(value) ? 0 : value }
+                                : r
+                            )
+                          );
+                        }}
+                      />
+                    </td>
+                    <td className="px-3 py-2 border-t border-gray-100 text-center">
+                      <input
+                        type="number"
+                        min={0}
+                        className="w-24 md:w-28 lg:w-32 text-center border border-gray-300 rounded-md px-2 py-1 text-xs md:text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                        value={row.jumlah === 0 ? "" : row.jumlah}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const value = raw === "" ? 0 : Number(raw);
+                          setRows((prev) =>
+                            prev.map((r) =>
+                              r.warehouse_item_id === row.warehouse_item_id
+                                ? { ...r, jumlah: isNaN(value) ? 0 : value }
+                                : r
+                            )
+                          );
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3 p-3 border-gray-200">
+          <div className="w-full md:w-1/2">
+            <label className="block text-xs md:text-sm font-medium text-gray-700 mb-1">
+              Catatan
+            </label>
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={3}
+              className="w-70 resize-y rounded-md border border-gray-300 px-3 py-2 text-xs md:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Catatan stock opname (opsional)"
+            />
+          </div>
+
+          <div className="w-full md:w-auto flex items-end justify-start md:justify-end gap-2">
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() => {
+                setPeriod("");
+                setNote("");
+                setRows([]);
+                setSelectedIds([]);
+              }}
+              className="px-4 py-2 rounded-md border border-gray-300 bg-white text-xs md:text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              Reset
+            </button>
+
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={async () => {
+                if (!period) {
+                  alert("Tanggal stock opname wajib diisi.");
+                  return;
+                }
+                if (rows.length === 0) {
+                  alert("Pilih minimal 1 barang untuk stock opname.");
+                  return;
+                }
+                const itemsPayload = rows
+                  .filter((r) => r.jumlah && r.jumlah > 0)
+                  .map((r) => ({
+                    warehouse_item_id: r.warehouse_item_id,
+                    qty: r.jumlah,
+                    damaged: r.rusak || 0,
+                  }));
+                if (itemsPayload.length === 0) {
+                  alert("Isi jumlah (qty) minimal untuk 1 barang.");
+                  return;
+                }
+
+                try {
+                  setIsSaving(true);
+                  const res = await fetch("/api/warehouse/so-warehouse", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      period,
+                      note: note || null,
+                      items: itemsPayload,
+                    }),
+                  });
+                  const json = await res.json();
+                  if (!res.ok || !json?.success) {
+                    alert(json?.error || "Gagal menyimpan stock opname.");
+                    return;
+                  }
+
+                  alert("Stock opname berhasil disimpan.");
+                  // opsional: reset form
+                  setRows([]);
+                  setNote("");
+                  setPeriod("");
+                  setSelectedIds([]);
+                } catch (err) {
+                  alert("Terjadi kesalahan saat menyimpan stock opname.");
+                } finally {
+                  setIsSaving(false);
+                }
+              }}
+              className="px-4 py-2 rounded-md bg-green-600 disabled:bg-green-400 text-white text-xs md:text-sm font-semibold hover:bg-green-700 disabled:cursor-not-allowed"
+            >
+              {isSaving ? "Menyimpan..." : "Simpan Stock Opname"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+        <div className="w-full md:w-1/2">
+        </div>
+
+        <div className="w-full md:w-auto flex items-end justify-start md:justify-end mt-2 md:mt-0">
+        </div>
+      </div>
+    </div>
+  );
+}

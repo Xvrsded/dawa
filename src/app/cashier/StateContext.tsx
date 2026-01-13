@@ -1,0 +1,435 @@
+"use client";
+
+import React, { createContext, useContext, useEffect, useState } from "react";
+import { useAuth } from "@/app/contexts/AuthContext";
+
+type LaporanSub = "bahan" | "alat" | "besar-rutin" | "besar-khusus";
+type StockWarnings = { bahan: boolean; alat: boolean; besar: boolean };
+type AckMap = { bahan: boolean; alat: boolean; besar: boolean };
+type ScheduleKeyMap = {
+  bahan: string | null;
+  alat: string | null;
+  besar: string | null;
+};
+type PeringatanAckMap = {
+  bahan: { [key: string]: boolean };
+  alat: { [key: string]: boolean };
+  besar: { [key: string]: boolean };
+  "besar-rutin": { [key: string]: boolean };
+  "besar-khusus": { [key: string]: boolean };
+};
+type CurrentTimeParts = {
+  seconds: number;
+  minutes: number;
+  hours: number;
+  day: number;
+  month: number;
+  year: number;
+};
+
+type CashierStateContextValue = {
+  // Sidebar states
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
+  activeMenu: string;
+  setActiveMenu: (menu: string) => void;
+  inventoryOpen: boolean;
+  setInventoryOpen: (open: boolean) => void;
+  laporanOpen: boolean;
+  setLaporanOpen: (open: boolean) => void;
+  besarOpen: boolean;
+  setBesarOpen: (open: boolean) => void;
+  riwayatOpen: boolean;
+  setRiwayatOpen: (open: boolean) => void;
+  dataMasterOpen: boolean;
+  setDataMasterOpen: (open: boolean) => void;
+  laporanSub: LaporanSub;
+  setLaporanSub: (sub: LaporanSub) => void;
+  currentSection: string;
+  setCurrentSection: (section: string) => void;
+  displayedSection: string;
+  setDisplayedSection: (section: string) => void;
+  // Active inventory type (global scoping for inventory pages)
+  activeInventoryType: LaporanSub | null;
+  setActiveInventoryType: (t: LaporanSub | null) => void;
+  stockOpnameWarnings: StockWarnings;
+  warningLoading: boolean;
+  warningPeriods: {
+    bahan: { start: Date; end: Date } | null;
+    alat: { start: Date; end: Date } | null;
+    besar: { start: Date; end: Date } | null;
+  };
+  muteWarningForType: (t: "bahan" | "alat" | "besar") => void;
+  fromWhatsAppAck: AckMap;
+  setFromWhatsAppAck: (ack: AckMap | ((prev: AckMap) => AckMap)) => void;
+  peringatanAck: PeringatanAckMap;
+  setPeringatanAck: (
+    ack: PeringatanAckMap | ((prev: PeringatanAckMap) => PeringatanAckMap)
+  ) => void;
+
+  // Navigation states - untuk mengatur Navigation
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  drafts: any[];
+  setDrafts: (drafts: any[]) => void;
+  showLogoutConfirm: boolean;
+  setShowLogoutConfirm: (show: boolean) => void;
+  isLogoutClosing: boolean;
+  setIsLogoutClosing: (closing: boolean) => void;
+  isLogoutOpening: boolean;
+  setIsLogoutOpening: (opening: boolean) => void;
+  showDraftPage: boolean;
+  setShowDraftPage: (show: boolean) => void;
+  selectedDrafts: string[];
+  setSelectedDrafts: (
+    drafts: string[] | ((prev: string[]) => string[])
+  ) => void;
+  showMergeModal: boolean;
+  setShowMergeModal: (show: boolean) => void;
+  // Time ticker for schedule comparisons
+  currentTime: CurrentTimeParts;
+
+  // Loading states
+  isPageLoading: boolean;
+  setIsPageLoading: (loading: boolean) => void;
+  isContentLoading: boolean;
+  setIsContentLoading: (loading: boolean) => void;
+  // Navigation guard state
+  pendingNavigation: boolean;
+  setPendingNavigation: (pending: boolean) => void;
+
+  // Printer process context
+  printerProcessResult: "success" | "failed";
+  setPrinterProcessResult: (v: "success" | "failed") => void;
+  hasEverConnected: boolean;
+  setHasEverConnected: (v: boolean) => void;
+
+  // User detail modal
+  showUserDetail: boolean;
+  setShowUserDetail: (show: boolean) => void;
+
+  // Attendance refresh signal (untuk sidebar indicator absen)
+  attendanceChangedTick: number;
+  setAttendanceChangedTick: (updater: (prev: number) => number) => void;
+};
+
+const CashierStateContext = createContext<CashierStateContextValue | undefined>(
+  undefined
+);
+
+// Helper functions for user-scoped localStorage
+const getUserScopedKey = (key: string, userId?: string | null): string => {
+  if (!userId) return key; // Fallback to unscoped if no user
+  return `${key}_user_${userId}`;
+};
+
+const getUserScopedStorage = (
+  key: string,
+  userId?: string | null
+): string | null => {
+  if (!userId) {
+    // Try unscoped first for backward compatibility
+    return localStorage.getItem(key);
+  }
+  const scopedKey = getUserScopedKey(key, userId);
+  return localStorage.getItem(scopedKey);
+};
+
+const setUserScopedStorage = (
+  key: string,
+  value: string,
+  userId?: string | null
+): void => {
+  if (!userId) {
+    // Fallback to unscoped if no user
+    localStorage.setItem(key, value);
+    return;
+  }
+  const scopedKey = getUserScopedKey(key, userId);
+  localStorage.setItem(scopedKey, value);
+};
+
+export function CashierStateProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { user } = useAuth();
+  // Sidebar states (default: terbuka)
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [activeMenu, setActiveMenu] = useState("Point of Sale");
+  const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [laporanOpen, setLaporanOpen] = useState(false);
+  const [besarOpen, setBesarOpen] = useState(false);
+  const [riwayatOpen, setRiwayatOpen] = useState(false);
+  const [dataMasterOpen, setDataMasterOpen] = useState(false);
+  const [laporanSub, setLaporanSub] = useState<LaporanSub>("bahan");
+  const [currentSection, setCurrentSection] = useState<string>("Point of Sale");
+  const [displayedSection, setDisplayedSection] =
+    useState<string>("Point of Sale");
+  const [activeInventoryType, setActiveInventoryType] =
+    useState<LaporanSub | null>(null);
+  // Stock opname warning feature is disabled; expose static defaults
+  const [stockOpnameWarnings] = useState<StockWarnings>({
+    bahan: false,
+    alat: false,
+    besar: false,
+  });
+  const warningLoading: boolean = false;
+  const [warningPeriods] = useState<{
+    bahan: { start: Date; end: Date } | null;
+    alat: { start: Date; end: Date } | null;
+    besar: { start: Date; end: Date } | null;
+  }>({ bahan: null, alat: null, besar: null });
+  const muteWarningForType = (_t: "bahan" | "alat" | "besar") => {
+    // no-op: warning system disabled
+  };
+  const [fromWhatsAppAck, setFromWhatsAppAck] = useState<AckMap>({
+    bahan: false,
+    alat: false,
+    besar: false,
+  });
+  const [peringatanAck, setPeringatanAck] = useState<PeringatanAckMap>({
+    bahan: {},
+    alat: {},
+    besar: {},
+    "besar-rutin": {},
+    "besar-khusus": {},
+  });
+
+  // Navigation states - untuk mengatur Navigation
+  const [activeTab, setActiveTab] = useState("produk");
+  const [drafts, setDrafts] = useState<any[]>(() => {
+    try {
+      const saved = getUserScopedStorage("drafts", user?.id);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Reset drafts when user changes
+  useEffect(() => {
+    try {
+      const saved = getUserScopedStorage("drafts", user?.id);
+      setDrafts(saved ? JSON.parse(saved) : []);
+    } catch {
+      setDrafts([]);
+    }
+  }, [user?.id]);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isLogoutClosing, setIsLogoutClosing] = useState(false);
+  const [isLogoutOpening, setIsLogoutOpening] = useState(false);
+  const [showDraftPage, setShowDraftPage] = useState(false);
+  const [selectedDrafts, setSelectedDrafts] = useState<string[]>([]);
+  const [showMergeModal, setShowMergeModal] = useState(false);
+  const [currentTime, setCurrentTime] = useState<CurrentTimeParts>(() => {
+    const now = new Date();
+    return {
+      seconds: now.getSeconds(),
+      minutes: now.getMinutes(),
+      hours: now.getHours(),
+      day: now.getDate(),
+      month: now.getMonth() + 1,
+      year: now.getFullYear(),
+    };
+  });
+
+  // Loading states
+  const [isPageLoading, setIsPageLoading] = useState(false);
+  const [isContentLoading, setIsContentLoading] = useState(false);
+  // Navigation guard state
+  const [pendingNavigation, setPendingNavigation] = useState(false);
+
+  // Printer context states
+  const [printerProcessResult, setPrinterProcessResult] = useState<
+    "success" | "failed"
+  >(() => {
+    try {
+      return (
+        (getUserScopedStorage("printerProcessResult", user?.id) as
+          | "success"
+          | "failed") || "failed"
+      );
+    } catch {
+      return "failed";
+    }
+  });
+
+  // Reset printerProcessResult when user changes
+  useEffect(() => {
+    try {
+      const saved = getUserScopedStorage("printerProcessResult", user?.id);
+      setPrinterProcessResult((saved as "success" | "failed") || "failed");
+    } catch {
+      setPrinterProcessResult("failed");
+    }
+  }, [user?.id]);
+
+  const [showUserDetail, setShowUserDetail] = useState<boolean>(false);
+  const [hasEverConnected, setHasEverConnected] = useState<boolean>(() => {
+    try {
+      const raw = getUserScopedStorage("printerSession", user?.id);
+      if (!raw) return false;
+      const s = JSON.parse(raw);
+      return !!s?.hasEverConnected;
+    } catch {
+      return false;
+    }
+  });
+
+  // Reset hasEverConnected when user changes
+  useEffect(() => {
+    try {
+      const raw = getUserScopedStorage("printerSession", user?.id);
+      if (!raw) {
+        setHasEverConnected(false);
+        return;
+      }
+      const s = JSON.parse(raw);
+      setHasEverConnected(!!s?.hasEverConnected);
+    } catch {
+      setHasEverConnected(false);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    try {
+      setUserScopedStorage(
+        "printerProcessResult",
+        printerProcessResult,
+        user.id
+      );
+    } catch {}
+  }, [printerProcessResult, user?.id]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    try {
+      const raw = getUserScopedStorage("printerSession", user.id);
+      const s = raw ? JSON.parse(raw) : {};
+      const merged = { ...s, hasEverConnected };
+      setUserScopedStorage("printerSession", JSON.stringify(merged), user.id);
+    } catch {}
+  }, [hasEverConnected, user?.id]);
+
+  // Ticking clock for consumers that need seconds/minutes/hours/day breakdown
+  useEffect(() => {
+    const tick = () => {
+      const now = new Date();
+      setCurrentTime({
+        seconds: now.getSeconds(),
+        minutes: now.getMinutes(),
+        hours: now.getHours(),
+        day: now.getDate(),
+        month: now.getMonth() + 1,
+        year: now.getFullYear(),
+      });
+    };
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Save drafts to user-scoped localStorage
+  useEffect(() => {
+    if (!user?.id) return;
+    try {
+      setUserScopedStorage("drafts", JSON.stringify(drafts), user.id);
+    } catch {}
+  }, [drafts, user?.id]);
+
+  // Sinyal perubahan absensi (di-trigger dari halaman absensi setelah check-in / check-out)
+  const [attendanceChangedTick, setAttendanceChangedTick] = useState<number>(0);
+
+  const value: CashierStateContextValue = {
+    // Sidebar states
+    sidebarOpen,
+    setSidebarOpen,
+    activeMenu,
+    setActiveMenu,
+    inventoryOpen,
+    setInventoryOpen,
+    laporanOpen,
+    setLaporanOpen,
+    besarOpen,
+    setBesarOpen,
+    riwayatOpen,
+    setRiwayatOpen,
+    dataMasterOpen,
+    setDataMasterOpen,
+
+    laporanSub,
+    setLaporanSub,
+    currentSection,
+    setCurrentSection,
+    displayedSection,
+    setDisplayedSection,
+    activeInventoryType,
+    setActiveInventoryType,
+    stockOpnameWarnings,
+    warningLoading,
+    warningPeriods,
+    muteWarningForType,
+    fromWhatsAppAck,
+    setFromWhatsAppAck,
+    peringatanAck,
+    setPeringatanAck,
+
+    // Navigation states - untuk mengatur Navigation
+    activeTab,
+    setActiveTab,
+    drafts,
+    setDrafts,
+    showLogoutConfirm,
+    setShowLogoutConfirm,
+    isLogoutClosing,
+    setIsLogoutClosing,
+    isLogoutOpening,
+    setIsLogoutOpening,
+    showDraftPage,
+    setShowDraftPage,
+    selectedDrafts,
+    setSelectedDrafts,
+    showMergeModal,
+    setShowMergeModal,
+    currentTime,
+
+    // Loading states
+    isPageLoading,
+    setIsPageLoading,
+    isContentLoading,
+    setIsContentLoading,
+    // Navigation guard state
+    pendingNavigation,
+    setPendingNavigation,
+
+    // Printer
+    printerProcessResult,
+    setPrinterProcessResult,
+    hasEverConnected,
+    setHasEverConnected,
+
+    // User detail modal
+    showUserDetail,
+    setShowUserDetail,
+
+    // Attendance refresh signal (untuk sidebar indicator absen)
+    attendanceChangedTick,
+    setAttendanceChangedTick,
+  };
+
+  return (
+    <CashierStateContext.Provider value={value}>
+      {children}
+    </CashierStateContext.Provider>
+  );
+}
+
+export function useCashierState() {
+  const ctx = useContext(CashierStateContext);
+  if (!ctx) {
+    throw new Error("useCashierState must be used within CashierStateProvider");
+  }
+  return ctx;
+}

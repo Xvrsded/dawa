@@ -1,0 +1,52 @@
+{
+  "name": "dawa",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "@vercel/blob": "^0.27.3",
+    "bcrypt": "^5.1.1",
+    "clsx": "^2.1.1",
+    "dotenv": "^17.2.3",
+    "escpos": "^3.0.0-alpha.6",
+    "file-saver": "^2.0.5",
+    "framer-motion": "^12.23.24",
+    "jimp": "^1.6.0",
+    "jspdf": "^3.0.4",
+    "jspdf-autotable": "^5.0.2",
+    "lucide-react": "^0.562.0",
+    "next": "^16.0.7",
+    "pdf-lib": "^1.17.1",
+    "pg": "^8.16.3",
+    "qrcode": "^1.5.4",
+    "react": "19.1.0",
+    "react-csv": "^2.2.2",
+    "react-dom": "19.1.0",
+    "react-is": "^19.2.3",
+    "recharts": "^3.6.0",
+    "sharp": "^0.34.5",
+    "uuid": "^13.0.0",
+    "xlsx": "^0.18.5",
+    "xlsx-js-style": "^1.2.0"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3",
+    "@tailwindcss/postcss": "^4",
+    "@types/bcrypt": "^6.0.0",
+    "@types/node": "^20",
+    "@types/pg": "^8.15.5",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "cypress": "^15.7.0",
+    "eslint": "^9",
+    "eslint-config-next": "^16.0.7",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}

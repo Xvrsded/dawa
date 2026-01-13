@@ -1,0 +1,396 @@
+// ===============================
+//  FULL CRUD USER DALAM 1 FILE
+// ===============================
+
+import { NextRequest, NextResponse } from "next/server";
+import { getPool } from "@/lib/database";
+import bcrypt from "bcrypt";
+import { readAuthFromRequestPerUserAsync } from "@/lib/auth";
+
+// ===============================
+// GET ALL USERS
+// ===============================
+export async function getAllUsers() {
+  const pool = getPool();
+  const result = await pool.query(`
+    SELECT 
+      u.id,
+      u.username,
+      u.full_name,
+      u.email,
+      u.phone,
+      u.role_id,
+      r.name AS role_name,
+      u.is_active,
+      u.created_at,
+      u.updated_at 
+    FROM "user" u
+    LEFT JOIN role r ON r.id = u.role_id
+    ORDER BY u.created_at DESC
+  `);
+  return result.rows;
+}
+
+// ===============================
+// CREATE USER
+// ===============================
+export async function createUser(data: any) {
+  const pool = getPool();
+  const { username, full_name, email, phone, password, role_id, is_active } = data;
+
+  if (!username || !password) {
+    throw new Error("Username dan password wajib diisi.");
+  }
+
+  const hashedPass = await bcrypt.hash(password, 10);
+
+  await pool.query(
+    `
+    INSERT INTO "user"
+    (username, full_name, email, phone, password, role_id, is_active, created_at)
+    VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7, TRUE),NOW())
+  `,
+    [username, full_name, email, phone, hashedPass, role_id, is_active]
+  );
+
+  return { message: "User berhasil ditambahkan" };
+}
+
+// ===============================
+// GET USER BY ID
+// ===============================
+export async function getUserById(id: string) {
+  const pool = getPool();
+  const result = await pool.query(
+    `
+    SELECT 
+      u.id,
+      u.username,
+      u.full_name,
+      u.email,
+      u.phone,
+      u.role_id,
+      r.name AS role_name,
+      u.is_active,
+      u.created_at,
+      u.updated_at 
+    FROM "user" u
+    LEFT JOIN role r ON r.id = u.role_id
+    WHERE u.id = $1
+    LIMIT 1
+  `,
+    [id]
+  );
+
+  if (result.rowCount === 0) return null;
+
+  return result.rows[0];
+}
+
+// ===============================
+// UPDATE USER
+// ===============================
+export async function updateUser(id: string, data: any) {
+  const pool = getPool();
+
+  const { username, full_name, email, phone, password, role_id, is_active } = data;
+
+  let hashedPass = null;
+
+  if (password && password !== "") {
+    hashedPass = await bcrypt.hash(password, 10);
+  }
+
+  await pool.query(
+    `
+    UPDATE "user"
+    SET
+      username = COALESCE($1, username),
+      full_name = COALESCE($2, full_name),
+      email = COALESCE($3, email),
+      phone = COALESCE($4, phone),
+      password = COALESCE($5, password),
+      role_id = COALESCE($6, role_id),
+      is_active = COALESCE($7, is_active),
+      updated_at  = NOW()
+    WHERE id = $8
+  `,
+    [username, full_name, email, phone, hashedPass, role_id, is_active, id]
+  );
+
+  return { message: "User berhasil diperbarui" };
+}
+
+// ===============================
+// DELETE USER
+// ===============================
+export async function deleteUser(id: string) {
+  const pool = getPool();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    await client.query(`UPDATE technician SET user_id = NULL WHERE user_id = $1`, [id]);
+    await client.query(`UPDATE outlet_keeper SET user_id = NULL WHERE user_id = $1`, [id]);
+    await client.query(`UPDATE management_admin SET user_id = NULL WHERE user_id = $1`, [id]);
+    await client.query(`UPDATE warehouse_admin SET user_id = NULL WHERE user_id = $1`, [id]);
+    await client.query(`UPDATE stock_opname SET user_id = NULL WHERE user_id = $1`, [id]);
+    await client.query(`UPDATE stock_opname_warehouse SET user_id = NULL WHERE user_id = $1`, [id]);
+    await client.query(`UPDATE outlet_attendance SET user_id = NULL WHERE user_id = $1`, [id]);
+
+    const delRes = await client.query(`DELETE FROM "user" WHERE id = $1`, [id]);
+    if ((delRes.rowCount || 0) === 0) {
+      throw new Error("User tidak ditemukan");
+    }
+
+    await client.query("COMMIT");
+    return { message: "User berhasil dihapus" };
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+function normalizeRoleName(name: string | null | undefined): string {
+  return String(name || "")
+    .toLowerCase()
+    .trim();
+}
+
+async function getRoleNameById(roleId: string | null | undefined): Promise<string | null> {
+  if (!roleId) return null;
+  const pool = getPool();
+  const res = await pool.query(`SELECT name FROM role WHERE id = $1 LIMIT 1`, [roleId]);
+  if (res.rowCount === 0) return null;
+  return res.rows[0].name as string;
+}
+
+function isHighLevelRole(roleName: string | null | undefined): boolean {
+  const n = normalizeRoleName(roleName);
+  return n === "management" || n === "super admin" || n === "superadmin";
+}
+
+// ===============================
+// HTTP HANDLERS
+// ===============================
+
+// GET /api/admin/user?search=&role_id=&page=1&pageSize=10
+export async function GET(req: NextRequest) {
+  try {
+    const pool = getPool();
+    const { searchParams } = new URL(req.url);
+    const search = (searchParams.get("search") || "").trim();
+    const roleId = (searchParams.get("role_id") || "").trim();
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
+    const pageSize = Math.min(100, Math.max(1, parseInt(searchParams.get("pageSize") || "10", 10)));
+
+    const offset = (page - 1) * pageSize;
+
+    const where: string[] = [];
+    const values: any[] = [];
+
+    if (search) {
+      values.push(`%${search.toLowerCase()}%`);
+      where.push(`(LOWER(u.username) LIKE $${values.length} OR LOWER(u.email) LIKE $${values.length} OR LOWER(u.phone) LIKE $${values.length})`);
+    }
+
+    // Support multiple role IDs (comma-separated) for Management filter
+    if (roleId) {
+      const roleIds = roleId.split(',').map(id => id.trim()).filter(id => id);
+
+      if (roleIds.length === 1) {
+        // Single role ID
+        values.push(roleIds[0]);
+        where.push(`u.role_id = $${values.length}`);
+      } else if (roleIds.length > 1) {
+        // Multiple role IDs - use IN clause
+        const placeholders = roleIds.map((_, idx) => {
+          values.push(roleIds[idx]);
+          return `$${values.length}`;
+        }).join(', ');
+        where.push(`u.role_id IN (${placeholders})`);
+      }
+    }
+
+    const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+
+    const countRes = await pool.query(
+      `SELECT COUNT(1) AS cnt FROM "user" u ${whereSql}`,
+      values
+    );
+    const total = Number(countRes.rows?.[0]?.cnt || 0);
+
+    values.push(pageSize);
+    values.push(offset);
+
+    const dataRes = await pool.query(
+      `SELECT 
+        u.id,
+        u.username,
+        u.full_name,
+        u.email,
+        u.phone,
+        u.role_id,
+        r.name AS role_name,
+        u.is_active,
+        u.created_at,
+        u.updated_at 
+      FROM "user" u
+      LEFT JOIN role r ON r.id = u.role_id
+      ${whereSql}
+      ORDER BY u.created_at DESC
+      LIMIT $${values.length - 1} OFFSET $${values.length}
+      `,
+      values
+    );
+
+    return NextResponse.json({ success: true, total, page, pageSize, data: dataRes.rows });
+  } catch (error: any) {
+    console.error("GET /api/admin/user error", error);
+    return NextResponse.json({ success: false, message: "Gagal mengambil data user" }, { status: 500 });
+  }
+}
+
+// POST /api/admin/user
+export async function POST(req: NextRequest) {
+  try {
+    const { user, error } = await readAuthFromRequestPerUserAsync(req);
+    if (error || !user)
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+
+    const body = await req.json();
+    const { username, full_name, email, phone, password, role_id, is_active } = body || {};
+
+    if (!username || !password) {
+      return NextResponse.json({ success: false, message: "Username dan password wajib diisi" }, { status: 400 });
+    }
+
+    const actorRole = normalizeRoleName(user.role);
+    if (actorRole === "management") {
+      const targetRoleName = await getRoleNameById(role_id);
+      if (isHighLevelRole(targetRoleName)) {
+        return NextResponse.json(
+          { success: false, message: "Management tidak diizinkan membuat user dengan role ini" },
+          { status: 403 }
+        );
+      }
+    }
+
+    await createUser({ username, full_name, email, phone, password, role_id, is_active });
+    return NextResponse.json({ success: true, message: "User berhasil ditambahkan" });
+  } catch (error: any) {
+    console.error("POST /api/admin/user error", error);
+    return NextResponse.json(
+      { success: false, message: "Gagal menambah user" },
+      { status: 500 }
+    );
+  }
+}
+
+// PUT /api/admin/user?id=UUID
+export async function PUT(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    if (!id) return NextResponse.json({ success: false, message: "id wajib diisi" }, { status: 400 });
+
+    const body = await req.json();
+    const { user, error } = await readAuthFromRequestPerUserAsync(req);
+    if (error || !user)
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+
+    const actorRole = normalizeRoleName(user.role);
+    if (actorRole === "management") {
+      const existing = await getUserById(id);
+      if (!existing)
+        return NextResponse.json(
+          { success: false, message: "User tidak ditemukan" },
+          { status: 404 }
+        );
+
+      let targetRoleName: string | null = existing.role_name as string | null;
+      if (body && body.role_id) {
+        const newRoleName = await getRoleNameById(body.role_id);
+        if (newRoleName) targetRoleName = newRoleName;
+      }
+
+      if (isHighLevelRole(targetRoleName)) {
+        return NextResponse.json(
+          { success: false, message: "Management tidak diizinkan mengubah user dengan role ini" },
+          { status: 403 }
+        );
+      }
+    }
+
+    await updateUser(id, body || {});
+    return NextResponse.json({ success: true, message: "User berhasil diperbarui" });
+  } catch (error: any) {
+    console.error("PUT /api/admin/user error", error);
+    return NextResponse.json(
+      { success: false, message: "Gagal memperbarui user" },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE /api/admin/user?id=UUID
+export async function DELETE(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    if (!id) return NextResponse.json({ success: false, message: "id wajib diisi" }, { status: 400 });
+
+    const { user, error } = await readAuthFromRequestPerUserAsync(req);
+    if (error || !user)
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+
+    const actorRole = normalizeRoleName(user.role);
+    if (actorRole === "management") {
+      const existing = await getUserById(id);
+      if (!existing)
+        return NextResponse.json(
+          { success: false, message: "User tidak ditemukan" },
+          { status: 404 }
+        );
+
+      if (isHighLevelRole(existing.role_name)) {
+        return NextResponse.json(
+          { success: false, message: "Management tidak diizinkan menghapus user dengan role ini" },
+          { status: 403 }
+        );
+      }
+    }
+
+    await deleteUser(id);
+    return NextResponse.json({ success: true, message: "User berhasil dihapus" });
+  } catch (error: any) {
+  console.error("DELETE /api/admin/user error", error);
+  if (error?.code === "23503") {
+    return NextResponse.json(
+      { success: false, message: "User masih terhubung dengan data lain, lepaskan relasinya terlebih dahulu" },
+      { status: 409 }
+    );
+  }
+  if (String(error?.message || "").toLowerCase().includes("tidak ditemukan")) {
+    return NextResponse.json(
+      { success: false, message: error?.message || "User tidak ditemukan" },
+      { status: 404 }
+    );
+  }
+  return NextResponse.json(
+    { success: false, message: "Gagal menghapus user" },
+    { status: 500 }
+  );
+}
+}

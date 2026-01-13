@@ -1,0 +1,1562 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "../../../contexts/AuthContext";
+import { useCashierState } from "../../StateContext";
+import {
+  formatEnhancedReceipt,
+  EnhancedReceiptData,
+  ReceiptPrintMode,
+} from "../../utils/receiptFormatter";
+import { connectionService } from "../../utils/bluetoothConnectionService";
+import { notifyWithVibration } from "../../utils/notificationUtils";
+import { loadPrinterSettings } from "../../utils/printerUtilsUpdated";
+import PrintProgressModal, {
+  PrintStage,
+} from "../../components/PrintProgressModal";
+import SavePDFSrtukModal from "../../components/SavePDFSrtukModal";
+import SaveStrukKasirAndCustomer from "../../components/SaveStrukKasirAndCustomer";
+
+export default function TransaksiPage() {
+  const router = useRouter();
+  const {
+    sidebarOpen
+  } = useCashierState();
+
+  // Loading state
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Transaksi States
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "success" | "failed" | "cancelled"
+  >("all");
+  const [timeFilter, setTimeFilter] = useState<"all" | "today" | "yesterday">(
+    "all"
+  );
+  const [paymentFilter, setPaymentFilter] = useState<"all" | "CASH" | "QRIS">(
+    "all"
+  );
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+
+  const { user } = useAuth();
+  const [showDetail, setShowDetail] = useState(false);
+  const [detailTx, setDetailTx] = useState<any>(null);
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => setIsClient(true), []);
+
+  const [showPrintProgress, setShowPrintProgress] = useState(false);
+  const [printProgress, setPrintProgress] = useState(0);
+  const [printStage, setPrintStage] = useState<PrintStage>("preparing");
+  const [printError, setPrintError] = useState<string | null>(null);
+  const [isPrintingReceipt, setIsPrintingReceipt] = useState(false);
+  const cancelPrintRef = useRef(false);
+
+  const [showPdfOverlay, setShowPdfOverlay] = useState(false);
+  const [pdfStatus, setPdfStatus] = useState<
+    "idle" | "loading" | "success" | "error"
+  >("idle");
+  const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [isSharingPdf, setIsSharingPdf] = useState(false);
+  const [pdfContext, setPdfContext] = useState<"ereceipt" | "report">(
+    "ereceipt"
+  );
+
+  // Jenis struk & overlay kontrol
+  const [showReceiptTypeOverlay, setShowReceiptTypeOverlay] = useState(false);
+  const [showFollowupReceiptOverlay, setShowFollowupReceiptOverlay] =
+    useState(false);
+  const [lastPrintedMode, setLastPrintedMode] =
+    useState<ReceiptPrintMode | null>(null);
+
+  const shortId = (id: string) => {
+    if (!id) return "-";
+    const s = String(id);
+    return s.length > 12 ? `${s.slice(0, 12)}…` : s;
+  };
+
+  // Export laporan transaksi (berdasarkan filter aktif)
+  const handleExportTransactionsPdf = async () => {
+    if (filteredTransactions.length === 0) {
+      await notifyWithVibration(
+        "error",
+        "Tidak ada transaksi yang bisa diexport. Atur filter terlebih dahulu."
+      );
+      return;
+    }
+    setPdfContext("report");
+    setShowPdfOverlay(true);
+    setPdfStatus("loading");
+    setPdfError(null);
+    setPdfBlob(null);
+
+    try {
+      const outletRes = await fetch("/api/outlet/current", { cache: "no-store" });
+      const outletJson: any = await outletRes.json().catch(() => ({}));
+      const outletData =
+        outletJson?.data ?? outletJson?.outlet ?? outletJson ?? {};
+
+      const fullName = (user as any)?.full_name || user?.username || "Kasir";
+
+      const payload = {
+        outlet: {
+          name: outletData.name || outletData.outlet_name || "Dawa",
+          address: outletData.address || outletData.alamat || "",
+          phone: outletData.phone || outletData.whatsapp || "",
+        },
+        filters: {
+          statusFilter,
+          timeFilter,
+          paymentFilter,
+        },
+        cashierName: fullName,
+        transactions: filteredTransactions.map((tx: any) => ({
+          order_number: tx.order_number || tx.id,
+          created_at: tx.createdAt || tx.raw?.created_at || "",
+          payment_method: tx.metode || tx.payment_method || "",
+          status: tx.status || "",
+          subtotal: Number(tx.subtotal ?? 0),
+          discount: Number(tx.discount ?? 0),
+          total: Number(tx.total ?? 0),
+        })),
+      };
+
+      const res = await fetch("/api/transaction-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        throw new Error("Gagal membuat laporan transaksi PDF");
+      }
+
+      const json: any = await res.json().catch(() => ({}));
+      const base64: string | undefined = json?.pdfBase64 || json?.data?.pdfBase64;
+
+      if (!base64) {
+        throw new Error("File PDF tidak ditemukan pada response API");
+      }
+
+      const binary = atob(base64);
+      const len = binary.length;
+      const buffer = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        buffer[i] = binary.charCodeAt(i);
+      }
+
+      const blob = new Blob([buffer], { type: "application/pdf" });
+      setPdfBlob(blob);
+      setPdfStatus("success");
+
+      await notifyWithVibration(
+        "success",
+        "Laporan transaksi berhasil dibuat dalam bentuk PDF"
+      );
+      
+      // Auto download file dengan nama: Rekapan Transaksi {OutletName} {DD-MM-YYYY}.pdf
+      try {
+        const outletName =
+          outletData.name || outletData.outlet_name || "Dawa";
+        const safeOutletName = String(outletName)
+          .trim()
+          .replace(/[\\/:*?"<>|]/g, "-");
+        const todayStr = new Date().toLocaleDateString("id-ID", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+        });
+        const fileName = `Rekapan Transaksi ${safeOutletName} ${todayStr}.pdf`;
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        console.error("Gagal auto-download laporan transaksi PDF", e);
+      }
+    } catch (error: any) {
+      console.error("Error generate transaksi report PDF:", error);
+      setPdfStatus("error");
+      setPdfError(
+        error?.message || "Terjadi kesalahan saat membuat laporan transaksi"
+      );
+      await notifyWithVibration(
+        "error",
+        "Laporan transaksi gagal dibuat dalam bentuk PDF"
+      );
+    }
+  };
+
+  const handlePrintReceiptFromDetailClick = () => {
+    const canPrint = checkPrinterConnected();
+    if (!canPrint) return;
+    setShowReceiptTypeOverlay(true);
+  };
+  const formatRp = (n: any) =>
+    `Rp. ${(Number(n) || 0).toLocaleString("id-ID")}`;
+
+  const normalizeToPlus62 = (raw: string) => {
+    if (!raw) return "";
+    let s = (raw || "").trim();
+    s = s.replace(/[^0-9+]/g, "");
+    if (s.startsWith("+")) {
+      const digits = s.replace(/\D/g, "");
+      if (digits.startsWith("62")) return `+${digits}`;
+      const cleaned = digits.replace(/^0+/, "");
+      return `+62${cleaned}`;
+    }
+    if (s.startsWith("0")) {
+      const cleaned = s.replace(/^0+/, "");
+      return `+62${cleaned}`;
+    }
+    if (s.startsWith("62")) return `+${s}`;
+    const digitsOnly = s.replace(/\D/g, "");
+    return `+62${digitsOnly}`;
+  };
+
+  const checkPrinterConnected = () => {
+    try {
+      const settings = loadPrinterSettings();
+      return !!(
+        settings &&
+        settings.printerEnabled &&
+        settings.printerMac &&
+        settings.printerName
+      );
+    } catch {
+      return false;
+    }
+  };
+
+  const printReceiptFromDetailWithMode = async (mode: ReceiptPrintMode) => {
+    if (isPrintingReceipt) return;
+    if (!detailTx) return;
+
+    setIsPrintingReceipt(true);
+
+    let printerSettings: any = null;
+
+    try {
+      cancelPrintRef.current = false;
+
+      const { loadPrinterSettings: dynamicLoad } = await import(
+        "../../utils/printerUtilsUpdated"
+      );
+      printerSettings = dynamicLoad();
+
+      if (!printerSettings || !printerSettings.printerName) {
+        const go = window.confirm(
+          "Belum ada Printer yg di hubungkan, Cek dan atur di Pengaturan"
+        );
+        if (go) {
+          router.push("/cashier/pengaturan");
+        }
+        return;
+      }
+
+      if (printerSettings.autoPrintManual) {
+        const confirmPrint = await notifyWithVibration(
+          "info",
+          "Cetak struk pembayaran sekarang?"
+        );
+        if (!confirmPrint) return;
+      }
+
+      setShowPrintProgress(true);
+      setPrintProgress(0);
+      setPrintStage("preparing");
+      setPrintError(null);
+
+      setPrintStage("preparing");
+      setPrintProgress(25);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      if (cancelPrintRef.current) {
+        throw new Error("__PRINT_CANCELLED__");
+      }
+
+      setPrintStage("connecting");
+      setPrintProgress(50);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      if (cancelPrintRef.current) {
+        throw new Error("__PRINT_CANCELLED__");
+      }
+
+      const connection = await connectionService.getConnectionForPrinting();
+
+      setPrintStage("formatting");
+      setPrintProgress(75);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      if (cancelPrintRef.current) {
+        throw new Error("__PRINT_CANCELLED__");
+      }
+
+      let outletName: string | undefined;
+      let outletAddress: string | undefined;
+      let outletPhone: string | undefined;
+      try {
+        const outletRes = await fetch("/api/outlet/current", { cache: "no-store" });
+        const outletJson: any = await outletRes.json().catch(() => ({}));
+        const outletData =
+          outletJson?.data ?? outletJson?.outlet ?? outletJson ?? null;
+        if (outletData) {
+          outletName = outletData.name || outletData.outlet_name || "Dawa";
+          outletAddress = outletData.address || outletData.alamat || "";
+          outletPhone = outletData.phone || outletData.whatsapp || "";
+        }
+      } catch {}
+
+      const fullName = (user as any)?.full_name || user?.username || "Kasir";
+      const cashierFirstName = String(fullName).trim().split(" ")[0] || "Kasir";
+
+      const itemsSource = Array.isArray(detailTx?.raw?.items)
+        ? detailTx.raw.items
+        : [];
+
+      const subtotalValue = Number(
+        detailTx?.subtotal ??
+          detailTx?.raw?.subtotal ??
+          detailTx?.raw?.total_amount ??
+          detailTx?.total ??
+          0
+      );
+      const discountValue = Number(
+        detailTx?.discount ?? detailTx?.raw?.discount_amount ?? 0
+      );
+      const totalAfterDiscount = Math.max(0, subtotalValue - discountValue);
+
+      const enhancedReceiptData: EnhancedReceiptData = {
+        transactionId:
+          detailTx.id || detailTx.order_number || `TRX-${Date.now()}`,
+        date: detailTx.waktu || new Date().toLocaleString("id-ID"),
+        kasir: cashierFirstName,
+        buyerName: detailTx?.raw?.customer?.name,
+        buyerWhatsapp: detailTx?.raw?.customer?.wa_number,
+        items: itemsSource.map((it: any) => ({
+          name: it.menu_name || it.name || "Unknown Item",
+          qty: Number(it.qty || it.quantity || 0),
+          price: Number(it.unit_price || it.price || 0),
+          notes: it.notes || it.catatan,
+        })),
+        subtotal: subtotalValue,
+        // Diskon diambil dari detailTx.discount atau detailTx.raw.discount_amount
+        // (sudah dihitung di discountValue) supaya baris Diskon di struk benar.
+        discount: discountValue,
+        total: totalAfterDiscount,
+        paymentMethod: detailTx.metode,
+        cashReceived: Number(detailTx.cash_received || 0),
+        change: Number(detailTx.change || 0),
+        notes: detailTx.keterangan || "",
+        outletName,
+        outletAddress,
+        outletPhone,
+      };
+
+      const logoPath = "/images/dawa-logo-1.png";
+      const receiptData = await formatEnhancedReceipt(
+        enhancedReceiptData,
+        logoPath,
+        mode
+      );
+      setPrintProgress(75);
+
+      setPrintStage("sending");
+      setPrintProgress(90);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      if (cancelPrintRef.current) {
+        throw new Error("__PRINT_CANCELLED__");
+      }
+
+      const { printUint8ArrayData } = await import(
+        "../../utils/printerUtilsUpdated"
+      );
+      await printUint8ArrayData(receiptData, printerSettings);
+      setPrintProgress(85);
+
+      setPrintStage("printing");
+      setPrintProgress(100);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      setPrintStage("complete");
+
+      await notifyWithVibration("success", "Resi berhasil dikirim ke printer!");
+
+      setLastPrintedMode(mode);
+      setShowFollowupReceiptOverlay(true);
+
+      setTimeout(() => {
+        setShowPrintProgress(false);
+      }, 2000);
+    } catch (error) {
+      const isCancelled =
+        error instanceof Error && error.message === "__PRINT_CANCELLED__";
+
+      if (!isCancelled) {
+        console.error("Error printing receipt:", error);
+      }
+
+      const errorMessage =
+        error instanceof Error ? error.message : "Unknown error";
+
+      if (!isCancelled) {
+        setPrintStage("error");
+        setPrintError(errorMessage);
+        setPrintProgress(0);
+      } else {
+        setShowPrintProgress(false);
+      }
+
+      if (!isCancelled) {
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+
+          if (printerSettings) {
+            const { printUint8ArrayData } = await import(
+              "../../utils/printerUtilsUpdated"
+            );
+            const feedBytes = new Uint8Array([0x0a, 0x0a, 0x0a, 0x0a]);
+            await printUint8ArrayData(feedBytes, printerSettings);
+          }
+        } catch {}
+      }
+    } finally {
+      setIsPrintingReceipt(false);
+    }
+  };
+
+  const handleGenerateEReceiptPdfFromDetail = async () => {
+    if (!detailTx) {
+      await notifyWithVibration(
+        "error",
+        "Tidak ada transaksi yang dapat dicetak ke PDF!"
+      );
+      return;
+    }
+
+    setPdfContext("ereceipt");
+    setShowPdfOverlay(true);
+    setPdfStatus("loading");
+    setPdfError(null);
+    setPdfBlob(null);
+
+    try {
+      const outletRes = await fetch("/api/outlet/current", { cache: "no-store" });
+      const outletJson: any = await outletRes.json().catch(() => ({}));
+      const outletData =
+        outletJson?.data ?? outletJson?.outlet ?? outletJson ?? {};
+
+      const buyerName =
+        detailTx?.raw?.customer?.name || "Pelanggan Setiap Dawa";
+      const buyerWhatsappRaw = detailTx?.raw?.customer?.wa_number || "";
+
+      const fullName = (user as any)?.full_name || user?.username || "Kasir";
+      const cashierFirstName = String(fullName).trim().split(" ")[0] || "Kasir";
+
+      const subtotalValue = Number(
+        detailTx?.subtotal ??
+          detailTx?.raw?.subtotal ??
+          detailTx?.raw?.total_amount ??
+          detailTx?.total ??
+          0
+      );
+      const discountValue = Number(
+        detailTx?.discount ?? detailTx?.raw?.discount_amount ?? 0
+      );
+      const totalAfterDiscount = Math.max(0, subtotalValue - discountValue);
+
+      const payload = {
+        hideTransactionId: true,
+        transaction: {
+          transactionId: detailTx.id || detailTx.order_number,
+          id: detailTx.id,
+          subtotal: subtotalValue,
+          discount: discountValue,
+          total: totalAfterDiscount,
+          grand_total: totalAfterDiscount,
+          change: detailTx.change,
+          paymentMethod: detailTx.metode,
+          metode: detailTx.metode,
+          notes: detailTx.keterangan,
+          keterangan: detailTx.keterangan,
+          createdAt: detailTx.createdAt,
+          items: Array.isArray(detailTx?.raw?.items)
+            ? detailTx.raw.items.map((it: any) => ({
+                name: it.menu_name || it.name || "Item",
+                qty: Number(it.qty || it.quantity || 0),
+                price: Number(it.unit_price || it.price || 0),
+              }))
+            : [],
+        },
+        outlet: {
+          name: outletData.name || outletData.outlet_name || "Dawa",
+          address: outletData.address || outletData.alamat || "",
+          phone: outletData.phone || outletData.whatsapp || "",
+          logoUrl: "/images/dawa-logo.png",
+        },
+        buyer: {
+          name: buyerName,
+          whatsapp: normalizeToPlus62(buyerWhatsappRaw || ""),
+        },
+        cashier: cashierFirstName,
+        instagramQrUrl:
+          "https://www.instagram.com/dawaminumanrempah?igsh=MTlsejF4ZTFncmVyZA==",
+      };
+
+      const res = await fetch("/api/generate-receipt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        throw new Error("Gagal membuat E-Struk PDF");
+      }
+
+      const json: any = await res.json().catch(() => ({}));
+      const base64: string | undefined = json?.pdfBase64 || json?.data?.pdfBase64;
+
+      if (!base64) {
+        throw new Error("File PDF tidak ditemukan pada response API");
+      }
+
+      const binary = atob(base64);
+      const len = binary.length;
+      const buffer = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        buffer[i] = binary.charCodeAt(i);
+      }
+
+      const blob = new Blob([buffer], { type: "application/pdf" });
+      setPdfBlob(blob);
+      setPdfStatus("success");
+
+      await notifyWithVibration(
+        "success",
+        "Struk berhasil dicetak ke dalam PDF"
+      );
+    } catch (error: any) {
+      console.error("Error generate E-Struk PDF:", error);
+      setPdfStatus("error");
+      setPdfError(
+        error?.message || "Terjadi kesalahan saat mencetak struk ke PDF"
+      );
+      await notifyWithVibration(
+        "error",
+        "Struk gagal dicetak ke dalam PDF"
+      );
+    }
+  };
+
+  const buildEReceiptFileNameFromDetail = () => {
+    const customerName = detailTx?.raw?.customer?.name || "Pelanggan";
+    const safeName = String(customerName)
+      .trim()
+      .replace(/[\\/:*?"<>|]/g, "-");
+    return `Struk ${safeName || "Pelanggan"}.pdf`;
+  };
+
+  const handleShareEReceiptPdfFromDetail = async () => {
+    if (!pdfBlob || !detailTx) return;
+
+    try {
+      setIsSharingPdf(true);
+
+      const fileName = buildEReceiptFileNameFromDetail();
+      const file = new File([pdfBlob], fileName, {
+        type: "application/pdf",
+      });
+
+      const message =
+        "Hallo Pelanggan Setiap Dawa, Terima kasih atas kunjungannya hari ini, berikut struk belanja anda";
+
+      const ua = (navigator && navigator.userAgent) || "";
+      const isAndroid = /Android/i.test(ua);
+
+      if (isAndroid) {
+        const anyNavigator: any = navigator;
+        if (
+          anyNavigator?.canShare &&
+          anyNavigator.canShare({ files: [file] }) &&
+          anyNavigator.share
+        ) {
+          await anyNavigator.share({
+            files: [file],
+            text: message,
+            title: "E-Struk Belanja",
+          });
+          return;
+        }
+      }
+
+      const buyerWhatsappRaw = detailTx?.raw?.customer?.wa_number || "";
+      const normalized = normalizeToPlus62(buyerWhatsappRaw || "");
+      const digits = (normalized || "").replace(/\D+/g, "");
+      const waNumber = digits.startsWith("62")
+        ? digits
+        : `62${digits.replace(/^0+/, "")}`;
+
+      const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(
+        message
+      )}`;
+      window.open(waUrl, "_blank");
+    } catch (error) {
+      console.error("Error share E-Struk PDF:", error);
+      await notifyWithVibration(
+        "error",
+        "Gagal membuka WhatsApp untuk mengirim E-Struk"
+      );
+    } finally {
+      setIsSharingPdf(false);
+    }
+  };
+
+  const handleDownloadEReceiptPdfFromDetail = () => {
+    if (!pdfBlob) return;
+
+    const fileName = buildEReceiptFileNameFromDetail();
+    const url = URL.createObjectURL(pdfBlob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handlePreviewEReceiptPdfFromDetail = () => {
+    if (!pdfBlob) return;
+
+    const url = URL.createObjectURL(pdfBlob);
+    window.open(url, "_blank");
+  };
+
+  const handlePreviewReportPdf = () => {
+    if (!pdfBlob) return;
+
+    const url = URL.createObjectURL(pdfBlob);
+    window.open(url, "_blank");
+  };
+
+  // Fetch transactions from API
+  useEffect(() => {
+    const fetchTransactions = async () => {
+      setIsLoading(true);
+      try {
+        const res = await fetch("/api/transaction");
+        const json = await res.json();
+
+        if (res.ok && json.success && Array.isArray(json.data)) {
+          // Get transactions from localStorage for cash_received and change
+          const savedTransactions = JSON.parse(
+            localStorage.getItem("transactions") || "[]"
+          );
+
+          // Transform API data to match existing structure
+          const transformedData = json.data.map((item: any) => {
+            // Find matching transaction in localStorage by order_number or id
+            const savedTx = savedTransactions.find(
+              (st: any) =>
+                st.order_number === item.order_number ||
+                st.id === item.id ||
+                st.transactionId === item.order_number
+            );
+
+            const subtotal = parseFloat(item.total_amount) || 0;
+            const discount = parseFloat(item.discount_amount) || 0;
+            const totalAfter = Math.max(0, subtotal - discount);
+
+            return {
+              id: item.id || item.order_number,
+              order_number: item.order_number || item.id,
+              waktu: new Date(item.created_at).toLocaleString("id-ID", {
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+              kasir: (() => {
+                // Get first word of full_name if available, otherwise use username
+                if (item.full_name) {
+                  const firstName = item.full_name.split(" ")[0];
+                  return firstName || user?.username || "kasir";
+                }
+                return user?.username || "kasir";
+              })(),
+              metode: item.payment_method || "-",
+              status:
+                item.status === "success" ? "Sukses" : item.status || "Sukses",
+              keterangan: item.note || "-",
+              subtotal,
+              discount,
+              total: totalAfter,
+              createdAt: item.created_at,
+              cash_received:
+                savedTx?.cashReceived ||
+                savedTx?.cash_received ||
+                subtotal ||
+                0,
+              change: savedTx?.change || 0,
+              raw: {
+                ...item,
+                cash_received:
+                  savedTx?.cashReceived ||
+                  savedTx?.cash_received ||
+                  subtotal ||
+                  0,
+                change: savedTx?.change || 0,
+                subtotal,
+                discount_amount: discount,
+                total_after_discount: totalAfter,
+              },
+            };
+          });
+
+          // Filter 2 hari terakhir (fallback di frontend jika API belum filter)
+          const now = Date.now();
+          const twoDaysMs = 2 * 24 * 60 * 60 * 1000;
+          const filteredData = transformedData.filter((tx: any) => {
+            if (!tx.createdAt) return false;
+            const ts = Date.parse(tx.createdAt);
+            if (isNaN(ts)) return false;
+            return now - ts <= twoDaysMs;
+          });
+
+          setTransactions(filteredData);
+        } else {
+          // Fallback to localStorage if API fails
+          const savedTransactions = JSON.parse(
+            localStorage.getItem("transactions") || "[]"
+          );
+          setTransactions(savedTransactions);
+        }
+      } catch (error) {
+        console.error("Error fetching transactions:", error);
+        // Fallback to localStorage if API fails
+        const savedTransactions = JSON.parse(
+          localStorage.getItem("transactions") || "[]"
+        );
+        setTransactions(savedTransactions);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchTransactions();
+  }, [user]);
+
+  // Determine which transactions are visible to the current user
+  const visibleTransactions = (() => {
+    const now = Date.now();
+    const twoDaysMs = 2 * 24 * 60 * 60 * 1000;
+    return transactions.filter((tx: any) => {
+      // Management or other roles can see all; specifically restrict 'cashier'
+      if (user?.role !== "cashier") return true;
+
+      // If transaction has explicit createdAt, use it; otherwise hide legacy entries
+      if (tx.createdAt) {
+        const ts = Date.parse(tx.createdAt);
+        if (isNaN(ts)) return false;
+        return now - ts <= twoDaysMs;
+      }
+
+      // If no createdAt, attempt to parse waktu (best-effort), else hide
+      if (tx.waktu) {
+        const parsed = Date.parse(tx.waktu);
+        if (!isNaN(parsed)) return now - parsed <= twoDaysMs;
+      }
+      return false;
+    });
+  })();
+
+  // Normalization helper for status mapping
+  const normalizeStatus = (s: string | undefined) => {
+    const v = (s || "").toString().toLowerCase();
+    if (v === "success" || v === "sukses") return "success" as const;
+    if (v === "failed" || v === "gagal") return "failed" as const;
+    if (v === "batal" || v === "dibatalkan") return "cancelled" as const;
+    return v as any;
+  };
+
+  // Helper untuk parsing tanggal transaksi (createdAt atau waktu)
+  const getTransactionDate = (tx: any): Date | null => {
+    if (tx.createdAt) {
+      const ts = Date.parse(tx.createdAt);
+      if (!isNaN(ts)) return new Date(ts);
+    }
+    if (tx.waktu) {
+      const ts = Date.parse(tx.waktu);
+      if (!isNaN(ts)) return new Date(ts);
+    }
+    return null;
+  };
+
+  // Apply kombinasi filter: status, waktu, metode pembayaran
+  const filteredTransactions = (() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    return visibleTransactions.filter((t) => {
+      const normalizedStatus = normalizeStatus(t.status);
+
+      // Buang semua transaksi dengan status 'draft' (tidak pernah ditampilkan)
+      if (normalizedStatus === "draft") {
+        return false;
+      }
+
+      // Status filter (success / failed / cancelled / all)
+      if (statusFilter !== "all") {
+        if (normalizedStatus !== statusFilter) return false;
+      }
+
+      // Metode pembayaran filter (CASH / QRIS)
+      if (paymentFilter !== "all") {
+        const method = (t.metode || t.payment_method || "").toString();
+        if (method !== paymentFilter) return false;
+      }
+
+      // Waktu filter (Hari Ini / Kemarin)
+      if (timeFilter !== "all") {
+        const d = getTransactionDate(t);
+        if (!d) return false;
+        d.setHours(0, 0, 0, 0);
+        const time = d.getTime();
+        if (timeFilter === "today" && time !== today.getTime()) return false;
+        if (timeFilter === "yesterday" && time !== yesterday.getTime())
+          return false;
+      }
+
+      return true;
+    });
+  })();
+
+  // Loading UI dengan skeleton
+  if (isLoading) {
+    return (
+      <div className="min-h-screen w-full bg-gray-50 p-4 sm:p-6 space-y-4">
+        {/* Header Skeleton */}
+        <div className="flex items-center justify-between">
+          <div className="h-6 bg-gray-200 rounded w-32 animate-pulse"></div>
+        </div>
+
+        {/* Tabs Skeleton */}
+        <div className="flex items-center gap-2 overflow-x-auto">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="h-10 bg-gray-200 rounded-lg w-20 animate-pulse"
+            ></div>
+          ))}
+        </div>
+
+        {/* Table Skeleton */}
+        <div className="bg-white rounded-lg border shadow-sm">
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-4 px-4 py-3 bg-gray-50">
+            {[1, 2, 3, 4, 5, 6, 7].map((i) => (
+              <div
+                key={i}
+                className="h-4 bg-gray-200 rounded animate-pulse"
+              ></div>
+            ))}
+          </div>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div
+              key={i}
+              className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-4 px-4 py-3 border-b border-gray-100"
+            >
+              {[1, 2, 3, 4, 5, 6, 7].map((j) => (
+                <div
+                  key={j}
+                  className="h-4 bg-gray-100 rounded animate-pulse"
+                ></div>
+              ))}
+            </div>
+          ))}
+        </div>
+
+        {/* Summary Cards Skeleton */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="bg-white rounded-lg border p-4">
+              <div className="h-4 bg-gray-200 rounded w-24 mb-2 animate-pulse"></div>
+              <div className="h-8 bg-gray-200 rounded w-16 animate-pulse"></div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="min-h-screen bg-gray-50 flex">
+        <div className="flex-1 bg-white">
+          <div className="p-2 sm:p-4 lg:p-6 space-y-3 sm:space-y-4">
+            {/* Header */}
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg sm:text-xl font-semibold text-gray-900">
+                Transaksi Pelanggan
+              </h2>
+        </div>
+
+        {/* Filter Box */}
+        <div>
+          <div className="bg-white border rounded-lg p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm sm:text-base font-semibold text-gray-800 text-center sm:text-left">
+                Cari Transaksi
+              </p>
+              <p className="text-xs text-gray-500 hidden sm:block">
+                Pilih transaksi yang mau ditampilkan berdasarkan Status, Waktu, dan Metode Pembayaran.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto justify-end">
+              <button
+                type="button"
+                onClick={() => setIsFilterOpen((prev) => !prev)}
+                className="w-full sm:w-auto flex items-center justify-center px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-blue-400 bg-gray-50 hover:bg-gray-100 text-gray-800 cursor-pointer"
+              >
+                {isFilterOpen ? "Tutup" : "Pilih Filter"}
+              </button>
+              <button
+                type="button"
+                onClick={handleExportTransactionsPdf}
+                disabled={filteredTransactions.length === 0}
+                className={`w-full sm:w-auto flex items-center justify-center px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-red-500 text-red-700 cursor-pointer bg-red-50 hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-red-50`}
+              >
+                Export PDF
+              </button>
+            </div>
+          </div>
+
+          {isFilterOpen && (
+            <div className="mt-2 bg-white border rounded-lg p-3 sm:p-4 space-y-4">
+              {/* Filter Status */}
+              <div>
+                <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-2">
+                  Status Transaksi
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    {
+                      key: "all" as const,
+                      name: "Semua",
+                      color: "gray",
+                    },
+                    {
+                      key: "success" as const,
+                      name: "Sukses",
+                      color: "green",
+                    },
+                    {
+                      key: "failed" as const,
+                      name: "Gagal",
+                      color: "orange",
+                    },
+                    {
+                      key: "cancelled" as const,
+                      name: "Batal",
+                      color: "red",
+                    },
+                  ].map((t) => (
+                    <button
+                      key={t.key}
+                      onClick={() => setStatusFilter(t.key)}
+                      className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                        t.color === "green"
+                          ? "bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
+                          : t.color === "red"
+                          ? "bg-red-50 border-red-200 text-red-700 hover:bg-red-100"
+                          : t.color === "orange"
+                          ? "bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100"
+                          : "bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100"
+                      } ${
+                        statusFilter === t.key
+                          ? "ring-2 ring-offset-1 ring-[#1283e3]"
+                          : ""
+                      } cursor-pointer`}
+                    >
+                      {t.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <hr className="my-3 w-full border border-gray-300"/>
+
+              {/* Filter Waktu */}
+              <div>
+                <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-2">
+                  Tanggal Transaksi
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { key: "all" as const, label: "Semua" },
+                    { key: "today" as const, label: "Hari Ini" },
+                    { key: "yesterday" as const, label: "Kemarin" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.key}
+                      onClick={() => setTimeFilter(opt.key)}
+                      className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border border-blue-400 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap bg-blue-100 hover:bg-blue-200 text-gray-700 ${
+                        timeFilter === opt.key
+                          ? "ring-2 ring-offset-1 ring-[#1283e3]"
+                          : ""
+                      } cursor-pointer`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <hr className="my-3 w-full border border-gray-300"/>
+
+              {/* Filter Metode Pembayaran */}
+              <div>
+                <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-2">
+                  Metode Pembayaran
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { key: "all" as const, label: "Semua" },
+                    { key: "CASH" as const, label: "CASH" },
+                    { key: "QRIS" as const, label: "QRIS" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.key}
+                      onClick={() => setPaymentFilter(opt.key)}
+                      className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap bg-blue-100 hover:bg-blue-200 text-gray-700 ${
+                        paymentFilter === opt.key
+                          ? "ring-2 ring-offset-1 ring-[#1283e3]"
+                          : ""
+                      } cursor-pointer`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Table - Mobile responsive */}
+        <div className="bg-white rounded-lg border shadow-sm overflow-x-auto">
+          {/* Desktop Table */}
+          <div className="hidden lg:block">
+            <div className="grid grid-cols-8 gap-4 px-4 py-3 bg-gray-50 text-xs font-semibold text-gray-600 min-w-[900px]">
+              <div>ID</div>
+              <div>Waktu</div>
+              <div>Kasir</div>
+              <div>Metode</div>
+              <div>Status</div>
+              <div>Keterangan</div>
+              <div className="text-right">Total</div>
+              <div className="text-right">Aksi</div>
+            </div>
+            {filteredTransactions.length > 0 ? (
+              filteredTransactions.map((transaction, index) => (
+                <div
+                  key={`${transaction.id}-${index}`}
+                  className="grid grid-cols-8 gap-4 px-4 py-3 border-b border-gray-100 text-sm min-w-[900px]"
+                >
+                  <div
+                    className="font-medium text-gray-900 truncate"
+                    title={transaction.id || "-"}
+                  >
+                    {shortId(transaction.id)}
+                  </div>
+                  <div className="text-gray-600">{transaction.waktu}</div>
+                  <div className="text-gray-600">{transaction.kasir}</div>
+                  <div className="text-gray-600">
+                    {transaction.metode || "-"}
+                  </div>
+                  <div
+                    className={`w-16 py-1 text-center flex items-center justify-center rounded-lg text-xs font-semibold ${
+                      transaction.status === "cancelled"
+                        ? "bg-red-50 text-red-700 border border-red-200"
+                        : transaction.status === "Sukses"
+                        ? "bg-green-50 text-green-700 border border-green-200"
+                        : transaction.status === "failed"
+                        ? "bg-orange-50 text-orange-700 border border-orange-200"
+                        : "bg-gray-50 text-gray-700 border border-gray-200"
+                    }`}
+                  >
+                    {transaction.status}
+                  </div>
+                  <div
+                    className="text-gray-600 flex items-center justify-center text-[17px] overflow-hidden text-ellipsis"
+                    style={{
+                      display: "-webkit-box",
+                      WebkitLineClamp: 1,
+                      WebkitBoxOrient: "vertical" as const,
+                    }}
+                  >
+                    {transaction.keterangan || ""}
+                  </div>
+                  <div className="text-right font-medium text-gray-900 text-[16px]">
+                    {Number(transaction.discount || 0) > 0 ? (
+                      <div className="flex flex-col items-end">
+                        <span className="text-xs text-gray-500 line-through">
+                          {formatRp(transaction.subtotal)}
+                        </span>
+                        <span>{formatRp(transaction.total)}</span>
+                      </div>
+                    ) : (
+                      <span>{formatRp(transaction.total)}</span>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <button
+                      onClick={() => {
+                        setDetailTx(transaction);
+                        setShowDetail(true);
+                      }}
+                      className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs hover:bg-blue-700"
+                    >
+                      Detail
+                    </button>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="p-6 text-center text-gray-500 text-sm">
+                Belum ada Transaksi 2 Hari Terakhir
+              </div>
+            )}
+          </div>
+
+          {/* Mobile/Tablet Cards */}
+          <div className="lg:hidden">
+            {filteredTransactions.length > 0 ? (
+              filteredTransactions.map((transaction, index) => (
+                <div
+                  key={`${transaction.id}-${index}`}
+                  className="p-3 sm:p-4 border-b border-gray-100 space-y-2"
+                >
+                  {/* Header with ID and Status */}
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1 min-w-0">
+                      <div
+                        className="font-medium text-gray-900 text-sm truncate"
+                        title={transaction.id || "-"}
+                      >
+                        <span className="font-semibold">ID:</span>{" "}
+                        {transaction.id}
+                      </div>
+                      <div className="text-sm text-gray-500 mt-1">
+                        <span className="font-semibold">Waktu:</span>{" "}
+                        {transaction.waktu}
+                      </div>
+                    </div>
+                    <div
+                      className={`px-2 py-1 rounded text-xs font-semibold ml-2 ${
+                        transaction.status === "cancelled"
+                          ? "bg-red-50 text-red-700 border border-red-200"
+                          : transaction.status === "Sukses"
+                          ? "bg-green-50 text-green-700 border border-green-200"
+                          : transaction.status === "failed"
+                          ? "bg-orange-50 text-orange-700 border border-orange-200"
+                          : "bg-gray-50 text-gray-700 border border-gray-200"
+                      }`}
+                    >
+                      {transaction.status}
+                    </div>
+                  </div>
+
+                  {/* Details Grid */}
+                  <div className="grid grid-cols-2 gap-2 text-sm">
+                    <div>
+                      <span className="text-gray-500 font-semibold">
+                        Kasir:
+                      </span>
+                      <div className="font-medium text-gray-900">
+                        {transaction.kasir}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-gray-500 font-semibold">
+                        Metode:
+                      </span>
+                      <div className="font-medium text-gray-900">
+                        {transaction.metode || "-"}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Keterangan */}
+                  {transaction.keterangan && (
+                    <div className="text-sm">
+                      <span className="text-gray-500 font-semibold">
+                        Keterangan:
+                      </span>
+                      <div className="text-gray-900 mt-1">
+                        {transaction.keterangan}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Total */}
+                  <div className="flex justify-end">
+                    <div className="text-sm font-bold text-gray-900">
+                      {Number(transaction.discount || 0) > 0 ? (
+                        <div className="flex flex-col items-end">
+                          <span className="text-[11px] text-gray-500 line-through">
+                            {formatRp(transaction.subtotal)}
+                          </span>
+                          <span>{formatRp(transaction.total)}</span>
+                        </div>
+                      ) : (
+                        <span>{formatRp(transaction.total)}</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="mt-2 text-right">
+                    <button
+                      onClick={() => {
+                        setDetailTx(transaction);
+                        setShowDetail(true);
+                      }}
+                      className="px-2 py-1 rounded bg-blue-600 text-white text-sm hover:bg-blue-700 cursor-pointer"
+                    >
+                      Detail
+                    </button>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="p-6 text-center text-gray-500 text-sm">
+                Belum ada transaksi
+              </div>
+            )}
+          </div>
+        </div>
+
+            {/* Summary Cards - mengikuti hasil filter */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+              <div className="bg-white rounded-lg border p-3 sm:p-4">
+                <div className="text-xs sm:text-sm text-gray-600">
+                  Total Transaksi (setelah filter)
+                </div>
+                <div className="text-lg sm:text-2xl font-bold text-gray-900">
+                  {filteredTransactions.length}
+                </div>
+              </div>
+              <div className="bg-white rounded-lg border p-3 sm:p-4">
+                <div className="text-xs sm:text-sm text-gray-600">
+                  Rata-rata Nilai
+                </div>
+                <div className="text-lg sm:text-2xl font-bold text-gray-900">
+                  {filteredTransactions.length > 0
+                    ? `Rp ${Math.round(
+                        filteredTransactions.reduce(
+                          (sum, t) => sum + (t.total || 0),
+                          0
+                        ) / filteredTransactions.length
+                      ).toLocaleString("id-ID")}`
+                    : "0"}
+                </div>
+              </div>
+              <div className="bg-white rounded-lg border p-3 sm:p-4 sm:col-span-2 lg:col-span-1">
+                <div className="text-xs sm:text-sm text-gray-600">
+                  Total Dibatalkan
+                </div>
+                <div className="text-lg sm:text-2xl font-bold text-gray-900">
+                  {
+                    filteredTransactions.filter(
+                      (t) => normalizeStatus(t.status) === "cancelled"
+                    ).length
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+      {showDetail && (
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          onClick={() => setShowDetail(false)}
+        >
+          <div
+            className="bg-white rounded-xl shadow-2xl border border-gray-100 w-full max-w-3xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 transition-transform duration-200 ease-out"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg sm:text-xl font-semibold text-gray-900">
+                Detail Transaksi
+              </h3>
+              <button
+                onClick={() => setShowDetail(false)}
+                className="text-gray-400 hover:text-red-600 text-xl cursor-pointer font-semibold transition-colors"
+              >
+                X
+              </button>
+            </div>
+            <div className="space-y-2 text-gray-800 text-sm">
+              {/* <div>
+                <span className="font-semibold">ID Transaksi:</span>{" "}
+                {detailTx?.id || "-"}
+              </div> */}
+              <div>
+                <span className="font-semibold">Tanggal Transaksi:</span>{" "}
+                {detailTx?.waktu || "-"}
+              </div>
+              <div>
+                <span className="font-semibold">Nama Kasir:</span>{" "}
+                {detailTx?.kasir || "-"}
+              </div>
+              <div>
+                <span className="font-semibold">Status Pembayaran:</span>
+                <span
+                  className={`ml-2 px-2 py-0.5 rounded text-xs font-semibold shadow-sm transition-all duration-150 ${
+                    detailTx?.status === "Sukses"
+                      ? "bg-green-50 text-green-700 border border-green-200"
+                      : detailTx?.status === "Batal"
+                      ? "bg-red-50 text-red-700 border border-red-200"
+                      : "bg-orange-50 text-orange-700 border border-orange-200"
+                  }`}
+                >
+                  {detailTx?.status || "Gagal"}
+                </span>
+              </div>
+              <div className="pt-2">
+                <span className="font-semibold">Catatan:</span>
+                <div className="mt-1 px-2 py-1 bg-gray-50 rounded border border-gray-100 text-gray-700 font-medium italic">
+                  {detailTx?.keterangan ||
+                    "Transaksi ini Tidak Memiliki Catatan Apapun"}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 border-t border-gray-600 pt-3">
+              <h4 className="font-semibold text-gray-900 mb-2">
+                Informasi Pembeli:
+              </h4>
+              <div className="text-sm text-gray-800 bg-gray-50 rounded-lg border border-gray-100 p-3 sm:p-4 space-y-1">
+                <div>
+                  <span className="font-semibold">Nama:</span>{" "}
+                  {detailTx?.raw?.customer?.name || "-"}
+                </div>
+                <div>
+                  <span className="font-semibold">Nomor Whatsapp:</span>{" "}
+                  {detailTx?.raw?.customer?.wa_number || "-"}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 border-t border-gray-600 pt-3">
+              <h4 className="font-semibold text-gray-900 mb-2">
+                Pembelian Produk:
+              </h4>
+              <div className="overflow-x-auto bg-white border border-gray-100 shadow-sm">
+                <table className="w-full text-sm text-left">
+                  <thead className="bg-gray-100 text-gray-700">
+                    <tr>
+                      <th className="p-2 border text-center">No</th>
+                      <th className="p-2 border text-center">Nama Produk</th>
+                      <th className="p-2 border text-center">Harga Awal</th>
+                      <th className="p-2 border text-center">Discount</th>
+                      <th className="p-2 border text-center">Jumlah</th>
+                      <th className="p-2 border text-center">Harga Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-gray-100 text-gray-700">
+                    {(detailTx?.raw?.items || []).length > 0 ? (
+                      detailTx.raw.items.map((it: any, i: number) => (
+                        <tr
+                          key={i}
+                          className="border-t hover:bg-blue-50/60 transition-colors"
+                        >
+                          <td className="p-2 border text-center font-semibold w-10">{i + 1}.</td>
+                          <td className="p-2 border text-left">
+                            {it.menu_name || "-"}
+                          </td>
+                          <td className="p-2 border text-center">
+                            {formatRp(it.unit_price)}
+                          </td>
+                          <td className="p-2 border text-center">
+                            {formatRp(it.discount || 0)}
+                          </td>
+                          <td className="p-2 border text-center">{Number(it.qty || 0)}</td>
+                          <td className="p-2 border text-center">
+                            {Number(it.discount || 0) > 0 ? (
+                              <div className="flex flex-col">
+                                <span className="text-xs text-gray-500 line-through">
+                                  {formatRp(
+                                    Number(it.unit_price || 0) *
+                                      Number(it.qty || 0)
+                                  )}
+                                </span>
+                                <span>{formatRp(it.line_total)}</span>
+                              </div>
+                            ) : (
+                              <span>{formatRp(it.line_total)}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="p-3 text-center text-gray-700"
+                        >
+                          Memuat...
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="px-3 py-2 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 rounded-xl border border-indigo-100 flex flex-col sm:flex-row sm:items-center sm:justify-between text-sm sm:col-span-2 shadow-sm">
+                <div className="flex items-center gap-2">
+                  <span className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-full bg-white shadow text-xs font-semibold text-blue-600">
+                    Rp
+                  </span>
+                  <span className="font-semibold text-gray-700">
+                    Harga Total:
+                  </span>
+                </div>
+                <span className="mt-2 sm:mt-0 font-bold text-gray-900 text-right">
+                  {(() => {
+                    const subtotal =
+                      Number(detailTx?.subtotal ?? detailTx?.raw?.subtotal ?? detailTx?.total ?? 0);
+                    const discount =
+                      Number(
+                        detailTx?.discount ?? detailTx?.raw?.discount_amount ?? 0
+                      );
+                    const totalAfter = Math.max(0, subtotal - discount);
+
+                    if (discount > 0) {
+                      return (
+                        <span className="flex flex-col items-end">
+                          <span className="text-xs text-gray-500 line-through">
+                            {formatRp(subtotal)}
+                          </span>
+                          <span>{formatRp(totalAfter)}</span>
+                        </span>
+                      );
+                    }
+
+                    return <span>{formatRp(totalAfter)}</span>;
+                  })()}
+                </span>
+              </div>
+              <div className="mt-4 flex flex-col sm:flex-row gap-3 sm:col-span-2">
+                {(() => {
+                  const canPrint = checkPrinterConnected();
+                  return (
+                    <>
+                      <div className="flex-1">
+                        <button
+                          onClick={canPrint ? handlePrintReceiptFromDetailClick : undefined}
+                          disabled={!canPrint}
+                          className={`w-full text-sm sm:text-[16px] font-semibold py-2.5 px-4 rounded-lg transition-colors ${
+                            canPrint
+                              ? "bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
+                              : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                          }`}
+                        >
+                          🖨️ Cetak Struk
+                        </button>
+                        {!canPrint && (
+                          <p className="mt-1 text-xs sm:text-sm text-red-600 text-center">
+                            Untuk melakukan Print, koneksikan printer di halaman
+                            {" "}
+                            <button
+                              type="button"
+                              onClick={() => router.push("/cashier/pengaturan")}
+                              className="underline-none font-semibold text-red-600"
+                            >
+                              "⚙️ Pengaturan"
+                            </button>
+                            .
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        onClick={handleGenerateEReceiptPdfFromDetail}
+                        className="flex-1 bg-red-500 text-white text-sm sm:text-[16px] font-semibold py-2.5 px-4 h-11 rounded-lg hover:bg-red-600 transition-colors cursor-pointer"
+                      >
+                        📄 Cetak E-Struk (PDF)
+                      </button>
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {showPrintProgress && (
+        <PrintProgressModal
+          show={showPrintProgress}
+          progress={printProgress}
+          stage={printStage}
+          error={printError ?? undefined}
+          onCancel={() => {
+            cancelPrintRef.current = true;
+            setShowPrintProgress(false);
+          }}
+        />
+      )}
+
+      {/* Struk Kasir & Customer Modal */}
+      <SaveStrukKasirAndCustomer
+        showReceiptTypeOverlay={showReceiptTypeOverlay}
+        showFollowupReceiptOverlay={showFollowupReceiptOverlay}
+        lastPrintedMode={lastPrintedMode}
+        onCloseReceiptType={() => setShowReceiptTypeOverlay(false)}
+        onCloseFollowup={() => setShowFollowupReceiptOverlay(false)}
+        onSelectCustomer={() => {
+          setShowReceiptTypeOverlay(false);
+          printReceiptFromDetailWithMode("customer");
+        }}
+        onSelectKasir={() => {
+          setShowReceiptTypeOverlay(false);
+          printReceiptFromDetailWithMode("cashier");
+        }}
+        onContinue={() => {
+          const nextMode: ReceiptPrintMode =
+            lastPrintedMode === "customer" ? ("cashier" as ReceiptPrintMode) : ("customer" as ReceiptPrintMode);
+          setShowFollowupReceiptOverlay(false);
+          printReceiptFromDetailWithMode(nextMode);
+        }}
+      />
+
+      {/* PDF Modal */}
+      <SavePDFSrtukModal
+        isOpen={showPdfOverlay}
+        status={pdfStatus}
+        error={pdfError}
+        context={pdfContext}
+        onClose={() => {
+          setIsSharingPdf(false);
+          setShowPdfOverlay(false);
+        }}
+        onRetry={pdfContext === 'ereceipt' ? handleGenerateEReceiptPdfFromDetail : handleExportTransactionsPdf}
+        onShare={pdfContext === 'ereceipt' ? handleShareEReceiptPdfFromDetail : undefined}
+        onPreview={undefined} // Commented out in original
+        onDownload={pdfContext === 'ereceipt' ? handleDownloadEReceiptPdfFromDetail : undefined}
+        isSharing={isSharingPdf}
+      />
+    </>
+  );
+}

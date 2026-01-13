@@ -1,0 +1,608 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getPool } from "@/lib/database";
+import { v4 as uuidv4 } from "uuid";
+import path from "path";
+import { promises as fs } from "fs";
+import sharp from "sharp";
+import {
+  readAuthFromRequestPerUserAsync,
+  getOutletIdForUser,
+  getOutletKeeperIdForUser,
+} from "@/lib/auth";
+
+export const runtime = "nodejs";
+
+function parseDataUrl(dataUrl: string) {
+  const match = dataUrl.match(/^data:(.*?);base64,(.*)$/);
+  if (!match) return null;
+  const mime = match[1];
+  const b64 = match[2];
+  const buf = Buffer.from(b64, "base64");
+  return { mime, buffer: buf };
+}
+
+/**
+ * ============================
+ *  POST → SIMPAN ABSENSI
+ * ============================
+ * Body JSON:
+ * {
+ *   outlet_id,
+ *   outlet_keeper_id,
+ *   user_id,
+ *   latitude,
+ *   longitude,
+ *   status,  // present | late | outside_area | absent
+ *   note,
+ *   type     // "checkin" | "checkout"
+ * }
+ */
+export async function POST(req: NextRequest) {
+  const client = await getPool().connect();
+
+  try {
+    // Get authenticated user
+    const { user, error } = await readAuthFromRequestPerUserAsync(req);
+    if (error || !user) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    // Get outlet_id and outlet_keeper_id from authenticated user
+    const outletId = await getOutletIdForUser(user.id);
+    const outletKeeperId = await getOutletKeeperIdForUser(user.id);
+
+    if (!outletId || !outletKeeperId) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Outlet atau outlet keeper tidak ditemukan",
+        },
+        { status: 404 }
+      );
+    }
+
+    const {
+      latitude,
+      longitude,
+      status,
+      note,
+      type, // checkin / checkout
+      photoDataUrl,
+    } = await req.json();
+
+    if (!type) {
+      return NextResponse.json(
+        { success: false, message: "type wajib diisi" },
+        { status: 400 }
+      );
+    }
+
+    // Hitung window hari absensi berdasarkan jadwal masuk/pulang outlet.
+    // Gunakan NOW() dari database sebagai sumber waktu tunggal agar tidak terjadi mismatch
+    // timezone antara server aplikasi dan database.
+    let now: Date;
+
+    // Ambil jadwal outlet (schedule_in & schedule_out) sekaligus nama outlet untuk penamaan foto
+    let outletName: string | null = null;
+    let scheduleInToday: Date;
+    let scheduleOutToday: Date;
+    try {
+      const outletRes = await client.query(
+        "SELECT name, schedule_in, schedule_out, NOW() as now_ts FROM outlet WHERE id = $1 LIMIT 1",
+        [outletId]
+      );
+      if (outletRes.rowCount === 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Outlet tidak ditemukan",
+          },
+          { status: 404 }
+        );
+      }
+
+      const row = outletRes.rows[0] as {
+        name: string | null;
+        schedule_in: string | null;
+        schedule_out: string | null;
+        now_ts: string;
+      };
+
+      // Gunakan waktu dari database sebagai "now" untuk seluruh validasi
+      now = new Date(row.now_ts);
+
+      outletName = row.name || null;
+
+      if (!row.schedule_in || !row.schedule_out) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Jadwal masuk/pulang outlet belum disetel. Hubungi admin untuk mengatur jadwal.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const parseTimeToday = (base: Date, timeStr: string) => {
+        const [h, m, s] = timeStr.split(":");
+        const d = new Date(base);
+        d.setHours(Number(h) || 0, Number(m) || 0, Number(s) || 0, 0);
+        return d;
+      };
+
+      // Tentukan apakah jadwal melewati tengah malam (mis. 16:00 s/d 01:00)
+      const [inH, inM] = row.schedule_in.split(":").map((x) => Number(x) || 0);
+      const [outH, outM] = row.schedule_out.split(":").map((x) => Number(x) || 0);
+      const inMinutes = inH * 60 + inM;
+      const outMinutes = outH * 60 + outM;
+      const isCrossMidnight = outMinutes <= inMinutes;
+
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+      // Untuk semua jadwal:
+      // - Jika sekarang masih sebelum jam schedule_in (contoh: 02:09, schedule_in 08:00),
+      //   maka kita masih berada di window hari sebelumnya (shift kemarin).
+      //   Geser baseDate ke hari sebelumnya, sehingga window menjadi: kemarin schedule_in → hari ini schedule_in.
+      // Untuk jadwal yang melewati tengah malam, schedule_out juga akan digeser ke hari berikutnya (lihat di bawah).
+      let baseDateForSchedule = new Date(now);
+      if (nowMinutes < inMinutes) {
+        baseDateForSchedule.setDate(baseDateForSchedule.getDate() - 1);
+      }
+
+      scheduleInToday = parseTimeToday(baseDateForSchedule, row.schedule_in);
+      scheduleOutToday = parseTimeToday(baseDateForSchedule, row.schedule_out);
+
+      // Jika jadwal melewati tengah malam, schedule_out berada di hari berikutnya
+      if (isCrossMidnight) {
+        scheduleOutToday.setDate(scheduleOutToday.getDate() + 1);
+      }
+    } catch (e) {
+      console.error("Gagal mengambil jadwal outlet untuk absensi:", e);
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Gagal mengambil jadwal outlet untuk absensi",
+        },
+        { status: 500 }
+      );
+    }
+
+    // Window hari absensi:
+    // - Check-in boleh dari schedule_in sampai sebelum schedule_in berikutnya
+    // - Check-out boleh dari schedule_out sampai sebelum schedule_in berikutnya
+    const windowStart = scheduleInToday!;
+    const checkoutStart = scheduleOutToday!;
+    const nextScheduleIn = new Date(scheduleInToday!);
+    nextScheduleIn.setDate(nextScheduleIn.getDate() + 1);
+
+    // Batas terakhir untuk membuat check-in baru adalah 1 jam sebelum jadwal masuk berikutnya (S2)
+    const lastCheckinTime = new Date(nextScheduleIn.getTime() - 60 * 60 * 1000);
+
+    // Validasi jam absensi berdasarkan tipe dan window baru
+    if (type === "checkin") {
+      // Terlalu awal sebelum schedule_in (S1)
+      if (now < scheduleInToday!) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Belum waktunya check-in. Check-in baru bisa dilakukan mulai jam " +
+              (scheduleInToday!.toTimeString().slice(0, 5) || "jadwal masuk"),
+          },
+          { status: 403 }
+        );
+      }
+
+      // Terlalu dekat dengan jadwal masuk berikutnya: check-in baru ditutup 1 jam sebelum S2
+      if (now >= lastCheckinTime) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Waktu check-in untuk hari ini sudah berakhir. Check-in hanya dapat dilakukan sampai 1 jam sebelum jadwal masuk berikutnya.",
+          },
+          { status: 403 }
+        );
+      }
+    } else if (type === "checkout") {
+      // Check-out tidak boleh sebelum checkoutStart (SO)
+      if (now < checkoutStart) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Belum waktunya check-out. Check-out baru bisa dilakukan mulai jam " +
+              (checkoutStart.toTimeString().slice(0, 5) || "jadwal pulang"),
+          },
+          { status: 403 }
+        );
+      }
+
+      // Check-out juga ditutup 1 jam sebelum S2 (lastCheckinTime)
+      if (now >= lastCheckinTime) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Waktu absensi hari ini sudah berakhir. Check-out hanya dapat dilakukan sebelum 1 jam terakhir menjelang jadwal masuk berikutnya.",
+          },
+          { status: 403 }
+        );
+      }
+    }
+
+    let savedPhotoUrl: string | null = null;
+    let savedPhotoName: string | null = null;
+    if (typeof photoDataUrl === "string" && photoDataUrl.startsWith("data:image")) {
+      const parsed = parseDataUrl(photoDataUrl);
+      if (parsed) {
+        const date = now;
+        const dd = String(date.getDate()).padStart(2, "0");
+        const mm = String(date.getMonth() + 1).padStart(2, "0");
+        const yyyy = date.getFullYear();
+        const hh = String(date.getHours()).padStart(2, "0");
+        const min = String(date.getMinutes()).padStart(2, "0");
+        const safeOutlet = (outletName || "Outlet")
+          .replace(/[^a-zA-Z0-9-_ ]/g, "")
+          .replace(/\s+/g, "-");
+        const typeSuffix = type === "checkout" ? "checkout" : "checkin";
+        const ext = "webp";
+        // Format nama file: {OutletName}_{checkin|checkout}_{tanggal-bulan-tahun}.webp
+        savedPhotoName = `${safeOutlet}_${typeSuffix}_${dd}-${mm}-${yyyy}.${ext}`;
+
+        const monthKey = `${yyyy}-${mm}`; // contoh: 2025-12
+        const dayKey = `${yyyy}-${mm}-${dd}`; // contoh: 2025-12-18
+
+        let workBuffer: Buffer = parsed.buffer as Buffer;
+        try {
+          let quality = 82;
+          const maxBytes = 1_000_000;
+          const baseImage = sharp(workBuffer).rotate().resize({ width: 1280, withoutEnlargement: true });
+          workBuffer = await baseImage.webp({ quality }).toBuffer();
+          while (workBuffer.length > maxBytes && quality > 50) {
+            quality -= 10;
+            workBuffer = await sharp(parsed.buffer as Buffer)
+              .rotate()
+              .resize({ width: 1280, withoutEnlargement: true })
+              .webp({ quality })
+              .toBuffer();
+          }
+        } catch {
+          workBuffer = parsed.buffer as Buffer;
+        }
+
+        const publicDir = path.join(
+          process.cwd(),
+          "public",
+          "uploads",
+          "absence",
+          monthKey,
+          dayKey
+        );
+        await fs.mkdir(publicDir, { recursive: true });
+        const fullPath = path.join(publicDir, savedPhotoName);
+        await fs.writeFile(fullPath, workBuffer);
+        savedPhotoUrl = `/uploads/absence/${monthKey}/${dayKey}/${savedPhotoName}`;
+      }
+    }
+
+    await client.query("BEGIN");
+
+    let attendanceId = null;
+
+    // ======================
+    // 🟢 CHECK-IN
+    // ======================
+    if (type === "checkin") {
+      // Pastikan tidak ada sesi absensi yang MASIH BERJALAN di window saat ini
+      // (windowStart → nextScheduleIn). Jika semua sesi di window ini sudah punya
+      // check_out_time, maka boleh membuat sesi baru.
+      const existingOpen = await client.query(
+        `
+          SELECT id FROM outlet_attendance
+          WHERE outlet_id = $1
+          AND outlet_keeper_id = $2
+          AND user_id = $3
+          AND check_in_time >= $4
+          AND check_in_time < $5
+          AND check_out_time IS NULL
+          LIMIT 1
+        `,
+        [
+          outletId,
+          outletKeeperId,
+          user.id,
+          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // WIB time
+          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // WIB time
+        ]
+      );
+
+      const hasOpenSession = !!existingOpen && (existingOpen.rowCount ?? 0) > 0;
+
+      if (hasOpenSession) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Anda masih memiliki sesi absensi yang belum selesai (belum check-out). Selesaikan terlebih dahulu sebelum membuat absensi baru.",
+          },
+          { status: 409 }
+        );
+      }
+
+      attendanceId = uuidv4();
+
+      await client.query(
+        `
+          INSERT INTO outlet_attendance (
+            id,
+            outlet_id,
+            outlet_keeper_id,
+            user_id,
+            check_in_time,
+            check_in_photo,
+            check_in_latitude,
+            check_in_longitude,
+            status,
+            note,
+            created_at,
+            updated_at
+          )
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+        `,
+        [
+          attendanceId,
+          outletId,
+          outletKeeperId,
+          user.id,
+          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // WIB time (UTC+7)
+          savedPhotoUrl,
+          latitude || null,
+          longitude || null,
+          status || "hadir",
+          note || null,
+          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // created_at in WIB
+          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // updated_at in WIB
+        ]
+      );
+    }
+
+    // ======================
+    // 🔴 CHECK-OUT
+    // ======================
+    else if (type === "checkout") {
+      const find = await client.query(
+        `
+          SELECT id FROM outlet_attendance
+          WHERE outlet_id = $1 AND outlet_keeper_id = $2
+          AND user_id = $3
+          AND check_out_time IS NULL
+          ORDER BY check_in_time DESC
+          LIMIT 1
+        `,
+        [outletId, outletKeeperId, user.id]
+      );
+
+      if (find.rowCount === 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Data check-in tidak ditemukan, tidak dapat checkout",
+          },
+          { status: 404 }
+        );
+      }
+
+      attendanceId = find.rows[0].id;
+
+      await client.query(
+        `
+          UPDATE outlet_attendance 
+          SET check_out_time = $1,
+              check_out_photo = COALESCE($2, check_out_photo),
+              check_out_latitude = COALESCE($3, check_out_latitude),
+              check_out_longitude = COALESCE($4, check_out_longitude),
+              updated_at = $5,
+              note = COALESCE($6, note)
+          WHERE id = $7
+        `,
+        [
+          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // WIB time for check_out
+          savedPhotoUrl, 
+          latitude || null, 
+          longitude || null, 
+          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // updated_at in WIB
+          note || null,
+          attendanceId
+        ]
+      );
+    }
+
+    await client.query("COMMIT");
+
+    return NextResponse.json({
+      success: true,
+      message: `Absensi ${type} berhasil disimpan`,
+      attendance_id: attendanceId,
+      photo_name: savedPhotoName,
+    });
+  } catch (error: any) {
+    await client.query("ROLLBACK");
+    console.error("Error saving attendance:", error);
+
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Gagal menyimpan data absensi",
+        error: error.message,
+      },
+      { status: 500 }
+    );
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * ============================
+ *  GET → AMBIL ABSENSI BERDASARKAN OUTLET USER YANG LOGIN
+ * ============================
+ */
+export async function GET(req: NextRequest) {
+  try {
+    const { user, error } = await readAuthFromRequestPerUserAsync(req);
+    if (error || !user) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const outletId = await getOutletIdForUser(user.id);
+    if (!outletId) {
+      return NextResponse.json(
+        { success: false, message: "Outlet tidak ditemukan untuk user" },
+        { status: 404 }
+      );
+    }
+
+    const result = await getPool().query(
+      `
+      SELECT 
+        a.id,
+        a.outlet_id,
+        o.name AS outlet_name,
+        a.outlet_keeper_id,
+        ok.full_name AS outlet_keeper_name,
+        a.user_id,
+        u.full_name AS user_name,
+        a.check_in_time,
+        a.check_out_time,
+        a.check_in_latitude AS latitude,
+        a.check_in_longitude AS longitude,
+        a.check_in_photo,
+        a.check_out_photo,
+        a.check_out_latitude,
+        a.check_out_longitude,
+        a.status,
+        a.note,
+        a.created_at,
+        a.updated_at
+      FROM outlet_attendance a
+      LEFT JOIN outlet o ON o.id = a.outlet_id
+      LEFT JOIN outlet_keeper ok ON ok.id = a.outlet_keeper_id
+      LEFT JOIN "user" u ON u.id = a.user_id
+      WHERE a.outlet_id = $1
+        AND a.user_id = $2
+        AND a.created_at >= NOW() - INTERVAL '14 weeks'
+      ORDER BY a.created_at DESC;
+    `,
+      [outletId, user.id]
+    );
+
+    return NextResponse.json({
+      success: true,
+      total: result.rowCount,
+      data: result.rows,
+    });
+  } catch (error: any) {
+    console.error("Error fetching attendance:", error);
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Gagal mengambil data absensi",
+        error: error.message,
+      },
+      { status: 500 }
+    );
+  }
+}
+
+// Maintenance endpoint: hapus referensi foto absensi yang usianya > 2 bulan
+// dan coba hapus file fisiknya di public/uploads/absence.
+export async function DELETE(req: NextRequest) {
+  try {
+    const cronSecret = process.env.CRON_SECRET;
+    if (cronSecret) {
+      const header = req.headers.get("x-cron-secret");
+      if (header !== cronSecret) {
+        return NextResponse.json(
+          { success: false, message: "Unauthorized" },
+          { status: 401 }
+        );
+      }
+    }
+
+    const client = await getPool().connect();
+    try {
+      const { rows } = await client.query(
+        `SELECT id, check_in_photo, check_out_photo
+         FROM outlet_attendance
+         WHERE created_at < NOW() - INTERVAL '2 months'
+           AND (check_in_photo IS NOT NULL OR check_out_photo IS NOT NULL)`
+      );
+
+      const ids: string[] = [];
+      const paths: string[] = [];
+
+      for (const row of rows as any[]) {
+        ids.push(row.id);
+        if (row.check_in_photo && typeof row.check_in_photo === "string") {
+          paths.push(row.check_in_photo);
+        }
+        if (row.check_out_photo && typeof row.check_out_photo === "string") {
+          paths.push(row.check_out_photo);
+        }
+      }
+
+      // Hapus file fisik jika path mengarah ke /uploads/absence
+      for (const p of paths) {
+        if (typeof p !== "string") continue;
+        if (!p.startsWith("/uploads/absence/")) continue;
+        const rel = p.replace(/^\//, "");
+        const fullPath = path.join(process.cwd(), "public", rel);
+        try {
+          await fs.unlink(fullPath);
+        } catch (err: any) {
+          if (err?.code !== "ENOENT") {
+            console.warn("Failed to delete old absence image:", fullPath, err);
+          }
+        }
+      }
+
+      if (ids.length > 0) {
+        await client.query(
+          `UPDATE outlet_attendance
+           SET check_in_photo = NULL,
+               check_out_photo = NULL,
+               updated_at = NOW()
+           WHERE id = ANY($1::uuid[])`,
+          [ids]
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        cleaned_rows: ids.length,
+      });
+    } finally {
+      // Pastikan koneksi dilepas
+      // @ts-ignore - client bisa saja sudah dilepas oleh pool
+      client.release && client.release();
+    }
+  } catch (error: any) {
+    console.error("Error cleaning old attendance photos:", error);
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Gagal membersihkan foto absensi lama",
+        error: error.message,
+      },
+      { status: 500 }
+    );
+  }
+}

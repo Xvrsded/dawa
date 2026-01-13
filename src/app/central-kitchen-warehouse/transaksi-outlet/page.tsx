@@ -1,0 +1,881 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+interface OutletSaleRow {
+  id: string;
+  waktu: string;
+  status: string;
+  statusRaw: string;
+  keterangan: string;
+  total: number;
+  createdAt: string | null;
+  raw: any;
+}
+
+interface ComplaintRow {
+  id: string;
+  saleId: string | null;
+  outletId: string;
+  outletName: string;
+  saleDate: string | null;
+  outletKeeperId: string | null;
+  items: any[];
+  createdAt: string | null;
+  updatedAt: string | null;
+  statusRaw: string;
+  status: string;
+}
+
+export default function RiwayatOutletPage() {
+  const [warehouseSales, setWarehouseSales] = useState<OutletSaleRow[]>([]);
+  const [warehouseSalesLoading, setWarehouseSalesLoading] = useState(false);
+  const [detailTx, setDetailTx] = useState<OutletSaleRow | null>(null);
+  const formatDateTimeID = (value?: string | Date | null) => {
+    if (!value) return "-";
+
+    const d = value instanceof Date ? value : new Date(value);
+    if (isNaN(d.getTime())) return "-";
+
+    const date = d.toLocaleDateString("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+
+    const time = d.toLocaleTimeString("id-ID", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+
+    return `${date} ${time}`;
+  };
+
+
+  
+  // Tab state: riwayat transaksi atau komplain
+  const [activeTab, setActiveTab] = useState<"transaksi" | "komplain">(
+    "transaksi"
+  );
+
+  // Komplain dari outlet ke gudang
+  const [complaints, setComplaints] = useState<ComplaintRow[]>([]);
+  const [complaintsLoading, setComplaintsLoading] = useState(false);
+  const [complaintLoading, setComplaintLoading] = useState<
+    Record<string, boolean>
+  >({});
+  const [detailComplaint, setDetailComplaint] = useState<ComplaintRow | null>(
+    null
+  );
+  const [pendingResolveComplaint, setPendingResolveComplaint] =
+    useState<ComplaintRow | null>(null);
+
+  // Filter waktu (berlaku untuk kedua tab)
+  const [fromDate, setFromDate] = useState<string>("");
+  const [toDate, setToDate] = useState<string>("");
+  const [datePreset, setDatePreset] = useState<"all" | "2" | "7" | "30">(
+    "all"
+  );
+
+  const fetchWarehouseSales = async () => {
+    setWarehouseSalesLoading(true);
+    try {
+      const resHist = await fetch("/api/warehouse-transaction-history");
+      const jsonHist = await resHist.json().catch(() => ({}));
+
+      if (resHist.ok && jsonHist.success && Array.isArray(jsonHist.data)) {
+        const transformed: OutletSaleRow[] = jsonHist.data.map((ws: any) => ({
+          id: ws.id,
+          waktu: formatDateTimeID(ws.sale_date),
+          status:
+            ws.verification_status === "diverifikasi"
+              ? "Terverifikasi"
+              : ws.verification_status === "complain"
+              ? "Complain"
+              : "Pending",
+          statusRaw: ws.verification_status,
+          keterangan: ws.note || "-",
+          total: parseFloat(ws.total_amount) || 0,
+          createdAt: ws.sale_date || null,
+          raw: ws,
+        }));
+
+        setWarehouseSales(transformed);
+      } else {
+        setWarehouseSales([]);
+      }
+    } catch (error) {
+      console.error("Error fetching warehouse sales:", error);
+      setWarehouseSales([]);
+    } finally {
+      setWarehouseSalesLoading(false);
+    }
+  };
+
+  const fetchComplaints = async () => {
+    setComplaintsLoading(true);
+    try {
+      const res = await fetch("/api/warehouse/complaint");
+      const json = await res.json().catch(() => ({}));
+
+      if (res.ok && json.success && Array.isArray(json.data)) {
+        const transformed: ComplaintRow[] = json.data.map((row: any) => {
+          const rawStatus = (row.status as string | null) || "open";
+          const prettyStatus =
+            rawStatus === "resolve"
+              ? "Resolved"
+              : rawStatus === "rejected"
+              ? "Rejected"
+              : "Open";
+          return {
+            id: row.id,
+            saleId: row.warehouse_sale_id || null,
+            outletId: row.outlet_id,
+            outletName: row.outlet_name || row.outlet_id || "-",
+            saleDate: row.sale_date || null,
+            outletKeeperId: row.outlet_keeper_id || null,
+            items: Array.isArray(row.items) ? row.items : [],
+            createdAt: row.created_at || null,
+            updatedAt: row.updated_at || null,
+            statusRaw: rawStatus,
+            status: prettyStatus,
+          };
+        });
+
+        setComplaints(transformed);
+      } else {
+        setComplaints([]);
+      }
+    } catch (error) {
+      console.error("Error fetching warehouse complaints:", error);
+      setComplaints([]);
+    } finally {
+      setComplaintsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchWarehouseSales();
+  }, []);
+
+
+  // Fetch complaints list (outlet -> gudang)
+  useEffect(() => {
+    fetchComplaints();
+  }, []);
+
+  useEffect(() => {
+    let intervalId: number | undefined;
+
+    const tick = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (activeTab === "komplain") {
+        if (pendingResolveComplaint || detailComplaint) return;
+        await fetchComplaints();
+        return;
+      }
+
+      if (detailTx) return;
+      await fetchWarehouseSales();
+    };
+
+    tick();
+
+    intervalId = window.setInterval(() => {
+      tick();
+    }, 60000);
+
+    const onVisibilityChange = () => {
+      if (document.hidden) return;
+      tick();
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      if (intervalId) window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [activeTab, detailTx, detailComplaint, pendingResolveComplaint]);
+
+  const handleUpdateComplaintStatus = async (
+    id: string,
+    nextStatus: "open" | "resolve" | "rejected"
+  ) => {
+    if (!id) return;
+    setComplaintLoading((prev) => ({ ...prev, [id]: true }));
+    try {
+      const res = await fetch("/api/warehouse/complaint", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ id, status: nextStatus }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        console.error("Gagal mengupdate status komplain", json);
+        return;
+      }
+
+      setComplaints((prev) =>
+        prev.map((ws) => {
+          if (ws.id !== id) return ws;
+          const prettyStatus =
+            nextStatus === "resolve"
+              ? "Resolved"
+              : nextStatus === "rejected"
+              ? "Rejected"
+              : "Open";
+
+          // Jika komplain diselesaikan (Resolved), sinkronkan juga status item di UI
+          // supaya langsung berubah tanpa perlu refresh / reload data.
+          const nextItems =
+            nextStatus === "resolve" && Array.isArray(ws.items)
+              ? ws.items.map((it: any) => {
+                  const issueType = (it.issue_type as string | null) || "";
+                  const nextReportStatus =
+                    issueType === "damaged"
+                      ? "menunggu_laporan"
+                      : "dilaporkan";
+                  return {
+                    ...it,
+                    report_status: nextReportStatus,
+                  };
+                })
+              : ws.items;
+
+          return {
+            ...ws,
+            statusRaw: nextStatus,
+            status: prettyStatus,
+            updatedAt: json.data?.updated_at || ws.updatedAt,
+            items: nextItems,
+          };
+        })
+      );
+    } catch (e) {
+      console.error("Error updating complaint status:", e);
+    } finally {
+      setComplaintLoading((prev) => ({ ...prev, [id]: false }));
+    }
+  };
+
+  const handleComplaintStatusSelectChange = (
+    ws: ComplaintRow,
+    value: "open" | "resolve" | "rejected"
+  ) => {
+    if (value === "resolve" && ws.statusRaw === "open") {
+      setPendingResolveComplaint(ws);
+      return;
+    }
+
+    handleUpdateComplaintStatus(ws.id, value);
+  };
+
+  // Helper untuk apply preset ke from/to date
+  const applyDatePreset = (preset: "all" | "2" | "7" | "30") => {
+    setDatePreset(preset);
+
+    if (preset === "all") {
+      setFromDate("");
+      setToDate("");
+      return;
+    }
+
+    const today = new Date();
+    const toStr = today.toISOString().slice(0, 10); // yyyy-mm-dd
+
+    const days = preset === "2" ? 2 : preset === "7" ? 7 : 30;
+    const from = new Date(today);
+    from.setDate(from.getDate() - (days - 1));
+    const fromStr = from.toISOString().slice(0, 10);
+
+    setFromDate(fromStr);
+    setToDate(toStr);
+  };
+
+  // Helper filter tanggal untuk transaksi & komplain
+  const isWithinRange = (value: string | null) => {
+    if (!fromDate && !toDate) return true;
+    if (!value) return false;
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return false;
+
+    if (fromDate) {
+      const from = new Date(fromDate + "T00:00:00");
+      if (d < from) return false;
+    }
+
+    if (toDate) {
+      const to = new Date(toDate + "T23:59:59");
+      if (d > to) return false;
+    }
+
+    return true;
+  };
+
+  const filteredWarehouseSales = warehouseSales.filter((tx) =>
+    isWithinRange(tx.createdAt)
+  );
+
+  const filteredComplaints = complaints.filter((c) =>
+    isWithinRange(c.saleDate || c.createdAt)
+  );
+
+  const hasAnyWarehouseSales = warehouseSales.length > 0;
+  const hasAnyComplaints = complaints.length > 0;
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab("transaksi")}
+            className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border ${
+              activeTab === "transaksi"
+                ? "bg-blue-600 text-white border-blue-600"
+                : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+            }`}
+          >
+            Transaksi ke Outlet
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("komplain")}
+            className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border ${
+              activeTab === "komplain"
+                ? "bg-blue-600 text-white border-blue-600"
+                : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+            }`}
+          >
+            Komplain
+          </button>
+        </div>
+        <div className="flex items-center gap-2 text-[11px] sm:text-xs md:text-sm text-gray-700">
+          <span className="hidden sm:inline"></span>
+          <select
+            value={datePreset}
+            onChange={(e) =>
+              applyDatePreset(e.target.value as "all" | "2" | "7" | "30")
+            }
+            className="border border-gray-300 rounded-md px-2 py-1 text-[11px] sm:text-xs md:text-sm bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+          >
+            <option value="all">Semua</option>
+            <option value="2">2 hari</option>
+            <option value="7">7 hari</option>
+            <option value="30">30 hari</option>
+          </select>
+        </div>
+      </div>
+
+      {activeTab === "transaksi" ? (
+        <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+          {warehouseSalesLoading ? (
+            <div className="px-4 sm:px-6 py-6 flex items-center justify-center">
+              <div className="flex items-center gap-3 text-gray-600">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#1283e3]"></div>
+                <span className="text-sm sm:text-base">
+                  Memuat riwayat transaksi outlet...
+                </span>
+              </div>
+            </div>
+          ) : filteredWarehouseSales.length === 0 ? (
+            <div className="px-4 sm:px-6 py-6 text-center text-gray-500 text-sm">
+              {hasAnyWarehouseSales
+                ? "Tidak ada transaksi pada rentang tanggal ini."
+                : "Belum ada data transaksi outlet dari gudang."}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-xs sm:text-sm">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                      Waktu
+                    </th>
+                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                      Detail
+                    </th>
+                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                      Status
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 bg-white">
+                  {filteredWarehouseSales.map((tx) => (
+                    <tr key={tx.id} className="hover:bg-gray-50">
+                      <td className="px-4 sm:px-6 py-2 align-top whitespace-nowrap text-gray-800 text-center">
+                        {tx.waktu}
+                      </td>
+                      <td className="px-4 sm:px-6 py-2 align-top text-center">
+                        {(tx.raw?.items || []).length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setDetailTx(tx)}
+                            className="inline-flex items-center px-3 py-1.5 rounded-lg border border-blue-500 text-[11px] sm:text-xs font-semibold text-blue-600 hover:bg-blue-50"
+                          >
+                            Detail
+                          </button>
+                        ) : (
+                          <span className="text-[11px] sm:text-xs text-gray-400">-</span>
+                        )}
+                      </td>
+                      <td className="px-4 sm:px-6 py-2 align-top whitespace-nowrap text-center">
+                        <span
+                          className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-medium ${
+                            tx.statusRaw === "diverifikasi"
+                              ? "bg-green-50 text-green-700 border border-green-200"
+                              : tx.statusRaw === "complain"
+                              ? "bg-red-50 text-red-700 border border-red-200"
+                              : "bg-yellow-50 text-yellow-700 border border-yellow-200"
+                          }`}
+                        >
+                          {tx.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="bg-white rounded-lg border shadow-sm overflow-hidden">
+          <div className="divide-y border-t border-gray-100">
+            {/* Header komplain - selalu tampil (desktop) */}
+            <div className="hidden md:grid grid-cols-7 gap-4 px-4 py-2 bg-white text-xs font-semibold text-black text-center">
+              <div>No Transaksi</div>
+              <div>Outlet</div>
+              <div>Tanggal Transaksi</div>
+              <div>Petugas</div>
+              <div>Detail</div>
+              <div>Status</div>
+              <div>Tanggal</div>
+            </div>
+
+            {complaintsLoading ? (
+              <div className="px-4 py-8 text-center text-xs sm:text-sm text-gray-500">
+                Memuat komplain dari outlet...
+              </div>
+            ) : filteredComplaints.length === 0 ? (
+              <div className="px-4 py-8 text-center text-xs sm:text-sm text-gray-500">
+                {hasAnyComplaints
+                  ? "Tidak ada komplain pada rentang tanggal ini."
+                  : "Komplain kosong."}
+              </div>
+            ) : (
+              filteredComplaints.map((ws) => {
+                const createdText = ws.createdAt
+                  ? new Date(ws.createdAt).toLocaleString("id-ID", {
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : "-";
+
+                let waktuText = createdText;
+                if (ws.updatedAt && ws.updatedAt !== ws.createdAt) {
+                  const updatedText = new Date(ws.updatedAt).toLocaleString(
+                    "id-ID",
+                    {
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    }
+                  );
+                  waktuText = `${createdText} (update: ${updatedText})`;
+                }
+
+                const saleDateText = ws.saleDate
+                  ? new Date(ws.saleDate).toLocaleString("id-ID", {
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : "-";
+
+                return (
+                  <div
+                    key={ws.id}
+                    className="px-4 py-3 text-xs md:text-sm text-gray-800 flex flex-col md:grid md:grid-cols-7 md:gap-4 border-b border-gray-100 last:border-b-0"
+                  >
+                    <div className="mb-1 md:mb-0 font-mono text-center md:text-left text-[11px] md:text-xs break-all">
+                      {ws.saleId || "-"}
+                    </div>
+                    <div className="mb-1 md:mb-0 font-medium text-center md:text-left">
+                      {ws.outletName}
+                    </div>
+                    <div className="mb-1 md:mb-0 text-center md:text-left text-[11px] md:text-xs">
+                      {saleDateText}
+                    </div>
+                    <div className="mb-1 md:mb-0 text-center md:text-left text-[11px] md:text-xs break-all">
+                      {ws.outletKeeperId || "-"}
+                    </div>
+                    <div className="mb-1 md:mb-0 flex items-center justify-center">
+                      {ws.items && ws.items.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setDetailComplaint(ws)}
+                          className="px-2 py-1 rounded-lg border border-blue-500 text-[11px] md:text-xs font-semibold text-blue-600 hover:bg-blue-50"
+                        >
+                          Detail
+                        </button>
+                      ) : (
+                        <span className="text-gray-400 text-[11px] md:text-xs">-</span>
+                      )}
+                    </div>
+                    <div className="mb-1 md:mb-0 flex items-center justify-center">
+                      <select
+                        value={ws.statusRaw}
+                        disabled={ws.statusRaw !== "open" || !!complaintLoading[ws.id]}
+                        onChange={(e) =>
+                          handleComplaintStatusSelectChange(
+                            ws,
+                            e.target.value as "open" | "resolve" | "rejected"
+                          )
+                        }
+                        className={`px-2 py-1 rounded-full text-[11px] md:text-xs font-semibold border focus:outline-none focus:ring-2 focus:ring-blue-500
+                          ${
+                            ws.statusRaw === "resolve"
+                              ? "bg-green-100 text-green-700 border-green-200"
+                              : ws.statusRaw === "rejected"
+                              ? "bg-red-100 text-red-700 border-red-200"
+                              : "bg-yellow-100 text-yellow-700 border-yellow-200"
+                          }
+                        `}
+                      >
+                        {ws.statusRaw === "open" ? (
+                          <>
+                            <option value="open" disabled>
+                              Open
+                            </option>
+                            <option value="resolve">Resolved</option>
+                          </>
+                        ) : (
+                          <option value="resolve">Resolved</option>
+                        )}
+                      </select>
+                    </div>
+                    <div className="mb-1 md:mb-0 flex items-center justify-center text-xs md:text-sm text-gray-700">
+                      <span className="text-[11px] md:text-xs text-gray-700 whitespace-pre-line">
+                        {waktuText}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {detailTx && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setDetailTx(null)}
+        >
+          <div
+            className="w-full max-w-3xl bg-white rounded-lg shadow-lg p-4 sm:p-6 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h2 className="text-sm sm:text-base font-semibold text-gray-900">
+                  Detail Transaksi
+                </h2>
+                {detailTx.keterangan && detailTx.keterangan !== "-" && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    Keterangan: <span className="text-gray-700">{detailTx.keterangan}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-lg overflow-hidden shadow-sm">
+              <table className="min-w-full border-separate border-spacing-0 text-xs sm:text-sm text-gray-800">
+                <thead className="bg-gray-300">
+                  <tr>
+                    <th className="px-3 py-2 border border-gray-200 text-center">Nama Barang</th>
+                    <th className="px-3 py-2 border border-gray-200 text-center">Harga</th>
+                    <th className="px-3 py-2 border border-gray-200 text-center">Qty</th>
+                    <th className="px-3 py-2 border border-gray-200 text-center">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(detailTx.raw?.items || []).length > 0 ? (
+                    detailTx.raw.items.map((it: any, idx: number) => {
+                      const isLast = idx === detailTx.raw.items.length - 1;
+                      return (
+                        <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                          <td className={`px-3 py-2 border border-gray-200 text-center ${isLast ? "rounded-bl-lg" : ""}`}>
+                            {it.item_name || "-"}
+                          </td>
+                          <td className="px-3 py-2 border border-gray-200 text-center">
+                            {new Intl.NumberFormat("id-ID", {
+                              style: "currency",
+                              currency: "IDR",
+                              minimumFractionDigits: 0,
+                            }).format(it.unit_price || 0)}
+                          </td>
+                          <td className="px-3 py-2 border border-gray-200 text-center">
+                            {Number(it.qty || 0)}
+                          </td>
+                          <td className={`px-3 py-2 border border-gray-200 text-center ${isLast ? "rounded-br-lg" : ""}`}>
+                            {new Intl.NumberFormat("id-ID", {
+                              style: "currency",
+                              currency: "IDR",
+                              minimumFractionDigits: 0,
+                            }).format(it.total_price || 0)}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="px-3 py-4 border border-gray-200 text-center text-gray-500 rounded-b-lg"
+                      >
+                        Tidak ada detail barang untuk transaksi ini.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setDetailTx(null)}
+                className="px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-100 cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {detailComplaint && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setDetailComplaint(null)}
+        >
+          <div
+            className="w-full max-w-4xl bg-white rounded-lg shadow-lg p-4 sm:p-6 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h2 className="text-sm sm:text-base font-semibold text-gray-900">
+                  Detail Komplain
+                </h2>
+                <p className="text-[11px] sm:text-xs text-gray-500 mt-1">
+                  No Transaksi: <span className="font-mono">{detailComplaint.saleId || "-"}</span>
+                </p>
+                <p className="text-[11px] sm:text-xs text-gray-500">
+                  Outlet: <span className="text-gray-700">{detailComplaint.outletName}</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-lg overflow-hidden shadow-sm mt-3">
+              <table className="min-w-full border-separate border-spacing-0 text-[11px] sm:text-xs text-gray-800">
+                <thead className="bg-gray-300">
+                  <tr>
+                    <th className="px-3 py-2 border border-gray-200 text-center">No Komplain</th>
+                    <th className="px-3 py-2 border border-gray-200 text-center">Barang</th>
+                    <th className="px-3 py-2 border border-gray-200 text-center">Masalah</th>
+                    <th className="px-3 py-2 border border-gray-200 text-center">Jumlah</th>
+                    <th className="px-3 py-2 border border-gray-200 text-center">Status Item</th>
+                    <th className="px-3 py-2 border border-gray-200 text-center">Deskripsi</th>
+                    <th className="px-3 py-2 border border-gray-200 text-center">Bukti</th>
+                    <th className="px-3 py-2 border border-gray-200 text-center">Tanggal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detailComplaint.items && detailComplaint.items.length > 0 ? (
+                    detailComplaint.items.map((it: any, idx: number) => {
+                      const isLast = idx === detailComplaint.items.length - 1;
+                      const issueLabel = (() => {
+                        switch (it.issue_type) {
+                          case "missing":
+                            return "Hilang";
+                          case "damaged":
+                            return "Rusak";
+                          case "wrong_item":
+                            return "Salah Barang";
+                          case "quantity_mismatch":
+                            return "Kesalahan Jumlah Barang";
+                          default:
+                            return it.issue_type || "-";
+                        }
+                      })();
+
+                      const statusItemLabel = (() => {
+                        const raw = (it.report_status as string | null) || "pending";
+                        if (raw === "pending") return "Pending";
+                        if (raw === "menunggu_laporan") return "Menunggu Laporan";
+                        if (raw === "dilaporkan") return "Dilaporkan";
+                        return raw;
+                      })();
+
+                      const createdItemText = it.created_at
+                        ? new Date(it.created_at).toLocaleString("id-ID", {
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "-";
+
+                      let waktuItemText = createdItemText;
+                      if (it.updated_at && it.updated_at !== it.created_at) {
+                        const updatedItemText = new Date(it.updated_at).toLocaleString("id-ID", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        });
+                        waktuItemText = `${createdItemText} (update: ${updatedItemText})`;
+                      }
+
+                      return (
+                        <tr
+                          key={it.id || idx}
+                          className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                        >
+                          <td
+                            className={`px-3 py-2 border border-gray-200 text-center ${
+                              isLast ? "rounded-bl-lg" : ""
+                            }`}
+                          >
+                            {it.complaint_id || detailComplaint.id}
+                          </td>
+                          <td className="px-3 py-2 border border-gray-200 text-center">
+                            {it.item_name || it.item_id || "-"}
+                          </td>
+                          <td className="px-3 py-2 border border-gray-200 text-center">
+                            {issueLabel}
+                          </td>
+                          <td className="px-3 py-2 border border-gray-200 text-center">
+                            {Number(it.qty_problem || 0)}
+                          </td>
+                          <td className="px-3 py-2 border border-gray-200 text-center">
+                            {statusItemLabel}
+                          </td>
+                          <td className="px-3 py-2 border border-gray-200 text-center">
+                            {it.description || "-"}
+                          </td>
+                          <td
+                            className={`px-3 py-2 border border-gray-200 text-center ${
+                              ""
+                            }`}
+                          >
+                            {it.attachment_url ? (
+                              <a
+                                href={it.attachment_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-blue-600 hover:underline"
+                              >
+                                Lihat
+                              </a>
+                            ) : (
+                              <span className="text-gray-400">-</span>
+                            )}
+                          </td>
+                          <td
+                            className={`px-3 py-2 border border-gray-200 text-center ${
+                              isLast ? "rounded-br-lg" : ""
+                            }`}
+                          >
+                            <span className="text-[10px] sm:text-[11px] whitespace-pre-line">
+                              {waktuItemText}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan={8}
+                        className="px-3 py-4 border border-gray-200 text-center text-gray-500 rounded-b-lg"
+                      >
+                        Tidak ada item komplain untuk transaksi ini.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setDetailComplaint(null)}
+                className="px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-100 cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingResolveComplaint && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setPendingResolveComplaint(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-lg shadow-lg p-4 sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-sm sm:text-base font-semibold text-gray-900 mb-2 text-center">
+              Yakin ingin menyelesaikan komplain ini?
+            </h2>
+            <div className="mt-3 flex justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingResolveComplaint(null)}
+                className="px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-100"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (pendingResolveComplaint) {
+                    handleUpdateComplaintStatus(pendingResolveComplaint.id, "resolve");
+                  }
+                  setPendingResolveComplaint(null);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-semibold hover:bg-blue-700"
+              >
+                Yakin
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

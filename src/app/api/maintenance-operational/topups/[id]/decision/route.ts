@@ -1,0 +1,178 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getPool } from "@/lib/database";
+import { readAuthFromRequestPerUserAsync } from "@/lib/auth";
+import { mkdir, writeFile } from "fs/promises";
+import path from "path";
+
+export const runtime = "nodejs";
+
+function sanitizeFilename(name: string): string {
+  return name
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .replace(/_+/g, "_")
+    .slice(0, 120);
+}
+
+export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const client = await getPool().connect();
+  try {
+    const { user, error } = await readAuthFromRequestPerUserAsync(req);
+    if (error || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { id: topupId } = await ctx.params;
+    if (!topupId) {
+      return NextResponse.json({ error: "Missing topup id" }, { status: 400 });
+    }
+
+    const form = await req.formData();
+    const decisionRaw = String(form.get("decision") || "").toLowerCase();
+    const decision = decisionRaw === "approved" || decisionRaw === "rejected" ? decisionRaw : null;
+    if (!decision) {
+      return NextResponse.json(
+        { error: "decision must be approved or rejected" },
+        { status: 400 }
+      );
+    }
+
+    const file = form.get("proof");
+    if (!(file instanceof File)) {
+      return NextResponse.json(
+        { error: "Bukti top up wajib diupload" },
+        { status: 400 }
+      );
+    }
+
+    // Find management_admin id for logged-in user
+    const mgmtRes = await client.query(
+      `SELECT id FROM management_admin WHERE user_id = $1 ORDER BY created_at DESC NULLS LAST LIMIT 1`,
+      [user.id]
+    );
+    if (mgmtRes.rowCount === 0) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const managementAdminId = String(mgmtRes.rows[0].id);
+
+    // Save file to public/images/topup_proof
+    const uploadDir = path.join(process.cwd(), "public", "images", "topup_proof");
+    await mkdir(uploadDir, { recursive: true });
+
+    const originalName = sanitizeFilename(file.name || "proof");
+    const ext = path.extname(originalName) || ".png";
+    const base = path.basename(originalName, ext);
+    const filename = `${sanitizeFilename(topupId)}-${Date.now()}-${base}${ext}`;
+    const destPath = path.join(uploadDir, filename);
+
+    const arrayBuffer = await file.arrayBuffer();
+    await writeFile(destPath, Buffer.from(arrayBuffer));
+
+    const approvalProof = `/images/topup_proof/${filename}`;
+
+    await client.query("BEGIN");
+
+    // Lock topup row
+    const topupRes = await client.query(
+      `SELECT id, requested_by, amount, description, status
+       FROM maintenance_operational_topups
+       WHERE id = $1
+       FOR UPDATE`,
+      [topupId]
+    );
+    if (topupRes.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "Top up not found" }, { status: 404 });
+    }
+
+    const topup = topupRes.rows[0];
+    if (String(topup.status) !== "requested") {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        { error: "Top up sudah diproses" },
+        { status: 409 }
+      );
+    }
+
+    // Update topups
+    await client.query(
+      `UPDATE maintenance_operational_topups
+       SET status = $1,
+           approved_by = $2,
+           approval_proof = $3,
+           approved_at = NOW(),
+           updated_at = NOW()
+       WHERE id = $4`,
+      [decision, managementAdminId, approvalProof, topupId]
+    );
+
+    if (decision === "approved") {
+      const technicianId = topup.requested_by ? String(topup.requested_by) : null;
+      const amount = Number(topup.amount || 0);
+
+      if (!technicianId) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { error: "Top up tidak memiliki technician" },
+          { status: 400 }
+        );
+      }
+
+      // Insert mutation
+      await client.query(
+        `INSERT INTO maintenance_operational_balance_mutations
+          (id, technician_id, topup_id, amount, mutation_type, description, created_at)
+         VALUES (uuid_generate_v4(), $1, $2, $3, 'credit', $4, NOW())`,
+        [
+          technicianId,
+          topupId,
+          amount,
+          String(topup.description || "Top up balance")
+        ]
+      );
+
+      // Upsert balance
+      const balRes = await client.query(
+        `SELECT id, balance
+         FROM maintenance_operational_balances
+         WHERE technician_id = $1
+         ORDER BY updated_at DESC NULLS LAST
+         LIMIT 1
+         FOR UPDATE`,
+        [technicianId]
+      );
+
+      if (balRes.rowCount === 0) {
+        await client.query(
+          `INSERT INTO maintenance_operational_balances
+            (id, technician_id, balance, updated_at)
+           VALUES (uuid_generate_v4(), $1, $2, NOW())`,
+          [technicianId, amount]
+        );
+      } else {
+        const balId = String(balRes.rows[0].id);
+        await client.query(
+          `UPDATE maintenance_operational_balances
+           SET balance = balance + $1,
+               updated_at = NOW()
+           WHERE id = $2`,
+          [amount, balId]
+        );
+      }
+    }
+
+    await client.query("COMMIT");
+
+    return NextResponse.json({ success: true, approval_proof: approvalProof });
+  } catch (err: any) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {}
+
+    return NextResponse.json(
+      { error: err?.message || "Failed to process top up" },
+      { status: 500 }
+    );
+  } finally {
+    client.release();
+  }
+}

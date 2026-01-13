@@ -1,0 +1,220 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getPool } from "@/lib/database";
+import { readAuthFromRequestPerUserAsync } from "@/lib/auth";
+
+// GET /api/warehouse/complaint
+// Returns list of complaints from outlets to warehouse
+export async function GET(req: NextRequest) {
+  try {
+    const pool = getPool();
+
+    // Auth user dan batasi komplain ke gudang aktif user (warehouse_admin)
+    // @ts-ignore
+    const nextReq = req as any;
+    const { user, error } = await readAuthFromRequestPerUserAsync(nextReq);
+    if (error || !user) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const whRes = await pool.query(
+      `SELECT w.id
+         FROM warehouse_admin wa
+         JOIN warehouse w ON w.id = wa.warehouse_id
+        WHERE wa.user_id = $1
+          AND COALESCE(wa.archived, FALSE) = FALSE
+        ORDER BY w.created_at ASC
+        LIMIT 1`,
+      [user.id]
+    );
+    const warehouseId: string | undefined = whRes.rows[0]?.id;
+    if (!warehouseId) {
+      return NextResponse.json(
+        { success: false, message: "Warehouse tidak ditemukan untuk user" },
+        { status: 400 }
+      );
+    }
+
+    const result = await pool.query(
+      `SELECT
+         c.id AS complaint_id,
+         c.warehouse_sale_id,
+         c.outlet_id,
+         c.sale_date,
+         c.outlet_keeper_id,
+         c.status,
+         c.created_at,
+         c.updated_at,
+         ws.verification_status,
+         o.name AS outlet_name,
+
+         ci.id AS complaint_item_id,
+         ci.item_id,
+         i.name AS item_name,
+         ci.issue_type,
+         ci.qty_problem,
+         ci.report_status,
+         ci.description AS item_description,
+         ci.attachment_url AS item_attachment_url,
+         ci.created_at AS item_created_at,
+         ci.updated_at AS item_updated_at
+       FROM warehouse_sale_complaint c
+       LEFT JOIN warehouse_sale ws ON ws.id = c.warehouse_sale_id
+       LEFT JOIN outlet o ON o.id = c.outlet_id
+       LEFT JOIN warehouse_sale_complaint_item ci ON ci.complaint_id = c.id AND COALESCE(ci.archived, FALSE) = FALSE
+       LEFT JOIN item i ON i.id = ci.item_id
+       WHERE COALESCE(c.archived, FALSE) = FALSE
+         AND ws.warehouse_id = $1
+       ORDER BY c.created_at DESC, ci.created_at ASC`,
+      [warehouseId]
+    );
+
+    // Bentuk data terstruktur: 1 complaint berisi banyak items
+    const map: Record<string, any> = {};
+
+    for (const row of result.rows) {
+      const id = row.complaint_id as string;
+      if (!map[id]) {
+        map[id] = {
+          id,
+          warehouse_sale_id: row.warehouse_sale_id,
+          outlet_id: row.outlet_id,
+          sale_date: row.sale_date,
+          outlet_keeper_id: row.outlet_keeper_id,
+          status: row.status,
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+          outlet_name: row.outlet_name,
+          verification_status: row.verification_status,
+          items: [] as any[],
+        };
+      }
+
+      if (row.complaint_item_id) {
+        map[id].items.push({
+          id: row.complaint_item_id,
+          complaint_id: id,
+          item_id: row.item_id,
+          item_name: row.item_name,
+          issue_type: row.issue_type,
+          qty_problem: row.qty_problem,
+          report_status: row.report_status,
+          description: row.item_description,
+          attachment_url: row.item_attachment_url,
+          created_at: row.item_created_at,
+          updated_at: row.item_updated_at,
+        });
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: Object.values(map),
+    });
+  } catch (e: any) {
+    console.error("Fetch warehouse complaints error:", e);
+    return NextResponse.json(
+      {
+        success: false,
+        message: e?.message || "Internal error",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+// PUT /api/warehouse/complaint
+// Update status komplain (misalnya dari "open" ke "resolve")
+export async function PUT(req: NextRequest) {
+  try {
+    const body = (await req.json().catch(() => null)) as
+      | { id?: string; status?: string }
+      | null;
+
+    if (!body || !body.id || !body.status) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Missing id or status",
+        },
+        { status: 400 }
+      );
+    }
+
+    const pool = getPool();
+
+    // Jalankan dalam transaksi supaya konsisten antara header komplain dan itemnya
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+
+      const result = await client.query(
+        `UPDATE warehouse_sale_complaint
+           SET status = $1,
+               updated_at = NOW()
+         WHERE id = $2 AND COALESCE(archived, FALSE) = FALSE
+         RETURNING id, warehouse_sale_id, outlet_id, sale_date, outlet_keeper_id, status, created_at, updated_at`,
+        [body.status, body.id]
+      );
+
+      if (result.rowCount === 0) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Complaint not found",
+          },
+          { status: 404 }
+        );
+      }
+
+      // Jika status komplain menjadi resolve, update status item per jenis masalah:
+      // - damaged            -> menunggu_laporan
+      // - missing, wrong_item,
+      //   quantity_mismatch  -> dilaporkan
+      if (body.status === "resolve") {
+        await client.query(
+          `UPDATE warehouse_sale_complaint_item
+             SET report_status = CASE
+               WHEN issue_type = 'damaged' THEN 'menunggu_laporan'
+               ELSE 'dilaporkan'
+             END,
+                 updated_at = NOW()
+           WHERE complaint_id = $1 AND COALESCE(archived, FALSE) = FALSE`,
+          [body.id]
+        );
+      }
+
+      await client.query("COMMIT");
+
+      return NextResponse.json({
+        success: true,
+        data: result.rows[0],
+      });
+    } catch (err: any) {
+      await client.query("ROLLBACK");
+      console.error("Update warehouse complaint error:", err);
+      return NextResponse.json(
+        {
+          success: false,
+          message: err?.message || "Internal error",
+        },
+        { status: 500 }
+      );
+    } finally {
+      client.release();
+    }
+  } catch (e: any) {
+    console.error("Update warehouse complaint error:", e);
+    return NextResponse.json(
+      {
+        success: false,
+        message: e?.message || "Internal error",
+      },
+      { status: 500 }
+    );
+  }
+}
+
