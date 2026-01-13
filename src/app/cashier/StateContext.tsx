@@ -98,6 +98,12 @@ type CashierStateContextValue = {
   pendingNavigation: boolean;
   setPendingNavigation: (pending: boolean) => void;
 
+  // Printer warning state
+  showPrinterWarning: boolean;
+  setShowPrinterWarning: (show: boolean) => void;
+  hasShownPrinterWarning: boolean;
+  setHasShownPrinterWarning: (shown: boolean) => void;
+
   // Printer process context
   printerProcessResult: "success" | "failed";
   setPrinterProcessResult: (v: "success" | "failed") => void;
@@ -240,6 +246,10 @@ export function CashierStateProvider({
   const [isContentLoading, setIsContentLoading] = useState(false);
   // Navigation guard state
   const [pendingNavigation, setPendingNavigation] = useState(false);
+
+  // Printer warning state
+  const [showPrinterWarning, setShowPrinterWarning] = useState(false);
+  const [hasShownPrinterWarning, setHasShownPrinterWarning] = useState(false);
 
   // Printer context states
   const [printerProcessResult, setPrinterProcessResult] = useState<
@@ -403,6 +413,12 @@ export function CashierStateProvider({
     // Navigation guard state
     pendingNavigation,
     setPendingNavigation,
+
+    // Printer warning state
+    showPrinterWarning,
+    setShowPrinterWarning,
+    hasShownPrinterWarning,
+    setHasShownPrinterWarning,
 
     // Printer
     printerProcessResult,

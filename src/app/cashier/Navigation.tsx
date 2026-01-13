@@ -263,7 +263,12 @@ export default function Navigation() {
   return (
     <>
       {/* Top Navigation Bar - selalu tampil untuk tombol hamburger; elemen lain hanya di POS */}
-      <div className="sticky top-0 bg-[#1283e3] text-white shadow-lg z-40">
+      <div className={`fixed top-0 bg-[#1283e3] text-white shadow-lg z-40 ${
+        sidebarOpen ? 'left-80' : 'sm:left-16 left-0'
+      }`} 
+           style={{ 
+             right: '0' 
+           }}>
         <div className="px-2 sm:px-4 lg:px-8">
           <div className="flex items-center justify-between h-12 sm:h-16">
             {/* Left Side */}

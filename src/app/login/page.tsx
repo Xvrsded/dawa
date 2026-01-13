@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../contexts/AuthContext";
@@ -13,67 +13,8 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [techRedirect, setTechRedirect] = useState<string | null>(null);
-  const [isMonitoringModalOpen, setIsMonitoringModalOpen] = useState(false);
-  const [monitoringPin, setMonitoringPin] = useState("");
-  const [monitoringError, setMonitoringError] = useState("");
-  const [monitoringSubmitting, setMonitoringSubmitting] = useState(false);
   const router = useRouter();
-  const { login } = useAuth();
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    try {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("monitoring") === "1") {
-        setMonitoringPin("");
-        setMonitoringError("");
-        setIsMonitoringModalOpen(true);
-      }
-    } catch {
-      // ignore URL parsing errors
-    }
-  }, []);
-
-  const handleMonitoringAccess = () => {
-    setMonitoringPin("");
-    setMonitoringError("");
-    setIsMonitoringModalOpen(true);
-  };
-
-  const handleMonitoringConfirm = async () => {
-    setMonitoringError("");
-    const pin = monitoringPin.trim();
-    if (!pin) {
-      setMonitoringError("PIN wajib diisi");
-      return;
-    }
-
-    setMonitoringSubmitting(true);
-    try {
-      const res = await fetch("/api/management-key", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "verify", pin }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || json?.success === false) {
-        throw new Error(json?.message || json?.error || "PIN yang Anda masukkan salah.");
-      }
-
-      if (typeof window !== "undefined") {
-        localStorage.setItem("monitoring_access_granted", "1");
-      }
-      setIsMonitoringModalOpen(false);
-      setMonitoringPin("");
-      setMonitoringError("");
-      router.push("/monitoring");
-    } catch (e: any) {
-      setMonitoringError(e?.message || "PIN yang Anda masukkan salah.");
-    } finally {
-      setMonitoringSubmitting(false);
-    }
-  };
+  const { login, setShowPrinterWarning, setHasShownPrinterWarning } = useAuth();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,6 +60,16 @@ export default function LoginPage() {
           normalizedRole === "penjagaoutlet" ||
           normalizedRole.includes("penjaga")
         ) {
+          // Set printer warning untuk user outlet dan update localStorage
+          setShowPrinterWarning(true);
+          setHasShownPrinterWarning(false);
+
+          // Update localStorage untuk persist state
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('showPrinterWarning', 'true');
+            localStorage.setItem('hasShownPrinterWarning', 'false');
+          }
+
           router.push("/cashier/POS");
         } else if (
           normalizedRole === "warehouse" ||
@@ -413,7 +364,7 @@ export default function LoginPage() {
               )}
 
               <div
-                className="animate-fade-in-up space-y-3"
+                className="animate-fade-in-up"
                 style={{ animationDelay: "1s" }}
               >
                 <div className="relative group">
@@ -477,76 +428,11 @@ export default function LoginPage() {
                     <span className="pointer-events-none absolute inset-0 rounded-3xl scale-0 opacity-0 group-active:scale-100 group-active:opacity-40 transition-transform duration-300 bg-white"></span>
                   </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={handleMonitoringAccess}
-                  className="w-full mt-1 text-sm font-semibold text-[#1283e3] hover:text-[#0f6bb8] bg-white border border-[#cfe5f9] rounded-2xl py-2.5 shadow-sm hover:shadow-md transition-colors transition-shadow duration-200"
-                >
-                  Akses Monitoring (PIN Khusus)
-                </button>
               </div>
             </form>
           </div>
         </div>
       </div>
-      {isMonitoringModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-          <div className="bg-white/95 rounded-2xl shadow-2xl w-full max-w-sm p-6 border border-slate-200 animate-slide-up">
-            <h2 className="text-lg font-semibold text-slate-900 mb-1 text-center">
-              Akses Monitoring
-            </h2>
-            <p className="text-xs text-slate-500 mb-4 text-center">
-              Masukkan PIN khusus untuk masuk ke halaman monitoring.
-            </p>
-
-            <label className="block text-xs font-semibold text-slate-700 mb-2">
-              PIN Monitoring
-            </label>
-            <input
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              value={monitoringPin}
-              onChange={(e) => {
-                const onlyNumbers = e.target.value.replace(/\D/g, "");
-                setMonitoringPin(onlyNumbers);
-              }}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1283e3]/30 focus:border-[#1283e3] text-sm mb-2 tracking-[0.3em] text-center text-slate-900 placeholder-slate-400"
-              placeholder="Masukkan PIN"
-              maxLength={6}
-            />
-
-            {monitoringError && (
-              <div className="mb-3 text-xs text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2">
-                {monitoringError}
-              </div>
-            )}
-
-            <div className="mt-4 flex justify-between gap-3 text-sm">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMonitoringModalOpen(false);
-                  setMonitoringPin("");
-                  setMonitoringError("");
-                }}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleMonitoringConfirm}
-                disabled={monitoringSubmitting}
-                className="flex-1 py-2.5 rounded-xl bg-[#1283e3] text-white font-semibold hover:bg-[#0f6bb8] shadow-md hover:shadow-lg transition-colors"
-              >
-                {monitoringSubmitting ? "Memeriksa..." : "Konfirmasi"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -27,6 +27,11 @@ interface AuthContextType {
   logout: () => void;
   isLoading: boolean;
   reloadUser: () => Promise<void>;
+  // Printer warning state
+  showPrinterWarning: boolean;
+  setShowPrinterWarning: (show: boolean) => void;
+  hasShownPrinterWarning: boolean;
+  setHasShownPrinterWarning: (shown: boolean) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -35,6 +40,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
+  
+  // Printer warning state with localStorage persistence (client-side only)
+  const [showPrinterWarning, setShowPrinterWarning] = useState(false);
+  const [hasShownPrinterWarning, setHasShownPrinterWarning] = useState(false);
+  const [isClient, setIsClient] = useState(false);
+
+  // Initialize state from localStorage only on client-side
+  useEffect(() => {
+    setIsClient(true);
+    if (typeof window !== 'undefined') {
+      const savedShowWarning = localStorage.getItem('showPrinterWarning');
+      const savedHasShown = localStorage.getItem('hasShownPrinterWarning');
+      
+      if (savedShowWarning !== null) {
+        setShowPrinterWarning(JSON.parse(savedShowWarning));
+      }
+      if (savedHasShown !== null) {
+        setHasShownPrinterWarning(JSON.parse(savedHasShown));
+      }
+    }
+  }, []);
+
+  // Save to localStorage when state changes (only on client-side)
+  useEffect(() => {
+    if (isClient && typeof window !== 'undefined') {
+      localStorage.setItem('showPrinterWarning', JSON.stringify(showPrinterWarning));
+    }
+  }, [showPrinterWarning, isClient]);
+
+  useEffect(() => {
+    if (isClient && typeof window !== 'undefined') {
+      localStorage.setItem('hasShownPrinterWarning', JSON.stringify(hasShownPrinterWarning));
+    }
+  }, [hasShownPrinterWarning, isClient]);
 
   // Helper function to clear user-specific localStorage data
   const clearUserLocalStorage = (userId?: string) => {
@@ -257,7 +296,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, isLoading, reloadUser }}>
+    <AuthContext.Provider 
+      value={{ 
+        user, 
+        login, 
+        logout, 
+        isLoading, 
+        reloadUser,
+        showPrinterWarning,
+        setShowPrinterWarning,
+        hasShownPrinterWarning,
+        setHasShownPrinterWarning
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

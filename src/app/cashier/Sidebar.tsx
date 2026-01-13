@@ -262,12 +262,12 @@ export default function CashierSidebar() {
           icon: "🛍️",
           route: "/cashier/transaksi/transaksi-pelanggan",
         },
-        {
-          id: "transaksi-suplayer",
-          name: "Suplayer",
-          icon: "🚚",
-          route: "/cashier/transaksi/transaksi-suplayer",
-        },
+        // {
+        //   id: "transaksi-suplayer",
+        //   name: "Suplayer",
+        //   icon: "🚚",
+        //   route: "/cashier/transaksi/transaksi-suplayer",
+        // },
       ],
     },
     {
