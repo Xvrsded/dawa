@@ -48,19 +48,15 @@ export default function TransferStokPage() {
   const [transfers, setTransfers] = useState<TransferRow[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-
   const [selectedTransfer, setSelectedTransfer] = useState<TransferRow | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showCreateDrawer, setShowCreateDrawer] = useState(false);
-
   const [warehouses, setWarehouses] = useState<WarehouseRef[]>([]);
   const [warehouseFromName, setWarehouseFromName] = useState<string>("Gudang utama");
   const [warehouseToId, setWarehouseToId] = useState<string>("");
   const [transferNotes, setTransferNotes] = useState<string>("");
-
   const [saving, setSaving] = useState(false);
   const [errorModal, setErrorModal] = useState<string | null>(null);
-
   const [itemOptions, setItemOptions] = useState<WarehouseItemOption[]>([]);
   const [itemRows, setItemRows] = useState<FormItemRow[]>([
     {
@@ -73,6 +69,8 @@ export default function TransferStokPage() {
       showDropdown: false,
     },
   ]);
+
+  const [searchQuery, setSearchQuery] = useState("");
 
   const formatDateTime = (value?: string | Date | null) => {
     if (!value) return "-";
@@ -120,6 +118,25 @@ export default function TransferStokPage() {
       setLoading(false);
     }
   };
+
+  const filteredTransfers = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return transfers;
+
+    return transfers.filter((t) => {
+      const code = (t.transfer_code || "").toLowerCase();
+      const from = (t.warehouse_from_name || "").toLowerCase();
+      const to = (t.warehouse_to_name || "").toLowerCase();
+      const note = (t.notes || "").toLowerCase();
+
+      return (
+        code.includes(q) ||
+        from.includes(q) ||
+        to.includes(q) ||
+        note.includes(q)
+      );
+    });
+  }, [transfers, searchQuery]);
 
   useEffect(() => {
     fetchTransfers();
@@ -296,23 +313,48 @@ export default function TransferStokPage() {
 
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col gap-4 p-4 md:p-6 lg:p-8">
-
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full">
+          <h1 className="text-xl sm:text-xl font-bold text-gray-900 whitespace-nowrap">
+            Transfer Stok
+          </h1>
+          <div className="relative w-full sm:w-72">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari kode, gudang, atau catatan..."
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 pr-8"
+            />
+            <span className="absolute inset-y-0 right-2 flex items-center text-gray-400">
+              <svg
+                className="h-4 w-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z"
+                />
+              </svg>
+            </span>
+          </div>
         </div>
-        <div className="flex justify-start md:justify-end">
-          <button
-            type="button"
-            onClick={handleOpenCreate}
-            className="inline-flex items-center px-3 py-2 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-blue-700 transition-colors"
-          >
-            Tambah Transfer Stok
-          </button>
-        </div>
+
+        {/* Kanan: Tombol */}
+        <button
+          type="button"
+          onClick={handleOpenCreate}
+          className="inline-flex items-center px-4 py-2 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-blue-700 transition-colors whitespace-nowrap"
+        >
+          Tambah Transfer Stok
+        </button>
       </div>
 
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 md:p-6">
-
         <div className="flex flex-col gap-3">
           <h2 className="text-base md:text-lg font-medium text-gray-800">
             Riwayat Transfer Stok
@@ -320,7 +362,6 @@ export default function TransferStokPage() {
 
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-xs sm:text-sm text-gray-800 border border-gray-200 rounded-lg overflow-hidden">
-
               <thead className="bg-gray-50">
                 <tr className="text-left text-gray-600">
                   <th className="px-3 py-2 border-b">ID Transfer</th>
@@ -356,17 +397,17 @@ export default function TransferStokPage() {
                       {error}
                     </td>
                   </tr>
-                ) : transfers.length === 0 ? (
+                ) : filteredTransfers.length === 0 ? (
                   <tr>
                     <td
                       className="px-3 py-4 text-center text-gray-500 text-sm"
                       colSpan={8}
                     >
-                      Belum ada data transfer stok.
+                      Tidak ada data transfer stok yang sesuai pencarian.
                     </td>
                   </tr>
                 ) : (
-                  transfers.map((t) => (
+                  filteredTransfers.map((t) => (
                     <tr key={t.id} className="border-t last:border-b">
                       <td className="px-3 py-2 align-top whitespace-nowrap">
                         {t.transfer_code}

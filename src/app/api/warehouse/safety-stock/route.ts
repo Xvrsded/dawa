@@ -31,13 +31,6 @@ export async function GET(req: NextRequest) {
 
     const pool = getPool();
 
-    // Pastikan kolom is_deleted tersedia di tabel item untuk soft delete
-    try {
-      await pool.query(
-        `ALTER TABLE item ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE`
-      );
-    } catch {}
-
     const warehouseId = await getPrimaryWarehouseIdForUser(user.id);
 
     if (!warehouseId) {
@@ -78,7 +71,7 @@ export async function GET(req: NextRequest) {
         WHERE ws.item_id = i.id
           AND ws.warehouse_id = $1
       ) stock_sum ON TRUE
-      WHERE COALESCE(i.is_deleted, FALSE) = FALSE
+      WHERE COALESCE(i.archived, FALSE) = FALSE
       ORDER BY ic.name NULLS LAST, i.name
     `,
       [warehouseId]

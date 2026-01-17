@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
         gri.updated_at,
         i.name AS item_name,
         i.sku AS item_sku,
-        i.safety_stock,
+        0::numeric AS safety_stock,
         u.name AS unit_name
       FROM goods_receipt_item gri
       LEFT JOIN item i ON i.id = gri.item_id

@@ -151,7 +151,6 @@ CREATE TABLE item (
     item_category_id UUID NULL REFERENCES item_category(id),
     sku VARCHAR(100),
     name VARCHAR(150),
-    safety_stock NUMERIC(14),
     description TEXT,
     image TEXT,
     created_at TIMESTAMP DEFAULT NOW(),
@@ -631,6 +630,17 @@ CREATE TABLE warehouse_stock (
     UNIQUE (warehouse_id, item_id)
 );
 
+CREATE TABLE item_warehouse_safety_stock (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    item_id UUID NOT NULL REFERENCES item(id) ON DELETE CASCADE,
+    warehouse_id UUID NOT NULL REFERENCES warehouse(id) ON DELETE CASCADE,
+    safety_stock NUMERIC(14,2) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW(),
+    UNIQUE (item_id, warehouse_id)
+);
+
+
 CREATE TABLE outlet_stock (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     outlet_id UUID NULL REFERENCES outlet(id),
@@ -640,6 +650,16 @@ CREATE TABLE outlet_stock (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     updated_at TIMESTAMP DEFAULT NOW(),
     UNIQUE (outlet_id, item_id)
+);
+
+CREATE TABLE item_outlet_safety_stock (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    item_id UUID NOT NULL REFERENCES item(id) ON DELETE CASCADE,
+    outlet_id UUID NOT NULL REFERENCES outlet(id) ON DELETE CASCADE,
+    safety_stock NUMERIC(14,2) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW(),
+    UNIQUE (item_id, outlet_id)
 );
 
 CREATE TABLE stock_batch (
@@ -1270,7 +1290,6 @@ CREATE TABLE warehouse_sale_attachment (
             OR warehouse_sale_item_id IS NOT NULL
         )
 );
-
 
 
 

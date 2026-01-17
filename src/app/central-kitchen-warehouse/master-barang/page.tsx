@@ -13,10 +13,10 @@ export default function MasterBarangPage() {
   const [kodeBarang, setKodeBarang] = useState("");
   const [namaBarang, setNamaBarang] = useState("");
   const [safetyStock, setSafetyStock] = useState("");
-  const [hargaBarang, setHargaBarang] = useState("");
+  const [hargaBeli, setHargaBeli] = useState("");
   const [hargaJual, setHargaJual] = useState("");
   const [deskripsi, setDeskripsi] = useState("");
-  const [gambarFile, setGambarFile] = useState<File | null>(null);
+  /*const [gambarFile, setGambarFile] = useState<File | null>(null);*/
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importLoading, setImportLoading] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
@@ -36,12 +36,15 @@ export default function MasterBarangPage() {
   const [itemToDelete, setItemToDelete] = useState<any | null>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [exportStep, setExportStep] = useState(0);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [isImageDragging, setIsImageDragging] = useState(false);
   const [exportType, setExportType] = useState<"jadi" | "mentah">("jadi");
   const [exportRangeType, setExportRangeType] = useState<
     "all" | "today" | "this_month" | "custom"
   >("all");
   const [exportStartDate, setExportStartDate] = useState("");
   const [exportEndDate, setExportEndDate] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
   const [exportColumnsJadi, setExportColumnsJadi] = useState({
     kode: true,
     nama: true,
@@ -178,15 +181,66 @@ export default function MasterBarangPage() {
     setKodeBarang("");
     setNamaBarang("");
     setSafetyStock("");
-    setHargaBarang("");
+    setHargaBeli("");
     setHargaJual("");
     setDeskripsi("");
-    setGambarFile(null);
+    /*setGambarFile(null);*/
     setKategoriId("");
     setUnitName("");
     setIsEditMode(false);
     setEditingItemId(null);
   };
+
+  const handleFileFromDrop = async (file: File) => {
+    setImportFile(file);
+    setImportError(null);
+
+    // pakai logic yang sama seperti handleFileChange
+    const fakeEvent = {
+      target: { files: [file] },
+    } as unknown as React.ChangeEvent<HTMLInputElement>;
+
+    await handleFileChange(fakeEvent);
+  };
+
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+
+    await handleFileFromDrop(file);
+  };
+
+
+  /*const handleImageFile = (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      alert("File harus berupa gambar");
+      return;
+    }
+
+    setGambarFile(file);
+  };*/
+
+  /*const handleImageDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsImageDragging(false);
+
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+
+    handleImageFile(file);
+  };*/
+
+  /*const handleImageDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+  };*/  
+
+  /*const handleImageDragEnter = () => setIsImageDragging(true);
+  const handleImageDragLeave = () => setIsImageDragging(false);*/
 
   const fetchUnits = async () => {
     try {
@@ -208,6 +262,15 @@ export default function MasterBarangPage() {
       setUnitList([]);
     }
   };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDragEnter = () => setIsDragging(true);
+  const handleDragLeave = () => setIsDragging(false);
+
 
   const handleSaveUnits = async () => {
     try {
@@ -334,10 +397,10 @@ export default function MasterBarangPage() {
         [
           "Kode Barang",
           "Nama Barang",
-          "Harga Beli",
           "Satuan",
           "Kategori",
           "Stok Aman",
+          "Harga Jual",
           "Keterangan",
         ],
       ];
@@ -417,7 +480,9 @@ export default function MasterBarangPage() {
           harga:
             normalizedRow.harga !== undefined && normalizedRow.harga !== null
               ? normalizedRow.harga
-              : normalizedRow.hargabeli || 0,
+              : normalizedRow.hargabeli !== undefined && normalizedRow.hargabeli !== null
+              ? normalizedRow.hargabeli
+              : normalizedRow.hargajual || 0,
           satuan: normalizedRow.satuan || 'pcs',
           kategori: normalizedRow.kategori || '',
           stok: stokValue,
@@ -550,7 +615,9 @@ export default function MasterBarangPage() {
             Number(
               normalizedRow.harga !== undefined && normalizedRow.harga !== null
                 ? normalizedRow.harga
-                : normalizedRow.hargabeli
+                : normalizedRow.hargabeli !== undefined && normalizedRow.hargabeli !== null
+                ? normalizedRow.hargabeli
+                : normalizedRow.hargajual
             ) || 0,
           satuan: String(normalizedRow.satuan || 'pcs'),
           kategori: String(normalizedRow.kategori || ''),
@@ -726,23 +793,22 @@ export default function MasterBarangPage() {
           const hasSafetyStockInFile =
             item.stok_aman !== undefined && item.stok_aman !== null && item.stok_aman !== 0;
 
+          const safetyFromFile = hasSafetyStockInFile
+            ? Number(item.stok_aman) || 0
+            : Number(existing.safety_stock_warehouse ?? 0) || 0;
+
           const payload: any = {
             id: existing.item_id || existing.id,
             sku: rawSku,
             name: item.nama_barang || existing.item_name || existing.name,
-            safety_stock: hasSafetyStockInFile
-              ? item.stok_aman
-              : existing.safety_stock ?? 0,
+            safety_stock_warehouse: safetyFromFile,
             description: item.keterangan || existing.description || null,
             transfer_price:
               item.harga ||
               existing.transfer_price ||
               existing.cost_per_qty ||
               0,
-            base_cost:
-            item.harga !== undefined && item.harga !== null
-              ? item.harga
-              : existing.base_cost ?? null,
+            base_cost: existing.base_cost ?? null,
             item_category_id:
               itemCategoryId !== null
                 ? itemCategoryId
@@ -779,19 +845,22 @@ export default function MasterBarangPage() {
             throw new Error(message);
           }
         } else {
-          // SKU belum ada -> insert baru (POST). Name tetap wajib untuk baris baru.
           if (!item.nama_barang || !item.nama_barang.trim()) {
             console.warn(`Baris ke-${i + 1} dilewati karena nama_barang kosong untuk SKU baru`);
             continue;
           }
 
+          const safetyFromFile =
+            item.stok_aman !== undefined && item.stok_aman !== null
+              ? Number(item.stok_aman) || 0
+              : 0;
+
           const payload: any = {
             sku: item.kode_barang || null,
             name: item.nama_barang,
-            safety_stock: item.stok_aman,
+            safety_stock: safetyFromFile,
             description: item.keterangan || null,
             transfer_price: item.harga,
-            base_cost: item.harga,
             item_category_id: itemCategoryId,
             unit_id: itemUnitId,
           };
@@ -1961,11 +2030,6 @@ export default function MasterBarangPage() {
         window.alert("Harga jual wajib diisi dan tidak boleh 0");
         return;
       }
-      const hargaBeliNumber = Number(hargaBarang || 0);
-      if (!hargaBarang || Number.isNaN(hargaBeliNumber) || hargaBeliNumber <= 0) {
-        window.alert("Harga beli wajib diisi dan tidak boleh 0");
-        return;
-      }
 
       if (!isEditMode) {
         if (!kodeBarang.trim()) {
@@ -1985,15 +2049,19 @@ export default function MasterBarangPage() {
           window.alert("Stok aman wajib diisi");
           return;
         }
-        if (!gambarFile) {
-          window.alert("Gambar barang wajib diupload");
+        if (!Number.isInteger(safetyNumber)) {
+          window.alert("Stok aman harus bilangan bulat (tanpa koma)");
           return;
         }
+        /*if (!gambarFile) {
+          window.alert("Gambar barang wajib diupload");
+          return;
+        }*/
       }
 
       const method = isEditMode ? "PUT" : "POST";
       let imageUrl: string | null = null;
-      if (gambarFile) {
+      /*if (gambarFile) {
         const imageBase64 = await new Promise<string | null>((resolve) => {
           const reader = new FileReader();
           reader.onloadend = () => {
@@ -2033,7 +2101,7 @@ export default function MasterBarangPage() {
             return;
           }
         }
-      }
+      }*/
 
       let mappedUnitId: string | null = null;
       if (unitName && unitList.length > 0) {
@@ -2050,13 +2118,21 @@ export default function MasterBarangPage() {
       const payload: any = {
         sku: kodeBarang || null,
         name: namaBarang,
-        safety_stock: safetyStock,
         description: deskripsi,
         transfer_price: hargaJual || null,
-        base_cost: hargaBarang || null,
+        base_cost: hargaBeli || null,
         item_category_id: kategoriId || null,
         unit_id: mappedUnitId,
       };
+
+      const safetyValue = safetyStock ? Number(safetyStock) || 0 : 0;
+      if (method === "POST") {
+        // Endpoint POST warehouse-item menerima field "safety_stock"
+        payload.safety_stock = safetyValue;
+      } else {
+        // Endpoint PUT warehouse-item menerima field "safety_stock_warehouse"
+        payload.safety_stock_warehouse = safetyValue;
+      }
 
       if (imageUrl) {
         payload.image = imageUrl;
@@ -2102,7 +2178,7 @@ export default function MasterBarangPage() {
         ? String(item.safety_stock)
         : ""
     );
-    setHargaBarang(
+    setHargaBeli(
       item.base_cost !== undefined && item.base_cost !== null
         ? String(item.base_cost)
         : ""
@@ -2117,7 +2193,7 @@ export default function MasterBarangPage() {
         ? item.base_cost
         : "";
 
-    setHargaBarang(
+    setHargaBeli(
       item.base_cost !== undefined && item.base_cost !== null
         ? String(item.base_cost)
         : ""
@@ -2529,7 +2605,7 @@ export default function MasterBarangPage() {
                       {item.qty ?? 0}
                     </td>
                     <td className="px-3 py-2 text-xs sm:text-sm text-center hidden md:table-cell whitespace-nowrap text-gray-800">
-                      {item.safety_stock ?? 0}
+                      {Number(item.safety_stock ?? 0) || 0}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap text-xs sm:text-sm text-center hidden md:table-cell text-gray-800">
                       {Number(item.qty ?? 0) > Number(item.safety_stock ?? 0) ? "Aman" : "Tidak Aman"}
@@ -2791,20 +2867,21 @@ export default function MasterBarangPage() {
                 />
               </div>
 
-              
-              <div className="space-y-1">
-                <label className="block text-gray-700 text-xs sm:text-sm">
-                  Harga Beli
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={hargaBarang}
-                  onChange={(e) => setHargaBarang(e.target.value)}
-                  className="w-full rounded-md border px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-gray-600"
-                  placeholder="Masukkan harga beli"
-                />
-              </div>
+              {isEditMode && (
+                <div className="space-y-1">
+                  <label className="block text-gray-700 text-xs sm:text-sm">
+                    Harga Beli
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={hargaBeli}
+                    onChange={(e) => setHargaBeli(e.target.value)}
+                    className="w-full rounded-md border px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-gray-600"
+                    placeholder="Masukkan harga beli"
+                  />
+                </div>
+              )}
 
               <div className="space-y-1">
                 <label className="block text-gray-700 text-xs sm:text-sm">
@@ -2819,29 +2896,58 @@ export default function MasterBarangPage() {
                 />
               </div>
 
-              <div className="space-y-1">
+              {/*<div className="space-y-1">
                 <label className="block text-gray-700 text-xs sm:text-sm">
                   Gambar Barang
                 </label>
                 <input
+                  ref={imageInputRef}
                   type="file"
                   accept="image/*"
+                  className="hidden"
                   onChange={(e) => {
-                    const file = e.target.files?.[0] ?? null;
-                    setGambarFile(file);
+                    if (!e.target.files?.[0]) return;
+                    handleImageFile(e.target.files[0]);
                   }}
-                  className="w-full text-xs sm:text-sm file:mr-3 file:py-2 file:px-4
-                    file:rounded-md file:border-0
-                    file:text-sm file:font-medium
-                    file:bg-blue-50 file:text-blue-700
-                  hover:file:bg-blue-100"
                 />
-                {gambarFile && (
-                  <p className="text-[11px] sm:text-xs text-gray-500 mt-1">
-                    File dipilih: {gambarFile.name}
-                  </p>
-                )}
-              </div>
+
+                {/* Drag & Drop Area *//*}
+                <div
+                  onClick={() => imageInputRef.current?.click()}
+                  onDrop={handleImageDrop}
+                  onDragOver={handleImageDragOver}
+                  onDragEnter={handleImageDragEnter}
+                  onDragLeave={handleImageDragLeave}
+                  className={`
+                    mt-2 flex flex-col items-center justify-center
+                    border-2 border-dashed rounded-lg p-4 cursor-pointer
+                    transition
+                    ${isImageDragging
+                      ? "border-blue-500 bg-blue-50"
+                      : "border-gray-300 hover:border-blue-400"}
+                  `}
+                >
+                  {gambarFile ? (
+                    <>
+                      <img
+                        src={URL.createObjectURL(gambarFile)}
+                        alt="Preview"
+                        className="h-24 object-contain mb-2"
+                      />
+                      <p className="text-xs text-gray-600">{gambarFile.name}</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm text-gray-700 font-medium">
+                        Drag & drop gambar di sini
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        atau klik untuk pilih gambar
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>*/}
 
               <div className="flex justify-end gap-2 pt-2">
                 <button
@@ -2874,7 +2980,7 @@ export default function MasterBarangPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <p className="text-sm sm:text-base mb-4">
-              {importSuccessCount} master barang berhasil diimport
+              {importSuccessCount} barang berhasil diimport
             </p>
             <button
               type="button"
@@ -2988,26 +3094,35 @@ export default function MasterBarangPage() {
               </button>
             </div>
 
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Pilih File Excel
-              </label>
+            <div
+              onDragOver={handleDragOver}
+              onDragEnter={handleDragEnter}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className={`w-full cursor-pointer rounded-xl border-2 border-dashed p-6 text-center transition
+                ${isDragging
+                  ? "border-blue-500 bg-blue-50"
+                  : "border-gray-300 hover:border-blue-400"
+                }`}
+            >
               <input
+                ref={fileInputRef}
                 type="file"
-                accept=".xlsx, .xls, .csv"
+                accept=".xls,.xlsx"
+                className="hidden"
                 onChange={handleFileChange}
-                className="block w-full text-sm text-gray-500
-                  file:mr-4 file:py-2 file:px-4
-                  file:rounded-md file:border-0
-                  file:text-sm file:font-medium
-                  file:bg-blue-50 file:text-blue-700
-                  hover:file:bg-blue-100"
-                disabled={importLoading}
               />
-              <p className="mt-1 text-xs text-gray-500">
-              </p>
+              <div className="flex flex-col items-center gap-2">
+                <div className="text-sm font-medium text-gray-900">
+                  {importFile ? importFile.name : "Drag & drop file di sini"}
+                </div>  
+                <div className="text-xs text-gray-500">
+                  atau klik untuk pilih file (.xls, .xlsx)
+                </div>
+              </div>
             </div>
-            
+
             {importError && (
               <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-md text-sm">
                 {importError}

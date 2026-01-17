@@ -33,6 +33,13 @@ export async function GET(req: NextRequest) {
 
     const outletId = url.searchParams.get("outlet_id");
     const opnameType = url.searchParams.get("opname_type") || "bahan_baku";
+    const multiplierRaw = url.searchParams.get("multiplier_factor");
+    const multiplierFactor = (() => {
+      if (!multiplierRaw) return 1;
+      const n = Number(multiplierRaw);
+      if (!Number.isFinite(n) || n <= 0) return 1;
+      return n;
+    })();
 
     // Tentukan warehouse utama milik user ini
     const primaryWarehouseId = await getPrimaryWarehouseIdForUser(user.id);
@@ -86,23 +93,20 @@ export async function GET(req: NextRequest) {
           i.sku,
           i.description,
           i.image,
-          i.safety_stock,
+          COALESCE(ios.safety_stock, 0) AS safety_stock,
+          COALESCE(ios.safety_stock, 0) AS safety_stock_outlet,
           u.id AS unit_id,
           u.name AS unit_name,
           ic.id AS category_id,
           ic.name AS category_name,
-          COALESCE(usage_sum.total_usage_per_kg, 0) AS usage_per_kg,
           i.created_at,
           i.updated_at
         FROM outlet_stock os
         LEFT JOIN item i ON i.id = os.item_id
         LEFT JOIN item_category ic ON i.item_category_id = ic.id
         LEFT JOIN unit u ON i.unit_id = u.id
-        LEFT JOIN LATERAL (
-          SELECT SUM(ri.qty) AS total_usage_per_kg
-          FROM recipe_item ri
-          WHERE ri.item_id = os.item_id
-        ) usage_sum ON TRUE
+        LEFT JOIN item_outlet_safety_stock ios
+          ON ios.item_id = os.item_id AND ios.outlet_id = os.outlet_id
         WHERE os.outlet_id = $1
           AND COALESCE(os.archived, FALSE) = FALSE
         ORDER BY i.name ASC
@@ -122,13 +126,20 @@ export async function GET(req: NextRequest) {
     if (outletId) {
       const opnameRes = await pool.query(
         `
-        WITH latest_so AS (
+        WITH latest_session AS (
+          SELECT sos.id AS session_id
+          FROM stock_opname_session sos
+          WHERE sos.so_category = 'bahan_baku'
+          ORDER BY sos.opname_date DESC
+          LIMIT 1
+        ), latest_so AS (
           SELECT DISTINCT ON (so.opname_type)
             so.id AS stock_opname_id,
             so.opname_type,
             so.created_at,
             sos.opname_date
           FROM stock_opname so
+          JOIN latest_session ls ON so.stock_opname_session_id = ls.session_id
           LEFT JOIN stock_opname_session sos ON so.stock_opname_session_id = sos.id
           WHERE so.outlet_id = $1
             AND so.status = 'success'
@@ -183,6 +194,73 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // =========================
+    // 4) PENGGUNAAN BAHAN BAKU DARI TRANSAKSI (7 HARI TERAKHIR)
+    //    transaction, transaction_item, menu, recipe, recipe_item
+    //    usage = SUM(ti.qty * ri.qty_per_kg) per item_id
+    // =========================
+    let itemUsageMap: Record<string, number> = {};
+
+    if (outletId) {
+      const usageRes = await pool.query(
+        `
+        WITH bounds AS (
+          SELECT
+            DATE_TRUNC('day', (NOW() AT TIME ZONE 'Asia/Jakarta')) - INTERVAL '7 days' AS from_date,
+            DATE_TRUNC('day', (NOW() AT TIME ZONE 'Asia/Jakarta')) AS to_date
+        )
+        SELECT
+          ri.item_id,
+          SUM(ti.qty * ri.qty_per_kg) AS total_usage
+        FROM transaction t
+        JOIN transaction_item ti ON ti.transaction_id = t.id
+        JOIN menu m ON m.id = ti.menu_id
+        JOIN recipe r ON r.menu_id = m.id
+        JOIN recipe_item ri ON ri.recipe_id = r.id
+        CROSS JOIN bounds b
+        WHERE t.outlet_id = $1
+          AND t.status = 'success'
+          AND (t.created_at AT TIME ZONE 'Asia/Jakarta') >= b.from_date
+          AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  b.to_date + INTERVAL '1 day'
+        GROUP BY ri.item_id
+      `,
+        [outletId]
+      );
+
+      itemUsageMap = usageRes.rows.reduce((acc: Record<string, number>, row: any) => {
+        const key = String(row.item_id);
+        const val = Number(row.total_usage) || 0;
+        acc[key] = val;
+        return acc;
+      }, {} as Record<string, number>);
+    }
+
+    // Map sisa stok opname per item_id dari latestOpname (jika ada)
+    const opnameStockMap: Record<string, number> = (latestOpname?.items || []).reduce(
+      (acc: Record<string, number>, it: any) => {
+        const key = String(it.item_id);
+        const val = Number(it.qty) || 0;
+        acc[key] = val;
+        return acc;
+      },
+      {} as Record<string, number>
+    );
+
+    // Gabungkan ke outletItems: tambahkan usage & rekomendasi kirim per item
+    const enrichedOutletItems = outletItems.map((row) => {
+      const key = String(row.item_id);
+      const usage = itemUsageMap[key] ?? 0;
+      const sisaStok = opnameStockMap[key] ?? 0;
+      const rekomendasi = usage * multiplierFactor - sisaStok;
+
+      return {
+        ...row,
+        usage_qty: usage,
+        opname_stock_qty: sisaStok,
+        rekomendasi_kirim: rekomendasi > 0 ? rekomendasi : 0,
+      };
+    });
+
     return NextResponse.json({
       success: true,
       data: {
@@ -190,7 +268,7 @@ export async function GET(req: NextRequest) {
           list: outletList,
           total_active: totalOutletAktif,
         },
-        warehouse_items: outletItems,
+        warehouse_items: enrichedOutletItems,
         latest_opname: latestOpname,
       },
     });
