@@ -109,3 +109,4 @@ import { hashPasswordBcrypt } from "@/src/lib/auth";
 
 const hashed = await hashPasswordBcrypt("yourPassword");
 ```
+# le-kring-dawa-v-beta-1.0

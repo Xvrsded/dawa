@@ -69,6 +69,7 @@ export default function CashierSidebar() {
         { id: "dm-roles", name: "Roles", icon: "🧩", route: "/admin/data-master/roles" },
         { id: "dm-permissions", name: "Permissions", icon: "🔐", route: "/admin/data-master/permissions" },
         { id: "dm-tenant", name: "Tenant", icon: "🏢", route: "/admin/data-master/tenant" },
+        { id: "dm-hapus-saldo-teknisi", name: "Reset Petty Cash", icon: "🧹", route: "/admin/hapus-saldo-teknisi" },
       ],
     },
     {

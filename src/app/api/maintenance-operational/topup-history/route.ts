@@ -18,32 +18,47 @@ export async function GET(req: NextRequest) {
 
     const sql = `
       SELECT
-        m.id,
-        m.technician_id,
-        tech.full_name AS technician_name,
-        m.topup_id,
-        t.approval_proof,
-        t.description AS topup_description,
-        m.amount,
-        m.mutation_type,
-        m.description,
-        m.created_at,
-        (
-          'TP' || to_char(t.requested_at, 'MMYY') || '-' ||
-          lpad(
-            row_number() OVER (
-              PARTITION BY to_char(t.requested_at, 'MMYY')
-              ORDER BY t.requested_at ASC, t.created_at ASC
-            )::text,
-            4,
-            '0'
-          )
-        ) AS topup_code
-      FROM maintenance_operational_balance_mutations m
-      LEFT JOIN maintenance_operational_topups t ON t.id = m.topup_id
-      LEFT JOIN technician tech ON tech.id = m.technician_id
-      WHERE m.mutation_type = 'credit'
-      ORDER BY m.created_at DESC
+        x.id,
+        x.technician_id,
+        x.technician_name,
+        x.topup_id,
+        x.approval_proof,
+        x.topup_description,
+        x.amount,
+        x.mutation_type,
+        x.description,
+        x.created_at,
+        x.topup_code
+      FROM (
+        SELECT DISTINCT ON (m.topup_id)
+          m.id,
+          m.technician_id,
+          tech.full_name AS technician_name,
+          m.topup_id,
+          t.approval_proof,
+          t.description AS topup_description,
+          m.amount,
+          m.mutation_type,
+          m.description,
+          m.created_at,
+          (
+            'TP' || to_char(t.requested_at, 'MMYY') || '-' ||
+            lpad(
+              row_number() OVER (
+                PARTITION BY to_char(t.requested_at, 'MMYY')
+                ORDER BY t.requested_at ASC, t.created_at ASC
+              )::text,
+              4,
+              '0'
+            )
+          ) AS topup_code
+        FROM maintenance_operational_balance_mutations m
+        LEFT JOIN maintenance_operational_topups t ON t.id = m.topup_id
+        LEFT JOIN technician tech ON tech.id = m.technician_id
+        WHERE m.mutation_type = 'credit'
+        ORDER BY m.topup_id, m.created_at DESC
+      ) x
+      ORDER BY x.created_at DESC
       LIMIT $1;
     `;
 
