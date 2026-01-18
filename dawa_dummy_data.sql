@@ -139,24 +139,24 @@ INSERT INTO unit (id, code, name, description, created_at, updated_at) VALUES ('
 INSERT INTO unit (id, code, name, description, created_at, updated_at) VALUES ('cdcab000-f95a-4347-9844-ee8e41c07776', 'ml', 'ml', 'Satuan ml', NOW(), NOW());
 
 -- ITEMS
-INSERT INTO item (id, unit_id, item_category_id, sku, safety_stock, name, description, created_at, updated_at) VALUES ('5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-001', 5, 'Susu Foyu 500gr', 'Deskripsi Susu Foyu 500gr', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, safety_stock, name, description, created_at, updated_at) VALUES ('0eda542d-c8e3-4de4-bb71-02371f4aa4c2', '62ea29c4-b0fa-4a1d-b52f-323cdf141429', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-002', 5, 'Madu Tava 1kg', 'Deskripsi Madu Tava 1kg', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, safety_stock, name, description, created_at, updated_at) VALUES ('deed5909-7c2d-4fb2-8cc8-a5d229754910', '62ea29c4-b0fa-4a1d-b52f-323cdf141429', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-003', 5, 'Jahe Merah', 'Deskripsi Jahe Merah', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, safety_stock, name, description, created_at, updated_at) VALUES ('74e20747-4622-49d1-a3fe-68a8d01a47fd', '62ea29c4-b0fa-4a1d-b52f-323cdf141429', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-004', 5, 'Gula Aren Cair', 'Deskripsi Gula Aren Cair', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, safety_stock, name, description, created_at, updated_at) VALUES ('05407db2-541d-4b29-865d-47a166741d9d', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-005', 5, 'Wedang Uwuh', 'Deskripsi Wedang Uwuh', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, safety_stock, name, description, created_at, updated_at) VALUES ('f24f133f-b69f-453a-8107-df1601ce4183', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-006', 5, 'Telur Bebek', 'Deskripsi Telur Bebek', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, safety_stock, name, description, created_at, updated_at) VALUES ('f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-007', 5, 'Susu Bubuk Fullcream', 'Deskripsi Susu Bubuk Fullcream', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, safety_stock, name, description, created_at, updated_at) VALUES ('a58c438d-5598-47b4-808d-404c838c8838', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-008', 5, 'Kopi Bubuk Hitam', 'Deskripsi Kopi Bubuk Hitam', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, safety_stock, name, description, created_at, updated_at) VALUES ('846a9532-e519-45e7-ae3b-0e3a9d666a23', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-009', 5, 'Kayu Manis', 'Deskripsi Kayu Manis', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, safety_stock, name, description, created_at, updated_at) VALUES ('32751aef-b2a5-458f-9092-80e65a5dd2ca', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-010', 5, 'Cengkeh', 'Deskripsi Cengkeh', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, safety_stock, name, description, created_at, updated_at) VALUES ('4960b212-c1a3-4141-ac88-58a232d96d59', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-011', 5, 'Serai', 'Deskripsi Serai', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, safety_stock, name, description, created_at, updated_at) VALUES ('f6c10e92-0489-4125-b39e-cd57ad9913b0', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-012', 5, 'Kapulaga', 'Deskripsi Kapulaga', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, safety_stock, name, description, created_at, updated_at) VALUES
-('db995ff4-d971-4ba8-a16e-a8f63f6961a2', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-001', 5, 'Pisau Kecil', 'Peralatan Pisau Kecil', NOW(), NOW()),
-('0f501625-931d-4bd9-8669-f3eb263cdcdb', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-002', 5, 'Tissue', 'Peralatan Tissue', NOW(), NOW()),
-('b6c8d431-90a5-47c6-b5f2-dbbef78edddc', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-003', 5, 'Sim Card', 'Peralatan Sim Card', NOW(), NOW()),
-('2e503c4a-981b-4e31-a86b-481cd38b659c', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-004', 5, 'Lap', 'Peralatan Lap', NOW(), NOW()),
-('775e979c-9805-40b0-9baf-612dcbdd6ef5', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-005', 5, 'Cup Plastik 14 oz', 'Peralatan Cup Plastik 14 oz', NOW(), NOW());
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-001', 'Susu Foyu 500gr', 'Deskripsi Susu Foyu 500gr', NOW(), NOW());
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('0eda542d-c8e3-4de4-bb71-02371f4aa4c2', '62ea29c4-b0fa-4a1d-b52f-323cdf141429', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-002', 'Madu Tava 1kg', 'Deskripsi Madu Tava 1kg', NOW(), NOW());
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('deed5909-7c2d-4fb2-8cc8-a5d229754910', '62ea29c4-b0fa-4a1d-b52f-323cdf141429', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-003', 'Jahe Merah', 'Deskripsi Jahe Merah', NOW(), NOW());
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('74e20747-4622-49d1-a3fe-68a8d01a47fd', '62ea29c4-b0fa-4a1d-b52f-323cdf141429', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-004', 'Gula Aren Cair', 'Deskripsi Gula Aren Cair', NOW(), NOW());
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('05407db2-541d-4b29-865d-47a166741d9d', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-005', 'Wedang Uwuh', 'Deskripsi Wedang Uwuh', NOW(), NOW());
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('f24f133f-b69f-453a-8107-df1601ce4183', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-006', 'Telur Bebek', 'Deskripsi Telur Bebek', NOW(), NOW());
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-007', 'Susu Bubuk Fullcream', 'Deskripsi Susu Bubuk Fullcream', NOW(), NOW());
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('a58c438d-5598-47b4-808d-404c838c8838', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-008', 'Kopi Bubuk Hitam', 'Deskripsi Kopi Bubuk Hitam', NOW(), NOW());
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('846a9532-e519-45e7-ae3b-0e3a9d666a23', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-009', 'Kayu Manis', 'Deskripsi Kayu Manis', NOW(), NOW());
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('32751aef-b2a5-458f-9092-80e65a5dd2ca', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-010', 'Cengkeh', 'Deskripsi Cengkeh', NOW(), NOW());
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('4960b212-c1a3-4141-ac88-58a232d96d59', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-011', 'Serai', 'Deskripsi Serai', NOW(), NOW());
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('f6c10e92-0489-4125-b39e-cd57ad9913b0', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-012', 'Kapulaga', 'Deskripsi Kapulaga', NOW(), NOW());
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES
+('db995ff4-d971-4ba8-a16e-a8f63f6961a2', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-001', 'Pisau Kecil', 'Peralatan Pisau Kecil', NOW(), NOW()),
+('0f501625-931d-4bd9-8669-f3eb263cdcdb', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-002', 'Tissue', 'Peralatan Tissue', NOW(), NOW()),
+('b6c8d431-90a5-47c6-b5f2-dbbef78edddc', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-003', 'Sim Card', 'Peralatan Sim Card', NOW(), NOW()),
+('2e503c4a-981b-4e31-a86b-481cd38b659c', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-004', 'Lap', 'Peralatan Lap', NOW(), NOW()),
+('775e979c-9805-40b0-9baf-612dcbdd6ef5', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-005', 'Cup Plastik 14 oz', 'Peralatan Cup Plastik 14 oz', NOW(), NOW());
 
 
 -- WAREHOUSE PRICING
@@ -374,6 +374,33 @@ INSERT INTO outlet_stock (id, outlet_id, item_id, qty, created_at, updated_at) V
 ('8d4cab58-9271-4d21-bef7-08999ebb80da','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'f6c10e92-0489-4125-b39e-cd57ad9913b0', 58,  NOW(), NOW()),
 ('2a04bd74-e35a-48a7-a544-a12dbcb8ed1d','e9252466-02bc-4075-9588-7764acfcfec8', 'f6c10e92-0489-4125-b39e-cd57ad9913b0', 58, NOW(), NOW());
 
+INSERT INTO item_outlet_safety_stock (item_id, outlet_id, safety_stock) VALUES
+-- SUSU FOYU
+('5e9514b8-6a2b-4c88-b868-942a9f07e6f6','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',20),
+('5e9514b8-6a2b-4c88-b868-942a9f07e6f6','e9252466-02bc-4075-9588-7764acfcfec8',15),
+('5e9514b8-6a2b-4c88-b868-942a9f07e6f6','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',25),
+
+-- MADU TAVA
+('0eda542d-c8e3-4de4-bb71-02371f4aa4c2','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',10),
+('0eda542d-c8e3-4de4-bb71-02371f4aa4c2','e9252466-02bc-4075-9588-7764acfcfec8',8),
+('0eda542d-c8e3-4de4-bb71-02371f4aa4c2','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',12),
+
+-- JAHE MERAH
+('deed5909-7c2d-4fb2-8cc8-a5d229754910','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',5),
+('deed5909-7c2d-4fb2-8cc8-a5d229754910','e9252466-02bc-4075-9588-7764acfcfec8',6),
+('deed5909-7c2d-4fb2-8cc8-a5d229754910','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',7),
+
+-- WEDANG UWUH
+('05407db2-541d-4b29-865d-47a166741d9d','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',10),
+('05407db2-541d-4b29-865d-47a166741d9d','e9252466-02bc-4075-9588-7764acfcfec8',12),
+('05407db2-541d-4b29-865d-47a166741d9d','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',15),
+
+-- CUP PLASTIK
+('775e979c-9805-40b0-9baf-612dcbdd6ef5','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',50),
+('775e979c-9805-40b0-9baf-612dcbdd6ef5','e9252466-02bc-4075-9588-7764acfcfec8',40),
+('775e979c-9805-40b0-9baf-612dcbdd6ef5','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',60);
+
+
 
 -- stock warehouse
 INSERT INTO warehouse_stock (id, warehouse_id, item_id, qty, created_at, updated_at) VALUES
@@ -394,6 +421,24 @@ INSERT INTO warehouse_stock (id, warehouse_id, item_id, qty, created_at, updated
 (gen_random_uuid(), 'e21ee799-0c09-4db4-97d2-f986c76df89d', (SELECT id FROM item WHERE sku='A-003'), 100, NOW(), NOW()),
 (gen_random_uuid(), 'e21ee799-0c09-4db4-97d2-f986c76df89d', (SELECT id FROM item WHERE sku='A-004'), 100, NOW(), NOW()),
 (gen_random_uuid(), 'e21ee799-0c09-4db4-97d2-f986c76df89d', (SELECT id FROM item WHERE sku='A-005'), 100, NOW(), NOW());
+
+INSERT INTO item_warehouse_safety_stock (item_id, warehouse_id, safety_stock) VALUES
+-- SUSU FOYU
+('5e9514b8-6a2b-4c88-b868-942a9f07e6f6','e21ee799-0c09-4db4-97d2-f986c76df89d',300),
+('5e9514b8-6a2b-4c88-b868-942a9f07e6f6','c09babe7-94f9-4aea-819e-4709cafe4b1a',150),
+
+-- MADU TAVA
+('0eda542d-c8e3-4de4-bb71-02371f4aa4c2','e21ee799-0c09-4db4-97d2-f986c76df89d',200),
+('0eda542d-c8e3-4de4-bb71-02371f4aa4c2','c09babe7-94f9-4aea-819e-4709cafe4b1a',100),
+
+-- JAHE MERAH
+('deed5909-7c2d-4fb2-8cc8-a5d229754910','e21ee799-0c09-4db4-97d2-f986c76df89d',150),
+('deed5909-7c2d-4fb2-8cc8-a5d229754910','c09babe7-94f9-4aea-819e-4709cafe4b1a',80),
+
+-- CUP PLASTIK
+('775e979c-9805-40b0-9baf-612dcbdd6ef5','e21ee799-0c09-4db4-97d2-f986c76df89d',1000),
+('775e979c-9805-40b0-9baf-612dcbdd6ef5','c09babe7-94f9-4aea-819e-4709cafe4b1a',500);
+
 
 
 -- STOCK BATCHS (sample)
@@ -427,7 +472,7 @@ INSERT INTO stock_summary (
     updated_at
 )
 VALUES
-('5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2025-10-01', '2025-10-31', 120, 80, 100, 100, 50, FALSE, NOW(), NOW()),
+('5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2025-10-01', '2025-10-31', 120, 810,50, 100, 100, FALSE, NOW(), NOW()),
 ('0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2025-10-01', '2025-10-31', 50, 30, 60, 20, 25, TRUE, NOW(), NOW()),
 ('deed5909-7c2d-4fb2-8cc8-a5d229754910', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2025-10-01', '2025-10-31', 200, 100, 150, 150, 70, FALSE, NOW(), NOW()),
 ('74e20747-4622-49d1-a3fe-68a8d01a47fd', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2025-10-01', '2025-10-31', 80, 40, 100, 20, 30, TRUE, NOW(), NOW()),
@@ -2365,4 +2410,4 @@ INSERT INTO maintenance_asset (
     NOW()
 );
 
-insert into setting(key,value,type,description) values ('MANAGEMENT_KEY','123','NUMBER','pin management');
+insert into setting(key,value,type,description) values ('MANAGEMENT_KEY','123456','NUMBER','pin management');

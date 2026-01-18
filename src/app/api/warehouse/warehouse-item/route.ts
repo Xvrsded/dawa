@@ -59,13 +59,6 @@ export async function GET(req: NextRequest) {
 
     const pool = getPool();
 
-    // Pastikan kolom is_deleted tersedia untuk soft delete
-    try {
-      await pool.query(
-        `ALTER TABLE item ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE`
-      );
-    } catch {}
-
     // Tentukan warehouse utama untuk user ini lewat warehouse_admin
     const primaryWarehouseId = await getPrimaryWarehouseIdForUser(user.id);
 
@@ -88,7 +81,8 @@ export async function GET(req: NextRequest) {
         i.sku,
         i.description,
         i.image,
-        i.safety_stock,
+        COALESCE(iws.safety_stock, 0) AS safety_stock_warehouse,
+        COALESCE(iws.safety_stock, 0) AS safety_stock,
         u.id AS unit_id,
         u.name AS unit_name,
         ic.id AS category_id,
@@ -107,13 +101,15 @@ export async function GET(req: NextRequest) {
       JOIN warehouse_item wi ON wi.item_id = i.id AND wi.warehouse_id = $1
       LEFT JOIN item_category ic ON i.item_category_id = ic.id
       LEFT JOIN unit u ON i.unit_id = u.id
+      LEFT JOIN item_warehouse_safety_stock iws
+        ON iws.item_id = i.id AND iws.warehouse_id = $1
       LEFT JOIN LATERAL (
         SELECT SUM(ws.qty) AS qty
         FROM warehouse_stock ws
         WHERE ws.item_id = i.id
           AND ws.warehouse_id = $1
       ) stock_sum ON TRUE
-      WHERE COALESCE(i.is_deleted, FALSE) = FALSE
+      WHERE COALESCE(i.archived, FALSE) = FALSE
       ORDER BY ic.name NULLS LAST, i.name
     `,
       [primaryWarehouseId]
@@ -155,7 +151,7 @@ export async function PUT(req: Request) {
       sku,
       name,
       description,
-      safety_stock,
+      safety_stock_warehouse,
       qty,
       base_cost,
       transfer_price,
@@ -166,7 +162,7 @@ export async function PUT(req: Request) {
       sku?: string;
       name?: string;
       description?: string;
-      safety_stock?: string | number;
+      safety_stock_warehouse?: string | number;
       qty?: string | number;
       base_cost?: string | number;
       transfer_price?: string | number;
@@ -218,21 +214,17 @@ export async function PUT(req: Request) {
         name = $1,
         sku = COALESCE($2, sku),
         description = COALESCE($3, description),
-        safety_stock = COALESCE($4, safety_stock),
-        image = COALESCE($5, image),
-        item_category_id = COALESCE($6, item_category_id),
-        unit_id = COALESCE($7, unit_id),
+        image = COALESCE($4, image),
+        item_category_id = COALESCE($5, item_category_id),
+        unit_id = COALESCE($6, unit_id),
         updated_at = NOW()
-      WHERE id = $8
-      RETURNING id, name, sku, description, image, safety_stock, item_category_id, unit_id, created_at, updated_at
+      WHERE id = $7
+      RETURNING id, name, sku, description, image, item_category_id, unit_id, created_at, updated_at
     `,
       [
         name,
         finalSku,
         description ?? null,
-        safety_stock !== undefined && safety_stock !== null
-          ? Number(safety_stock) || 0
-          : null,
         finalImage,
         item_category_id || null,
         unit_id || null,
@@ -248,6 +240,20 @@ export async function PUT(req: Request) {
     }
 
     const updatedItem = result.rows[0];
+
+    // Sinkronkan safety stock gudang per warehouse ke tabel item_warehouse_safety_stock
+    if (safety_stock_warehouse !== undefined && safety_stock_warehouse !== null) {
+      const newSafetyStock = Number(safety_stock_warehouse) || 0;
+      await pool.query(
+        `
+        INSERT INTO item_warehouse_safety_stock (item_id, warehouse_id, safety_stock, created_at, updated_at)
+        VALUES ($1, $2, $3, NOW(), NOW())
+        ON CONFLICT (item_id, warehouse_id)
+        DO UPDATE SET safety_stock = EXCLUDED.safety_stock, updated_at = NOW()
+      `,
+        [id, primaryWarehouseId, newSafetyStock]
+      );
+    }
 
     // Jika base_cost dikirim, sinkronkan ke tabel warehouse_item (harga dasar per gudang untuk user ini)
     if (base_cost !== undefined && base_cost !== null) {
@@ -349,124 +355,37 @@ export async function DELETE(req: Request) {
     const pool = getPool();
 
     try {
-      // Mulai transaksi supaya konsisten
-      await pool.query("BEGIN");
-
-      // 1) Hapus semua histori audit stok yang mereferensikan item ini
-      await pool.query(
-        `DELETE FROM stock_audit WHERE item_id = $1`,
-        [id]
-      );
-
-      // 2) Hapus relasi resep yang menggunakan item ini
-      await pool.query(
-        `DELETE FROM recipe_item WHERE item_id = $1`,
-        [id]
-      );
-
-      // 3) Hapus detail barang masuk (goods_receipt_item)
-      await pool.query(
-        `DELETE FROM goods_receipt_item WHERE item_id = $1`,
-        [id]
-      );
-
-      // 4) Hapus stok batch untuk item ini
-      await pool.query(
-        `DELETE FROM stock_batch WHERE item_id = $1`,
-        [id]
-      );
-
-      // 5) Hapus stok agregat gudang untuk item ini
-      await pool.query(
-        `DELETE FROM warehouse_stock WHERE item_id = $1`,
-        [id]
-      );
-
-      // 6) Hapus data item wajib SO
-      await pool.query(
-        `DELETE FROM item_required_so WHERE item_id = $1`,
-        [id]
-      );
-
-      // 7) Hapus detail item stock opname
-      await pool.query(
-        `DELETE FROM stock_opname_item WHERE item_id = $1`,
-        [id]
-      );
-
-      // 8) Hapus ringkasan stok bulanan
-      await pool.query(
-        `DELETE FROM stock_monthly_summary WHERE item_id = $1`,
-        [id]
-      );
-
-      // 9) Hapus ringkasan stok harian/umum
-      await pool.query(
-        `DELETE FROM stock_summary WHERE item_id = $1`,
-        [id]
-      );
-
-      // 10) Hapus detail penjualan warehouse yang refer ke warehouse_item untuk item ini
-      await pool.query(
-        `DELETE FROM warehouse_sale_item WHERE warehouse_item_id IN (
-           SELECT id FROM warehouse_item WHERE item_id = $1
-         )`,
-        [id]
-      );
-
-      // 11) Hapus record warehouse_item untuk item ini
-      await pool.query(
-        `DELETE FROM warehouse_item WHERE item_id = $1`,
-        [id]
-      );
-
-      // 12) Hapus detail penjualan warehouse yang refer langsung ke item (fallback)
-      await pool.query(
-        `DELETE FROM warehouse_sale_item WHERE item_id = $1`,
-        [id]
-      );
-
-      // 13) Hapus detail pengeluaran barang
-      await pool.query(
-        `DELETE FROM goods_issue_item WHERE item_id = $1`,
-        [id]
-      );
-
-      // 14) Hapus detail permintaan transfer
-      await pool.query(
-        `DELETE FROM transfer_request_item WHERE item_id = $1`,
-        [id]
-      );
-
-      // 15) Terakhir, hapus item itu sendiri
+      // Soft delete: tandai item sebagai diarsipkan, tanpa menghapus data transaksi
       const result = await pool.query(
-        `DELETE FROM item WHERE id = $1`,
+        `UPDATE item
+            SET archived = TRUE,
+                updated_at = NOW()
+          WHERE id = $1
+            AND COALESCE(archived, FALSE) = FALSE`,
         [id]
       );
 
       if (result.rowCount === 0) {
-        await pool.query("ROLLBACK");
         return NextResponse.json(
-          { success: false, message: "Barang tidak ditemukan" },
+          {
+            success: false,
+            message: "Barang tidak ditemukan atau sudah diarsipkan",
+          },
           { status: 404 }
         );
       }
 
-      await pool.query("COMMIT");
       return NextResponse.json({ success: true });
     } catch (innerErr: any) {
-      console.error("Error in DELETE transaction:", innerErr);
-      try {
-        await pool.query("ROLLBACK");
-      } catch {}
+      console.error("Error soft-deleting warehouse item:", innerErr);
 
-      // Jika gagal karena foreign key (item sudah dipakai di transaksi), balas dengan pesan yang jelas
+      // Jika gagal karena foreign key (jarang terjadi untuk UPDATE), tetap kirim pesan jelas
       if (innerErr && innerErr.code === "23503") {
         return NextResponse.json(
           {
             success: false,
             message:
-              "Barang sudah pernah dipakai di transaksi (misalnya pengeluaran/penjualan), jadi tidak bisa dihapus.",
+              "Barang sudah dipakai di transaksi dan tidak bisa diarsipkan.",
             error: "FOREIGN_KEY_CONSTRAINT",
           },
           { status: 400 }
@@ -476,19 +395,18 @@ export async function DELETE(req: Request) {
       return NextResponse.json(
         {
           success: false,
-          message: "Gagal menghapus data barang gudang",
+          message: "Gagal mengarsipkan data barang gudang",
           error: innerErr?.message || String(innerErr),
-          detail: (innerErr as any)?.detail || null,
         },
         { status: 500 }
       );
     }
   } catch (error: any) {
-    console.error("Error deleting warehouse item (outer):", error);
+    console.error("Error in DELETE (warehouse-item):", error);
     return NextResponse.json(
       {
         success: false,
-        message: "Gagal menghapus data barang gudang",
+        message: "Gagal mengarsipkan data barang gudang",
         error: error?.message || String(error),
       },
       { status: 500 }
@@ -566,24 +484,35 @@ export async function POST(req: Request) {
 
     const result = await pool.query(
       `
-      INSERT INTO item (name, sku, description, image, safety_stock, item_category_id, unit_id)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
-      RETURNING id, name, sku, description, image, safety_stock, item_category_id, unit_id, created_at, updated_at
+      INSERT INTO item (name, sku, description, image, item_category_id, unit_id)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      RETURNING id, name, sku, description, image, item_category_id, unit_id, created_at, updated_at
     `,
       [
         name,
         finalSku,
         description || null,
         finalImage,
-        safety_stock !== undefined && safety_stock !== null
-          ? Number(safety_stock) || 0
-          : 0,
         item_category_id || null,
         unit_id || null,
       ]
     );
 
     const createdItem = result.rows[0];
+
+    // Jika ada safety stock gudang, simpan ke item_warehouse_safety_stock
+    if (safety_stock !== undefined && safety_stock !== null) {
+      const newSafetyStock = Number(safety_stock) || 0;
+      await pool.query(
+        `
+        INSERT INTO item_warehouse_safety_stock (item_id, warehouse_id, safety_stock, created_at, updated_at)
+        VALUES ($1, $2, $3, NOW(), NOW())
+        ON CONFLICT (item_id, warehouse_id)
+        DO UPDATE SET safety_stock = EXCLUDED.safety_stock, updated_at = NOW()
+      `,
+        [createdItem.id, primaryWarehouseId, newSafetyStock]
+      );
+    }
 
     // Jika ada base_cost atau transfer_price, simpan ke warehouse_item
     if (base_cost !== undefined || transfer_price !== undefined) {

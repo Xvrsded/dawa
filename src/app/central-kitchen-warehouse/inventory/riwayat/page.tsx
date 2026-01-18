@@ -19,6 +19,7 @@ export default function RiwayatPage() {
   >([]);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [dateFilter, setDateFilter] = useState<"all" | "2" | "7" | "30">("all");
 
   useEffect(() => {
     const loadData = async () => {
@@ -51,6 +52,26 @@ export default function RiwayatPage() {
 
     loadData();
   }, []);
+
+  const filteredData = React.useMemo(() => {
+    if (dateFilter === "all") return data;
+
+    const days = Number(dateFilter);
+    const now = new Date();
+
+    return data.filter((row) => {
+      if (!row.period) return false;
+      const d = new Date(row.period);
+      if (Number.isNaN(d.getTime())) return false;
+
+      const diffMs = now.getTime() - d.getTime();
+      const diffDays = diffMs / (1000 * 60 * 60 * 24);
+
+      return diffDays <= days;
+    });
+  }, [data, dateFilter]);
+
+  
 
   const openDetail = async (id: string) => {
     try {
@@ -88,6 +109,23 @@ export default function RiwayatPage() {
   return (
     <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl md:text-xl font-semibold text-gray-800">
+          Riwayat Stok Opname
+        </h1>
+        <div className="flex items-center gap-2">
+          <select
+            value={dateFilter}
+            onChange={(e) =>
+              setDateFilter(e.target.value as "all" | "2" | "7" | "30")
+            }
+            className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs md:text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          >
+            <option value="all">Semua</option>
+            <option value="2">2 hari</option>
+            <option value="7">7 hari</option>
+            <option value="30">30 hari</option>
+          </select>
+        </div>
       </div>
 
       {isDetailOpen && (
@@ -136,31 +174,41 @@ export default function RiwayatPage() {
               </div>
             ) : (
               <>
-                <div className="border rounded-md max-h-72 overflow-auto">
-                  <table className="min-w-full text-xs md:text-sm text-gray-800">
-                    <thead className="bg-gray-50 border-b border-gray-200">
+                <div className="overflow-hidden border border-gray-200 rounded-xl shadow-sm">
+                  <table className="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-3 py-2 text-left font-semibold">
+                        <th scope="col" className="px-6 py-4 text-left font-semibold text-gray-900 uppercase tracking-wider text-xs">
                           Nama Barang
                         </th>
-                        <th className="px-3 py-2 text-left font-semibold">
+                        <th scope="col" className="px-6 py-4 text-left font-semibold text-gray-900 uppercase tracking-wider text-xs">
                           Satuan
                         </th>
-                        <th className="px-3 py-2 text-right font-semibold">
+                        <th scope="col" className="px-6 py-4 text-right font-semibold text-gray-900 uppercase tracking-wider text-xs">
                           Rusak
                         </th>
-                        <th className="px-3 py-2 text-right font-semibold">
+                        <th scope="col" className="px-6 py-4 text-right font-semibold text-gray-900 uppercase tracking-wider text-xs">
                           Jumlah
                         </th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="bg-white divide-y divide-gray-100">
                       {detailItems.map((item) => (
-                        <tr key={item.id} className="border-t border-gray-100">
-                          <td className="px-3 py-2">{item.nama}</td>
-                          <td className="px-3 py-2">{item.satuan}</td>
-                          <td className="px-3 py-2 text-right">{item.rusak}</td>
-                          <td className="px-3 py-2 text-right">{item.qty}</td>
+                        <tr key={item.id} className="transition-colors hover:bg-blue-50/50">
+                          <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-800">
+                            {item.nama}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-gray-600">
+                            <span className="px-2 py-1 bg-gray-100 rounded text-xs font-medium uppercase">
+                              {item.satuan}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-right text-red-600 font-medium">
+                            {item.rusak}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-right text-gray-900 font-semibold">
+                            {item.qty}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -223,7 +271,7 @@ export default function RiwayatPage() {
                     {error}
                   </td>
                 </tr>
-              ) : data.length === 0 ? (
+              ) : filteredData.length === 0 ? (
                 <tr>
                   <td
                     colSpan={4}
@@ -233,7 +281,7 @@ export default function RiwayatPage() {
                   </td>
                 </tr>
               ) : (
-                data.map((row) => {
+                filteredData.map((row) => {
                   let dateOnly = "-";
                     if (row.period) {
                       const d = new Date(row.period);

@@ -7,7 +7,6 @@ export async function POST(request: NextRequest) {
   try {
     const contentType = request.headers.get("content-type") || "";
 
-    // Jika request adalah multipart/form-data, anggap sebagai import Excel stok-masuk
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
       const file = formData.get("file");
@@ -24,8 +23,6 @@ export async function POST(request: NextRequest) {
 
       const fileName = (file as any).name || "stok-masuk.xlsx";
       const fileSize = (file as any).size ?? null;
-
-      // Baca isi file sebagai ArrayBuffer lalu parse dengan XLSX
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
 
@@ -60,12 +57,46 @@ export async function POST(request: NextRequest) {
         defval: null,
       });
 
-      // Normalisasi kolom sesuai template: Nama Produk, Jumlah, Satuan, Supplier, Harga Beli
+      if (!rawRows.length) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "File Excel tidak mengandung data. Gunakan template 'Template Stok Masuk.xlsx' dan pastikan minimal 1 baris data.",
+          },
+          { status: 400 }
+        );
+      }
+
       const normalizeHeader = (key: string) =>
         key
           .toString()
           .trim()
           .toLowerCase();
+
+      const requiredHeaders = [
+        "nama produk",
+        "jumlah",
+        "satuan",
+        "supplier",
+        "harga beli",
+      ];
+
+      const headerKeys = Object.keys(rawRows[0] ?? {}).map((k) => normalizeHeader(k));
+      const missingHeaders = requiredHeaders.filter(
+        (h) => !headerKeys.includes(h)
+      );
+
+      if (missingHeaders.length > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Format file tidak sesuai template. Gunakan file dari 'Download Template Stok Masuk' dan pastikan kolom: Nama Produk, Jumlah, Satuan, Supplier, Harga Beli ada di baris header.",
+          },
+          { status: 400 }
+        );
+      }
 
       const mapRow = (row: any) => {
         const mapped: any = {
@@ -74,6 +105,7 @@ export async function POST(request: NextRequest) {
           satuan: null as string | null,
           supplier: null as string | null,
           harga_beli: null as number | null,
+          catatan: null as string | null,
         };
 
         for (const [k, v] of Object.entries(row)) {
@@ -88,6 +120,8 @@ export async function POST(request: NextRequest) {
             mapped.supplier = (v ?? null) as any;
           } else if (key.includes("harga") && key.includes("beli")) {
             mapped.harga_beli = v != null ? Number(v) : null;
+          } else if (key.includes("catatan")) {
+            mapped.catatan = (v ?? null) as any;
           }
         }
 

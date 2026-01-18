@@ -241,10 +241,8 @@ export default function KelolaSupplierPage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8">
-      <div className="max-w-full mx-auto bg-white rounded-lg shadow border border-gray-200">
         <div className="px-4 py-3 border-gray-200 flex items-center justify-between">
           <h1 className="text-base sm:text-lg font-semibold text-gray-800">
-            Master Supplier
           </h1>
           <button
               type="button"
@@ -257,130 +255,119 @@ export default function KelolaSupplierPage() {
               + Supplier
             </button>
         </div>
-        <div className="p-3 sm:p-4">
-          <div className="mb-3 flex justify-between items-center gap-2">
-            <div className="text-sm text-gray-600">
-            </div>
-          </div>
-          {error && (
-            <div className="mb-3 text-sm text-red-600">
-              {error}
-            </div>
-          )}
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-3 py-2 text-center border-t  border-gray-200 font-semibold text-gray-700 whitespace-nowrap">
-                    Nama
-                  </th>
-                  <th className="px-3 py-2 text-center border-t  border-gray-200 font-semibold text-gray-700 whitespace-nowrap">
-                    No. Telp
-                  </th>
-                  <th className="px-3 py-2 text-center border-t  border-gray-200 font-semibold text-gray-700 whitespace-nowrap">
-                    Email
-                  </th>
-                  <th className="px-3 py-2 text-center border-t border-gray-200 font-semibold text-gray-700 whitespace-nowrap">
-                    Alamat
-                  </th>
-                  <th className="px-3 py-2 text-center border-t  border-gray-200 font-semibold text-gray-700 whitespace-nowrap">
-                    Aksi
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {loading && (
+        <div className="max-w-full mx-auto bg-white rounded-lg shadow border border-gray-200">
+          <div className="p-3 sm:p-4">
+            {error && (
+              <div className="mb-3 text-sm text-red-600 bg-red-50 p-2 rounded">
+                {error}
+              </div>
+            )}
+            
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
+                <thead className="bg-gray-50">
                   <tr>
-                    <td
-                      colSpan={5}
-                      className="px-3 py-4 text-center text-gray-500 text-sm"
-                    >
-                      Memuat data supplier...
-                    </td>
+                    <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Nama</th>
+                    <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">No. Telp</th>
+                    <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Email</th>
+                    <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Alamat</th>
+                    <th className="px-3 py-3 text-center font-semibold text-gray-700 uppercase tracking-wider">Aksi</th>
                   </tr>
-                )}
-                {!loading &&
-                  suppliers.map((supplier) => (
-                    <tr key={supplier.id} className="hover:bg-gray-50">
-                      <td className="px-3 py-2 align-top text-black">
-                        {supplier.name}
-                      </td>
-                      <td className="px-3 py-2 align-top text-black whitespace-nowrap">
-                        {formatPhoneForDisplay(supplier.phone) || "-"}
-                      </td>
-                      <td className="px-3 py-2 align-top text-black">
-                        {supplier.email || "-"}
-                      </td>
-                      <td className="px-3 py-2 align-top text-black">
-                        {supplier.address || "-"}
-                      </td>
-                      <td className="px-3 py-2 align-top text-center whitespace-nowrap">
-                        <button
-                          type="button"
-                          className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded  text-blue-600 hover:bg-blue-50 mr-2"
-                          onClick={() => handleEdit(supplier)}
-                        >
-                          <svg aria-hidden="true"
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="28"
-                            height="28"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="#000000"
-                            stroke-width="1"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          >
-                            <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
-                            <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
-                            <path d="M16 5l3 3" />
-                          </svg>
-                        </button>
-                        <button
-                          type="button"
-                          className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded text-red-600 hover:bg-red-50"
-                          onClick={() => handleDelete(supplier.id)}
-                        >
-                          <svg aria-hidden="true"
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="28"
-                            height="28"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="#000000"
-                            stroke-width="1"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          >
-                            <path d="M4 7l16 0" />
-                            <path d="M10 11l0 6" />
-                            <path d="M14 11l0 6" />
-                            <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
-                            <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
-                          </svg>
-                        </button>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {loading && (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-3 py-4 text-center text-gray-500 text-sm"
+                      >
+                        Memuat data supplier...
                       </td>
                     </tr>
-                  ))}
-                {!loading && suppliers.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={5}
-                      className="px-3 py-6 text-center text-gray-500 text-sm"
-                    >
-                      Belum ada data supplier.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                  )}
+                  {!loading &&
+                    suppliers.map((supplier) => (
+                      <tr key={supplier.id} className="hover:bg-gray-50">
+                        <td className="px-3 py-2 align-top text-black">
+                          {supplier.name}
+                        </td>
+                        <td className="px-3 py-2 align-top text-black whitespace-nowrap">
+                          {formatPhoneForDisplay(supplier.phone) || "-"}
+                        </td>
+                        <td className="px-3 py-2 align-top text-black">
+                          {supplier.email || "-"}
+                        </td>
+                        <td className="px-3 py-2 align-top text-black">
+                          {supplier.address || "-"}
+                        </td>
+                        <td className="px-3 py-2 align-top text-center whitespace-nowrap">
+                          <button
+                            type="button"
+                            className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded  text-blue-600 hover:bg-blue-50 mr-2"
+                            onClick={() => handleEdit(supplier)}
+                          >
+                            <svg aria-hidden="true"
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="28"
+                              height="28"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="#000000"
+                              stroke-width="1"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                              <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+                              <path d="M16 5l3 3" />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded text-red-600 hover:bg-red-50"
+                            onClick={() => handleDelete(supplier.id)}
+                          >
+                            <svg aria-hidden="true"
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="28"
+                              height="28"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="#000000"
+                              stroke-width="1"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M4 7l16 0" />
+                              <path d="M10 11l0 6" />
+                              <path d="M14 11l0 6" />
+                              <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                              <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  {!loading && suppliers.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-3 py-6 text-center text-gray-500 text-sm"
+                      >
+                        Belum ada data supplier.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
-      </div>
+      
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-lg shadow-lg w-full max-w-md mx-4">
-            <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
+            <div className="px-4 py-3 flex items-center justify-between">
               <h2 className="text-sm sm:text-base font-semibold text-gray-800">
                 {editingSupplier ? "Edit Supplier" : "Tambah Supplier"}
               </h2>
@@ -437,7 +424,7 @@ export default function KelolaSupplierPage() {
                   <input
                     type="tel"
                     inputMode="numeric"
-                    className="w-full border border-gray-300 text-black rounded-r-md pl-3 py-1.5 text-sm focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full border border-gray-300 text-black rounded-r-md pl-3 py-1.5 text-sm focus:ring-2 transition-all outline-none focus:ring-blue-500/20 focus:border-blue-500"
                     value={phone}
                     onChange={handlePhoneChange}
                     placeholder="8123456789"
@@ -452,7 +439,7 @@ export default function KelolaSupplierPage() {
                 <div className="flex">
                   <input
                     type="text"
-                    className="w-full border border-gray-300 text-black rounded-l-md px-3 py-1.5 text-sm focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full border border-gray-300 text-black rounded-l-md px-3 py-1.5 text-sm focus:ring-2 transition-all outline-none focus:ring-blue-500/20 focus:border-blue-500"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="nama"
@@ -468,14 +455,14 @@ export default function KelolaSupplierPage() {
                   Alamat
                 </label>
                 <textarea
-                  className="w-full border border-gray-300 text-black rounded-md px-2 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 min-h-[70px]"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl text-black px-4 py-2.5 text-sm transition-all focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none min-h-[100px] resize-none"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   disabled={formSubmitting}
                 />
               </div>
             </div>
-            <div className="px-4 py-3 border-t border-gray-200 flex justify-end gap-2">
+            <div className="px-4 py-3 flex justify-end gap-2">
               <button
                 type="button"
                 className="px-3 py-1.5 rounded-md border border-gray-300 text-xs sm:text-sm font-semibold text-gray-700 hover:bg-gray-50"
@@ -494,11 +481,17 @@ export default function KelolaSupplierPage() {
                 onClick={handleSubmitForm}
                 disabled={formSubmitting}
               >
-                {formSubmitting
-                  ? "Menyimpan..."
-                  : editingSupplier
-                  ? "Update"
-                  : "Simpan"}
+                {formSubmitting ? (
+                  <span className="flex items-center gap-2">
+                    <svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    Proses...
+                  </span>
+                ) : (
+                  editingSupplier ? "Update Supplier" : "Simpan Supplier"
+                )}
               </button>
             </div>
           </div>
