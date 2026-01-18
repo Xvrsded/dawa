@@ -72,37 +72,58 @@ const TimeoutOverlay: React.FC<TimeoutOverlayProps> = ({
 let globalConnectionState: {
   isBadConnection: boolean;
   listeners: ((state: boolean) => void)[];
+  isProcessing: boolean; // Add processing guard
 } = {
   isBadConnection: false,
-  listeners: []
+  listeners: [],
+  isProcessing: false
 };
 
 export const useConnectionTimeout = () => {
   const [showTimeoutOverlay, setShowTimeoutOverlay] = useState(false);
 
-  useEffect(() => {
-    const listener = (isBad: boolean) => {
-      setShowTimeoutOverlay(isBad);
-    };
-
-    globalConnectionState.listeners.push(listener);
-
-    return () => {
-      const index = globalConnectionState.listeners.indexOf(listener);
-      if (index > -1) {
-        globalConnectionState.listeners.splice(index, 1);
-      }
-    };
-  }, []);
-
   const triggerTimeout = () => {
+    if (globalConnectionState.isProcessing) {
+      // console.log('⚠️ Already processing timeout - skipping');
+      return;
+    }
+    
+    // console.log('🚨 Triggering timeout overlay - setting global state to true');
+    globalConnectionState.isProcessing = true;
     globalConnectionState.isBadConnection = true;
-    globalConnectionState.listeners.forEach(listener => listener(true));
+    setShowTimeoutOverlay(true);
+    
+    globalConnectionState.listeners.forEach(listener => {
+      try {
+        listener(true);
+      } catch (error) {
+        console.error('Error in listener:', error);
+      }
+    });
+    
+    globalConnectionState.isProcessing = false;
   };
 
   const clearTimeout = () => {
+    if (globalConnectionState.isProcessing) {
+      // console.log('⚠️ Already processing clear - skipping');
+      return;
+    }
+    
+    // console.log('🟢 Clearing timeout overlay - setting global state to false');
+    globalConnectionState.isProcessing = true;
     globalConnectionState.isBadConnection = false;
-    globalConnectionState.listeners.forEach(listener => listener(false));
+    setShowTimeoutOverlay(false);
+    
+    globalConnectionState.listeners.forEach(listener => {
+      try {
+        listener(false);
+      } catch (error) {
+        console.error('Error in listener:', error);
+      }
+    });
+    
+    globalConnectionState.isProcessing = false;
   };
 
   return {
@@ -114,13 +135,16 @@ export const useConnectionTimeout = () => {
 
 export const GlobalTimeoutOverlay: React.FC = () => {
   const [showTimeoutOverlay, setShowTimeoutOverlay] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
     const listener = (isBad: boolean) => {
+      // console.log('📱 GlobalTimeoutOverlay listener called with:', isBad);
       setShowTimeoutOverlay(isBad);
     };
 
     globalConnectionState.listeners.push(listener);
+    setIsInitialized(true);
 
     return () => {
       const index = globalConnectionState.listeners.indexOf(listener);
@@ -131,13 +155,22 @@ export const GlobalTimeoutOverlay: React.FC = () => {
   }, []);
 
   const handleRetry = () => {
-    // Clear the global timeout state
+    // console.log('🔄 Retry clicked - clearing global state');
+    // Clear global timeout state
     globalConnectionState.isBadConnection = false;
     globalConnectionState.listeners.forEach(listener => listener(false));
     
     // Trigger recheck by dispatching custom event
     window.dispatchEvent(new CustomEvent('retryConnection'));
   };
+
+  // Only render if initialized to prevent infinite loops
+  if (!isInitialized) {
+    // console.log('🎯 GlobalTimeoutOverlay not yet initialized');
+    return null;
+  }
+
+  // console.log('🎯 GlobalTimeoutOverlay rendering with isVisible:', showTimeoutOverlay);
 
   return (
     <TimeoutOverlay 

@@ -43,21 +43,25 @@ const SignalBars: React.FC<SignalBarsProps> = ({
 }) => {
   const getBarColor = (barLevel: 1 | 2 | 3) => {
     if (isLoading) {
-      // Gray color for loading state
-      return 'bg-gray-400';
+      // Gray color for loading state - using consistent gray
+      return 'bg-gray-500';
     }
     
     switch (strength) {
       case 'good':
-        return barLevel === 1 ? 'bg-green-500' : barLevel === 2 ? 'bg-green-500' : 'bg-green-500';
+        // Consistent green across all browsers
+        return 'bg-emerald-500';
       case 'medium':
-        return barLevel === 1 ? 'bg-yellow-500' : barLevel === 2 ? 'bg-yellow-500' : 'bg-gray-300';
+        // Consistent yellow across all browsers
+        return 'bg-amber-500';
       case 'poor':
-        return barLevel === 1 ? 'bg-red-500' : 'bg-gray-300';
+        // Consistent red across all browsers
+        return 'bg-red-600';
       case 'offline':
-        return 'bg-gray-400';
+        // Consistent gray for offline
+        return 'bg-gray-500';
       default:
-        return 'bg-gray-400';
+        return 'bg-gray-500';
     }
   };
 
@@ -87,6 +91,7 @@ const SignalBars: React.FC<SignalBarsProps> = ({
     }
   };
 
+  // Always show all 3 bars, only change color based on strength
   return (
     <>
       <style>{waveStyles}</style>

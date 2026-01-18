@@ -6,6 +6,7 @@ import CashierSidebar from "./Sidebar";
 import Navigation from "./Navigation";
 import { CashierStateProvider, useCashierState } from "./StateContext";
 import UserDetailModal from "./components/UserDetailModal";
+import PrinterWarningModal from "./components/PrinterWarningModal";
 import { useAuth } from "../contexts/AuthContext";
 import {
   connectionService,
@@ -161,7 +162,12 @@ function LayoutInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [bluetoothStatus, setBluetoothStatus] =
     useState<ConnectionState>("idle");
-  const [showPrinterWarning, setShowPrinterWarning] = useState(false);
+  const { 
+    showPrinterWarning, 
+    setShowPrinterWarning, 
+    hasShownPrinterWarning, 
+    setHasShownPrinterWarning 
+  } = useAuth();
 
   // Subscribe to Bluetooth connection status
   useEffect(() => {
@@ -184,29 +190,37 @@ function LayoutInner({ children }: { children: ReactNode }) {
       return;
     }
 
-    // Tampilkan warning jika belum terkoneksi
-    if (isNotConnected) {
-      // Cek apakah user sudah pernah dismiss warning ini
-      const dismissed = localStorage.getItem("printerWarningDismissed");
-      if (!dismissed) {
-        setShowPrinterWarning(true);
-      }
-    } else {
+    // Tampilkan warning jika belum terkoneksi dan belum pernah ditampilkan
+    if (isNotConnected && !hasShownPrinterWarning) {
+      setShowPrinterWarning(true);
+      setHasShownPrinterWarning(true); // Tandai sudah pernah ditampilkan
+    } else if (!isNotConnected) {
       setShowPrinterWarning(false);
-      // Reset dismissed flag jika sudah terkoneksi
-      localStorage.removeItem("printerWarningDismissed");
     }
-  }, [bluetoothStatus, pathname]);
+  }, [bluetoothStatus, pathname, hasShownPrinterWarning]);
 
   const handleGoToSettings = () => {
     setShowPrinterWarning(false);
-    localStorage.setItem("printerWarningDismissed", "true");
+    setHasShownPrinterWarning(true); // Set ke false untuk modal tidak muncul lagi
+    
+    // Update localStorage untuk persist state
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('showPrinterWarning', 'false');
+      localStorage.setItem('hasShownPrinterWarning', 'true');
+    }
+    
     router.push("/cashier/pengaturan");
   };
 
   const handleDismiss = () => {
     setShowPrinterWarning(false);
-    localStorage.setItem("printerWarningDismissed", "true");
+    setHasShownPrinterWarning(true); // Set ke false untuk modal tidak muncul lagi
+    
+    // Update localStorage untuk persist state
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('showPrinterWarning', 'false');
+      localStorage.setItem('hasShownPrinterWarning', 'true');
+    }
   };
 
   return (
@@ -215,63 +229,23 @@ function LayoutInner({ children }: { children: ReactNode }) {
       <CashierGuard />
       {/* <LoadingOverlay /> */}
       <UserDetailModal />
+      <Suspense>
+        <Navigation />
+      </Suspense>
       <div
         className={`${
           sidebarOpen ? "ml-80 lg:ml-80" : "ml-0 sm:ml-16 lg:ml-16"
-        } flex-1 flex flex-col transition-all duration-300`}
+        } flex-1 flex flex-col transition-all duration-300 pt-12 sm:pt-16`}
       >
         <RouteChangeMonitor />
-        <Suspense>
-          <Navigation />
-        </Suspense>
         {children}
       </div>
 
-      {/* Printer Warning Box */}
-      {showPrinterWarning && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-lg w-full max-w-md p-6 shadow-xl">
-            <div className="flex items-center space-x-3 mb-4">
-              <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                <svg
-                  className="w-6 h-6 text-red-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-lg font-bold text-gray-900">
-                Printer Belum Terkoneksi
-              </h3>
-            </div>
-            <p className="text-gray-700 mb-6">
-              Printer Anda belum terkoneksikan dengan Printer, segera Hubungkan
-              ke Printer di Pengaturan
-            </p>
-            <div className="flex space-x-3">
-              <button
-                onClick={handleGoToSettings}
-                className="flex-1 bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
-              >
-                Ya (Akan Langsung ke Halaman Pengaturan)
-              </button>
-              <button
-                onClick={handleDismiss}
-                className="flex-1 bg-gray-200 text-gray-800 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PrinterWarningModal
+        isOpen={showPrinterWarning}
+        onGoToSettings={handleGoToSettings}
+        onDismiss={handleDismiss}
+      />
     </>
   );
 }
