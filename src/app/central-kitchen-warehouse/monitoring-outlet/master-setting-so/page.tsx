@@ -13,7 +13,7 @@ export default function MasterSettingSOPage() {
   const [aturPeriodeDates, setAturPeriodeDates] = useState<string[]>([]);
   const [aturMode, setAturMode] = useState<"jadwal" | "barang" | "tolerance">("jadwal");
   const [editingNamaSoKategori, setEditingNamaSoKategori] = useState<string | null>(null);
-  const [toleranceDays, setToleranceDays] = useState<string>("");
+  const [toleranceDays, setToleranceDays] = useState<string>("0");
   const [toleranceNote, setToleranceNote] = useState<string>("");
   const [barangItems, setBarangItems] = useState<any[]>([]);
   const [barangLoading, setBarangLoading] = useState(false);
@@ -359,7 +359,7 @@ export default function MasterSettingSOPage() {
     setShowAturModal(false);
     setAturMode("jadwal");
     setEditingNamaSoKategori(null);
-    setToleranceDays("");
+    setToleranceDays("0");
     setToleranceNote("");
   };
 
@@ -887,6 +887,18 @@ export default function MasterSettingSOPage() {
                       }`}
                     >
                       Atur Barang
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // Mode toleransi waktu SO
+                        setAturMode("tolerance");
+                        setShowAturModeMenu(false);
+                        setShowAturModal(true);
+                      }}
+                      className="block w-full px-4 py-2 text-left text-xs sm:text-sm hover:bg-gray-100 text-gray-700"
+                    >
+                      + Waktu
                     </button>
                     {aturBarangWarning && (
                       <div className="px-4 pt-1 pb-2 text-[11px] text-red-500">
