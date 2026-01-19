@@ -30,7 +30,7 @@ export default function MasterSettingSOPage() {
     "" | "Bahan Baku" | "Peralatan" | "Besar Rutin" | "Besar Khusus"
   >("");
   const [leftScheduleType, setLeftScheduleType] =
-  useState<"harian" | "tanggal" | "akhir_bulan">("harian");
+    useState<"harian" | "tanggal" | "akhir_bulan">("harian");
   const [soSchedules, setSoSchedules] = useState<
     {
       id: string;
@@ -44,7 +44,7 @@ export default function MasterSettingSOPage() {
   const [leftScheduleDirty, setLeftScheduleDirty] = useState(false);
   const [showLeftKategoriMenu, setShowLeftKategoriMenu] = useState(false);
   const [showLeftScheduleMenu, setShowLeftScheduleMenu] = useState(false);
-  const isLeftPanelLocked = true;
+  const isLeftPanelLocked = false;
   const isRightPanelLocked = false;
   const kategoriWrapperRef = useRef<HTMLDivElement | null>(null);
   const aturModeWrapperRef = useRef<HTMLDivElement | null>(null);
@@ -586,7 +586,13 @@ export default function MasterSettingSOPage() {
                 <th
                   scope="col"
                   ref={leftKategoriHeaderRef}
-                  className="px-2 sm:px-6 py-2 sm:py-3 font-medium text-neutral-600 text-center relative select-none whitespace-nowrap"
+                  onClick={() => {
+                    if (isLeftPanelLocked) return;
+                    setShowLeftKategoriMenu((prev) => !prev);
+                    // Tutup menu schedule saat kategori dibuka
+                    setShowLeftScheduleMenu(false);
+                  }}
+                  className="px-2 sm:px-6 py-2 sm:py-3 font-medium text-neutral-600 text-center relative select-none whitespace-nowrap cursor-pointer"
                 >
                   Kategori
                   <span className="ml-1 text-[10px] align-middle">▼</span>
@@ -622,9 +628,15 @@ export default function MasterSettingSOPage() {
                 </th>
                 <th
                   scope="col"
-                  className="px-6 py-3 font-medium text-neutral-600 text-center relative select-none"
+                  onClick={() => {
+                    if (isLeftPanelLocked) return;
+                    setShowLeftScheduleMenu((prev) => !prev);
+                    // Tutup menu kategori saat schedule dibuka
+                    setShowLeftKategoriMenu(false);
+                  }}
+                  className="px-6 py-3 font-medium text-neutral-600 text-center relative select-none cursor-pointer"
                 >
-                  {leftScheduleType === "harian"
+                  {leftScheduleType === "harian"  
                     ? "Harian"
                     : leftScheduleType === "tanggal"
                     ? "Tanggal"
@@ -632,7 +644,7 @@ export default function MasterSettingSOPage() {
                   <span className="ml-1 text-[10px] align-middle">▼</span>
                   {!isLeftPanelLocked && showLeftScheduleMenu && (
                     <div className="absolute left-1/2 -translate-x-1/2 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-30 min-w-[120px] text-left">
-                      <div className="py-1">
+                      <div className="p y-1">
                         {["harian", "tanggal", "akhir_bulan"].map((opt) => (
                           <button
                             key={opt}
@@ -765,8 +777,13 @@ export default function MasterSettingSOPage() {
           <div className="flex justify-end px-3 sm:px-6 py-2 sm:py-3 border-t bg-white">
             <button
               type="button"
-              disabled
-              className="px-4 py-1.5 rounded-md bg-gray-300 text-white text-sm font-semibold cursor-not-allowed"
+              onClick={handleSaveLeftSchedules}
+              disabled={!leftScheduleDirty}
+              className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-colors ${
+                leftScheduleDirty
+                  ? "bg-orange-500 text-white hover:bg-orange-600"
+                  : "bg-gray-300 text-white cursor-not-allowed"
+              }`}
             >
               Simpan
             </button>
