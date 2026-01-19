@@ -10,6 +10,8 @@ interface OutletSaleRow {
   keterangan: string;
   total: number;
   createdAt: string | null;
+  outletName: string;
+  outletKeeperName: string;
   raw: any;
 }
 
@@ -99,6 +101,8 @@ export default function RiwayatOutletPage() {
           keterangan: ws.note || "-",
           total: parseFloat(ws.total_amount) || 0,
           createdAt: ws.sale_date || null,
+          outletName: ws.outlet_name || ws.outlet_id || "-",
+          outletKeeperName: ws.outlet_keeper_name || "-",
           raw: ws,
         }));
 
@@ -399,6 +403,12 @@ export default function RiwayatOutletPage() {
                       Waktu
                     </th>
                     <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                      Nama Outlet
+                    </th>
+                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                      Nama Petugas
+                    </th>
+                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
                       Detail
                     </th>
                     <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
@@ -411,6 +421,12 @@ export default function RiwayatOutletPage() {
                     <tr key={tx.id} className="hover:bg-gray-50">
                       <td className="px-4 sm:px-6 py-2 align-top whitespace-nowrap text-gray-800 text-center">
                         {tx.waktu}
+                      </td>
+                      <td className="px-4 sm:px-6 py-2 align-top text-center whitespace-nowrap text-gray-800">
+                        {tx.outletName}
+                      </td>
+                      <td className="px-4 sm:px-6 py-2 align-top text-center whitespace-nowrap text-gray-800">
+                        {tx.outletKeeperName}
                       </td>
                       <td className="px-4 sm:px-6 py-2 align-top text-center">
                         {(tx.raw?.items || []).length > 0 ? (
