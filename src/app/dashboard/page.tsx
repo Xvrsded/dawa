@@ -60,6 +60,7 @@ import {
   CalendarIcon,
   MenuIcon,
   CheckIcon,
+  LockIcon,
 } from "../components/Icons";
 import DatabaseConnectionPopup from "../components/DatabaseConnectionPopup";
 import ResetFitur from "../ResetFitur/ResetFitur";
@@ -1581,7 +1582,17 @@ export default function DashboardPage() {
             </div>
 
             {/* Selisih Bahan Summary */}
-            <div className="mt-4 sm:mt-6 bg-white rounded-lg border border-[#e6eef7] p-3 sm:p-4">
+            <div className="mt-4 sm:mt-6 bg-white rounded-lg border border-[#e6eef7] p-3 sm:p-4 relative overflow-hidden">
+              {/* Lock Overlay */}
+              <div className="absolute inset-0 z-20 bg-white/60 backdrop-blur-[2px] flex flex-col items-center justify-center text-center p-4">
+                <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mb-3 shadow-sm border border-slate-200">
+                  <LockIcon className="w-6 h-6 text-slate-400" />
+                </div>
+                <h3 className="text-slate-700 font-semibold text-sm mb-1">Fitur Terkunci</h3>
+                <p className="text-slate-500 text-xs max-w-[250px]">
+                  Fitur Selisih Bahan saat ini belum tersedia.
+                </p>
+              </div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-3 gap-2">
                 <div className="font-semibold text-sm sm:text-base">
                   Selisih Bahan 
