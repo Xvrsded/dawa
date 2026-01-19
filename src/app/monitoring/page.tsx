@@ -384,7 +384,13 @@ const DawaMonitoring: React.FC = () => {
     if (sortConfig !== null) {
       sortableItems.sort((a, b) => {
         if (sortConfig.key === "priority") {
-          const priorityOrder: { [key: string]: number } = { HIGH: 3, MEDIUM: 2, LOW: 1 };
+          const priorityOrder: { [key: string]: number } = { 
+            CRITICAL: 5, 
+            URGENT: 4, 
+            HIGH: 3, 
+            MEDIUM: 2, 
+            LOW: 1 
+          };
           const aVal = priorityOrder[(a.priority || "").toUpperCase()] || 0;
           const bVal = priorityOrder[(b.priority || "").toUpperCase()] || 0;
           if (aVal < bVal) return sortConfig.direction === "asc" ? -1 : 1;
