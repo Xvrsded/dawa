@@ -241,6 +241,8 @@ export default function POSPage() {
 
         const json: any = await res.json().catch(() => ({}));
         if (!res.ok || !json?.success || !json?.status) {
+          console.error("Stock check failed:", json);
+          if (!res.ok) alert(`System Error: ${json?.message || "Unknown error"}`);
           // Jika API gagal, fallback: tetap izinkan tambah ke keranjang agar tidak memblokir penjualan
           pendingAddToCartRef.current?.();
           return;
@@ -6424,8 +6426,18 @@ export default function POSPage() {
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify(takeAwayPayload)
                           })
-                          .then(res => res.json())
+                          .then(async res => {
+                            if (!res.ok) {
+                              const errJson = await res.json().catch(() => ({}));
+                              console.error("Takeaway stock check error:", errJson);
+                              alert(`Takeaway Stock Check Error: ${errJson?.message || "Server Error"}`);
+                              resolve(false);
+                              return;
+                            }
+                            return res.json();
+                          })
                           .then(json => {
+                            if (!json) return; // Handled above
                             if (!json?.success || !json?.status) {
                               resolve(false);
                               return;
@@ -6631,7 +6643,7 @@ export default function POSPage() {
                           
                           const packagingJson = await packagingRes.json();
                           
-                          if (packagingJson?.success && Array.isArray(packagingJson.data)) {
+                          if (packagingJson?.success && Array.isArray(packagingJson.data) && packagingJson.data.length > 0) {
                             // Store product data and show packaging modal
                             setPendingProductData({
                               dineInQty,

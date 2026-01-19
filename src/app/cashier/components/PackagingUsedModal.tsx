@@ -159,7 +159,26 @@ const PackagingUsedModal: React.FC<PackagingUsedModalProps> = ({
     setLocalPackagingItems(prev => 
       prev.map(item => {
         if (item.id === itemId) {
-          const newQty = item.selected_qty > 0 ? 0 : 0; // Always set to 0
+          // If already selected, deselect (set to 0).
+          // If not selected, we DO NOT auto-set to 1 because we want user to type or use input.
+          // BUT, to make it easier, if user clicks an empty one and there is capacity, maybe set to 1?
+          // For now, let's keep the logic simple: Click toggles "active" visual but quantity handling is separate?
+          // No, the previous logic was: newQty = item.selected_qty > 0 ? 0 : 0; -> This ALWAYS cleared it.
+          
+          // New logic: If has quantity, clear it (0). If 0, try to set to 1 (if capacity allows).
+          const currentTotal = prev.reduce((sum, i) => i.id === itemId ? sum : sum + i.selected_qty, 0);
+          const remaining = takeAwayQty - currentTotal;
+          const stock = item.stock_qty;
+          
+          let newQty = 0;
+          if (item.selected_qty > 0) {
+            newQty = 0; // Deselect
+          } else {
+             // Try to select 1 if possible
+             if (remaining > 0 && stock > 0) {
+               newQty = 1;
+             }
+          }
           return { ...item, selected_qty: newQty };
         }
         return item;
@@ -275,8 +294,13 @@ const PackagingUsedModal: React.FC<PackagingUsedModalProps> = ({
                   </div>
 
                   {/* Stock Info */}
-                  <div className="text-xs text-gray-500 text-center mb-2">
-                    Sisa: {item.stock_qty} {item.unit_name}
+                  <div className={`text-xs text-center mb-2 ${item.stock_qty <= 0 ? 'text-red-600 font-bold' : 'text-gray-500'}`}>
+                    {item.stock_qty <= 0 ? 'Stok Habis' : `Sisa: ${item.stock_qty} ${item.unit_name}`}
+                  </div>
+
+                  {/* Debug Info (Temporary) */}
+                  <div className="text-[10px] text-gray-400 text-center mb-1 hidden">
+                    Sel: {item.selected_qty}, Lat: {limitReached ? 'Yes' : 'No'}
                   </div>
 
                   {/* Quantity Input */}
