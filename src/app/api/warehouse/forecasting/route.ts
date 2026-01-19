@@ -82,41 +82,6 @@ export async function GET(req: NextRequest) {
     // =========================
     let outletItems: any[] = [];
 
-    if (outletId) {
-      const itemRes = await pool.query(
-        `
-        SELECT
-          os.item_id,
-          os.outlet_id,
-          os.qty AS outlet_qty,
-          i.name AS item_name,
-          i.sku,
-          i.description,
-          i.image,
-          COALESCE(ios.safety_stock, 0) AS safety_stock,
-          COALESCE(ios.safety_stock, 0) AS safety_stock_outlet,
-          u.id AS unit_id,
-          u.name AS unit_name,
-          ic.id AS category_id,
-          ic.name AS category_name,
-          i.created_at,
-          i.updated_at
-        FROM outlet_stock os
-        LEFT JOIN item i ON i.id = os.item_id
-        LEFT JOIN item_category ic ON i.item_category_id = ic.id
-        LEFT JOIN unit u ON i.unit_id = u.id
-        LEFT JOIN item_outlet_safety_stock ios
-          ON ios.item_id = os.item_id AND ios.outlet_id = os.outlet_id
-        WHERE os.outlet_id = $1
-          AND COALESCE(os.archived, FALSE) = FALSE
-        ORDER BY i.name ASC
-      `,
-        [outletId]
-      );
-
-      outletItems = itemRes.rows;
-    }
-
     // =========================
     // 3) SISA STOK (LATEST STOCK OPNAME) UNTUK OUTLET TERPILIH
     //    – Sumber data dan query mengikuti API /api/warehouse/monitor-so-outlet
@@ -126,25 +91,19 @@ export async function GET(req: NextRequest) {
     if (outletId) {
       const opnameRes = await pool.query(
         `
-        WITH latest_session AS (
-          SELECT sos.id AS session_id
-          FROM stock_opname_session sos
-          WHERE sos.so_category = 'bahan_baku'
-          ORDER BY sos.opname_date DESC
-          LIMIT 1
-        ), latest_so AS (
-          SELECT DISTINCT ON (so.opname_type)
+        WITH latest_so AS (
+          SELECT
             so.id AS stock_opname_id,
             so.opname_type,
             so.created_at,
             sos.opname_date
           FROM stock_opname so
-          JOIN latest_session ls ON so.stock_opname_session_id = ls.session_id
           LEFT JOIN stock_opname_session sos ON so.stock_opname_session_id = sos.id
           WHERE so.outlet_id = $1
             AND so.status = 'success'
             AND so.opname_type = $2
-          ORDER BY so.opname_type, sos.opname_date DESC, so.created_at DESC
+          ORDER BY COALESCE(sos.opname_date, so.created_at) DESC, so.created_at DESC
+          LIMIT 1
         )
         SELECT 
           ls.stock_opname_id,
@@ -193,6 +152,39 @@ export async function GET(req: NextRequest) {
         };
       }
     }
+    if (outletId && latestOpname?.stock_opname_id) {
+      const itemRes = await pool.query(
+        `
+        SELECT
+          soi.item_id,
+          so.outlet_id,
+          soi.qty AS outlet_qty,
+          i.name AS item_name,
+          i.sku,
+          i.description,
+          i.image,
+          COALESCE(ios.safety_stock, 0) AS safety_stock,
+          COALESCE(ios.safety_stock, 0) AS safety_stock_outlet,
+          soi.unit_id AS unit_id,
+          u.name AS unit_name,
+          ic.id AS category_id,
+          ic.name AS category_name,
+          i.created_at,
+          i.updated_at
+        FROM stock_opname_item soi
+        JOIN stock_opname so ON so.id = soi.stock_opname_id
+        LEFT JOIN item i ON i.id = soi.item_id
+        LEFT JOIN item_category ic ON i.item_category_id = ic.id
+        LEFT JOIN unit u ON u.id = soi.unit_id
+        LEFT JOIN item_outlet_safety_stock ios
+          ON ios.item_id = soi.item_id AND ios.outlet_id = so.outlet_id
+        WHERE soi.stock_opname_id = $1
+        ORDER BY i.name ASC
+      `,
+        [latestOpname.stock_opname_id]
+      );
+      outletItems = itemRes.rows;
+    }
 
     // =========================
     // 4) PENGGUNAAN BAHAN BAKU DARI TRANSAKSI (7 HARI TERAKHIR)
@@ -206,8 +198,8 @@ export async function GET(req: NextRequest) {
         `
         WITH bounds AS (
           SELECT
-            DATE_TRUNC('day', (NOW() AT TIME ZONE 'Asia/Jakarta')) - INTERVAL '7 days' AS from_date,
-            DATE_TRUNC('day', (NOW() AT TIME ZONE 'Asia/Jakarta')) AS to_date
+            DATE_TRUNC('week', (NOW() AT TIME ZONE 'Asia/Jakarta')) AS from_date,
+            DATE_TRUNC('week', (NOW() AT TIME ZONE 'Asia/Jakarta')) + INTERVAL '7 days' AS to_date
         )
         SELECT
           ri.item_id,
@@ -221,7 +213,7 @@ export async function GET(req: NextRequest) {
         WHERE t.outlet_id = $1
           AND t.status = 'success'
           AND (t.created_at AT TIME ZONE 'Asia/Jakarta') >= b.from_date
-          AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  b.to_date + INTERVAL '1 day'
+          AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  b.to_date
         GROUP BY ri.item_id
       `,
         [outletId]
