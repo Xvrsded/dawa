@@ -1898,6 +1898,140 @@ function InventoryPageContent() {
                       ? "besar-rutin"
                       : "besar-khusus";
                     const jenisLabel = isBesarRutin ? "Rutin" : "Khusus";
+                    
+                    // Check if today is the right day for stock opname
+                    let isTodayValidDay = false;
+                    let activeDate: string | null = null;
+                    let alreadyReported = false;
+                    
+                    if (isBesarKhusus) {
+                      // For Khusus: check if today matches exactly with any date in schedule
+                      const datesSpecial = tanggalOptionsBesarKhusus || [];
+                      if (!isLoadingTanggal && datesSpecial.length > 0) {
+                        activeDate = computeActiveSoDateForSpecial(datesSpecial);
+                        isTodayValidDay = !!activeDate;
+                        if (isTodayValidDay && activeDate) {
+                          alreadyReported = hasSuccessOpnameForDate("besar-khusus", activeDate);
+                        }
+                      }
+                    } else {
+                      // For Rutin: check if today is within the active date + tolerance window
+                      const allDates = tanggalOptionsBesarRutin || [];
+                      if (!isLoadingTanggal && allDates.length > 0) {
+                        const { activeDate: active, canSave } = computeActiveSoDate(allDates);
+                        activeDate = active;
+                        isTodayValidDay = canSave && !!activeDate;
+                        if (isTodayValidDay && activeDate) {
+                          alreadyReported = hasSuccessOpnameForDate("besar-rutin", activeDate);
+                        }
+                      }
+                    }
+                    
+                    // If it's not the right day OR already reported, show message instead of features
+                    if (!isTodayValidDay || alreadyReported) {
+                      return (
+                        <>
+                          {/* Placeholder jadwal khusus untuk Besar Rutin */}
+                          {isBesarRutin && (() => {
+                            const allDates = tanggalOptionsBesarRutin || [];
+                            if (!allDates || allDates.length === 0) return null;
+
+                            // Ikuti jadwal dari API secara langsung (bisa harian/tanggal/akhir_bulan)
+                            const { activeDate, canSave } = computeActiveSoDate(
+                              allDates
+                            );
+
+                            if (!activeDate) return null;
+
+                            const alreadyReported = hasSuccessOpnameForDate(
+                              "besar-rutin",
+                              activeDate
+                            );
+
+                            const formatDate = (dateStr: string) => {
+                              const d = new Date(dateStr);
+                              if (isNaN(d.getTime())) return dateStr;
+                              return d.toLocaleDateString("id-ID", {
+                                day: "2-digit",
+                                month: "long",
+                                year: "numeric",
+                              });
+                            };
+
+                            // Cari tanggal SO berikutnya setelah activeDate
+                            let nextDateLabel: string | null = null;
+                            if (allDates && allDates.length > 0) {
+                              const sorted = [...allDates].sort();
+                              const idx = sorted.findIndex((d) => d > activeDate);
+                              if (idx !== -1) {
+                                nextDateLabel = formatDate(sorted[idx]);
+                              }
+                            }
+
+                            let message: string | null = null;
+
+                            if (alreadyReported) {
+                              // Sudah laporan untuk tanggal ini, beri info tanggal berikutnya
+                              const currentLabel = formatDate(activeDate);
+                              if (nextDateLabel) {
+                                message = `Anda sudah melakukan Laporan untuk tanggal ini ${currentLabel}. Untuk melakukan Laporan berikutnya di tanggal ${nextDateLabel}.`;
+                              } else {
+                                message = `Anda sudah melakukan Laporan untuk tanggal ini ${currentLabel}.`;
+                              }
+                            } else if (!canSave) {
+                              // Belum hari-nya: hari ini sebelum tanggal SO aktif
+                              const label = formatDate(activeDate);
+                              message = `Untuk melakukan Laporan harus di tanggal ${label}`;
+                            } else {
+                              // This case shouldn't happen since we're in !isTodayValidDay
+                              return null;
+                            }
+
+                            if (!message) return null;
+
+                            return (
+                              <div className="mb-2 sm:mb-3 text-xs sm:text-sm font-medium text-orange-700 bg-orange-50 border border-orange-300 rounded px-3 py-2">
+                                {message}
+                              </div>
+                            );
+                          })()}
+
+                          <div
+                            className={`p-4 rounded-xl shadow-md border ${
+                              isBesarRutin
+                                ? "border-orange-400 bg-orange-50"
+                                : "border-red-400 bg-red-50"
+                            }`}
+                          >
+                            <h2
+                              className={`text-md sm:text-lg font-semibold mb-4 flex items-center gap-2 ${
+                                isBesarRutin ? "text-orange-700" : "text-red-700"
+                              }`}
+                            >
+                              {isBesarRutin ? "🗓️" : "🔍"} Stock Opname Besar -{" "}
+                              {jenisLabel}
+                            </h2>
+
+                            {/* Message when it's not the right day */}
+                            <div className="text-center py-8">
+                              <div className="text-gray-500 text-lg font-medium mb-2">
+                                📅
+                              </div>
+                              <div className="text-gray-600 text-base font-semibold">
+                                Hari ini belum bisa Stock Opname
+                              </div>
+                              <div className="text-gray-500 text-sm mt-2">
+                                {isBesarKhusus 
+                                  ? "Stock Opname Khusus hanya bisa dilakukan pada tanggal yang telah ditentukan"
+                                  : "Stock Opname Rutin hanya bisa dilakukan pada jadwal yang telah ditentukan"
+                                }
+                              </div>
+                            </div>
+                          </div>
+                        </>
+                      );
+                    }
+                    
                     // Warna tema: orange untuk Rutin, merah untuk Khusus
                     return (
                       <>
@@ -3821,11 +3955,136 @@ function InventoryPageContent() {
 
                         if (!activeDate) return null;
 
+                        // Check if today is the right day for stock opname
+                        const isTodayValidDay = canSave && !!activeDate;
+                        
+                        // Check if already reported
+                        let alreadyReported = false;
+                        if (isTodayValidDay && activeDate) {
+                          const currentTypeForMessage: InventoryType = isBahan
+                            ? "bahan"
+                            : "alat";
+                          alreadyReported = hasSuccessOpnameForDate(currentTypeForMessage, activeDate);
+                        }
+                        
+                        // If it's not the right day OR already reported, show message instead of features
+                        if (!isTodayValidDay || alreadyReported) {
+                          const currentTypeForMessage: InventoryType = isBahan
+                            ? "bahan"
+                            : "alat";
+
+                          // If not valid day, we need to check if already reported
+                          let alreadyReportedCheck = alreadyReported;
+                          if (!isTodayValidDay && !alreadyReportedCheck && activeDate) {
+                            alreadyReportedCheck = hasSuccessOpnameForDate(currentTypeForMessage, activeDate);
+                          }
+
+                          const soTypeLabel = isBahan
+                            ? "Stock Opname Bahan Baku"
+                            : "Stock Opname Peralatan";
+
+                          // Helper format tanggal
+                          const formatDate = (dateStr: string) => {
+                            const d = new Date(dateStr);
+                            if (isNaN(d.getTime())) return dateStr;
+                            return d.toLocaleDateString("id-ID", {
+                              day: "2-digit",
+                              month: "long",
+                              year: "numeric",
+                            });
+                          };
+
+                          // Cari tanggal SO berikutnya setelah activeDate
+                          let nextDateLabel: string | null = null;
+                          if (datesForType && datesForType.length > 0) {
+                            const sorted = [...datesForType].sort();
+                            const idx = sorted.findIndex((d) => d > activeDate);
+                            if (idx !== -1) {
+                              nextDateLabel = formatDate(sorted[idx]);
+                            }
+                          }
+
+                          let message: string | null = null;
+
+                          if (alreadyReportedCheck) {
+                            // Sudah laporan untuk tanggal ini, beri info tanggal berikutnya
+                            const currentLabel = formatDate(activeDate);
+                            if (nextDateLabel) {
+                              message = `Anda sudah melakukan Laporan untuk tanggal ini ${currentLabel}. Untuk melakukan Laporan berikutnya di tanggal ${nextDateLabel}.`;
+                            } else {
+                              message = `Anda sudah melakukan Laporan untuk tanggal ini ${currentLabel}.`;
+                            }
+                          } else if (!canSave && activeDate) {
+                            // Belum hari-nya: hari ini sebelum tanggal SO aktif berikutnya
+                            const label = formatDate(activeDate);
+                            message = `Untuk melakukan Laporan harus di tanggal ${label}`;
+                          } else {
+                            // This case shouldn't happen since we're in !isTodayValidDay || alreadyReported
+                            return null;
+                          }
+
+                          if (!message) return null;
+
+                          return (
+                            <>
+                              <div className={`mb-2 sm:mb-3 text-xs sm:text-sm font-medium 
+                              ${isBahan ? "text-green-700 bg-green-50 border-green-400" : "text-blue-700 bg-blue-50 border-blue-400"}
+                              border rounded-xl px-3 py-2`}>
+                                {message}
+                              </div>
+
+                              {/* Show placeholder for both conditions: not valid day OR already reported */}
+                              <div
+                                className={`p-4 rounded-xl shadow-md border ${
+                                  isBahan
+                                    ? "border-green-400 bg-green-50"
+                                    : "border-blue-400 bg-blue-50"
+                                }`}
+                              >
+                                <h2
+                                  className={`text-md sm:text-lg font-semibold mb-4 flex items-center gap-2 ${
+                                    isBahan ? "text-green-700" : "text-blue-700"
+                                  }`}
+                                >
+                                  {isBahan
+                                    ? "🌿 Stock Opname Bahan Baku"
+                                    : "🧰 Stock Opname Peralatan"}
+                                </h2>
+
+                                {/* Message based on condition */}
+                                <div className="text-center py-8">
+                                  <div className="text-gray-500 text-lg font-medium mb-2">
+                                    📅
+                                  </div>
+                                  <div className="text-gray-600 text-base font-semibold">
+                                    {alreadyReportedCheck 
+                                      ? "Anda sudah melakukan Laporan untuk tanggal ini"
+                                      : "Hari ini belum bisa Stock Opname"
+                                    }
+                                  </div>
+                                  <div className="text-gray-500 text-sm mt-2">
+                                    {alreadyReportedCheck 
+                                      ? (isBahan 
+                                          ? "Stock Opname Bahan Baku sudah dilakukan pada jadwal yang telah ditentukan"
+                                          : "Stock Opname Peralatan sudah dilakukan pada jadwal yang telah ditentukan"
+                                        )
+                                      : (isBahan 
+                                          ? "Stock Opname Bahan Baku hanya bisa dilakukan pada jadwal yang telah ditentukan"
+                                          : "Stock Opname Peralatan hanya bisa dilakukan pada jadwal yang telah ditentukan"
+                                        )
+                                    }
+                                  </div>
+                                </div>
+                              </div>
+                            </>
+                          );
+                        }
+
                         const currentTypeForMessage: InventoryType = isBahan
                           ? "bahan"
                           : "alat";
 
-                        const alreadyReported = hasSuccessOpnameForDate(
+                        const alreadyReportedStatus = hasSuccessOpnameForDate(
                           currentTypeForMessage,
                           activeDate
                         );
@@ -3857,7 +4116,7 @@ function InventoryPageContent() {
 
                         let message: string | null = null;
 
-                        if (alreadyReported) {
+                        if (alreadyReportedStatus) {
                           // Sudah laporan untuk tanggal ini, beri info tanggal berikutnya
                           const currentLabel = formatDate(activeDate);
                           if (nextDateLabel) {
@@ -3912,6 +4171,41 @@ function InventoryPageContent() {
                       })()}
 
                     {/* Stock Opname Bahan Baku / Peralatan */}
+                    {(() => {
+                      const datesForType = isBahan
+                        ? tanggalOptionsBahan
+                        : isAlat
+                        ? tanggalOptionsAlat
+                        : [];
+
+                      if (!datesForType || datesForType.length === 0) {
+                        return null;
+                      }
+
+                      const { activeDate, canSave } = computeActiveSoDate(
+                        datesForType
+                      );
+
+                      if (!activeDate) return null;
+
+                      // Check if today is the right day for stock opname
+                      const isTodayValidDay = canSave && !!activeDate;
+                      let alreadyReported = false;
+                      
+                      // Check if already reported
+                      if (isTodayValidDay && activeDate) {
+                        const currentTypeForMessage: InventoryType = isBahan
+                          ? "bahan"
+                          : "alat";
+                        alreadyReported = hasSuccessOpnameForDate(currentTypeForMessage, activeDate);
+                      }
+                      
+                      // Only show table if it's the right day AND not already reported
+                      if (!isTodayValidDay || alreadyReported) {
+                        return null;
+                      }
+
+                      return (
                     <div
                       className={`p-4 rounded-xl shadow-md border ${
                         isBahan
@@ -5136,6 +5430,8 @@ function InventoryPageContent() {
                         </div>
                       )}
                     </div>
+                      );
+                    })()}
                     </>
                   );
                 }

@@ -150,9 +150,9 @@ export default function TransaksiPage() {
         },
         cashierName: fullName,
         transactions: filteredTransactions.map((tx: any) => ({
-          order_number: tx.order_number || tx.id,
+          order_number: tx.order_number || tx.id, // Use order_number as primary ID
           created_at: tx.createdAt || tx.raw?.created_at || "",
-          payment_method: tx.metode || tx.payment_method || "",
+          payment_method: tx.raw?.payment_method_name || tx.metode || "", // Use payment_method_name from API
           status: tx.status || "",
           subtotal: Number(tx.subtotal ?? 0),
           discount: Number(tx.discount ?? 0),
@@ -644,11 +644,11 @@ export default function TransaksiPage() {
   };
 
   const buildEReceiptFileNameFromDetail = () => {
-    const customerName = detailTx?.raw?.customer?.name || "Pelanggan";
-    const safeName = String(customerName)
+    const customerName = detailTx.order_number || "Pelanggan";
+    const kode = String(customerName)
       .trim()
       .replace(/[\\/:*?"<>|]/g, "-");
-    return `Struk ${safeName || "Pelanggan"}.pdf`;
+    return `Struk ${kode || "Pelanggan"}.pdf`;
   };
 
   const handleShareEReceiptPdfFromDetail = async () => {
@@ -910,7 +910,8 @@ export default function TransaksiPage() {
 
       // Metode pembayaran filter (CASH / QRIS)
       if (paymentFilter !== "all") {
-        const method = (t.payment_method_code || t.metode || t.payment_method || "").toString();
+        // Use payment_method_code from raw data, fallback to metode field
+        const method = (t.raw?.payment_method_code || t.metode || "").toString();
         if (method !== paymentFilter) return false;
       }
 
