@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { fetchMaintenanceJobs, fetchMaintenanceJobTechnicians, fetchOutletAttendance, fetchMonitoringTransactionSummary, fetchMonitoringOutletPerformance } from "../services/database";
 import {
@@ -39,12 +39,14 @@ const DawaMonitoring: React.FC = () => {
   const [maintenanceQueue, setMaintenanceQueue] = useState<
     {
       id: string;
+      displayId: string;
       outlet: string;
       issue: string;
       priority: string;
       tech: string;
     }[]
   >([]);
+  const [sortConfig, setSortConfig] = useState<{ key: string; direction: "asc" | "desc" } | null>({ key: "priority", direction: "desc" });
   const [outletAttendance, setOutletAttendance] = useState<
     {
       id: string;
@@ -172,6 +174,8 @@ const DawaMonitoring: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!isAuthorized) return;
+
     const loadMaintenanceData = async () => {
       try {
         const today = new Date();
@@ -204,13 +208,23 @@ const DawaMonitoring: React.FC = () => {
 
         const mapped = (jobs || [])
           .filter((job: any) => !job.archived)
-          .map((job: any) => ({
-            id: job.id, // ticket id dari kolom id
-            outlet: job.outlet_name || job.outlet_id || "-", // lokasi dari outlet_id/outlet_name
-            issue: job.title || job.description || "-", // masalah dari title/description
-            priority: job.priority || "-", // prioritas dari kolom priority
-            tech: techMap.get(job.id) || "Pending", // teknisi dari tabel relasi
-          }));
+          .map((job: any, index: number) => {
+            const date = new Date();
+            const year = String(date.getFullYear()).slice(-2);
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            const ticketNum = String(index + 1).padStart(4, '0');
+            const displayId = `${month}${day}${year}-${ticketNum}`;
+
+            return {
+              id: job.id, // ticket id dari kolom id
+              displayId: displayId,
+              outlet: job.outlet_name || job.outlet_id || "-", // lokasi dari outlet_id/outlet_name
+              issue: job.title || job.description || "-", // masalah dari title/description
+              priority: job.priority || "-", // prioritas dari kolom priority
+              tech: techMap.get(job.id) || "Pending", // teknisi dari tabel relasi
+            };
+          });
 
         setMaintenanceQueue(mapped);
         setTotalMaintenanceTickets(mapped.length);
@@ -257,9 +271,11 @@ const DawaMonitoring: React.FC = () => {
     };
 
     loadMaintenanceData();
-  }, []);
+  }, [isAuthorized]);
 
   useEffect(() => {
+    if (!isAuthorized) return;
+
     const loadLowStockWarehouse = async () => {
       try {
         setStockAlertsWarehouseError(null);
@@ -307,9 +323,11 @@ const DawaMonitoring: React.FC = () => {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, []);
+  }, [isAuthorized]);
 
   useEffect(() => {
+    if (!isAuthorized) return;
+
     const loadLowStockOutlet = async () => {
       try {
         setStockAlertsOutletError(null);
@@ -359,7 +377,44 @@ const DawaMonitoring: React.FC = () => {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, []);
+  }, [isAuthorized]);
+
+  const sortedMaintenanceQueue = useMemo(() => {
+    let sortableItems = [...maintenanceQueue];
+    if (sortConfig !== null) {
+      sortableItems.sort((a, b) => {
+        if (sortConfig.key === "priority") {
+          const priorityOrder: { [key: string]: number } = { HIGH: 3, MEDIUM: 2, LOW: 1 };
+          const aVal = priorityOrder[(a.priority || "").toUpperCase()] || 0;
+          const bVal = priorityOrder[(b.priority || "").toUpperCase()] || 0;
+          if (aVal < bVal) return sortConfig.direction === "asc" ? -1 : 1;
+          if (aVal > bVal) return sortConfig.direction === "asc" ? 1 : -1;
+          return 0;
+        } else if (sortConfig.key === "displayId") {
+           if (a.displayId < b.displayId) return sortConfig.direction === "asc" ? -1 : 1;
+           if (a.displayId > b.displayId) return sortConfig.direction === "asc" ? 1 : -1;
+           return 0;
+        }
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [maintenanceQueue, sortConfig]);
+
+  const requestSort = (key: string) => {
+    let direction: "asc" | "desc" = "asc";
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === "asc") {
+      direction = "desc";
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const getSortIcon = (name: string) => { 
+    if (!sortConfig || sortConfig.key !== name) {
+      return <span className="opacity-0 group-hover:opacity-100 ml-1">⇅</span>;
+    }
+    return sortConfig.direction === "asc" ? <span className="ml-1">↑</span> : <span className="ml-1">↓</span>;
+  };
 
   const highPriorityCount = maintenanceQueue.filter(
     (row) => (row.priority || "").toUpperCase() === "HIGH"
@@ -436,15 +491,19 @@ const DawaMonitoring: React.FC = () => {
       {/* --- HEADER SECTION --- */}
       <header className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 border-b-4 border-emerald-600 pb-4 bg-slate-900/50 p-4 rounded-lg shadow-lg">
         <div className="flex items-center gap-3 sm:gap-4">
-          <div className="w-12 h-12 sm:w-16 sm:h-16 bg-emerald-600 rounded flex items-center justify-center shadow-[0_0_15px_rgba(5,150,105,0.6)]">
-            <Activity size={40} className="text-white" />
+          <div className="w-12 h-12 sm:w-16 sm:h-16 flex items-center justify-center">
+            <img 
+              src="/images/Logo-Dawa.png" 
+              alt="Logo Dawa" 
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-wider text-emerald-400 uppercase leading-tight">
               SPRINT DASHBOARD
             </h1>
             <p className="text-slate-400 text-sm sm:text-base lg:text-lg uppercase tracking-widest">
-              Pusat Kendali Operasional
+              Pusat Kendali Operasional Dawa
             </p>
           </div>
         </div>
@@ -520,7 +579,7 @@ const DawaMonitoring: React.FC = () => {
                 Lihat detail
               </button>
             </div>
-            <div className="space-y-3 max-h-[156px] overflow-y-auto pr-1">
+            <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
               {stockAlertsOutlet.map((alert, idx) => (
                 <div
                   key={idx}
@@ -563,7 +622,7 @@ const DawaMonitoring: React.FC = () => {
                 Lihat detail
               </button>
             </div>
-            <div className="space-y-3 max-h-[156px] overflow-y-auto pr-1">
+            <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
               {stockAlertsWarehouse.map((alert, idx) => (
                 <div
                   key={idx}
@@ -605,42 +664,52 @@ const DawaMonitoring: React.FC = () => {
 
           <div
             className={`overflow-x-auto ${
-              maintenanceQueue.length > 4 ? "max-h-64 overflow-y-auto" : ""
+              sortedMaintenanceQueue.length > 8 ? "max-h-[400px] overflow-y-auto" : ""
             }`}
           >
             <table className="w-full min-w-[520px] text-left">
               <thead>
                 <tr className="text-slate-500 uppercase text-xs sm:text-sm border-b border-slate-700">
-                  <th className="p-2">Ticket ID</th>
+                  <th 
+                    className="p-2 cursor-pointer hover:text-slate-300 group select-none"
+                    onClick={() => requestSort("displayId")}
+                  >
+                    Ticket ID {getSortIcon("displayId")}
+                  </th>
+                  <th 
+                    className="p-2 cursor-pointer hover:text-slate-300 group select-none"
+                     onClick={() => requestSort("priority")}
+                  >
+                    Prioritas {getSortIcon("priority")}
+                  </th>
                   <th className="p-2">Lokasi</th>
                   <th className="p-2">Masalah</th>
                   <th className="p-2">Teknisi</th>
-                  <th className="p-2 text-right">Prioritas</th>
                 </tr>
               </thead>
               <tbody className="text-sm sm:text-base lg:text-lg">
-                {maintenanceQueue.map((row, idx) => (
+                {sortedMaintenanceQueue.map((row, idx) => (
                   <tr key={idx} className="border-b border-slate-800/50">
                     <td className="p-2 font-mono text-slate-400 whitespace-nowrap">
-                      {(() => {
-                        const date = new Date();
-                        const year = String(date.getFullYear()).slice(-2); // Last 2 digits of year
-                        const month = String(date.getMonth() + 1).padStart(2, '0');
-                        const day = String(date.getDate()).padStart(2, '0');
-                        const ticketNum = String(idx + 1).padStart(4, '0');
-                        return `${month}${day}${year}-${ticketNum}`;
-                      })()}
+                      {row.displayId}
+                    </td>
+                    <td className={`p-2 font-bold whitespace-nowrap ${getStatusColor(row.priority)}`}>
+                      {row.priority}
                     </td>
                     <td className="p-2 text-white whitespace-nowrap">{row.outlet}</td>
                     <td className="p-2 text-slate-300">{row.issue}</td>
                     <td className="p-2 text-blue-300 flex items-center gap-1 whitespace-nowrap">
                       {row.tech !== "Pending" && <CheckCircle size={14} />} {row.tech}
                     </td>
-                    <td className={`p-2 text-right font-bold whitespace-nowrap ${getStatusColor(row.priority)}`}>
-                      {row.priority}
-                    </td>
                   </tr>
                 ))}
+                {sortedMaintenanceQueue.length === 0 && (
+                   <tr>
+                    <td colSpan={5} className="p-4 text-center text-slate-500 text-sm">
+                      Tidak ada tiket yang cocok.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -659,7 +728,7 @@ const DawaMonitoring: React.FC = () => {
 
           <div
             className={`overflow-x-auto ${
-              outletAttendance.length > 6 ? "max-h-64 overflow-y-auto" : ""
+              outletAttendance.length > 8 ? "max-h-[400px] overflow-y-auto" : ""
             }`}
           >
             <table className="w-full min-w-[520px] text-left">
@@ -720,50 +789,83 @@ const DawaMonitoring: React.FC = () => {
             </div>
             <div
               className={`space-y-4 ${
-                outletPerformance.length > 3 ? "max-h-40 overflow-y-auto pr-1" : ""
+                outletPerformance.length > 8 ? "max-h-[400px] overflow-y-auto pr-1" : ""
               }`}
             >
               {(() => {
-                const maxOmzet = outletPerformance.reduce(
+                // Urutkan berdasarkan omset tertinggi
+                const sortedData = [...outletPerformance].sort(
+                  (a, b) => Number(b.omzet || 0) - Number(a.omzet || 0)
+                );
+
+                const maxOmzet = sortedData.reduce(
                   (acc, cur) => Math.max(acc, Number(cur.omzet || 0)),
                   0
                 );
 
-                const colors = [
-                  {
-                    text: "text-emerald-400",
-                    bar: "bg-emerald-500",
-                  },
-                  {
-                    text: "text-yellow-400",
-                    bar: "bg-yellow-500",
-                  },
-                  {
-                    text: "text-blue-400",
-                    bar: "bg-blue-500",
-                  },
-                ];
-
-                return outletPerformance.length > 0 ? (
-                  outletPerformance.map((row, idx) => {
+                return sortedData.length > 0 ? (
+                  sortedData.map((row, idx) => {
                     const omzet = Number(row.omzet || 0);
                     const pct = maxOmzet > 0 ? Math.round((omzet / maxOmzet) * 100) : 0;
-                    const c = colors[idx] || colors[colors.length - 1];
+                    const rank = idx + 1;
+
+                    // Style berdasarkan ranking
+                    let rankDisplay;
+                    let barColor = "bg-emerald-600/50";
+                    let textColor = "text-emerald-400";
+                    let nameClass = "text-slate-300";
+
+                    if (rank === 1) {
+                      rankDisplay = <span className="text-2xl animate-pulse">🥇</span>;
+                      barColor = "bg-yellow-400";
+                      textColor = "text-yellow-400 font-bold";
+                      nameClass = "text-white font-bold text-lg";
+                    } else if (rank === 2) {
+                      rankDisplay = <span className="text-xl">🥈</span>;
+                      barColor = "bg-slate-300";
+                      textColor = "text-slate-300 font-bold";
+                      nameClass = "text-white font-semibold";
+                    } else if (rank === 3) {
+                      rankDisplay = <span className="text-xl">🥉</span>;
+                      barColor = "bg-amber-600";
+                      textColor = "text-amber-500 font-bold";
+                      nameClass = "text-white font-semibold";
+                    } else {
+                      rankDisplay = (
+                        <span className="font-mono font-bold text-slate-600 text-sm">
+                          #{rank}
+                        </span>
+                      );
+                    }
 
                     return (
-                      <div key={row.outlet_id || idx}>
-                        <div className="flex justify-between text-xs sm:text-sm mb-1 gap-2">
-                          <span className="text-white truncate">{row.outlet_name || "-"}</span>
-                          <span className={`${c.text} whitespace-nowrap`}>{formatCurrency(omzet)}</span>
+                      <div key={row.outlet_id || idx} className="flex items-center gap-3 p-1 hover:bg-slate-800/30 rounded transition-colors">
+                        <div className="w-8 flex justify-center flex-shrink-0">
+                          {rankDisplay}
                         </div>
-                        <div className="w-full bg-slate-700 h-3 rounded-full overflow-hidden">
-                          <div className={`${c.bar} h-full`} style={{ width: `${pct}%` }} />
+                        <div className="flex-grow">
+                          <div className="flex justify-between text-xs sm:text-sm mb-1 gap-2">
+                            <span className={`truncate ${nameClass}`}>
+                              {row.outlet_name || "-"}
+                            </span>
+                            <span className={`${textColor} whitespace-nowrap`}>
+                              {formatCurrency(omzet)}
+                            </span>
+                          </div>
+                          <div className="w-full bg-slate-800 h-2 sm:h-3 rounded-full overflow-hidden">
+                            <div
+                              className={`${barColor} h-full transition-all duration-500`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
                         </div>
                       </div>
                     );
                   })
                 ) : (
-                  <div className="text-slate-500 text-xs sm:text-sm">Belum ada data transaksi bulan ini.</div>
+                  <div className="text-slate-500 text-xs sm:text-sm text-center py-4">
+                    Belum ada data transaksi bulan ini.
+                  </div>
                 );
               })()}
             </div>
