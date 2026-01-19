@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { 
-  SearchIcon, 
-  PlusIcon, 
-  EditIcon, 
-  TrashIcon, 
+import {
+  SearchIcon,
+  PlusIcon,
+  EditIcon,
+  TrashIcon,
   SaveIcon,
   XIcon,
   MapPinIcon,
@@ -45,6 +45,7 @@ export default function OutletCrudPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isLimitModalOpen, setIsLimitModalOpen] = useState(false);
   const [editingOutlet, setEditingOutlet] = useState<OutletData | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [passwordError, setPasswordError] = useState<string>("");
@@ -164,14 +165,14 @@ export default function OutletCrudPage() {
               akunPenjagaUsername: o.keeper_account_username || "",
               akunPenjagaEmail: o.keeper_account_email || "",
               akunPenjagaPassword: "",
-              scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0,5) : "",
-              scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0,5) : "",
+              scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0, 5) : "",
+              scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0, 5) : "",
               keeperUserId: (o.keeper_account_user_id as string) || null,
               keeperIsActive: typeof o.keeper_account_is_active === 'boolean'
                 ? o.keeper_account_is_active
                 : o.keeper_account_is_active === null
-                ? null
-                : Boolean(o.keeper_account_is_active),
+                  ? null
+                  : Boolean(o.keeper_account_is_active),
             };
           });
           setOutlets(mapped);
@@ -319,14 +320,14 @@ export default function OutletCrudPage() {
             akunPenjagaUsername: o.keeper_account_username || "",
             akunPenjagaEmail: o.keeper_account_email || "",
             akunPenjagaPassword: "",
-            scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0,5) : "",
-            scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0,5) : "",
+            scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0, 5) : "",
+            scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0, 5) : "",
             keeperUserId: (o.keeper_account_user_id as string) || null,
             keeperIsActive: typeof o.keeper_account_is_active === 'boolean'
               ? o.keeper_account_is_active
               : o.keeper_account_is_active === null
-              ? null
-              : Boolean(o.keeper_account_is_active),
+                ? null
+                : Boolean(o.keeper_account_is_active),
           };
         });
         setOutlets(mapped);
@@ -560,74 +561,27 @@ export default function OutletCrudPage() {
           <h1 className="text-2xl font-bold text-[#1d2430]">CRUD Akun Outlet</h1>
           <p className="text-[#7a8190] mt-1">Kelola data outlet dan informasi penjaga</p>
         </div>
-        <button
-          onClick={openAddModal}
-          disabled={outlets.length >= 200}
-          className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors ${
-            outlets.length >= 200 
-              ? 'bg-gray-400 text-gray-200 cursor-not-allowed' 
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <button
+            onClick={() => setIsLimitModalOpen(true)}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-purple-600 text-white hover:bg-purple-700"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Lihat Jumlah Outlet</span>
+          </button>
+          <button
+            onClick={openAddModal}
+            disabled={outlets.length >= 200}
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors ${outlets.length >= 200
+              ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
               : 'bg-[#1283e3] text-white hover:bg-[#0f6bb8]'
-          }`}
-        >
-          <PlusIcon className="w-4 h-4" />
-          <span>{outlets.length >= 200 ? 'Batas Maksimal Tercapai' : 'Tambah Outlet'}</span>
-        </button>
-      </div>
-
-      {/* Info Banner */}
-      <div className={`rounded-lg p-4 border ${
-        outlets.length >= 200 
-          ? 'bg-red-50 border-red-200' 
-          : outlets.length >= 180 
-            ? 'bg-yellow-50 border-yellow-200' 
-            : 'bg-blue-50 border-blue-200'
-      }`}>
-        <div className="flex items-start">
-          <div className="flex-shrink-0">
-            {outlets.length >= 200 ? (
-              <svg className="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-              </svg>
-            ) : outlets.length >= 180 ? (
-              <svg className="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-              </svg>
-            ) : (
-              <svg className="h-5 w-5 text-blue-400" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-              </svg>
-            )}
-          </div>
-          <div className="ml-3">
-            <h3 className={`text-sm font-medium ${
-              outlets.length >= 200 
-                ? 'text-red-800' 
-                : outlets.length >= 180 
-                  ? 'text-yellow-800' 
-                  : 'text-blue-800'
-            }`}>
-              {outlets.length >= 200 
-                ? 'Batas Maksimal Tercapai' 
-                : outlets.length >= 180 
-                  ? 'Mendekati Batas Maksimal' 
-                  : 'Batas Maksimal Akun Outlet'
-              }
-            </h3>
-            <div className={`mt-1 text-sm ${
-              outlets.length >= 200 
-                ? 'text-red-700' 
-                : outlets.length >= 180 
-                  ? 'text-yellow-700' 
-                  : 'text-blue-700'
-            }`}>
-              <p>
-                Sistem ini memiliki batas maksimal <strong>200 akun outlet</strong>. 
-                Saat ini Anda memiliki <strong>{outlets.length} outlet</strong> dari 200 yang tersedia.
-                {outlets.length >= 200 && ' Tidak dapat menambah outlet baru.'}
-                {outlets.length >= 180 && outlets.length < 200 && ' Hati-hati, Anda mendekati batas maksimal.'}
-              </p>
-            </div>
-          </div>
+              }`}
+          >
+            <PlusIcon className="w-4 h-4" />
+            <span>{outlets.length >= 200 ? 'Batas Maksimal Tercapai' : 'Tambah Outlet'}</span>
+          </button>
         </div>
       </div>
 
@@ -750,8 +704,8 @@ export default function OutletCrudPage() {
               {deletingId
                 ? 'Menghapus outlet...'
                 : togglingId
-                ? 'Mengubah status akun kasir...'
-                : 'Menyimpan data outlet...'}
+                  ? 'Mengubah status akun kasir...'
+                  : 'Menyimpan data outlet...'}
             </p>
           </div>
         </div>
@@ -774,7 +728,7 @@ export default function OutletCrudPage() {
                   <XIcon className="w-5 h-5" />
                 </button>
               </div>
-              
+
               <form onSubmit={handleSubmit} className="p-6 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Nama Penjaga Outlet */}
@@ -1012,7 +966,7 @@ export default function OutletCrudPage() {
                       </button>
                     </div>
                   </div>
-                  
+
                   {/* Section Akun Penjaga Outlet */}
                   <div className="md:col-span-2 border-t border-[#e6eef7] pt-4 mt-2">
                     <h4 className="text-sm font-semibold text-[#1d2430] mb-3">Akun Penjaga Outlet</h4>
@@ -1135,6 +1089,72 @@ export default function OutletCrudPage() {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Modal Lihat Jumlah Outlet */}
+      {isLimitModalOpen && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/30" onClick={() => setIsLimitModalOpen(false)} />
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-2xl w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-[#1d2430]">
+                  Lihat Limit Jumlah Outlet
+                </h3>
+                <button
+                  onClick={() => setIsLimitModalOpen(false)}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-[#f8fafc]">
+                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">NO.</th>
+                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">NAMA ROLE</th>
+                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">KUOTA (LIMIT)</th>
+                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">TOTAL TERDAFTAR</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="hover:bg-[#f8fafc]">
+                        <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">1</td>
+                        <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">Outlet</td>
+                        <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">200</td>
+                        <td className="border border-[#e6eef7] px-4 py-3 text-sm font-semibold text-[#1d2430]">{outlets.length}</td>
+                      </tr>
+                      <tr className="bg-[#f8fafc] font-semibold">
+                        <td colSpan={3} className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430] text-right">
+                          JUMLAH TOTAL OUTLET TERDAFTAR:
+                        </td>
+                        <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1283e3] font-bold">
+                          {outlets.length}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <p className="mt-4 text-xs text-[#7a8190] italic">
+                  * Masukkan angka 0 jika ingin kuota tidak terbatas (unlimited).
+                </p>
+
+                <div className="flex justify-end mt-6">
+                  <button
+                    onClick={() => setIsLimitModalOpen(false)}
+                    className="px-6 py-2 bg-[#1283e3] text-white rounded-lg hover:bg-[#0f6bb8] transition-colors"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </>
