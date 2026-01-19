@@ -21,10 +21,14 @@ const DawaMonitoring: React.FC = () => {
   const [poChangePercent, setPoChangePercent] = useState<number | null>(null);
   const [totalMaintenanceTickets, setTotalMaintenanceTickets] = useState<number>(0);
   const [urgentMaintenanceTickets, setUrgentMaintenanceTickets] = useState<number>(0);
-  const [stockAlerts, setStockAlerts] = useState<
+  const [stockAlertsWarehouse, setStockAlertsWarehouse] = useState<
     { item: string; stock: number; region: string; status: string }[]
   >([]);
-  const [stockAlertsError, setStockAlertsError] = useState<string | null>(null);
+  const [stockAlertsWarehouseError, setStockAlertsWarehouseError] = useState<string | null>(null);
+  const [stockAlertsOutlet, setStockAlertsOutlet] = useState<
+    { item: string; stock: number; region: string; status: string }[]
+  >([]);
+  const [stockAlertsOutletError, setStockAlertsOutletError] = useState<string | null>(null);
   const [outletPerformance, setOutletPerformance] = useState<
     {
       outlet_id: string;
@@ -57,6 +61,7 @@ const DawaMonitoring: React.FC = () => {
     try {
       if (typeof window !== "undefined") {
         localStorage.removeItem("monitoring_access_granted");
+        document.cookie = "monitoring_access_granted=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
       }
     } catch {
       // ignore localStorage errors
@@ -73,6 +78,7 @@ const DawaMonitoring: React.FC = () => {
       const granted = localStorage.getItem("monitoring_access_granted");
       if (granted === "1") {
         setIsAuthorized(true);
+        document.cookie = "monitoring_access_granted=1; path=/; max-age=86400";
       }
     }
   }, []);
@@ -83,6 +89,7 @@ const DawaMonitoring: React.FC = () => {
     if (pin === "123456") {
       setIsAuthorized(true);
       localStorage.setItem("monitoring_access_granted", "1");
+      document.cookie = "monitoring_access_granted=1; path=/; max-age=86400";
       setError("");
     } else {
       setError("PIN Salah!");
@@ -129,73 +136,6 @@ const DawaMonitoring: React.FC = () => {
       maximumFractionDigits: 0,
     }).format(value || 0);
   };
-
-  // Mock Data: Antrian Purchasing
-  const purchasingQueue = [
-    {
-      id: "REQ-9012",
-      outlet: "Outlet Jakarta Selatan 04",
-      item: "Madu Habbatussauda 500gr",
-      qty: 50,
-      status: "URGENT",
-      time: "08:15",
-      type: "Restock",
-    },
-    {
-      id: "REQ-9013",
-      outlet: "Outlet Bekasi Barat 01",
-      item: "Sari Kurma Premium",
-      qty: 120,
-      status: "PENDING",
-      time: "08:30",
-      type: "Restock",
-    },
-    {
-      id: "REQ-9014",
-      outlet: "Outlet Bandung Dago",
-      item: "Zaitun Extra Virgin",
-      qty: 30,
-      status: "PROCESSING",
-      time: "09:05",
-      type: "Special",
-    },
-    {
-      id: "REQ-9015",
-      outlet: "Outlet Depok Margonda",
-      item: "Herbal Batuk Anak",
-      qty: 200,
-      status: "URGENT",
-      time: "09:12",
-      type: "Restock",
-    },
-    {
-      id: "REQ-9016",
-      outlet: "Outlet Tangerang Kota",
-      item: "Vitamin C 1000mg",
-      qty: 100,
-      status: "SHIPPED",
-      time: "09:45",
-      type: "Restock",
-    },
-    {
-      id: "REQ-9017",
-      outlet: "Outlet Bogor Tengah",
-      item: "Masker Medis Box",
-      qty: 50,
-      status: "PENDING",
-      time: "10:00",
-      type: "Restock",
-    },
-    {
-      id: "REQ-9018",
-      outlet: "Outlet Surabaya Gubeng",
-      item: "Propolis Diamond",
-      qty: 15,
-      status: "PROCESSING",
-      time: "10:15",
-      type: "Special",
-    },
-  ];
 
   // Data: Antrian Maintenance (di-load dari database)
 
@@ -320,10 +260,10 @@ const DawaMonitoring: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const loadLowStock = async () => {
+    const loadLowStockWarehouse = async () => {
       try {
-        setStockAlertsError(null);
-        const res = await fetch("/api/monitoring/low-stock?limit=50");
+        setStockAlertsWarehouseError(null);
+        const res = await fetch("/api/monitoring/low-stock-warehouse?limit=50");
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json().catch(() => null);
 
@@ -332,7 +272,7 @@ const DawaMonitoring: React.FC = () => {
         }
         const data = Array.isArray(json?.data) ? json.data : [];
 
-        setStockAlerts(
+        setStockAlertsWarehouse(
           data.map((row: any) => {
             const qty = Number(row.qty || 0);
             return {
@@ -345,21 +285,73 @@ const DawaMonitoring: React.FC = () => {
         );
       } catch (err) {
         console.error("Failed to load low stock warnings:", err);
-        setStockAlertsError(err instanceof Error ? err.message : "Failed to fetch low stock data");
-        setStockAlerts([]);
+        setStockAlertsWarehouseError(err instanceof Error ? err.message : "Failed to fetch low stock data");
+        setStockAlertsWarehouse([]);
       }
     };
 
-    loadLowStock();
+    loadLowStockWarehouse();
 
     const intervalId = window.setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
-      loadLowStock();
+      loadLowStockWarehouse();
     }, 60000);
 
     const onVisibilityChange = () => {
       if (document.hidden) return;
-      loadLowStock();
+      loadLowStockWarehouse();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    const loadLowStockOutlet = async () => {
+      try {
+        setStockAlertsOutletError(null);
+        const res = await fetch("/api/monitoring/low-stock?limit=50");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json().catch(() => null);
+
+        if (json?.success === false) {
+          throw new Error(json?.error || "Failed to fetch low stock outlet data");
+        }
+        const data = Array.isArray(json?.data) ? json.data : [];
+
+        setStockAlertsOutlet(
+          data.map((row: any) => {
+            const qty = Number(row.qty || 0);
+            return {
+              item: row.item_name || "-",
+              stock: qty,
+              region: row.warehouse_name || "-",
+              status: getStockStatus(qty),
+            };
+          })
+        );
+      } catch (err) {
+        console.error("Failed to load low stock outlet warnings:", err);
+        setStockAlertsOutletError(
+          err instanceof Error ? err.message : "Failed to fetch low stock outlet data"
+        );
+        setStockAlertsOutlet([]);
+      }
+    };
+
+    loadLowStockOutlet();
+
+    const intervalId = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      loadLowStockOutlet();
+    }, 60000);
+
+    const onVisibilityChange = () => {
+      if (document.hidden) return;
+      loadLowStockOutlet();
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
 
@@ -512,51 +504,91 @@ const DawaMonitoring: React.FC = () => {
 
       {/* --- MAIN CONTENT SPLIT --- */}
       <div className="flex flex-col gap-4 flex-grow">
-        {/* SECTION 1: PURCHASING / PROCUREMENT QUEUE */}
-        <div className="flex-grow bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 shadow-xl flex flex-col min-h-[220px]">
-          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-4 border-b border-slate-700 pb-2">
-            <h2 className="text-xl sm:text-2xl font-bold text-blue-400 uppercase flex items-center gap-2">
-              <ShoppingCart size={24} /> live Pending Pengiriman Ke Outlet.
-            </h2>
-            <span className="px-2 sm:px-3 py-1 bg-blue-900/50 text-blue-200 text-xs sm:text-sm rounded border border-blue-800 animate-pulse self-start sm:self-auto">
-              Live Feed
-            </span>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+          {/* Stock Alerts: Outlet */}
+          <div className="bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 relative overflow-hidden">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-2 text-amber-400">
+                <AlertTriangle size={20} />
+                <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">LOW STOCK OUTLET WARNING</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => router.push("/monitoring/low-stock-outlet")}
+                className="px-2 py-1 rounded border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 transition-colors"
+              >
+                Lihat detail
+              </button>
+            </div>
+            <div className="space-y-3 max-h-[156px] overflow-y-auto pr-1">
+              {stockAlertsOutlet.map((alert, idx) => (
+                <div
+                  key={idx}
+                  className="flex justify-between items-center bg-slate-800/50 p-2 rounded px-3 gap-3"
+                >
+                  <div>
+                    <div className="text-xs sm:text-sm text-white font-semibold">{alert.item}</div>
+                    <div className="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1">
+                      <MapPin size={10} /> {alert.region}
+                    </div>
+                  </div>
+                  <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${getStatusColor(alert.status)}`}>
+                    {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
+                  </div>
+                </div>
+              ))}
+              {stockAlertsOutlet.length === 0 && (
+                <div className="text-slate-500 text-xs sm:text-sm">
+                  {stockAlertsOutletError
+                    ? `Gagal memuat low stock outlet: ${stockAlertsOutletError}`
+                    : "Tidak ada stok menipis."}
+                </div>
+              )}
+            </div>
+            <div className="absolute inset-0 border-2 border-red-500/20 rounded-lg pointer-events-none animate-pulse" />
           </div>
 
-          <div className="relative flex-grow overflow-x-auto overflow-y-hidden">
-            <table className="w-full min-w-[600px] text-left border-collapse">
-              <thead>
-                <tr className="text-slate-500 uppercase text-xs sm:text-sm border-b border-slate-700">
-                  <th className="p-2 sm:p-3">Waktu</th>
-                  <th className="p-2 sm:p-3">Outlet ID</th>
-                  <th className="p-2 sm:p-3">Item Request</th>
-                  <th className="p-2 sm:p-3 text-center">Qty</th>
-                  <th className="p-2 sm:p-3 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="text-sm sm:text-base lg:text-lg">
-                {purchasingQueue.map((row, idx) => (
-                  <tr
-                    key={idx}
-                    className="border-b border-slate-800/50 hover:bg-slate-800/50 transition-colors"
-                  >
-                    <td className="p-2 sm:p-3 font-mono text-slate-400 whitespace-nowrap">{row.time}</td>
-                    <td className="p-2 sm:p-3 font-bold text-white whitespace-nowrap">{row.outlet}</td>
-                    <td className="p-2 sm:p-3 text-slate-300">{row.item}</td>
-                    <td className="p-2 sm:p-3 text-center font-mono text-slate-300 whitespace-nowrap">{row.qty}</td>
-                    <td
-                      className={`p-2 sm:p-3 text-right font-bold tracking-wider whitespace-nowrap ${getStatusColor(
-                        row.status
-                      )}`}
-                    >
-                      {row.status}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {/* Gradient Overlay for "more items below" effect */}
-            <div className="absolute bottom-0 left-0 w-full h-12 bg-gradient-to-t from-slate-900 to-transparent" />
+          {/* Stock Alerts: Warehouse */}
+          <div className="bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 relative overflow-hidden">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-2 text-amber-400">
+                <AlertTriangle size={20} />
+                <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">LOW STOCK WAREHOUSE WARNING</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => router.push("/monitoring/low-stock-warehouse")}
+                className="px-2 py-1 rounded border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 transition-colors"
+              >
+                Lihat detail
+              </button>
+            </div>
+            <div className="space-y-3 max-h-[156px] overflow-y-auto pr-1">
+              {stockAlertsWarehouse.map((alert, idx) => (
+                <div
+                  key={idx}
+                  className="flex justify-between items-center bg-slate-800/50 p-2 rounded px-3 gap-3"
+                >
+                  <div>
+                    <div className="text-xs sm:text-sm text-white font-semibold">{alert.item}</div>
+                    <div className="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1">
+                      <MapPin size={10} /> {alert.region}
+                    </div>
+                  </div>
+                  <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${getStatusColor(alert.status)}`}>
+                    {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
+                  </div>
+                </div>
+              ))}
+              {stockAlertsWarehouse.length === 0 && (
+                <div className="text-slate-500 text-xs sm:text-sm">
+                  {stockAlertsWarehouseError
+                    ? `Gagal memuat low stock warehouse: ${stockAlertsWarehouseError}`
+                    : "Tidak ada stok menipis."}
+                </div>
+              )}
+            </div>
+            <div className="absolute inset-0 border-2 border-red-500/20 rounded-lg pointer-events-none animate-pulse" />
           </div>
         </div>
 
@@ -677,41 +709,7 @@ const DawaMonitoring: React.FC = () => {
         </div>
 
         {/* SECTION 4: BOTTOM ALERTS & WAREHOUSE */}
-        <div className="h-auto md:h-48 grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-          {/* Stock Alerts */}
-          <div className="bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 relative overflow-hidden">
-            <div className="flex items-center gap-2 mb-3 text-amber-400">
-              <AlertTriangle size={20} />
-              <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">Low Stock Warning</h3>
-            </div>
-            <div className="space-y-3 max-h-[156px] overflow-y-auto pr-1">
-              {stockAlerts.map((alert, idx) => (
-                <div
-                  key={idx}
-                  className="flex justify-between items-center bg-slate-800/50 p-2 rounded px-3 gap-3"
-                >
-                  <div>
-                    <div className="text-xs sm:text-sm text-white font-semibold">{alert.item}</div>
-                    <div className="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1">
-                      <MapPin size={10} /> {alert.region}
-                    </div>
-                  </div>
-                  <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${getStatusColor(alert.status)}`}>
-                    {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
-                  </div>
-                </div>
-              ))}
-              {stockAlerts.length === 0 && (
-                <div className="text-slate-500 text-xs sm:text-sm">
-                  {stockAlertsError ? `Gagal memuat low stock: ${stockAlertsError}` : "Tidak ada stok menipis."}
-                </div>
-              )}
-            </div>
-            {/* Blinking red border for urgency */}
-            <div className="absolute inset-0 border-2 border-red-500/20 rounded-lg pointer-events-none animate-pulse" />
-          </div>
-
-          {/* Regional Performance Map / Summary */}
+        <div className="flex flex-col gap-3 sm:gap-4">
           <div className="bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 flex flex-col justify-between">
             <div className="flex items-center gap-2 text-emerald-400 mb-2">
               <Activity size={20} />
