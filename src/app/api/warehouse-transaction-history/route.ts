@@ -95,6 +95,8 @@ export async function GET(req: Request) {
         ws.updated_at,
 
         w.name AS warehouse_name,
+        o.name AS outlet_name,
+        COALESCE(ok.full_name, u_keeper.full_name, '') AS outlet_keeper_name,
 
         i.id AS item_id,
         i.name AS item_name,
@@ -109,6 +111,9 @@ export async function GET(req: Request) {
 
       FROM warehouse_sale ws
       LEFT JOIN warehouse w ON w.id = ws.warehouse_id
+      LEFT JOIN outlet o ON o.id = ws.outlet_id
+      LEFT JOIN outlet_keeper ok ON ok.outlet_id = o.id AND COALESCE(ok.archived, FALSE) = FALSE
+      LEFT JOIN "user" u_keeper ON u_keeper.id = ok.user_id
       LEFT JOIN warehouse_sale_item wsi ON wsi.warehouse_sale_id = ws.id
       LEFT JOIN item i ON i.id = wsi.item_id
       -- Ambil satuan dari master item (i.unit_id), bukan dari wsi.unit_id
@@ -132,6 +137,8 @@ export async function GET(req: Request) {
           warehouse_id: row.warehouse_id,
           warehouse_name: row.warehouse_name,
           outlet_id: row.outlet_id,
+          outlet_name: row.outlet_name,
+          outlet_keeper_name: row.outlet_keeper_name,
           sale_date: row.sale_date,
           total_amount: row.total_amount,
           note: row.note,

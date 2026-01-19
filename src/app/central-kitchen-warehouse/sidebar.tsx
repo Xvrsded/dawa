@@ -1242,44 +1242,11 @@ export default function CashierSidebar() {
             ))}
           </div>
 
-          {/* Footer actions: Logout + ResetFitur (version) */}
+          {/* Footer actions: ResetFitur (version) */}
           <div className=" px-3 pt-3 pb-2 space-y-2 bg-white">
-            <button
-              type="button"
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs sm:text-sm text-red-600 hover:bg-red-50 rounded-md text-left"
-              onClick={() => {
-                // Gunakan alur logout yang sama seperti di SidebarUser
-                setIsLogoutOpening(true);
-                setTimeout(() => {
-                  setShowLogoutConfirm(true);
-                  setIsLogoutOpening(false);
-                }, 150);
-              }}
-            >
-              {sidebarOpen ? (
-                <span className="text-base font-medium">Logout</span>
-              ) : (
-                <span className="text-lg" aria-label="Logout" title="Logout">
-                  <svg aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="32"
-                    height="32"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="#000000"
-                    stroke-width="1"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2" />
-                    <path d="M9 12h12l-3 -3" />
-                    <path d="M18 15l3 -3" />
-                  </svg>
-                </span>
-              )}
-            </button>
             <ResetFitur compact={!sidebarOpen} />
           </div>
+
         </div>
       </div>
     </div>
