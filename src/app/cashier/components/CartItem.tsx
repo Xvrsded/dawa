@@ -522,40 +522,18 @@ export const CartItem: React.FC<CartItemProps> = ({
 
                 const proposedQtyForThis = clampToMax(currentQtyForThis - 1);
 
-                // Hanya hitung untuk order_type yang sama
-                const currentOrderType = (item as any).order_type || "DINE_IN";
-                const totalPlannedForMenu = cartItems
-                  .filter((ci: any) => 
-                    String(ci.id) === menuId && 
-                    ((ci as any).order_type || "DINE_IN") === currentOrderType
-                  )
-                  .reduce((sum: number, ci: any) => {
-                    const base = Number(ci.quantity || 0) || 0;
-                    if (ci === item) {
-                      return sum + proposedQtyForThis;
-                    }
-                    return sum + base;
-                  }, 0);
-
-                if (totalPlannedForMenu <= 0) {
-                  return;
-                }
-
-                cartQtyUpdateInFlightPerMenuRef.current[stockCheckKey] = true;
-                try {
-                  await runStockCheckForMenu(
-                    stockCheckKey,
-                    totalPlannedForMenu,
-                    () => {
-                      applyQtyToCart(proposedQtyForThis);
-                      lastValidQtyPerMenuRef.current[stockCheckKey] =
-                        totalPlannedForMenu;
-                    },
-                    { order_type: (item as any).order_type || "DINE_IN" }
-                  );
-                } finally {
-                  cartQtyUpdateInFlightPerMenuRef.current[stockCheckKey] = false;
-                }
+                // COMMENTED: Stock check dinonaktifkan - langsung apply quantity tanpa cek stock
+                // Alasan: User request agar tombol qty tidak menghitung stock-outlet-system
+                //
+                // Kode stock check yang dikomentari meliputi:
+                // - Hitung totalPlannedForMenu
+                // - Panggil runStockCheckForMenu dengan validasi stock
+                // - Handle lastValidQtyPerMenuRef
+                //
+                // Sekarang langsung applyQtyToCart dengan proposedQtyForThis
+                
+                // Langsung apply quantity tanpa stock check
+                applyQtyToCart(proposedQtyForThis);
               };
 
               const handleIncrease = async () => {
@@ -570,54 +548,18 @@ export const CartItem: React.FC<CartItemProps> = ({
                 const currentQtyForThis = Number(item.quantity || 0) || 0;
                 const proposedQtyForThis = clampToMax(currentQtyForThis + 1);
 
-                // Hanya hitung untuk order_type yang sama
-                const currentOrderType = (item as any).order_type || "DINE_IN";
-                const totalPlannedForMenu = cartItems
-                  .filter((ci: any) => 
-                    String(ci.id) === menuId && 
-                    ((ci as any).order_type || "DINE_IN") === currentOrderType
-                  )
-                  .reduce((sum: number, ci: any) => {
-                    const base = Number(ci.quantity || 0) || 0;
-                    if (ci === item) {
-                      return sum + proposedQtyForThis;
-                    }
-                    return sum + base;
-                  }, 0);
-
-                if (
-                  typeof lastValidQtyPerMenuRef.current[stockCheckKey] !==
-                  "number"
-                ) {
-                  const currentTotalForMenu = cartItems
-                    .filter((ci: any) => 
-                      String(ci.id) === menuId && 
-                      ((ci as any).order_type || "DINE_IN") === currentOrderType
-                    )
-                    .reduce(
-                      (sum: number, ci: any) =>
-                        sum + (Number(ci.quantity || 0) || 0),
-                      0
-                    );
-                  lastValidQtyPerMenuRef.current[stockCheckKey] =
-                    currentTotalForMenu;
-                }
-
-                cartQtyUpdateInFlightPerMenuRef.current[stockCheckKey] = true;
-                try {
-                  await runStockCheckForMenu(
-                    stockCheckKey,
-                    totalPlannedForMenu,
-                    () => {
-                      applyQtyToCart(proposedQtyForThis);
-                      lastValidQtyPerMenuRef.current[stockCheckKey] =
-                        totalPlannedForMenu;
-                    },
-                    { order_type: (item as any).order_type || "DINE_IN" }
-                  );
-                } finally {
-                  cartQtyUpdateInFlightPerMenuRef.current[stockCheckKey] = false;
-                }
+                // COMMENTED: Stock check dinonaktifkan - langsung apply quantity tanpa cek stock
+                // Alasan: User request agar tombol qty tidak menghitung stock-outlet-system
+                //
+                // Kode stock check yang dikomentari meliputi:
+                // - Hitung totalPlannedForMenu
+                // - Panggil runStockCheckForMenu dengan validasi stock
+                // - Handle lastValidQtyPerMenuRef
+                //
+                // Sekarang langsung applyQtyToCart dengan proposedQtyForThis
+                
+                // Langsung apply quantity tanpa stock check
+                applyQtyToCart(proposedQtyForThis);
               };
 
               const handleInputCommit = async () => {
@@ -627,12 +569,12 @@ export const CartItem: React.FC<CartItemProps> = ({
                 const currentQty = Number(item.quantity || 0) || 0;
                 const draftQty = pendingCartInputQtyRef.current[cartLineKey];
 
-                // Jika tidak ada draft, atau draft sama dengan qty sekarang, tidak perlu cek stok
+                // Jika tidak ada draft, atau draft sama dengan qty sekarang, tidak perlu update
                 if (
                   typeof draftQty !== "number" ||
                   draftQty === currentQty
                 ) {
-                  // Kembalikan tampilan input ke qty sebelumnya dan abaikan cek stok.
+                  // Kembalikan tampilan input ke qty sebelumnya
                   applyQtyToCart(currentQty);
                   return;
                 }
@@ -640,56 +582,23 @@ export const CartItem: React.FC<CartItemProps> = ({
                 // Normalisasi draft ke batas promo jika perlu
                 const desiredQty = clampToMax(draftQty <= 0 ? 0 : draftQty);
 
-                // Bangun totalPlannedForMenu dengan mengganti qty baris ini ke desiredQty
-                // Hanya hitung untuk order_type yang sama
-                const currentOrderType = (item as any).order_type || "DINE_IN";
-                const totalPlannedForMenu = cartItems
-                  .filter((ci: any) => 
-                    String(ci.id) === menuIdLocal && 
-                    ((ci as any).order_type || "DINE_IN") === currentOrderType
-                  )
-                  .reduce((sum: number, ci: any) => {
-                    const base = Number(ci.quantity || 0) || 0;
-                    if (ci === item) {
-                      return sum + desiredQty;
-                    }
-                    return sum + base;
-                  }, 0);
-
-                if (totalPlannedForMenu <= 0) {
-                  // Jika hasil total <= 0, perlakukan seperti revert
-                  pendingCartInputQtyRef.current[cartLineKey] = currentQty;
-                  applyQtyToCart(currentQty);
-                  return;
-                }
-
-                if (cartQtyUpdateInFlightPerMenuRef.current[stockCheckKey]) {
-                  return;
-                }
-
-                cartQtyUpdateInFlightPerMenuRef.current[stockCheckKey] = true;
-                try {
-                  await runStockCheckForMenu(
-                    stockCheckKey,
-                    totalPlannedForMenu,
-                    () => {
-                      // Jika OK / warning disetujui, commit draft ke cart
-                      applyQtyToCart(desiredQty);
-                      lastValidQtyPerMenuRef.current[stockCheckKey] =
-                        totalPlannedForMenu;
-                    },
-                    {
-                      order_type: (item as any).order_type || "DINE_IN",
-                      onCancel: () => {
-                        pendingCartInputQtyRef.current[cartLineKey] = currentQty;
-                        applyQtyToCart(currentQty);
-                      },
-                    }
-                  );
-                } finally {
-                  cartQtyUpdateInFlightPerMenuRef.current[stockCheckKey] =
-                    false;
-                }
+                // COMMENTED: Stock check dinonaktifkan - langsung apply quantity tanpa cek stock
+                // Alasan: User request agar inputan dan tombol qty tidak menghitung stock-outlet-system
+                //
+                // Kode stock check yang dikomentari meliputi:
+                // - Hitung totalPlannedForMenu
+                // - Panggil runStockCheckForMenu dengan validasi stock
+                // - Handle onCancel jika stock tidak mencukupi
+                //
+                // Sekarang langsung applyQtyToCart dengan desiredQty
+                
+                // Langsung apply quantity tanpa stock check
+                applyQtyToCart(desiredQty);
+                
+                // Cleanup refs
+                delete pendingCartInputRawRef.current[cartLineKey];
+                delete pendingCartInputQtyRef.current[cartLineKey];
+                setCartInputRevision((prev: number) => prev + 1);
               };
 
               const displayValue = (() => {

@@ -1,34 +1,36 @@
-// Transaction number generator with daily reset
-// Format: TRX-YYYYMMDD-### (reset daily)
+// Transaction number generator dengan format AA-BB-CC-DD-XXXXX
+// AA = Kode outlet, BB = Tanggal, CC = Bulan, DD = Tahun, XXXXX = Nomor urut
+// Prefix: S = Success, C = Cancelled, D = Draft
+// Generate di server untuk memastikan unik dan konsisten
 
-export const generateTransactionNumber = async (): Promise<string> => {
+// Function otomatis generate order number dengan parameter outlet_id dan status
+export const generateOrderNumberTransaction = async (outletId: string, status: string = 'success'): Promise<string> => {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) {
-      throw new Error('localStorage not available');
+    // Panggil API dengan outlet_id dan status parameter
+    const response = await fetch('/api/transaction/generate-order-number', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        outletId: outletId,
+        status: status
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to generate order number: ${response.status}`);
     }
 
-    const today = new Date();
-    const dateKey = today.toISOString().slice(0, 10).replace(/-/g, ''); // YYYYMMDD format
+    const data = await response.json();
     
-    // Load counters from storage
-    const counters = JSON.parse(localStorage.getItem('transactionCounters') || '{}');
-    
-    // Reset if different day
-    if (counters.lastDate !== dateKey) {
-      counters[dateKey] = 1;
-      counters.lastDate = dateKey;
-    } else {
-      counters[dateKey] = (counters[dateKey] || 0) + 1;
+    if (!data.success || !data.orderNumber) {
+      throw new Error('Invalid response from server');
     }
-    
-    // Save updated counters
-    localStorage.setItem('transactionCounters', JSON.stringify(counters));
-    
-    // Generate transaction number: TRX-YYYYMMDD-###
-    const number = String(counters[dateKey]).padStart(3, '0');
-    const transactionId = `TRX-${dateKey}-${number}`;
-    return transactionId;
+
+    return data.orderNumber;
   } catch (error) {
+    console.error('Error generating order number with outlet ID and status:', error);
     throw error;
   }
 };
