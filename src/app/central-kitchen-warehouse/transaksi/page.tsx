@@ -1,4 +1,4 @@
-/*"use client";
+"use client";
 
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -2180,16 +2180,16 @@ export default function POSPage() {
   return (
     <>
       <div className="flex-1 bg-white w-full">
-        {/* Sections - render by activeTab *//*}
+        {/* Sections - render by activeTab */}
         <>
-          {/* POS Content *//*}
+          {/* POS Content */}
           {activeTab === "produk" && (
             <>
-              {/* Search and Filter Bar *//*}
+              {/* Search and Filter Bar */}
               <div className="border-b border-gray-200 translate-x-1.5 sm:translate-x-0">
                 <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
                   <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 -translate-x-1.5 sm:-translate-x-0">
-                    {/* Search Input *//*}
+                    {/* Search Input */}
                     <div className="flex-1 relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                         <svg
@@ -2213,7 +2213,7 @@ export default function POSPage() {
                       />
                     </div>
 
-                    {/* Category Filter *//*}
+                    {/* Category Filter */}
                     <div className="flex gap-2">
                       <div className="relative">
                         <select
@@ -2245,9 +2245,9 @@ export default function POSPage() {
                         </div>
                       </div>
 
-                      {/* Sort + View Filter *//*}
+                      {/* Sort + View Filter */}
                       <div className="flex gap-2">
-                        {/* Urutkan *//*}
+                        {/* Urutkan */}
                         <div className="relative">
                           <select
                             value={sortOption}
@@ -2279,7 +2279,7 @@ export default function POSPage() {
                           </div>
                         </div>
 
-                        {/* Tampilan: Grid / List (mobile only, single toggle button) *//*}
+                        {/* Tampilan: Grid / List (mobile only, single toggle button) */}
                         <div className="sm:hidden">
                           <button
                             type="button"
@@ -2328,7 +2328,7 @@ export default function POSPage() {
                 </div>
               </div>
 
-              {/* Products Grid *//*}
+              {/* Products Grid */}
               <div className="p-4 sm:p-6 relative">
 
                 {productsLoading ? (
@@ -2427,7 +2427,7 @@ export default function POSPage() {
         </>
       </div>
 
-      {/* Bottom Cart Bar *//*}
+      {/* Bottom Cart Bar */}
       <div
         className={`fixed bottom-0 right-0 bg-green-600 text-white shadow-lg z-50 transition-all duration-300 ${
           sidebarOpen ? "left-80" : "sm:left-16 left-0"
@@ -2468,14 +2468,14 @@ export default function POSPage() {
       </div>
 
 
-      {/* Add bottom padding to account for fixed cart bar *//*}
+      {/* Add bottom padding to account for fixed cart bar */}
       <div className="h-12 sm:h-16"></div>
 
-      {/* PAYMENT FLOW *//*}
+      {/* PAYMENT FLOW */}
 
 
 
-      {/* 1. Product Modal *//*}
+      {/* 1. Product Modal */}
       {showProductModal && selectedProduct && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
@@ -2587,7 +2587,7 @@ export default function POSPage() {
         </div>
       )}
 
-      {/* 2. Cart Page *//*}
+      {/* 2. Cart Page */}
       {showCartPage &&
         !showCancelModal &&
         !showPrePaymentForm &&
@@ -2607,7 +2607,7 @@ export default function POSPage() {
                     Keranjang Belanja
                   </h3>
 
-                   {/* Close Modal Button *//*}
+                   {/* Close Modal Button */}
                   <button
                     onClick={() => setShowCartPage(false)}
                     className="text-gray-400 hover:text-red-600"
@@ -2675,7 +2675,7 @@ export default function POSPage() {
                                 className="w-full h-full object-cover"
                               />
 
-                              {/* Tombol cancel *//*}
+                              {/* Tombol cancel */}
                               <button
                                 type="button"
                                 className="absolute top-1 right-1 bg-black/60 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center hover:bg-black"
@@ -2799,7 +2799,7 @@ export default function POSPage() {
           </div>
         )}
 
-      {/* 2.1 Outlet & Note Modal (Gudang -> Outlet) *//*}
+      {/* 2.1 Outlet & Note Modal (Gudang -> Outlet) */}
       {showOutletModal && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 transition-opacity duration-200"
@@ -2911,8 +2911,8 @@ export default function POSPage() {
         </div>
       )}
 
-      {/* 2. Payment Method Modal *//*}
-      {/* 3.2 Cancel Modal *//*}
+      {/* 2. Payment Method Modal */}
+      {/* 3.2 Cancel Modal */}
       {showCancelModal && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 transition-opacity duration-200"
@@ -2967,7 +2967,7 @@ export default function POSPage() {
 
       
 
-      {/* 4. Payment Method Modal (disabled in warehouse dashboard) *//*}
+      {/* 4. Payment Method Modal (disabled in warehouse dashboard) */}
       {false && showPaymentModal && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 transition-opacity duration-200"
@@ -3046,7 +3046,7 @@ export default function POSPage() {
         </div>
       )}
 
-      {/* 5. Cash Payment Method Page (Opsional) *//*}
+      {/* 5. Cash Payment Method Page (Opsional) */}
       {showCashPayment && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 transition-opacity duration-200"
@@ -3146,7 +3146,7 @@ export default function POSPage() {
         </div>
       )}
 
-      {/* 6. Payment Success Page *//*}
+      {/* 6. Payment Success Page */}
       {showPaymentSuccess && successTransaction && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
@@ -3205,7 +3205,7 @@ export default function POSPage() {
         </div>
       )}
 
-      {/* Lock / retry modal when outlet is busy *//*}
+      {/* Lock / retry modal when outlet is busy */}
       <SaveTransactionLoadingProgressModal
         show={showLockModal}
         message={lockMessage}
@@ -3213,7 +3213,7 @@ export default function POSPage() {
         onClose={() => setShowLockModal(false)}
       />
 
-      {/* Draft Page *//*}
+      {/* Draft Page */}
       {showDraftPage && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto modal-enter">
@@ -3359,4 +3359,4 @@ export default function POSPage() {
       )}
     </>
   );
-}*/
+}
