@@ -8,6 +8,7 @@ interface OutletItem {
   namaBarang: string;
   satuan: string;
   limitStok: number;
+  kategori?: string;
 }
 
 export default function MasterBarangOutletPage() {
@@ -23,7 +24,9 @@ export default function MasterBarangOutletPage() {
   const [outletSearch, setOutletSearch] = useState("");
   const [showOutletFilter, setShowOutletFilter] = useState(false);
   const [itemSearch, setItemSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("");
   const outletFilterRef = useRef<HTMLDivElement | null>(null);
+
   const [latestSOMap, setLatestSOMap] = useState<
     Record<string, { opname_date: string | null } | null>
   >({});
@@ -55,17 +58,41 @@ export default function MasterBarangOutletPage() {
       }
       const json = await res.json().catch(() => null);
       const rows: any[] = Array.isArray(json?.data) ? json.data : [];
-      const mapped: OutletItem[] = rows.map((r) => ({
+
+      // Mapping mentah dari response ke OutletItem
+      const rawMapped: OutletItem[] = rows.map((r) => ({
         id: String(r.item_id || r.id),
         kode: r.sku || "",
         namaBarang: r.item_name || r.name || "",
         satuan: r.unit_name || "",
+        kategori: r.category_name || "",
         limitStok:
           r.safety_stock_outlet !== undefined && r.safety_stock_outlet !== null
             ? Number(r.safety_stock_outlet) || 0
             : 0,
       }));
-      setItemsByOutlet((prev) => ({ ...prev, [outletId]: mapped }));
+
+      // Dedup di sisi UI: hanya satu baris per SKU yang ditampilkan.
+      // Jika ada beberapa item dengan SKU sama, kita ambil entry pertama
+      // sesuai urutan data dari API.
+      const seenBySku = new Map<string, OutletItem>();
+      for (const it of rawMapped) {
+        const key = (it.kode || "").trim();
+        if (!key) {
+          // Jika SKU kosong, biarkan apa adanya (tidak didedup).
+          const fallbackKey = `__NO_SKU__${it.id}`;
+          seenBySku.set(fallbackKey, it);
+          continue;
+        }
+
+        if (!seenBySku.has(key)) {
+          seenBySku.set(key, it);
+        }
+      }
+
+      const deduped: OutletItem[] = Array.from(seenBySku.values());
+
+      setItemsByOutlet((prev) => ({ ...prev, [outletId]: deduped }));
     } catch (err: any) {
       console.error("[master-barang-outlet] fetchItems error:", err);
       setError(err?.message || "Terjadi kesalahan saat memuat data");
@@ -161,6 +188,13 @@ export default function MasterBarangOutletPage() {
     };
   }, [showOutletFilter]);
 
+  // Daftar kategori yang digunakan untuk filter.
+  // Saat ini hanya "Bahan Baku" dan "Peralatan" sesuai kebutuhan bisnis.
+  const categoryOptions = useMemo(() => {
+    const base = ["Bahan Baku", "Peralatan"];
+    return base;
+  }, []);
+
   const startEdit = (item: OutletItem) => {
     setEditingId(item.id);
     setEditingValue(String(item.limitStok));
@@ -244,7 +278,20 @@ export default function MasterBarangOutletPage() {
           />
         </div>
 
-        <div className="relative mr-4" ref={outletFilterRef}>
+        <div className="flex items-center gap-2 mr-4 relative" ref={outletFilterRef}>
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="px-2 py-1.5 border border-gray-300 rounded-md text-[11px] sm:text-sm text-gray-800 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+          >
+            <option value="">Semua Kategori</option>
+            {categoryOptions.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+
           <button
             type="button"
             onClick={() => {
@@ -273,7 +320,7 @@ export default function MasterBarangOutletPage() {
           </button>
 
           {showOutletFilter && (
-            <div className="absolute right-4 top-16 w-72 sm:w-80 bg-white border border-gray-200 rounded-lg shadow-xl z-40 p-3 space-y-2">
+            <div className="absolute right-0 top-10 w-72 sm:w-80 bg-white border border-gray-200 rounded-lg shadow-xl z-40 p-3 space-y-2">
               <div className="text-xs font-semibold text-gray-800 mb-1">Pilih Outlet</div>
               <div className="relative">
                 <input
@@ -303,7 +350,7 @@ export default function MasterBarangOutletPage() {
 
               <div className="border border-gray-200 rounded-md max-h-64 overflow-auto mt-2">
                 {outletList.length === 0 ? (
-                  <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
+                  <div className="px-3 py-3 text-center text-sm text-neutral-500 bg-neutral-50 rounded-md border border-neutral-200">
                     Tidak ada data outlet.
                   </div>
                 ) : (() => {
@@ -318,7 +365,7 @@ export default function MasterBarangOutletPage() {
 
                   if (filtered.length === 0) {
                     return (
-                      <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
+                      <div className="px-3 py-3 text-center text-sm text-neutral-500 bg-neutral-50 rounded-md border border-neutral-200">
                         Tidak ada outlet yang cocok dengan filter.
                       </div>
                     );
@@ -415,18 +462,24 @@ export default function MasterBarangOutletPage() {
               const outletItems: OutletItem[] = itemsByOutlet[outletId] || [];
               const filteredOutletItems: OutletItem[] = (() => {
                 const q = itemSearch.trim().toLowerCase();
-                if (!q) return outletItems;
+                const bySearch = !q
+                  ? outletItems
+                  : outletItems.filter((it) => {
+                    const kode = (it.kode || "").toLowerCase();
+                    const nama = (it.namaBarang || "").toLowerCase();
+                    const satuan = (it.satuan || "").toLowerCase();
+                    return (
+                      kode.includes(q) ||
+                      nama.includes(q) ||
+                      satuan.includes(q)
+                    );
+                  });
 
-                return outletItems.filter((it) => {
-                  const kode = (it.kode || "").toLowerCase();
-                  const nama = (it.namaBarang || "").toLowerCase();
-                  const satuan = (it.satuan || "").toLowerCase();
-                  return (
-                    kode.includes(q) ||
-                    nama.includes(q) ||
-                    satuan.includes(q)
-                  );
-                });
+                if (!selectedCategory) return bySearch;
+
+                return bySearch.filter(
+                  (it) => (it.kategori || "").trim() === selectedCategory
+                );
               })();
               const outletLoading = !!loadingByOutlet[outletId];
               const latestSO = latestSOMap[outletId] || null;

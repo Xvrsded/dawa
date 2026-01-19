@@ -458,6 +458,7 @@ export default function MonitoringSOOutletPage() {
                         <th className="px-3 py-2 text-center">Satuan</th>
                         <th className="px-3 py-2 text-center">Qty</th>
                         <th className="px-3 py-2 text-center">Rusak</th>
+                        <th className="px-3 py-2 text-center">Qty Warning</th>
                         <th className="px-3 py-2 text-center">Status</th>
                         <th className="px-3 py-2">Keterangan</th>
                       </tr>
@@ -475,7 +476,7 @@ export default function MonitoringSOOutletPage() {
                       ) : !data ? (
                         <tr className="bg-white">
                           <td
-                            colSpan={8}
+                            colSpan={9}
                             className="px-3 py-4 text-center text-gray-500"
                           >
                             Belum ada data stock opname untuk kombinasi outlet dan kategori
@@ -485,7 +486,7 @@ export default function MonitoringSOOutletPage() {
                       ) : !data.items || data.items.length === 0 ? (
                         <tr className="bg-white">
                           <td
-                            colSpan={8}
+                            colSpan={9}
                             className="px-3 py-4 text-center text-gray-500"
                           >
                             Tidak ada item di SO terakhir.

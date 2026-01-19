@@ -204,6 +204,30 @@ export async function PUT(req: Request) {
     const rawSku = (sku || "").toString().trim();
     const finalSku = rawSku || null;
 
+    // Cegah SKU duplikat di level aplikasi (tanpa constraint unik di database).
+    // Dibuat case-insensitive dan di-trim agar bentuk sku dianggap sama.
+    if (finalSku) {
+      const dupCheck = await pool.query(
+        `SELECT 1
+         FROM item
+         WHERE LOWER(TRIM(sku)) = LOWER(TRIM($1))
+           AND id <> $2
+           AND COALESCE(archived, FALSE) = FALSE
+         LIMIT 1`,
+        [finalSku, id]
+      );
+      const dupCount = dupCheck?.rowCount ?? 0;
+      if (dupCount > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "SKU sudah digunakan oleh barang lain",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     const rawImage = (body as any).image || null;
     const finalImage = await moveImageToItemUploadsFolder(rawImage);
 
@@ -479,6 +503,29 @@ export async function POST(req: Request) {
     // Simpan sku apa adanya di database. Jika kosong, buat kode otomatis dengan prefix WH- agar tetap unik.
     const rawSku = (sku || "").toString().trim();
     const finalSku = rawSku || `WH-${Date.now()}`;
+
+    // Cegah SKU duplikat di level aplikasi (tanpa constraint unik di database).
+    // Dibuat case-insensitive dan di-trim agar "B-001" dan "b-001" dianggap sama.
+    if (finalSku) {
+      const dupCheck = await pool.query(
+        `SELECT 1
+         FROM item
+         WHERE LOWER(TRIM(sku)) = LOWER(TRIM($1))
+           AND COALESCE(archived, FALSE) = FALSE
+         LIMIT 1`,
+        [finalSku]
+      );
+      const dupCount = dupCheck?.rowCount ?? 0;
+      if (dupCount > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "SKU sudah digunakan oleh barang lain",
+          },
+          { status: 400 }
+        );
+      }
+    }
 
     const finalImage = await moveImageToItemUploadsFolder(image || null);
 
