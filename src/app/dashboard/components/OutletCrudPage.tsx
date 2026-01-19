@@ -236,12 +236,12 @@ export default function OutletCrudPage() {
       if (editingOutlet) {
         const payload = {
           id: editingOutlet.id,
-          code: editingOutlet.code ?? undefined,
+          code: formData.code?.trim() || undefined,
           name: formData.namaOutlet,
           address: formData.alamatOutlet,
           phone: formData.nomorWa,
-          latitude: formData.latitude,
-          longitude: formData.longitude,
+          latitude: formData.latitude ? formData.latitude : null,
+          longitude: formData.longitude ? formData.longitude : null,
           mess_adress: formData.alamatRumahPenjaga,
           technician_pic_id: undefined,
           ownerNames: formData.namaPemilik,
@@ -265,12 +265,12 @@ export default function OutletCrudPage() {
           return;
         }
         const payload = {
-          code: undefined,
+          code: formData.code?.trim() || undefined,
           name: formData.namaOutlet,
           address: formData.alamatOutlet,
           phone: formData.nomorWa,
-          latitude: formData.latitude,
-          longitude: formData.longitude,
+          latitude: formData.latitude ? formData.latitude : null,
+          longitude: formData.longitude ? formData.longitude : null,
           mess_adress: formData.alamatRumahPenjaga,
           technician_pic_id: undefined,
           ownerNames: formData.namaPemilik,
@@ -405,7 +405,7 @@ export default function OutletCrudPage() {
 
     const currentlyActive = outlet.keeperIsActive !== false; // default true jika null/undefined
     const targetActive = !currentlyActive;
-    const label = targetActive ? 'mengaktifkan' : 'menonaktifkan';
+    const label = targetActive ? 'menonaktifkan' : 'mengaktifkan';
     const ok = typeof window !== 'undefined'
       ? window.confirm(`Apakah Anda yakin ingin ${label} akun kasir ini?`)
       : true;
@@ -609,6 +609,7 @@ export default function OutletCrudPage() {
           <table className="w-full">
             <thead className="bg-[#f8fafc]">
               <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">No Outlet</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">ID Username</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Nama Outlet</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Nama Penjaga</th>
@@ -622,14 +623,19 @@ export default function OutletCrudPage() {
             <tbody className="bg-white divide-y divide-[#e6eef7]">
               {isLoading ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
+                  <td colSpan={9} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
                 </tr>
               ) : filteredOutlets.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-6 text-center text-[#7a8190]">Tidak ada data outlet</td>
+                  <td colSpan={9} className="px-6 py-6 text-center text-[#7a8190]">Tidak ada data outlet</td>
                 </tr>
-              ) : filteredOutlets.map((outlet) => (
+              ) : filteredOutlets.map((outlet, index) => (
                 <tr key={outlet.id} className="hover:bg-[#f8fafc]">
+                  <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">
+                    {outlet.code && String(outlet.code).trim().length > 0
+                      ? outlet.code
+                      : String(index + 1).padStart(3, "0")}
+                  </td>
                   <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">{outlet.idUsername}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-[#1d2430]">{outlet.namaOutlet}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1d2430]">{outlet.namaPenjaga}</td>
@@ -731,6 +737,20 @@ export default function OutletCrudPage() {
 
               <form onSubmit={handleSubmit} className="p-6 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Kode Outlet */}
+                  <div>
+                    <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                      Kode Outlet
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.code || ""}
+                      onChange={(e) => setFormData(prev => ({ ...prev, code: e.target.value }))}
+                      placeholder="Misal: Outlet 001"
+                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                    />
+                  </div>
+
                   {/* Nama Penjaga Outlet */}
                   <div>
                     <label className="block text-sm font-medium text-[#1d2430] mb-2">
