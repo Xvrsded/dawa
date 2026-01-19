@@ -75,13 +75,19 @@ const DawaMonitoring: React.FC = () => {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
 
+  const [isLoading, setIsLoading] = useState(true);
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       const granted = localStorage.getItem("monitoring_access_granted");
-      if (granted === "1") {
+      const cookieAuth = document.cookie.split('; ').find(row => row.startsWith('monitoring_access_granted='));
+      
+      if (granted === "1" || cookieAuth) {
         setIsAuthorized(true);
+        // Refresh cookie if valid
         document.cookie = "monitoring_access_granted=1; path=/; max-age=86400";
       }
+      setIsLoading(false);
     }
   }, []);
 
@@ -438,6 +444,10 @@ const DawaMonitoring: React.FC = () => {
       : "text-red-400";
 
   const isMaintenanceHighLoad = urgentMaintenanceTickets > 10;
+
+  if (isLoading) {
+    return null; // Or a loading spinner
+  }
 
   if (!isAuthorized) {
     return (
