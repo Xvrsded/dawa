@@ -9,6 +9,12 @@ type ReceiptItem = {
   qty: number;
   price: number;
   total?: number;
+  order_type?: string;
+  item_type?: string;
+  discount?: number;
+  unitDiscount?: number;
+  normal_unit_price?: number;
+  promo_unit_price?: number;
 };
 
 type ReceiptPayload = {
@@ -48,11 +54,23 @@ const INSTAGRAM_URL =
 
 // Konfigurasi ukuran dasar kertas struk
 const RECEIPT_WIDTH = 300;
-const RECEIPT_BASE_HEIGHT = 500; // dasarnya 500
+const RECEIPT_BASE_HEIGHT = 510; // dasarnya 500
 
-// Add 70px per product to base height
+// Add height per product based on pattern analysis
+// 253 - 292 = 1 produk === 41
+// 292 - 329 = 2 produk === 37 (additional)
+// 329 - 366 = 3 produk === 37 (additional)
+// 366 - 403 = 4 produk === 37 (additional)
+// 403 - 440 = 5 produk === 37 (additional)
 const calculateBaseHeightWithProducts = (itemsCount: number): number => {
-  return RECEIPT_BASE_HEIGHT + (itemsCount * 69);
+  if (itemsCount === 0) {
+    return RECEIPT_BASE_HEIGHT;
+  } else if (itemsCount === 1) {
+    return RECEIPT_BASE_HEIGHT + 41;
+  } else {
+    // First product: 41px, additional products: 37px each
+    return RECEIPT_BASE_HEIGHT + 41 + ((itemsCount - 1) * 37);
+  }
 };
 
 // Calculate receipt height based on content
@@ -79,8 +97,12 @@ const calculateReceiptHeight = (payload: ReceiptPayload): number => {
     });
   }
   
-  // Add 35px for each order type category
-  height += orderTypeCategories.size * 35;
+  // Add height for order type categories
+  if (orderTypeCategories.size === 1) {
+    height += 105;
+  } else if (orderTypeCategories.size === 2) {
+    height += 100;
+  }
   
   // Tambah Height per item_category
   const itemTypeCategories = new Set();
@@ -97,29 +119,62 @@ const calculateReceiptHeight = (payload: ReceiptPayload): number => {
     });
   }
   
-  // Add 12px for each item type category (max 4 categories)
-  height += Math.min(itemTypeCategories.size, 4) * 12;
+  // Calculate height based on specific combinations of item type categories
+  const categories = Array.from(itemTypeCategories);
+  
+  if (categories.length === 1) {
+    // Kombinasi satuan:
+    // 1️⃣ Normal Dine In → 185
+    // 2️⃣ Promo Dine In → 203
+    // 3️⃣ Normal Take Away → 188
+    // 4️⃣ Promo Take Away → 200
+    const category = String(categories[0]);
     
+    if (category === 'DINE_IN-NORMAL') {
+      height += 185; // Normal Dine In
+    } else if (category === 'DINE_IN-PROMO') {
+      height += 203; // Promo Dine In
+    } else if (category === 'TAKE_AWAY-NORMAL') {
+      height += 188; // Normal Take Away
+    } else if (category === 'TAKE_AWAY-PROMO') {
+      height += 200; // Promo Take Away
+    } else {
+      height += 210; // Default fallback
+    }
+  } else if (categories.length === 2) {
+    // Kombinasi Ber Dua - specific heights for each combination
+    const category1 = String(categories[0]);
+    const category2 = String(categories[1]);
+    
+    // Map combinations to their specific heights
+    const combinationHeights: Record<string, number> = {
+      'DINE_IN-NORMAL,DINE_IN-PROMO': 213,  // sudah
+      'DINE_IN-PROMO,DINE_IN-NORMAL': 218, // sudah
+      'DINE_IN-NORMAL,TAKE_AWAY-NORMAL': 238, // sudah
+      'TAKE_AWAY-NORMAL,DINE_IN-NORMAL': 238, // sudah
+      'DINE_IN-NORMAL,TAKE_AWAY-PROMO': 248, // sudah
+      'TAKE_AWAY-PROMO,DINE_IN-NORMAL': 248, // sudah
+      'DINE_IN-PROMO,TAKE_AWAY-NORMAL': 248, // sudah
+      'TAKE_AWAY-NORMAL,DINE_IN-PROMO': 248, // sudah
+      'DINE_IN-PROMO,TAKE_AWAY-PROMO': 248,  // sudah
+      'TAKE_AWAY-PROMO,DINE_IN-PROMO': 248, // sudah
+      'TAKE_AWAY-NORMAL,TAKE_AWAY-PROMO': 218, // sudah
+      'TAKE_AWAY-PROMO,TAKE_AWAY-NORMAL': 218 // sudah
+    };
+    
+    const combinationKey = `${category1},${category2}`;
+    height += combinationHeights[combinationKey] || 125; // Default fallback
+  } else if (categories.length === 3) {
+    // Semua Kombinasi Bertiga (Urutan Berpengaruh) = 88
+    height += 263;
+  } else if (categories.length === 4) {
+    // All four categories present
+    height += 278;
+  }
+
   return height;
 };
 
-// ---------------------------------
-// pola Produk
-// ---------------------------------
-// 253 - 292 = 1 produk === 41
-// 292 - 329 = 2 produk === 37
-// 329 - 366 = 3 produk === 37
-// 366 - 403 = 4 produk === 37
-// 403 - 440 = 5 produk === 37
-// ---------------------------------
-// Pola alamat outlet
-// ---------------------------------
-// 153 - 165 = 2 baris === 13
-// 165 - 177 = 3 baris === 13
-// 177 - 189 = 4 baris === 13
-// 189 - 201 = 5 baris === 13
-// 201 - 213 = 6 baris === 13
-// ---------------------------------
 const ensureNumber = (value: unknown, fallback = 0) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -318,9 +373,7 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
   separator();
   cursorY -= 12;
   const metaLines: string[] = [];
-  if (!payload.hideTransactionId) {
-    metaLines.push(`ID: ${payload.transactionId || "-"}`);
-  }
+  metaLines.push(`Kode: ${payload.orderNumber || "-"}`);
   metaLines.push(
     `Kasir: ${payload.cashier || "-"}`,
     `Pelanggan: ${payload.customerName || "-"}`,

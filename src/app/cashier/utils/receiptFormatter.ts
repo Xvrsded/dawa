@@ -18,6 +18,7 @@ import {
 
 export interface EnhancedReceiptData {
   transactionId: string;
+  orderNumber?: string;
   date: string;
   kasir: string;
   buyerName?: string;
@@ -34,6 +35,8 @@ export interface EnhancedReceiptData {
     normal_unit_price?: number;
     promo_unit_price?: number;
     unitDiscount?: number;
+    // Line total for accurate promo price calculation
+    line_total?: number;
     // Legacy promo metadata (diisi dari POS untuk thermal printer)
     isPromo?: boolean;
     normalPrice?: number;
@@ -195,8 +198,12 @@ export const formatEnhancedReceipt = async (
 
     // Transaction details block (Kasir, Pelanggan, No telp)
     parts.push(ESC_POS_COMMANDS.LEFT);
+    parts.push(stringToUint8Array(`Kode: ${data.orderNumber || "-"}`));
+    parts.push(ESC_POS_COMMANDS.LF);
+
     parts.push(stringToUint8Array(`Kasir: ${data.kasir}`));
     parts.push(ESC_POS_COMMANDS.LF);
+    
     parts.push(
       stringToUint8Array(`Pelanggan: ${data.buyerName || "-"}`)
     );
@@ -271,21 +278,23 @@ export const formatEnhancedReceipt = async (
           const normalPrice = Number(
             (item as any).normal_unit_price ?? item.normalPrice ?? item.price ?? 0
           );
+          
+          // Gunakan line_total / qty untuk promo price
           const promoPrice = (() => {
-            const fromUnit = (item as any).promo_unit_price ?? item.promoUnitPrice;
-            if (typeof fromUnit === "number" && !isNaN(fromUnit)) {
-              return fromUnit;
+            const qty = Number(item.qty || 1);
+            const lineTotal = Number((item as any).line_total || 0);
+            
+            // Hanya gunakan line_total / qty
+            if (lineTotal > 0 && qty > 0) {
+              return lineTotal / qty;
             }
-            // Use unitDiscount if available
-            const unitDiscount = typeof (item as any).unitDiscount === "number" ? (item as any).unitDiscount : 0;
-            const candidate = normalPrice - unitDiscount;
-            return candidate > 0 ? candidate : normalPrice;
+            
+            // Fallback: gunakan normal price jika tidak ada line_total
+            return normalPrice;
           })();
 
-          // Tampilkan harga promo yang sebenarnya
+          // Tampilkan harga promo dari line_total / qty
           const promoPriceText = `Rp ${promoPrice.toLocaleString("id-ID")}`;
-          const unitDiscount = Math.max(0, normalPrice - promoPrice);
-          const discountText = `Rp ${unitDiscount.toLocaleString("id-ID")}`;
 
           const line1 = formatLine(item.name, promoPriceText);
           parts.push(stringToUint8Array(line1));
@@ -355,21 +364,23 @@ export const formatEnhancedReceipt = async (
           const normalPrice = Number(
             (item as any).normal_unit_price ?? item.normalPrice ?? item.price ?? 0
           );
+          
+          // Gunakan line_total / qty untuk promo price
           const promoPrice = (() => {
-            const fromUnit = (item as any).promo_unit_price ?? item.promoUnitPrice;
-            if (typeof fromUnit === "number" && !isNaN(fromUnit)) {
-              return fromUnit;
+            const qty = Number(item.qty || 1);
+            const lineTotal = Number((item as any).line_total || 0);
+            
+            // Hanya gunakan line_total / qty
+            if (lineTotal > 0 && qty > 0) {
+              return lineTotal / qty;
             }
-            // Use unitDiscount if available
-            const unitDiscount = typeof (item as any).unitDiscount === "number" ? (item as any).unitDiscount : 0;
-            const candidate = normalPrice - unitDiscount;
-            return candidate > 0 ? candidate : normalPrice;
+            
+            // Fallback: gunakan normal price jika tidak ada line_total
+            return normalPrice;
           })();
 
-          // Tampilkan harga promo yang sebenarnya
+          // Tampilkan harga promo dari line_total / qty
           const promoPriceText = `Rp ${promoPrice.toLocaleString("id-ID")}`;
-          const unitDiscount = Math.max(0, normalPrice - promoPrice);
-          const discountText = `Rp ${unitDiscount.toLocaleString("id-ID")}`;
 
           const line1 = formatLine(item.name, promoPriceText);
           parts.push(stringToUint8Array(line1));

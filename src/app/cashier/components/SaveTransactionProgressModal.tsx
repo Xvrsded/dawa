@@ -8,6 +8,7 @@ interface SaveTransactionProgressModalProps {
   show: boolean;
   status: SaveStatus;
   error?: string;
+  mode?: "transaction" | "cancel";
   onClose?: () => void;
   onRetry?: () => void;
   onBackToPayment?: () => void;
@@ -17,6 +18,7 @@ export default function SaveTransactionProgressModal({
   show,
   status,
   error,
+  mode = "transaction",
   onClose,
   onRetry,
   onBackToPayment,
@@ -70,9 +72,15 @@ export default function SaveTransactionProgressModal({
   const showSuccess = isSuccess && progress >= 100;
 
   const title = showError
-    ? "Gagal Menyimpan Pembelian..."
+    ? mode === "cancel" 
+      ? "Gagal Menyimpan Pembatalan..."
+      : "Gagal Menyimpan Pembelian..."
     : showSuccess
-    ? "Berhasil Menyimpan Pembelian..."
+    ? mode === "cancel"
+      ? "Berhasil Menyimpan Pembatalan..."
+      : "Berhasil Menyimpan Pembelian..."
+    : mode === "cancel"
+    ? "Menyimpan Proses Pembatalan..."
     : "Menyimpan Proses Pembelian...";
 
   return (
@@ -216,10 +224,10 @@ export default function SaveTransactionProgressModal({
                     </button>
                   )}
                   <button
-                    onClick={onBackToPayment || onClose}
+                    onClick={mode === "cancel" ? onClose : (onBackToPayment || onClose)}
                     className="flex-1 px-4 py-2 rounded-lg text-white font-medium transition-colors bg-red-600 hover:bg-red-700 cursor-pointer"
                   >
-                    Tutup
+                    {mode === "cancel" ? "Tutup" : "Tutup"}
                   </button>
                 </>
               )}

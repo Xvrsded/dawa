@@ -54,6 +54,8 @@ export async function GET(req: NextRequest) {
         t.total_amount,
         t.total_cost,
         t.discount_amount,
+        t.paid_amount,
+        t.change_amount,
         t.payment_method_id,
         t.reciept_url,
         t.note,
@@ -68,6 +70,8 @@ export async function GET(req: NextRequest) {
         ti.id AS item_id,
         ti.menu_id,
         m.name AS menu_name,
+        ti.order_type,
+        ti.item_type,
         ti.qty,
         ti.unit_price,
         ti.discount,
@@ -75,12 +79,15 @@ export async function GET(req: NextRequest) {
         ti.line_total,
         ti.note AS item_note,
         ti.created_at AS item_created_at,
-        ti.updated_at AS item_updated_at
+        ti.updated_at AS item_updated_at,
+        pm.name AS payment_method_name,
+        pm.code AS payment_method_code
       FROM transaction t
       LEFT JOIN customer c ON c.id = t.customer_id
       LEFT JOIN outlet o ON o.id = t.outlet_id
       LEFT JOIN transaction_item ti ON ti.transaction_id = t.id
       LEFT JOIN menu m ON m.id = ti.menu_id
+      LEFT JOIN payment_method pm ON pm.id = t.payment_method_id
       WHERE t.status <> 'draft'
       /*DATE_FILTER*/
       /*OUTLET_FILTER*/
@@ -204,7 +211,11 @@ export async function GET(req: NextRequest) {
             total_amount: row.total_amount,
             total_cost: row.total_cost,
             discount_amount: row.discount_amount,
+            paid_amount: row.paid_amount,
+            change_amount: row.change_amount,
             payment_method_id: row.payment_method_id,
+            payment_method_name: row.payment_method_name,
+            payment_method_code: row.payment_method_code,
             reciept_url: row.reciept_url,
             note: row.note,
             status: row.status,
@@ -229,6 +240,8 @@ export async function GET(req: NextRequest) {
           id: row.item_id,
           menu_id: row.menu_id,
           menu_name: row.menu_name,
+          order_type: row.order_type,
+          item_type: row.item_type,
           qty: row.qty,
           unit_price: row.unit_price,
           discount: row.discount,
@@ -238,28 +251,6 @@ export async function GET(req: NextRequest) {
           created_at: row.item_created_at,
           updated_at: row.item_updated_at,
         });
-      }
-    }
-
-    // Backfill order_number if it's missing in query results (to ensure UI shows TRX-...)
-    const missingOrderNumberTxIds = Object.values(transactions)
-      .filter((t: any) => !t?.order_number)
-      .map((t: any) => t?.id)
-      .filter(Boolean);
-
-    if (missingOrderNumberTxIds.length > 0) {
-      const backfillRes = await pool.query(
-        `SELECT id, order_number FROM transaction WHERE id = ANY($1::uuid[])`,
-        [missingOrderNumberTxIds]
-      );
-      const map = new Map<string, any>();
-      for (const r of backfillRes.rows || []) {
-        map.set(r.id, r.order_number);
-      }
-      for (const txId of missingOrderNumberTxIds) {
-        if (transactions[txId] && map.has(txId)) {
-          transactions[txId].order_number = map.get(txId);
-        }
       }
     }
 
@@ -1209,6 +1200,8 @@ export async function POST(request: NextRequest) {
 
     // 3️⃣ Simpan transaction utama
     const transactionId = uuidv4();
+    
+    
     // Normalisasi status agar selalu sesuai dengan constraint kolom
     const rawStatus = (status || "").toString().toLowerCase();
     if (rawStatus === "success" || rawStatus === "sukses") {
@@ -1267,7 +1260,7 @@ export async function POST(request: NextRequest) {
         transactionId,
         outlet_id,
         customerId,
-        transactionId, // Gunakan transactionId sebagai order_number
+        order_number, // Gunakan orderNumber yang sudah digenerate
         total_amount,
         totalCost,
         effectiveDiscountAmount,
@@ -1411,302 +1404,8 @@ export async function POST(request: NextRequest) {
     }
     }
 
-    // 5️⃣ Hitung kebutuhan stok berdasarkan recipe untuk semua menu dalam transaksi
-    //    (digunakan untuk memanggil API stock-outlet-system setelah COMMIT)
-    //    Gunakan logic yang sama dengan stock-outlet-system API untuk optional items
-    const menuQtyMap = new Map<string, { qty: number; order_type: string }>();
-    
-    // Extract custom_quantities from items for packaging stock calculation
-    const customQuantities: { item_id: string; qty: number }[] = [];
-    
-    for (const item of Array.isArray(items) ? items : []) {
-      const menuId = item?.menu_id ? String(item.menu_id) : null;
-      const qty = Number(item?.qty || 0);
-      const orderType = item?.order_type || "DINE_IN";
-      
-      if (!menuId || !qty || qty <= 0) continue;
-      
-      // IMPORTANT: Pastikan order_type tidak undefined
-      if (!orderType || orderType === "undefined") {
-        console.log(`WARNING: Invalid order_type for menu ${menuId}, skipping item`);
-        continue;
-      }
-      
-      const key = `${menuId}:${orderType}`;
-      const prev = menuQtyMap.get(key);
-      if (prev) {
-        menuQtyMap.set(key, { qty: prev.qty + qty, order_type: orderType });
-      } else {
-        menuQtyMap.set(key, { qty, order_type: orderType });
-      }
-      
-      // Extract packaging custom quantities from item data
-      if (item.packaging_items && Array.isArray(item.packaging_items)) {
-        for (const packagingItem of item.packaging_items) {
-          if (packagingItem.selected_qty && packagingItem.selected_qty > 0) {
-            customQuantities.push({
-              item_id: String(packagingItem.id),
-              qty: Number(packagingItem.selected_qty)
-            });
-          }
-        }
-      }
-    }
-    
-    // Create custom quantity map for quick lookup
-    const customQtyMap = new Map<string, number>();
-    for (const cq of customQuantities) {
-      const existing = customQtyMap.get(cq.item_id) || 0;
-      customQtyMap.set(cq.item_id, existing + cq.qty);
-    }
-
-    type StockChange = { outlet_id: string; item_id: string; delta_qty: number };
-    const stockChanges: StockChange[] = [];
-
-    // Hanya kurangi stok untuk transaksi yang benar-benar sukses dibayar.
-    // Untuk transaksi batal / gagal / draft, stok tidak boleh berkurang.
-    if (normalizedStatus === "success" && menuQtyMap.size > 0 && outlet_id) {
-      const menuIds = Array.from(new Set(Array.from(menuQtyMap.keys()).map(key => key.split(':')[0])));
-
-      // Ambil semua recipe untuk menu-menu yang terlibat (filter archived = FALSE)
-      const recipeRes = await client.query(
-        `SELECT id, menu_id
-           FROM recipe
-          WHERE menu_id = ANY($1::uuid[]) 
-            AND archived = FALSE`,
-        [menuIds]
-      );
-
-      const recipeIdToMenuId = new Map<string, string>();
-      const recipeIds: string[] = [];
-      for (const row of recipeRes.rows || []) {
-        const rId = String(row.id);
-        const mId = String(row.menu_id);
-        recipeIdToMenuId.set(rId, mId);
-        recipeIds.push(rId);
-      }
-
-      if (recipeIds.length > 0) {
-        // Ambil semua recipe_item dengan optional logic (filter archived = FALSE)
-        const riRes = await client.query(
-          `SELECT ri.id, ri.recipe_id, ri.item_id, ri.qty, ri.item_type, ri.is_optional, ri.parent_item_id, ri.created_at
-             FROM recipe_item ri
-            WHERE ri.recipe_id = ANY($1::uuid[]) 
-              AND ri.archived = FALSE
-            ORDER BY ri.is_optional ASC, ri.created_at ASC`,
-          [recipeIds]
-        );
-
-        // Group recipe_items
-        const allRecipeItems = riRes.rows as any[];
-        const defaultItems = allRecipeItems.filter(ri => !ri.is_optional);
-        const optionalItems = allRecipeItems.filter(ri => ri.is_optional);
-
-        // Group optionals by parent
-        const optionalByParent = new Map<string, any[]>();
-        for (const optional of optionalItems) {
-          const parentId = optional.parent_item_id;
-          if (parentId) {
-            const list = optionalByParent.get(parentId) || [];
-            list.push(optional);
-            optionalByParent.set(parentId, list);
-          }
-        }
-
-        // Build final recipe items dengan optional logic
-        const finalRecipeItems: any[] = [];
-        const processedParents = new Set<string>();
-
-        // Process default items
-        for (const defaultItem of defaultItems) {
-          const parentItemId = defaultItem.id;
-          
-          // Cek apakah default item bermasalah (gunakan logic yang sama dengan stock-outlet-system)
-          const hasStockRecord = await client.query(
-            `SELECT 1 FROM outlet_stock WHERE outlet_id = $1 AND item_id = $2 AND archived = FALSE LIMIT 1`,
-            [outlet_id, defaultItem.item_id]
-          ).then(res => (res.rowCount ?? 0) > 0);
-          
-          const hasIncompleteData = !defaultItem.item_id || !defaultItem.recipe_id || !defaultItem.qty || !defaultItem.item_type;
-          const hasZeroRecipeQty = Number(defaultItem.qty) === 0;
-
-          // Ambil detail stock untuk default item
-          let currentStockQty = 0;
-          let currentSafetyStock = 0;
-          if (hasStockRecord) {
-            const stockDetailRes = await client.query(
-              `SELECT os.qty, i.safety_stock 
-                 FROM outlet_stock os
-                 LEFT JOIN item i ON os.item_id = i.id
-                WHERE os.outlet_id = $1 AND os.item_id = $2 AND os.archived = FALSE`,
-              [outlet_id, defaultItem.item_id]
-            );
-            if (stockDetailRes.rowCount && stockDetailRes.rowCount > 0) {
-              currentStockQty = Number(stockDetailRes.rows[0].qty);
-              currentSafetyStock = Number(stockDetailRes.rows[0].safety_stock) || 0;
-            }
-          }
-
-          const isStockSufficient = currentStockQty > 0 && currentStockQty >= currentSafetyStock;
-          const shouldLookForOptional = !hasStockRecord || hasIncompleteData || hasZeroRecipeQty;
-
-          if (!shouldLookForOptional && hasStockRecord && isStockSufficient) {
-            // Gunakan default item
-            finalRecipeItems.push(defaultItem);
-            processedParents.add(parentItemId);
-          } else if (!shouldLookForOptional && hasStockRecord && !isStockSufficient) {
-            // Gunakan default item (stock tidak cukup)
-            finalRecipeItems.push(defaultItem);
-            processedParents.add(parentItemId);
-          } else {
-            // Cari optional items
-            const optionals = optionalByParent.get(parentItemId) || [];
-            if (optionals.length === 0) {
-              finalRecipeItems.push(defaultItem);
-              processedParents.add(parentItemId);
-            } else {
-              // Urutkan optionals by created_at
-              const sortedOptionals = optionals.sort((a, b) => 
-                new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-              );
-
-              // Cari optional yang tersedia
-              for (const optionalItem of sortedOptionals) {
-                const optionalStockRes = await client.query(
-                  `SELECT os.qty, i.safety_stock 
-                     FROM outlet_stock os
-                     LEFT JOIN item i ON os.item_id = i.id
-                    WHERE os.outlet_id = $1 AND os.item_id = $2 AND os.archived = FALSE`,
-                  [outlet_id, optionalItem.item_id]
-                );
-                
-                const hasOptionalStockRecord = (optionalStockRes.rowCount ?? 0) > 0;
-                const hasValidRecipeQty = Number(optionalItem.qty) > 0;
-
-                let isOptionalStockSufficient = false;
-                if (hasOptionalStockRecord && optionalStockRes.rows[0]) {
-                  const stockQty = Number(optionalStockRes.rows[0].qty);
-                  const safetyStock = Number(optionalStockRes.rows[0].safety_stock) || 0;
-                  isOptionalStockSufficient = stockQty > 0 && stockQty >= safetyStock;
-                }
-
-                if (hasOptionalStockRecord && isOptionalStockSufficient && hasValidRecipeQty) {
-                  finalRecipeItems.push(optionalItem);
-                  processedParents.add(parentItemId);
-                  break;
-                } else if (!hasOptionalStockRecord || !hasValidRecipeQty) {
-                  // Optional bermasalah, cari berikutnya
-                  continue;
-                } else {
-                  // Optional stock tidak cukup, gunakan ini dan stop
-                  finalRecipeItems.push(optionalItem);
-                  processedParents.add(parentItemId);
-                  break;
-                }
-              }
-            }
-          }
-        }
-
-        // Calculate stock usage berdasarkan finalRecipeItems
-        const itemUsageMap = new Map<string, number>();
-        for (const recipeItem of finalRecipeItems) {
-          const recipeId = String(recipeItem.recipe_id);
-          const itemId = recipeItem.item_id ? String(recipeItem.item_id) : null;
-          if (!itemId) continue;
-
-          const menuId = recipeIdToMenuId.get(recipeId);
-          if (!menuId) continue;
-
-          // Hitung total usage untuk semua order_type dari menu ini
-          let totalUsage = 0;
-          for (const [key, menuData] of menuQtyMap.entries()) {
-            const [keyMenuId] = key.split(':');
-            if (keyMenuId === menuId) {
-              // Filter item_type berdasarkan order_type
-              if (menuData.order_type === "DINE_IN" && recipeItem.item_type !== "RAW_MATERIAL") {
-                continue; // DINE_IN hanya RAW_MATERIAL
-              }
-              
-              if (menuData.order_type === "TAKE_AWAY" && !["RAW_MATERIAL", "PACKAGING"].includes(recipeItem.item_type)) {
-                continue; // TAKE_AWAY RAW_MATERIAL + PACKAGING
-              }
-
-              const perUnitRaw = Number(recipeItem.qty) || 0;
-              if (!Number.isFinite(perUnitRaw) || perUnitRaw <= 0) continue;
-
-              // Check if we have a custom quantity for this item (mainly for packaging)
-              const customQty = customQtyMap.get(recipeItem.item_id);
-              
-              let usage = 0;
-              if (customQty && customQty > 0 && recipeItem.item_type === "PACKAGING") {
-                // Use custom quantity for packaging items
-                usage = perUnitRaw * customQty;
-              } else {
-                // Use normal menu quantity
-                usage = perUnitRaw * menuData.qty;
-              }
-              
-              if (usage && usage > 0) {
-                totalUsage += usage;
-              }
-            }
-          }
-
-          if (totalUsage > 0) {
-            const prevUsage = itemUsageMap.get(itemId) || 0;
-            itemUsageMap.set(itemId, prevUsage + totalUsage);
-          }
-        }
-
-        // Build stock changes
-        for (const [itemId, usage] of itemUsageMap.entries()) {
-          if (!usage || usage <= 0) continue;
-          stockChanges.push({
-            outlet_id: String(outlet_id),
-            item_id: itemId,
-            delta_qty: -usage,
-          });
-        }
-      }
-    }
-
     // 6️⃣ Commit transaksi utama (tanpa menunggu update stok)
     await client.query("COMMIT");
-
-    // 7️⃣ Panggil API stock-outlet-system (mode adjust) setelah COMMIT.
-    //    Jika gagal, lempar error agar response ke client menandakan kegagalan,
-    //    sehingga frontend tahu bahwa stok belum dikurangi dan bisa menindaklanjuti.
-    //    Hanya dijalankan untuk transaksi dengan status 'success'.
-    if (normalizedStatus === "success" && stockChanges.length > 0) {
-      const url = new URL("/api/stock-outlet-system", (request as any).url);
-      try {
-        const stockRes = await fetch(url.toString(), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mode: "adjust",
-            changes: stockChanges,
-          }),
-        });
-
-        const stockJson: any = await stockRes.json().catch(() => ({}));
-        if (!stockRes.ok || !stockJson?.success) {
-          console.error("[TX POST] stock-outlet-system adjust failed:", {
-            status: stockRes.status,
-            body: stockJson,
-          });
-          throw new Error(
-            stockJson?.message ||
-              "Gagal mengupdate stok outlet untuk transaksi ini."
-          );
-        }
-      } catch (e) {
-        console.error("[TX POST] stock-outlet-system adjust failed:", e);
-        // Lempar ulang supaya ditangkap blok catch luar dan response ke client gagal.
-        throw e;
-      }
-    }
 
     return NextResponse.json({
       success: true,

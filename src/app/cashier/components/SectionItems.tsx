@@ -51,33 +51,24 @@ export const ReceiptItem: React.FC<ReceiptItemProps> = ({ item, idx, itemType, o
                   const normalPrice = item.normalUnitPrice || 0;
                   
                   // Logic untuk promo price:
-                  // 1. Jika item_type === 'PROMO', gunakan perhitungan dari discount
-                  // 2. Jika ada promo_price, gunakan itu
-                  // 3. Jika tidak ada, gunakan calculatedDiscount
+                  // Gunakan line_total / qty untuk mendapatkan harga promo per unit
                   let promoPrice = 0;
-
+                  const qty = Number(item.qty || item.quantity || 1);
+                  const lineTotal = Number((item as any)?.line_total || 0);
+                  
                   if ((item as any)?.item_type === 'PROMO') {
-                    // Untuk promo items, coba dapatkan promo_price dari menu_promo_item_id
-                    const menuPromoItemId = (item as any)?.menu_promo_item_id;
-                    
-                    if (menuPromoItemId) {
-                      // TODO: Fetch actual promo_price from menu_promo_item table using menuPromoItemId
-                      // For now, use existing logic with fallback
-                      console.log("[SectionItems] PROMO item with menu_promo_item_id:", {
-                        name: item.name,
-                        menuPromoItemId,
-                        normalPrice
-                      });
-                    }
-                    
-                    // Gunakan calculatedDiscount jika ada, else hitung dari discount
-                    if (item.calculatedDiscount && Number(item.calculatedDiscount) > 0) {
-                      // calculatedDiscount seharusnya adalah harga promo per unit
-                      promoPrice = Number(item.calculatedDiscount);
+                    // Untuk promo items, gunakan line_total / qty
+                    if (lineTotal > 0 && qty > 0) {
+                      promoPrice = lineTotal / qty;
+                      // console.log("[SectionItems] PROMO price from line_total/qty:", {
+                      //   name: item.name,
+                      //   lineTotal,
+                      //   qty,
+                      //   calculatedPromoPrice: promoPrice
+                      // });
                     } else {
-                      // Hitung dari total discount
-                      const discountPerUnit = Number(item.discount || 0) / Number(item.qty || 1);
-                      promoPrice = normalPrice - discountPerUnit;
+                      // Fallback ke calculatedDiscount jika line_total tidak valid
+                      promoPrice = Number(item.calculatedDiscount || 0);
                     }
                   } else if ((item as any)?.promo_price) {
                     promoPrice = Number((item as any)?.promo_price);
@@ -85,13 +76,8 @@ export const ReceiptItem: React.FC<ReceiptItemProps> = ({ item, idx, itemType, o
                     promoPrice = Number(item.calculatedDiscount);
                   }
                   
-                  // Pastikan promo price tidak lebih dari normal price
-                  if (promoPrice > normalPrice) {
-                    promoPrice = normalPrice;
-                  }
-                  
-                  const finalDisplay = Math.abs(promoPrice - normalPrice);
-                  return `Rp.${finalDisplay.toLocaleString("id-ID")}`;
+                  // Langsung tampilkan promo price tanpa mengurangi harga normal
+                  return `Rp.${promoPrice.toLocaleString("id-ID")}`;
 
                 })()}
               </span>

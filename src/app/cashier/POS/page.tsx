@@ -9,7 +9,7 @@ import { useAuth } from "../../../app/contexts/AuthContext";
 import { getPersistentPrinterSession } from "../utils/printerStorageApi";
 import { useCashierState } from "../StateContext";
 import { notifyWithVibration } from "../utils/notificationUtils";
-import { generateTransactionNumber } from "../utils/transactionGenerator";
+import { generateOrderNumberTransaction } from "../utils/transactionGenerator";
 import {
   formatEnhancedReceipt,
   EnhancedReceiptData,
@@ -125,6 +125,10 @@ export default function POSPage() {
       safety_stock: number | null;
     }[]
   >([]);
+  
+  // ===== Transaction Mode State =====
+  const [transactionMode, setTransactionMode] = useState<"transaction" | "cancel">("transaction");
+
   const pendingAddToCartRef = useRef<null | (() => void)>(null);
   const pendingBlockActionRef = useRef<null | (() => void)>(null);
   const pendingCancelActionRef = useRef<null | (() => void)>(null);
@@ -870,6 +874,7 @@ export default function POSPage() {
   const [cashInput, setCashInput] = useState("");
   const [showPaymentSuccess, setShowPaymentSuccess] = useState(false);
   const [successTransaction, setSuccessTransaction] = useState<any>(null);
+  const [orderNumber, setOrderNumber] = useState<string>("");
   const [emailReceipt, setEmailReceipt] = useState("");
   const [whatsappReceipt, setWhatsappReceipt] = useState("");
   const [showPrePaymentForm, setShowPrePaymentForm] = useState(false);
@@ -1159,6 +1164,7 @@ export default function POSPage() {
 
   // State for outlet data
   const [outletName, setOutletName] = useState<string>("Loading...");
+  const [outletId, setOutletId] = useState<string>("");
 
   // Fetch current outlet data
   useEffect(() => {
@@ -1169,13 +1175,17 @@ export default function POSPage() {
         if (response.ok) {
           const data = await response.json();
           const outletName = data.data?.name || data.name || data.outlet_name || "Dawa Kasira";
+          const outletId = data.data?.id || data.id || data.outlet_id || "";
           setOutletName(outletName);
+          setOutletId(String(outletId));
         } else {
           setOutletName("Dawa Kasira");
+          setOutletId("");
         }
       } catch (error) {
         console.error("Error fetching outlet:", error);
         setOutletName("Dawa Kasira");
+        setOutletId("");
       }
     };
 
@@ -1361,36 +1371,39 @@ export default function POSPage() {
     setDraftSaveMessage('');
     
     try {
-      // Generate transaction ID for draft
-      const draftTransactionId = await generateTransactionNumber();
-      
-      // Calculate totals
-      const { subtotalAll, sumPromoAfterAll, totalAll } = getCartTotalsWithDiscount();
-      
-      // Build transaction items
-      const draftTransactionItems = buildTransactionItems();
-      
-      // Prepare payload for draft
-      const payload = {
-        customer_name: payerName || "",
-        wa_number: normalizeToPlus62(payerWhatsapp || ""),
-        total_amount: subtotalAll,
-        // total_cost akan dihitung di backend dari unit_cost × qty
-        // total_cost: totalCostFromDraftItems, // Tidak perlu dikirim
-        discount_amount: sumPromoAfterAll,
-        paid_amount: 0, // No payment for draft
-        change_amount: 0,
-        payment_method: "DRAFT",
-        reciept_url: null,
-        note: orderNotes,
-        status: "draft", // Draft status
-        items: draftTransactionItems,
-        ignore_promo: true, // Ignore promos for draft
-        ignore_promo_ids: [],
-      };
 
-      // Save to database
-      const response = await fetch("/api/transaction", {
+    // Generate order number with outlet ID for draft
+    const draftOrderNumber = await generateOrderNumberTransaction(outletId, 'draft');
+    
+    // Calculate totals
+    const { subtotalAll, sumPromoAfterAll, totalAll } = getCartTotalsWithDiscount();
+    
+    // Build transaction items
+    const draftTransactionItems = buildTransactionItems();
+    
+    // Prepare payload for draft
+    const payload = {
+      customer_name: payerName?.trim() || "",
+      wa_number: normalizeToPlus62(
+        payerWhatsapp || whatsappReceipt || ""
+      ),
+      customer_id: selectedCustomer?.id || null,
+      order_number: draftOrderNumber,
+      total_amount: subtotalAll,
+      discount_amount: sumPromoAfterAll,
+      paid_amount: getEvaluatedCashInput(),
+      change_amount: Math.max(0, getEvaluatedCashInput() - totalAll),
+      payment_method_code: selectedPaymentMethod || "CASH",
+      reciept_url: null,
+      note: orderNotes,
+      status: "draft", // Draft status
+      items: draftTransactionItems,
+      ignore_promo: false, // Keep promos like processPayment
+      ignore_promo_ids: [],
+    };
+
+    // Save to database
+    const response = await fetch("/api/transaction", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -1404,6 +1417,12 @@ export default function POSPage() {
       
       // Show success modal
       setDraftSaveStatus('success');
+      setDraftSaveMessage('Draft berhasil disimpan ke database');
+      
+      // Hide active draft after successful save
+      hideActiveDraft();
+      
+      await notifyWithVibration("success", "Draft berhasil disimpan!");
       
     } catch (error) {
       console.error("Error saving draft:", error);
@@ -1415,6 +1434,11 @@ export default function POSPage() {
 
   // Close draft save modal
   const closeDraftSaveModal = () => {
+    // If draft was successfully saved, reset the transaction
+    if (draftSaveStatus === 'success') {
+      resetPaymentProcess();
+    }
+    
     setShowDraftSaveModal(false);
     setDraftSaveStatus('loading');
     setDraftSaveMessage('');
@@ -1423,7 +1447,7 @@ export default function POSPage() {
   // Retry draft save
   const retryDraftSave = () => {
     closeDraftSaveModal();
-    setTimeout(() => saveDraftToDatabase(), 100);
+    setTimeout(() => saveDraftToDatabase(), 5000);
   };
 
   const getCurrentPaymentStep = () => {
@@ -2055,73 +2079,12 @@ export default function POSPage() {
     }
   }, [cartItems.length]);
 
-  // Auto-save to draft when user exits page (except logout)
-  useEffect(() => {
-    const handlePopState = (event: PopStateEvent) => {
-      // Save to draft when user uses browser back button, only if cart has items
-      if (cartItems.length > 0) {
-        saveToDraft(true);
-      }
-    };
-
-    // Add event listeners
-    window.addEventListener("popstate", handlePopState);
-
-    // Cleanup
-    return () => {
-      window.removeEventListener("popstate", handlePopState);
-    };
-  }, [cartItems]);
-
   // Show auto-save notification
   const showAutoSaveToast = () => {
     setShowAutoSaveNotification(true);
     setTimeout(() => {
       setShowAutoSaveNotification(false);
     }, 3000);
-  };
-
-  const saveToDraft = (isAutoSave = false) => {
-    // Don't save empty drafts
-    if (cartItems.length === 0 || cartTotal === 0) return;
-
-    const draft = {
-      id: Date.now().toString(),
-      items: [...cartItems],
-      total: cartTotal,
-      notes: orderNotes,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    const updatedDrafts = [...drafts, draft];
-    setDrafts(updatedDrafts);
-    localStorage.setItem("drafts", JSON.stringify(updatedDrafts));
-
-    // Also update posDrafts state to show only visible drafts
-    const existingPosDrafts = JSON.parse(
-      localStorage.getItem("posDrafts") || "[]"
-    );
-    const visiblePosDrafts = existingPosDrafts.filter(
-      (d: any) => d.isVisible !== false
-    );
-    setDrafts(visiblePosDrafts);
-
-    // Show notification for auto-save
-    if (isAutoSave) {
-      showAutoSaveToast();
-    }
-
-    // Reset cart setelah disimpan ke draft
-    setCartItems([]);
-    setCartTotal(0);
-    setOrderNotes("");
-    setShowCartPage(false);
-
-    // Only show alert for manual save, not auto-save
-    if (!isAutoSave) {
-      alert("Pesanan disimpan ke draft!");
-    }
   };
 
   // Update quantity function for CartItem component
@@ -2889,33 +2852,8 @@ export default function POSPage() {
   };
 
   const closeCartPage = () => {
-    // Only show confirmation when closing from Cart Page (step 2) itself
-    // Not when called from Payment Success or other payment flows
-    const shouldShowConfirmation = showCartPage &&
-      cartItems.length > 0 &&
-      !showPrePaymentForm &&
-      !showPaymentModal &&
-      !showCashPayment;
-
-    if (shouldShowConfirmation) {
-      const confirmClose = window.confirm(
-        "Apakah Anda yakin ingin menutup keranjang? Proses pembayaran akan direset dan draft akan dihapus."
-      );
-
-      if (confirmClose) {
-        resetPaymentProcess();
-      } else {
-        // User cancelled, just close the modal without resetting
-        setShowCartPage(false);
-        // Also close any potential backdrop overlays
-        setShowPrePaymentForm(false);
-        setShowPaymentModal(false);
-        setShowCashPayment(false);
-      }
-    } else {
-      // Direct reset without confirmation (called from Payment Success, etc.)
-      resetPaymentProcess();
-    }
+    // Direct reset without confirmation
+    resetPaymentProcess();
   };
 
   const resetPaymentProcess = () => {
@@ -3017,7 +2955,14 @@ export default function POSPage() {
     setDrafts(visibleDrafts);
   };
 
+  // Retry cancel order
+  const retryCancelOrder = () => {
+    closeCancelModal();
+    setTimeout(() => confirmCancelOrder(), 100);
+  };
+
   const confirmCancelOrder = async () => {
+    setTransactionMode("cancel");
     setPromosRefreshFast(true);
     try {
       // Validate cancel note
@@ -3033,7 +2978,7 @@ export default function POSPage() {
       const cancelledTransaction = {
         id: Date.now().toString(),
         waktu: new Date().toLocaleString("id-ID"),
-        kasir: user?.username || "nissa",
+        kasir: user?.username || "Kasir",
         createdAt: new Date().toISOString(),
         status: "cancelled",
         total: cartTotal,
@@ -3050,8 +2995,11 @@ export default function POSPage() {
         setSaveTxStatus("loading");
         setSaveTxError(undefined);
 
+        // Generate order number for cancelled transaction
+        const cancelOrderNumber = await generateOrderNumberTransaction(outletId, 'cancelled');
+
         // Hitung subtotal & diskon seperti di tampilan, untuk dikirim ke backend
-        const { subtotalAll, sumPromoAfterAll } = getCartTotalsWithDiscount();
+        const { subtotalAll, sumPromoAfterAll, totalAll } = getCartTotalsWithDiscount();
 
         // Helper: bangun item transaksi ter-group per produk
       const buildTransactionItems = () => {
@@ -3197,52 +3145,58 @@ export default function POSPage() {
       };
 
       const payload = {
-          customer_name: "",
-          wa_number: "",
-          // order_number hanya informasi; backend akan pakai id transaksi sebagai order_number
-          order_number: `CANCEL-${Date.now()}`,
-          total_amount: subtotalAll,
-          // Gunakan sumPromoAfterAll sebagai Diskon (total nominal promo)
-          discount_amount: sumPromoAfterAll,
-          payment_method: "-",
-          reciept_url: null,
-          note: cancelNote,
-          status: "cancelled",
-          items: cartItems.map((item) => {
-            const product = products.find(
-              (p) => String(p.id) === String(item.id)
-            );
-            const normalPrice = Number(product?.price ?? item.price ?? 0);
-            const promoPrice = getEffectivePromoPrice(
-              String(item.id),
-              normalPrice
-            );
-            const hasPromo = promoPrice != null && promoPrice < normalPrice;
-            const qty = Number(item.quantity || 0);
+        customer_name: payerName?.trim() || "",
+        wa_number: normalizeToPlus62(
+          payerWhatsapp || whatsappReceipt || ""
+        ),
+        customer_id: selectedCustomer?.id || null,
+        // order_number hanya informasi; backend akan pakai id transaksi sebagai order_number
+        order_number: cancelOrderNumber,
+        total_amount: subtotalAll,
+        // Gunakan sumPromoAfterAll sebagai Diskon (total nominal promo)
+        discount_amount: sumPromoAfterAll,
+        paid_amount: getEvaluatedCashInput(),
+        change_amount: Math.max(0, getEvaluatedCashInput() - totalAll),
+        payment_method_code: selectedPaymentMethod || "",
+        reciept_url: null,
+        note: cancelNote,
+        status: "cancelled",
+        items: cartItems.map((item) => {
+          const product = products.find(
+            (p) => String(p.id) === String(item.id)
+          );
+          const normalPrice = Number(product?.price ?? item.price ?? 0);
+          const promoPrice = getEffectivePromoPrice(
+            String(item.id),
+            normalPrice
+          );
+          const hasPromo = promoPrice != null && promoPrice < normalPrice;
+          const qty = Number(item.quantity || 0);
 
-            let discount = 0;
-            if (hasPromo && qty > 0) {
-              const quota = getServerPromoQuota(String(item.id));
-              const promoQty = Math.min(quota, qty);
-              // Sesuai instruksi: discount = promoPrice * promoQty
-              discount = promoPrice! * promoQty;
-            }
+          let discount = 0;
+          if (hasPromo && qty > 0) {
+            const quota = getServerPromoQuota(String(item.id));
+            const promoQty = Math.min(quota, qty);
+            // Sesuai instruksi: discount = promoPrice * promoQty
+            discount = promoPrice! * promoQty;
+          }
 
-            const unitCost = Number(
-              (products.find((p) => p.id === item.id)?.unit_cost as number) || 0
-            );
+          const unitCost = Number(
+            (products.find((p) => p.id === item.id)?.unit_cost as number) || 0
+          );
 
-            return {
-              menu_id: item.id,
-              qty,
-              unit_price: normalPrice,
-              discount,
-              unit_cost: unitCost * qty, // modal_plus_head × qty
-              note: item.notes || null,
-            };
-          }),
-        };
-        
+          return {
+            menu_id: item.id,
+            qty,
+            unit_price: normalPrice,
+            discount,
+            unit_cost: unitCost * qty, // modal_plus_head × qty
+            note: item.notes || null,
+          };
+        }),
+        ignore_promo: true, // Abaikan semua promo untuk pembatalan
+        ignore_promo_ids: [],
+        };        
         
         const resp = await fetch("/api/transaction", {
           method: "POST",
@@ -3311,8 +3265,10 @@ export default function POSPage() {
             json?.message || json?.error || "Gagal menyimpan pembatalan"
           );
         }
+        
+        // Success - show success state
         setSaveTxStatus("success");
-        await new Promise((r) => setTimeout(r, 900));
+        await new Promise((r) => setTimeout(r, 5000)); // Show success for 5 seconds
         setShowSaveTxModal(false);
       } catch (e: any) {
         setSaveTxStatus("error");
@@ -3320,44 +3276,46 @@ export default function POSPage() {
       } finally {
         setPromosRefreshFast(false);
       }
+        
+        // Simpan ke localStorage (simulasi database)
+        const existingTransactions = JSON.parse(
+          localStorage.getItem("transactions") || "[]"
+        );
+        existingTransactions.unshift(cancelledTransaction);
+        localStorage.setItem("transactions", JSON.stringify(existingTransactions));
 
-      // Simpan ke localStorage (simulasi database)
-      const existingTransactions = JSON.parse(
-        localStorage.getItem("transactions") || "[]"
-      );
-      existingTransactions.unshift(cancelledTransaction);
-      localStorage.setItem("transactions", JSON.stringify(existingTransactions));
+        // Reset cart
+        setCartItems([]);
+        setCartTotal(0);
+        closeCartPage();
+        closeCancelModal();
 
-      // Reset cart
-      setCartItems([]);
-      setCartTotal(0);
-      closeCartPage();
-      closeCancelModal();
+        // Clear payment state from localStorage
+        localStorage.removeItem("activePayment");
 
-      // Clear payment state from localStorage
-      localStorage.removeItem("activePayment");
+        // Update drafts state to show only visible drafts (filtered by current user)
+        const existingDrafts = JSON.parse(
+          localStorage.getItem("posDrafts") || "[]"
+        );
+        const currentUser = user?.username || user?.id || "unknown";
+        const visibleDrafts = existingDrafts.filter(
+          (d: any) =>
+            d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+        );
+        setDrafts(visibleDrafts);
 
-      // Update drafts state to show only visible drafts (filtered by current user)
-      const existingDrafts = JSON.parse(
-        localStorage.getItem("posDrafts") || "[]"
-      );
-      const currentUser = user?.username || user?.id || "unknown";
-      const visibleDrafts = existingDrafts.filter(
-        (d: any) =>
-          d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
-      );
-      setDrafts(visibleDrafts);
+        await notifyWithVibration("success", "Pesanan berhasil dibatalkan!");
 
-      await notifyWithVibration("success", "Pesanan berhasil dibatalkan!");
-      
-      // Refresh page after successful cancellation
-      setTimeout(() => {
-        window.location.reload();
-      }, 1000);
-    } catch (e: any) {
-      console.error("Error canceling order:", e);
-      await notifyWithVibration("error", "Gagal membatalkan pesanan");
-    }
+      } catch (e: any) {
+        console.error("Error canceling order:", e);
+        
+        // Error - show error state
+        setSaveTxStatus("error");
+        setSaveTxError(String(e?.message || e));
+        await notifyWithVibration("error", "Gagal membatalkan pesanan");
+      } finally {
+        setPromosRefreshFast(false);
+      }
   };
 
   const openPaymentModal = () => {
@@ -3537,7 +3495,9 @@ export default function POSPage() {
         method === "CASH" || method === "QRIS" ? "cash" : "method"
       );
 
-      const transactionId = await generateTransactionNumber();
+      // Generate order number with outlet ID
+      const generatedOrderNumber = await generateOrderNumberTransaction(outletId, 'success');
+      setOrderNumber(generatedOrderNumber);
 
       const { subtotalAll, sumPromoAfterAll, totalAll } =
         getCartTotalsWithDiscount();
@@ -3545,8 +3505,7 @@ export default function POSPage() {
       const transactionItems = buildTransactionItems();
 
       const transaction = {
-        id: transactionId,
-        transactionId,
+        orderNumber: generatedOrderNumber,
         createdAt: new Date().toISOString(),
         date: new Date().toLocaleString("id-ID"),
         kasir: user?.username || "Kasir",
@@ -3635,10 +3594,12 @@ export default function POSPage() {
       setSaveTxError(undefined);
 
       const payload = {
-        customer_name: transaction.buyerName,
-        wa_number: transaction.buyerWhatsapp,
+        customer_name: payerName?.trim() || "",
+        wa_number: normalizeToPlus62(
+          payerWhatsapp || whatsappReceipt || ""
+        ),
         customer_id: selectedCustomer?.id || null,
-        order_number: transaction.transactionId,
+        order_number: generatedOrderNumber,
         total_amount: subtotalAll,
         discount_amount: sumPromoAfterAll,
         paid_amount: getEvaluatedCashInput(),
@@ -3783,7 +3744,7 @@ export default function POSPage() {
           setShowSaveTxModal(false);
 
           const backendTransactionId =
-            retryJson?.data?.transaction_id || transactionId;
+            retryJson?.data?.transaction_id;
 
           const finalTransaction = {
             ...transaction,
@@ -3924,7 +3885,7 @@ export default function POSPage() {
 
       // Gunakan UUID v4 dari backend sebagai ID transaksi final
       const backendTransactionId =
-        saveJson?.data?.transaction_id || transactionId;
+        saveJson?.data?.transaction_id;
 
       const finalTransaction = {
         ...transaction,
@@ -4668,7 +4629,8 @@ export default function POSPage() {
       const totalForPrint = Math.max(0, calculatedSubtotal - rawDiscountForPrint);
 
       const enhancedReceiptData: EnhancedReceiptData = {
-        transactionId: successTransaction.transactionId || `TRX-${Date.now()}`,
+        transactionId: successTransaction.transactionId,
+        orderNumber: successTransaction.orderNumber || orderNumber,
         date: successTransaction.waktu || new Date().toLocaleString("id-ID"),
         // Paksa nama kasir pakai kata pertama dari full_name agar konsisten
         kasir: cashierFirstName,
@@ -4744,6 +4706,8 @@ export default function POSPage() {
                 normal_unit_price: normalUnitPrice,
                 promo_unit_price: promoUnitPrice,
                 unitDiscount: promoDiscountPerUnit,
+                // Line total for accurate promo price calculation
+                line_total: Number(it?.line_total || 0),
                 // info tambahan khusus untuk formatter thermal printer (legacy)
                 isPromo: isPromoLine,
                 normalPrice: normalUnitPrice,
@@ -4997,7 +4961,11 @@ export default function POSPage() {
       };
 
       const payload = {
-        transaction: transactionForPdf,
+        transaction: {
+          ...transactionForPdf,
+          orderNumber: successTransaction.orderNumber || orderNumber,
+          notes: successTransaction.notes || successTransaction.keterangan || "",
+        },
         items: transactionForPdf.items, // Tambahkan items di level root juga
         outlet: {
           name: outletData.name || outletData.outlet_name || "Dawa",
@@ -6312,343 +6280,6 @@ export default function POSPage() {
                         saveProductToCart();
                         return;
                       }
-
-
-                      // Hitung total qty produk ini di keranjang (normal/promo mengikuti id yang sama)
-                      // Untuk edit mode, kita perlu menghitung qty yang akan dihapus terlebih dahulu
-                      let existingQtyForProduct = 0;
-                      let qtyToRemove = 0;
-
-                      if (modalOverrideExistingQty) {
-                        // Edit mode: hitung qty yang akan dihapus dan qty yang tersisa
-                        const itemsToRemove = cartItems.filter((item) => {
-                          const itemType = (item as any).promoType || "normal";
-                          const orderType = (item as any).order_type || "DINE_IN";
-                          const itemPromoId = (item as any).menu_promo_id || "";
-                          const variantPromoId = selectedPromoVariant?.menu_promo_id || "";
-
-                          return (
-                            String(item.id) === String(selectedProduct.id) &&
-                            itemType === (selectedPromoVariant ? "promo" : "normal") &&
-                            itemPromoId === variantPromoId &&
-                            (orderType === "DINE_IN" || orderType === "TAKE_AWAY")
-                          );
-                        });
-
-                        qtyToRemove = itemsToRemove.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
-                        
-                        // existingQtyForProduct adalah qty yang tersisa setelah item dihapus
-                        const allMatchingItems = cartItems.filter((it) => String(it.id) === String(selectedProduct.id));
-                        existingQtyForProduct = allMatchingItems.reduce(
-                          (sum, it: any) => sum + (Number(it.quantity || 0) || 0),
-                          0
-                        ) - qtyToRemove;
-                      } else {
-                        // New item: hitung semua qty yang ada di cart untuk produk ini
-                        existingQtyForProduct = cartItems
-                          .filter((it) => String(it.id) === String(selectedProduct.id))
-                          .reduce(
-                            (sum, it: any) => sum + (Number(it.quantity || 0) || 0),
-                            0
-                          );
-                      }
-
-                      let plannedQty = existingQtyForProduct + totalQuantity;
-
-                      // Jalankan stock check 1 kali untuk SEMUA produk di cart + produk yang ditambah
-                      // Ini penting untuk sinkronisasi stock antar produk dengan bahan yang sama
-                      const menusToCheck: Array<{
-                        menu_id: string;
-                        qty: number;
-                        order_type: "DINE_IN" | "TAKE_AWAY";
-                      }> = [];
-                      
-                      // 1. Tambahkan semua item yang sudah ada di cart (kecuali yang akan diedit)
-                      cartItems.forEach((item: any) => {
-                        // Skip item yang akan dihapus dalam edit mode
-                        if (modalOverrideExistingQty) {
-                          const itemType = (item as any).promoType || "normal";
-                          const orderType = (item as any).order_type || "DINE_IN";
-                          const itemPromoId = (item as any).menu_promo_id || "";
-                          const variantPromoId = selectedPromoVariant?.menu_promo_id || "";
-
-                          const isItemToEdit = (
-                            String(item.id) === String(selectedProduct.id) &&
-                            itemType === (selectedPromoVariant ? "promo" : "normal") &&
-                            itemPromoId === variantPromoId &&
-                            (orderType === "DINE_IN" || orderType === "TAKE_AWAY")
-                          );
-
-                          if (isItemToEdit) return; // Skip item yang akan diedit
-                        }
-
-                        // Tambahkan item ke payload
-                        const orderType = (item as any).order_type || "DINE_IN";
-                        const quantity = Number(item.quantity) || 0;
-                        
-                        if (quantity > 0) {
-                          menusToCheck.push({
-                            menu_id: String(item.id),
-                            qty: quantity,
-                            order_type: orderType
-                          });
-                        }
-                      });
-
-                      // 2. Tambahkan item baru yang sedang ditambahkan
-                      if (dineInQty > 0) {
-                        menusToCheck.push({
-                          menu_id: String(selectedProduct.id),
-                          qty: dineInQty,
-                          order_type: "DINE_IN"
-                        });
-                      }
-                      
-                      // For TAKE_AWAY, only check RAW_MATERIAL stock, skip PACKAGING
-                      if (takeAwayQty > 0) {
-                        // Create separate payload for TAKE_AWAY without packaging
-                        const takeAwayPayload = {
-                          mode: "check" as const,
-                          menus: [{
-                            menu_id: String(selectedProduct.id),
-                            qty: takeAwayQty,
-                            order_type: "TAKE_AWAY"
-                          }],
-                          focus_menu_id: String(selectedProduct.id),
-                          exclude_item_types: ["PACKAGING"] // Skip packaging check for now
-                        };
-
-                        const checkPassed = await new Promise<boolean>((resolve) => {
-                          fetch("/api/stock-outlet-system", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify(takeAwayPayload)
-                          })
-                          .then(res => res.json())
-                          .then(json => {
-                            if (!json?.success || !json?.status) {
-                              resolve(false);
-                              return;
-                            }
-
-                            const status = json.status;
-                            if (status === "ok") {
-                              resolve(true);
-                              return;
-                            }
-
-                            // For TAKE_AWAY, only check RAW_MATERIAL issues
-                            const rawMaterialIssues = Array.isArray(json.details) 
-                              ? json.details.filter((d: any) => d.item_type === "RAW_MATERIAL" && d.remaining <= 0)
-                              : [];
-
-                            if (status === "block" && rawMaterialIssues.length > 0) {
-                              // Revert take away quantity if raw material issues
-                              setTakeAwayQuantity(originalTakeAway);
-                              resolve(false);
-                              return;
-                            }
-
-                            // For warning or no raw material issues, proceed
-                            resolve(true);
-                          })
-                          .catch(() => resolve(false));
-                        });
-
-                        if (!checkPassed) {
-                          setIsAddingToCart(false);
-                          return;
-                        }
-                      }
-
-                      if (menusToCheck.length > 0) {
-                        const checkPassed = await new Promise<boolean>((resolve) => {
-                          // Build payload untuk stock check
-                          const payload = {
-                            mode: "check" as const,
-                            menus: menusToCheck,
-                            focus_menu_id: String(selectedProduct.id)
-                          };
-
-                          // Fetch ke stock-outlet-system
-                          fetch("/api/stock-outlet-system", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify(payload)
-                          })
-                          .then(res => res.json())
-                          .then(json => {
-                            if (!json?.success || !json?.status) {
-                              resolve(false);
-                              return;
-                            }
-
-                            const status = json.status;
-                            const details = Array.isArray(json.details) ? json.details : [];
-                            const metadata = json.metadata || {};
-                            
-                            // Store raw material stock data for packaging modal
-                            setRawMaterialStockData({
-                              status,
-                              details,
-                              metadata,
-                              menus: menusToCheck
-                            });
-
-                            if (status === "ok") {
-                              resolve(true);
-                              return;
-                            }
-
-                            // Kumpulkan item yang bermasalah per order_type
-                            // Response dari stock-outlet-system tidak punya order_type di details
-                            // Jadi kita perlu menganalisis berdasarkan item_type yang ada
-                            const rawMaterialIssues = details.filter((d: any) => 
-                              d.item_type === "RAW_MATERIAL" && d.remaining <= 0
-                            );
-                            
-                            const packagingIssues = details.filter((d: any) => 
-                              d.item_type === "PACKAGING" && d.remaining <= 0
-                            );
-
-                            // Periksa apakah ada optional items yang digunakan
-                            const hasOptionalReplacements = metadata.has_optional_replacements || false;
-                            const optionalItemsUsed = metadata.optional_items_used || 0;
-                            const optionalItems = metadata.optional_items || [];
-
-
-                            // Tentukan quantity yang perlu di-revert berdasarkan order_type
-                            let shouldRevertDineIn = false;
-                            let shouldRevertTakeAway = false;
-
-                            if (status === "block") {
-                              // DINE_IN block jika ada RAW_MATERIAL issues
-                              shouldRevertDineIn = rawMaterialIssues.length > 0 && dineInQty > 0;
-                              
-                              // TAKE_AWAY block jika ada RAW_MATERIAL atau PACKAGING issues
-                              shouldRevertTakeAway = (rawMaterialIssues.length > 0 || packagingIssues.length > 0) && takeAwayQty > 0;
-                            } else if (status === "warning") {
-                              // Untuk warning, kita akan tampilkan modal dan tunggu user decision
-                              let warningMessage = "Beberapa stok bahan untuk produk ini akan melewati batas aman (safety stock).";
-                              
-                              // Tambahkan informasi tentang optional items jika ada
-                              if (hasOptionalReplacements && optionalItemsUsed > 0) {
-                                const optionalItemNames = optionalItems.map((item: any) => 
-                                  item.item_name || item.item_id || "(unknown)"
-                                ).join(", ");
-                                warningMessage += ` ${optionalItemsUsed} bahan pengganti (optional) digunakan: ${optionalItemNames}.`;
-                              }
-                              
-                              setStockWarningMode("warning");
-                              setStockWarningMessage(warningMessage);
-                              setStockWarningExhaustList(
-                                details.map((d: any) => ({
-                                  name: d.item_name || d.item_id || "(unknown)",
-                                  current_qty: d.current_qty || 0,
-                                  usage: d.usage || 0,
-                                  remaining: d.remaining || 0,
-                                  safety_stock: d.safety_stock
-                                }))
-                              );
-                              
-                              pendingCancelActionRef.current = () => {
-                                // Revert quantity yang bermasalah
-                                // DINE_IN revert jika ada RAW_MATERIAL issues
-                                if (rawMaterialIssues.length > 0 && dineInQty > 0) {
-                                  setDineInQuantity(originalDineIn);
-                                }
-                                // TAKE_AWAY revert jika ada RAW_MATERIAL atau PACKAGING issues
-                                if ((rawMaterialIssues.length > 0 || packagingIssues.length > 0) && takeAwayQty > 0) {
-                                  setTakeAwayQuantity(originalTakeAway);
-                                }
-                              };
-
-                              pendingAddToCartRef.current = () => {
-                                resolve(true);
-                              };
-
-                              setShowStockWarningModal(true);
-                              return;
-                            }
-
-                            // Revert quantity yang bermasalah
-                            if (shouldRevertDineIn) {
-                              setDineInQuantity(originalDineIn);
-                            }
-                            if (shouldRevertTakeAway) {
-                              setTakeAwayQuantity(originalTakeAway);
-                            }
-
-                            // Tampilkan modal block jika ada yang block
-                            if (shouldRevertDineIn || shouldRevertTakeAway) {
-                              let blockMessage = "Stok bahan untuk produk ini tidak mencukupi dan akan habis jika transaksi dilanjutkan. Silakan kurangi jumlah pesanan atau cek stok terlebih dahulu.";
-                              
-                              // Tambahkan informasi tentang optional items jika ada
-                              if (hasOptionalReplacements && optionalItemsUsed > 0) {
-                                const optionalItemNames = optionalItems.map((item: any) => 
-                                  item.item_name || item.item_id || "(unknown)"
-                                ).join(", ");
-                                blockMessage += ` ${optionalItemsUsed} bahan pengganti (optional) digunakan: ${optionalItemNames}.`;
-                              }
-                              
-                              setStockWarningMode("block");
-                              setStockWarningMessage(blockMessage);
-                              setStockWarningExhaustList(
-                                details.map((d: any) => ({
-                                  name: d.item_name || d.item_id || "(unknown)",
-                                  current_qty: d.current_qty || 0,
-                                  usage: d.usage || 0,
-                                  remaining: d.remaining || 0,
-                                  safety_stock: d.safety_stock
-                                }))
-                              );
-                              setShowStockWarningModal(true);
-                            }
-
-                            resolve(!shouldRevertDineIn && !shouldRevertTakeAway);
-                          })
-                          .catch(() => resolve(false));
-                        });
-
-                        // Jika check gagal, jangan lanjutkan
-                        if (!checkPassed) {
-                          return;
-                        }
-                      }
-
-                      // Jika semua stock check OK, simpan ke cart
-                      // Check if there's take away quantity to show packaging modal
-                      if (takeAwayQty > 0) {
-                        // Fetch packaging items for this product
-                        try {
-                          const packagingRes = await fetch(`/api/packaging-items`, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                              productId: String(selectedProduct.id)
-                            })
-                          });
-                          
-                          const packagingJson = await packagingRes.json();
-                          
-                          if (packagingJson?.success && Array.isArray(packagingJson.data)) {
-                            // Store product data and show packaging modal
-                            setPendingProductData({
-                              dineInQty,
-                              takeAwayQty,
-                              totalQuantity,
-                              originalDineIn,
-                              originalTakeAway
-                            });
-                            setShowPackagingModal(true);
-                            setShowProductModal(false); // Close product modal
-                            return;
-                          }
-                        } catch (error) {
-                          console.error("Error fetching packaging items:", error);
-                          // If packaging fetch fails, proceed to cart normally
-                        }
-                      }
                       
                       saveProductToCart();
                     } finally {
@@ -7743,7 +7374,7 @@ export default function POSPage() {
                   </div>
                 </div>
               </div>
-              <div className="flex flex-col sm:flex-row gap-2 sm:space-x-3 mt-4">
+              <div className="flex flex-col sm:flex-row gap-2 sm:space-x-2 mt-4">
                 <button
                   onClick={() => {
                     setShowCashPayment(false);
@@ -7754,12 +7385,12 @@ export default function POSPage() {
                   Kembali
                 </button>
                 
-                <button
+                {/* <button
                   onClick={saveDraftToDatabase}
                   className="bg-blue-500 text-white text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg hover:bg-blue-600 transition-colors cursor-pointer"
                 >
                   Draft
-                </button>
+                </button> */}
 
                 {(() => {
                   const totals = getCartTotalsWithDiscount();
@@ -7820,6 +7451,9 @@ export default function POSPage() {
                   </p>
                   <p className="font-semibold mt-1">
                     👤 Kasir {user?.full_name || "Dawa"}
+                  </p>
+                  <p className="font-semibold mt-1">
+                    ⌨️ {orderNumber || "Kode..."}
                   </p>
                   <p className="font-semibold mt-1">
                     🕒 {successTransaction.date || successTransaction.waktu}
@@ -8779,9 +8413,17 @@ export default function POSPage() {
           show={showSaveTxModal}
           status={saveTxStatus}
           error={saveTxError}
+          mode={transactionMode}
           onClose={() => setShowSaveTxModal(false)}
-          onRetry={retryTransaction}
-          onBackToPayment={backToPayment}
+          onRetry={transactionMode === "cancel" ? retryCancelOrder : undefined}
+          onBackToPayment={() => {
+            setShowSaveTxModal(false);
+            if (transactionMode === "cancel") {
+              setShowCancelModal(true);
+            } else {
+              setShowCashPayment(true);
+            }
+          }}
         />
       </Suspense>
 

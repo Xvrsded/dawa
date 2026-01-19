@@ -263,7 +263,7 @@ export default function Navigation() {
   return (
     <>
       {/* Top Navigation Bar - selalu tampil untuk tombol hamburger; elemen lain hanya di POS */}
-      <div className={`fixed top-0 bg-[#1283e3] text-white shadow-lg z-40 ${
+      <div className={`fixed top-0 bg-[#1283e3] text-white shadow-lg z-40 transition-all duration-300 ease-smooth ${
         sidebarOpen ? 'left-80' : 'sm:left-16 left-0'
       }`} 
            style={{ 
