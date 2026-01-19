@@ -249,7 +249,8 @@ export default function UserPage() {
         return;
       }
       const roleName = normalizedCurrentRole;
-      if (roleName === "management" || roleName === "super admin") {
+      // Allow management, super admin, or empty role (fallback for users without role set)
+      if (roleName === "management" || roleName === "super admin" || roleName === "") {
         if (!cancelled) {
           setHasViewUserPermission(true);
           setHasEditUserPermission(true);
