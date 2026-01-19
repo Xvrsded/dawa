@@ -42,6 +42,62 @@ export async function GET(req: Request) {
 
     const pool = getPool();
 
+    // SPECIAL CASE: For besar-rutin, only use akhir_bulan schedule type
+    if (soCategory === "besar_rutin") {
+      const res = await pool.query(
+        `
+        SELECT id, end_of_month_day
+        FROM stock_opname_date
+        WHERE so_category = $1
+          AND schedule_type = 'akhir_bulan'
+          AND is_active = TRUE
+        `,
+        [soCategory]
+      );
+
+      const now = new Date();
+      const year = now.getUTCFullYear();
+      const month = now.getUTCMonth();
+      const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
+      let chosenDay: number | null = null;
+      let chosenId: string | null = null;
+
+      for (const row of res.rows || []) {
+        const v = row.end_of_month_day != null ? Number(row.end_of_month_day) : NaN;
+        if (!Number.isFinite(v)) continue;
+        // Pilih nilai terbesar yang masih berada dalam jumlah hari bulan ini
+        if (v <= lastDay && (chosenDay === null || v > chosenDay)) {
+          chosenDay = v;
+          chosenId = String(row.id);
+        }
+      }
+
+      if (chosenDay == null) {
+        return NextResponse.json({
+          success: true,
+          mode: "akhir_bulan",
+          data: [],
+        });
+      }
+
+      const jsDate = new Date(Date.UTC(year, month, chosenDay));
+      const iso = jsDate.toISOString();
+      const dateOnly = iso.split("T")[0];
+
+      return NextResponse.json({
+        success: true,
+        mode: "akhir_bulan",
+        data: [
+          {
+            id: chosenId,
+            date: dateOnly,
+            label: formatLabel(iso),
+          },
+        ],
+      });
+    }
+
     // Ambil active_schedule_type (harian / tanggal) dari tabel setting
     const setting = await pool.query(
       `

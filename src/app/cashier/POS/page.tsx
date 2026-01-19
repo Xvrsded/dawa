@@ -5041,11 +5041,11 @@ export default function POSPage() {
 
   const buildEReceiptFileName = () => {
     const customerName =
-      successTransaction?.buyerName || payerName || "Pelanggan";
-    const safeName = String(customerName)
+      successTransaction.orderNumber || "Pelanggan";
+    const kode = String(customerName)
       .trim()
       .replace(/[\\/:*?"<>|]/g, "-");
-    return `Struk ${safeName || "Pelanggan"}.pdf`;
+    return `Struk ${kode || "Pelanggan"}.pdf`;
   };
 
   const handleShareEReceiptPdf = async () => {
