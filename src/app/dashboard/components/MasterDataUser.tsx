@@ -580,6 +580,7 @@ export default function UserPage() {
     const headers = [
       "No.",
       "Username",
+      "Nama",
       "No. Telepon",
       "Email",
       "Role",
@@ -589,6 +590,7 @@ export default function UserPage() {
     const rows = users.map((u, index) => [
       (page - 1) * entriesPerPage + index + 1,
       u.username || "",
+      u.full_name || "-",
       u.phone || "-",
       u.email || "-",
       u.role_name || "-",
@@ -622,6 +624,7 @@ export default function UserPage() {
     const headers = [
       "No.",
       "Username",
+      "Nama",
       "No. Telepon",
       "Email",
       "Role",
@@ -633,6 +636,7 @@ export default function UserPage() {
       ...users.map((u, index) => [
         (page - 1) * entriesPerPage + index + 1,
         u.username || "",
+        u.full_name || "-",
         u.phone || "-",
         u.email || "-",
         u.role_name || "-",
@@ -646,6 +650,7 @@ export default function UserPage() {
     ws["!cols"] = [
       { wch: 6 },
       { wch: 20 },
+      { wch: 25 },
       { wch: 18 },
       { wch: 28 },
       { wch: 16 },
@@ -673,6 +678,8 @@ export default function UserPage() {
         <tr>
           <td style="padding:6px;border:1px solid #e6eef7">${no}</td>
           <td style="padding:6px;border:1px solid #e6eef7">${u.username || ""
+          }</td>
+          <td style="padding:6px;border:1px solid #e6eef7">${u.full_name || "-"
           }</td>
           <td style="padding:6px;border:1px solid #e6eef7">${u.phone || "-"
           }</td>
@@ -703,6 +710,7 @@ export default function UserPage() {
               <tr>
                 <th>No.</th>
                 <th>Username</th>
+                <th>Nama</th>
                 <th>No. Telepon</th>
                 <th>Email</th>
                 <th>Role</th>
@@ -928,6 +936,9 @@ export default function UserPage() {
                       <div className="flex items-center gap-1">Username</div>
                     </th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 hover:bg-blue-600">
+                      <div className="flex items-center gap-1">Nama</div>
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 hover:bg-blue-600">
                       <div className="flex items-center gap-1">No. Telepon</div>
                     </th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 hover:bg-blue-600">
@@ -947,13 +958,13 @@ export default function UserPage() {
                 <tbody className="bg-white divide-y divide-gray-200">
                   {loadingUsers ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-6 text-center text-sm font-semibold text-gray-800">
+                      <td colSpan={8} className="px-4 py-6 text-center text-sm font-semibold text-gray-800">
                         Memuat data...
                       </td>
                     </tr>
                   ) : users.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-6 text-center text-sm font-semibold text-gray-800">
+                      <td colSpan={8} className="px-4 py-6 text-center text-sm font-semibold text-gray-800">
                         Tidak ada data
                       </td>
                     </tr>
@@ -969,6 +980,7 @@ export default function UserPage() {
                             {(page - 1) * entriesPerPage + index + 1}.
                           </td>
                           <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">{u.username}</td>
+                          <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">{u.full_name || "-"}</td>
                           <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">{u.phone || "-"}</td>
                           <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">{u.email || "-"}</td>
                           <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700 capitalize">{u.role_name || "-"}</td>
