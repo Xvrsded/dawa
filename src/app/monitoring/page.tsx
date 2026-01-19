@@ -158,7 +158,7 @@ const DawaMonitoring: React.FC = () => {
       case "PENDING":
         return "text-amber-400";
       case "HIGH":
-        return "text-amber-400";
+        return "text-red-500 animate-pulse font-bold";
       case "PROCESSING":
         return "text-blue-400";
       case "SHIPPED":
