@@ -144,7 +144,7 @@ async function setupDatabase() {
     client.release();
     console.log('🎉 Database setup completed successfully!');
     
-  } catch (error: any) {
+  } catch (error) {
     console.error('❌ Database setup failed:', error.message);
     console.error('Error details:', error);
     process.exit(1);
