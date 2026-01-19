@@ -70,19 +70,39 @@ export async function GET(req: NextRequest) {
         COALESCE(i.name, '-') AS item_name,
         i.sku,
         COALESCE(ioss.safety_stock, 0) AS safety_stock,
-        COALESCE(stock_sum.qty, 0) AS qty,
+        (COALESCE(last_opname.qty, 0) + COALESCE(shipped_sum.qty, 0)) AS qty,
         u.name AS unit_name
       FROM item_outlet_safety_stock ioss
       JOIN item i ON i.id = ioss.item_id
       LEFT JOIN outlet o ON o.id = ioss.outlet_id
       LEFT JOIN unit u ON u.id = i.unit_id
       LEFT JOIN LATERAL (
-        SELECT SUM(os2.qty) AS qty
-        FROM outlet_stock os2
-        WHERE os2.outlet_id = ioss.outlet_id
-          AND os2.item_id = ioss.item_id
-          AND COALESCE(os2.archived, FALSE) = FALSE
-      ) stock_sum ON TRUE
+        SELECT
+          COALESCE(soi.qty, 0) AS qty,
+          so.created_at AS opname_created_at
+        FROM stock_opname_item soi
+        JOIN stock_opname so ON so.id = soi.stock_opname_id
+        WHERE so.outlet_id = ioss.outlet_id
+          AND soi.item_id = ioss.item_id
+          AND COALESCE(so.archived, FALSE) = FALSE
+          AND COALESCE(soi.archived, FALSE) = FALSE
+          AND so.status = 'success'
+          AND so.opname_type IN ('bahan_baku', 'besar_khusus', 'besar_rutin')
+        ORDER BY so.created_at DESC
+        LIMIT 1
+      ) last_opname ON TRUE
+      LEFT JOIN LATERAL (
+        SELECT
+          SUM(wsi.qty) AS qty
+        FROM warehouse_sale_item wsi
+        JOIN warehouse_sale ws ON ws.id = wsi.warehouse_sale_id
+        WHERE ws.outlet_id = ioss.outlet_id
+          AND wsi.item_id = ioss.item_id
+          AND COALESCE(ws.archived, FALSE) = FALSE
+          AND COALESCE(wsi.archived, FALSE) = FALSE
+          AND ws.verification_status = 'diverifikasi'
+          AND COALESCE(ws.verified_at, ws.created_at) > COALESCE(last_opname.opname_created_at, '1970-01-01'::timestamp)
+      ) shipped_sum ON TRUE
       WHERE ($1::uuid IS NULL OR ioss.outlet_id = $1)
         AND COALESCE(ioss.archived, FALSE) = FALSE
         AND COALESCE(o.archived, FALSE) = FALSE
@@ -91,13 +111,17 @@ export async function GET(req: NextRequest) {
         AND COALESCE(ioss.safety_stock, 0) > 0
         AND EXISTS (
           SELECT 1
-          FROM outlet_stock os_exist
-          WHERE os_exist.outlet_id = ioss.outlet_id
-            AND os_exist.item_id = ioss.item_id
-            AND COALESCE(os_exist.archived, FALSE) = FALSE
+          FROM stock_opname_item soi_exist
+          JOIN stock_opname so_exist ON so_exist.id = soi_exist.stock_opname_id
+          WHERE so_exist.outlet_id = ioss.outlet_id
+            AND soi_exist.item_id = ioss.item_id
+            AND COALESCE(so_exist.archived, FALSE) = FALSE
+            AND COALESCE(soi_exist.archived, FALSE) = FALSE
+            AND so_exist.status = 'success'
+            AND so_exist.opname_type IN ('bahan_baku', 'besar_khusus', 'besar_rutin')
         )
-        AND COALESCE(stock_sum.qty, 0) < COALESCE(ioss.safety_stock, 0)
-      ORDER BY COALESCE(stock_sum.qty, 0) ASC, i.name ASC
+        AND (COALESCE(last_opname.qty, 0) + COALESCE(shipped_sum.qty, 0)) < COALESCE(ioss.safety_stock, 0)
+      ORDER BY (COALESCE(last_opname.qty, 0) + COALESCE(shipped_sum.qty, 0)) ASC, i.name ASC
       LIMIT $2;
       `,
       [outletIdFilter, limit]
