@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as XLSX from "xlsx-js-style";
 import { Activity } from "lucide-react";
@@ -21,7 +21,7 @@ type LowStockRow = {
   unit_name: string | null;
 };
 
-export default function MonitoringLowStockWarehousePage() {
+function MonitoringLowStockWarehouseInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -421,5 +421,19 @@ export default function MonitoringLowStockWarehousePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function MonitoringLowStockWarehousePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-950 text-slate-200 font-mono p-4 flex items-center justify-center">
+          Memuat...
+        </div>
+      }
+    >
+      <MonitoringLowStockWarehouseInner />
+    </Suspense>
   );
 }
