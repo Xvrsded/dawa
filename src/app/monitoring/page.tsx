@@ -596,7 +596,7 @@ const DawaMonitoring: React.FC = () => {
                         const month = String(date.getMonth() + 1).padStart(2, '0');
                         const day = String(date.getDate()).padStart(2, '0');
                         const ticketNum = String(idx + 1).padStart(4, '0');
-                        return `${month}${day}-${ticketNum}-${year}`;
+                        return `${month}${day}${year}-${ticketNum}`;
                       })()}
                     </td>
                     <td className="p-2 text-white whitespace-nowrap">{row.outlet}</td>
