@@ -37,7 +37,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     }
 
     const file = form.get("proof");
-    if (!(file instanceof File)) {
+    if (decision === "approved" && !(file instanceof File)) {
       return NextResponse.json(
         { error: "Bukti top up wajib diupload" },
         { status: 400 }
@@ -54,20 +54,24 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     }
     const managementAdminId = String(mgmtRes.rows[0].id);
 
-    // Save file to public/images/topup_proof
-    const uploadDir = path.join(process.cwd(), "public", "images", "topup_proof");
-    await mkdir(uploadDir, { recursive: true });
+    let approvalProof: string | null = null;
+    if (decision === "approved") {
+      const proofFile = file as File;
+      // Save file to public/images/topup_proof
+      const uploadDir = path.join(process.cwd(), "public", "images", "topup_proof");
+      await mkdir(uploadDir, { recursive: true });
 
-    const originalName = sanitizeFilename(file.name || "proof");
-    const ext = path.extname(originalName) || ".png";
-    const base = path.basename(originalName, ext);
-    const filename = `${sanitizeFilename(topupId)}-${Date.now()}-${base}${ext}`;
-    const destPath = path.join(uploadDir, filename);
+      const originalName = sanitizeFilename(proofFile.name || "proof");
+      const ext = path.extname(originalName) || ".png";
+      const base = path.basename(originalName, ext);
+      const filename = `${sanitizeFilename(topupId)}-${Date.now()}-${base}${ext}`;
+      const destPath = path.join(uploadDir, filename);
 
-    const arrayBuffer = await file.arrayBuffer();
-    await writeFile(destPath, Buffer.from(arrayBuffer));
+      const arrayBuffer = await proofFile.arrayBuffer();
+      await writeFile(destPath, Buffer.from(arrayBuffer));
 
-    const approvalProof = `/images/topup_proof/${filename}`;
+      approvalProof = `/images/topup_proof/${filename}`;
+    }
 
     // Ensure we never create duplicate credit mutations for the same topup
     // (best-effort: in some environments we might not have permission)
@@ -127,28 +131,19 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         );
       }
 
-      // Insert mutation (idempotent: avoid duplicate history/saldo for same topup)
-      const existingMutation = await client.query(
-        `SELECT 1
-         FROM maintenance_operational_balance_mutations
-         WHERE topup_id = $1 AND mutation_type = 'credit'
-         LIMIT 1`,
-        [topupId]
+      // Insert mutation (idempotent): rely on unique index to prevent duplicates
+      await client.query(
+        `INSERT INTO maintenance_operational_balance_mutations
+          (id, technician_id, topup_id, amount, mutation_type, description, created_at)
+         VALUES (uuid_generate_v4(), $1, $2, $3, 'credit', $4, NOW())
+         ON CONFLICT DO NOTHING`,
+        [
+          technicianId,
+          topupId,
+          amount,
+          String(topup.description || "Top up balance")
+        ]
       );
-
-      if (existingMutation.rowCount === 0) {
-        await client.query(
-          `INSERT INTO maintenance_operational_balance_mutations
-            (id, technician_id, topup_id, amount, mutation_type, description, created_at)
-           VALUES (uuid_generate_v4(), $1, $2, $3, 'credit', $4, NOW())`,
-          [
-            technicianId,
-            topupId,
-            amount,
-            String(topup.description || "Top up balance")
-          ]
-        );
-      }
 
       // Upsert balance
       const balRes = await client.query(

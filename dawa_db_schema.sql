@@ -1132,6 +1132,10 @@ CREATE TABLE maintenance_operational_balance_mutations (
     )
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS maintenance_operational_balance_mutations_unique_credit_per_topup
+    ON maintenance_operational_balance_mutations (topup_id)
+    WHERE mutation_type = 'credit';
+
 CREATE TABLE maintenance_operational_balances (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     technician_id UUID NULL REFERENCES technician(id),
