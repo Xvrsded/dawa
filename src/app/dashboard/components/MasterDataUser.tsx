@@ -203,6 +203,12 @@ export default function UserPage() {
             "teknisi",
             "warehouse",
           ]);
+
+          const managementAllowed = new Set([
+            "teknisi",
+            "warehouse",
+          ]);
+
           let filtered = raw.filter((r: any) => {
             const nameNorm = String(r.name || "").toLowerCase();
             if (!allowed.has(nameNorm) && nameNorm !== "management") return false;
