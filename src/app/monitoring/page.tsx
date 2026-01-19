@@ -61,18 +61,42 @@ const DawaMonitoring: React.FC = () => {
     } catch {
       // ignore localStorage errors
     }
-    router.replace("/login?monitoring=1");
+    router.replace("/login");
   };
 
-  // Guard: pastikan akses monitoring lewat PIN di halaman login
-  useEffect(() => {
-    if (typeof window === "undefined") return;
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
 
-    const granted = localStorage.getItem("monitoring_access_granted");
-    if (granted !== "1") {
-      router.replace("/login?monitoring=1");
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const granted = localStorage.getItem("monitoring_access_granted");
+      if (granted === "1") {
+        setIsAuthorized(true);
+      }
     }
-  }, [router]);
+  }, []);
+
+  const handlePinSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    // Default PIN: 123456
+    if (pin === "123456") {
+      setIsAuthorized(true);
+      localStorage.setItem("monitoring_access_granted", "1");
+      setError("");
+    } else {
+      setError("PIN Salah!");
+      setPin("");
+    }
+  };
+
+  const handlePinChange = (value: string) => {
+    if (value.length <= 6) {
+      setPin(value);
+    }
+  };
+
+
 
   // Efek jam digital real-time
   useEffect(() => {
@@ -361,6 +385,59 @@ const DawaMonitoring: React.FC = () => {
       : "text-red-400";
 
   const isMaintenanceHighLoad = urgentMaintenanceTickets > 10;
+
+  if (!isAuthorized) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-slate-900 rounded-2xl border border-slate-800 p-8 shadow-2xl">
+          <div className="text-center mb-8">
+            <div className="w-16 h-16 bg-emerald-600 rounded-xl mx-auto flex items-center justify-center shadow-[0_0_20px_rgba(5,150,105,0.4)] mb-4">
+              <Activity size={32} className="text-white" />
+            </div>
+            <h1 className="text-2xl font-bold text-white mb-2">Monitoring Access</h1>
+            <p className="text-slate-400">Masukkan PIN untuk mengakses dashboard</p>
+          </div>
+
+          <form onSubmit={handlePinSubmit} className="space-y-6">
+            <div>
+              <input
+                type="password"
+                value={pin}
+                onChange={(e) => handlePinChange(e.target.value)}
+                className="w-full bg-slate-950 border-2 border-slate-700 rounded-xl px-4 py-4 text-center text-3xl tracking-[1em] text-white focus:border-emerald-500 focus:outline-none transition-colors"
+                placeholder="••••••"
+                maxLength={6}
+                autoFocus
+              />
+            </div>
+
+            {error && (
+              <div className="text-red-500 text-center text-sm font-semibold animate-pulse">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-4 rounded-xl transition-all transform hover:scale-[1.02] shadow-lg"
+            >
+              Buka Dashboard
+            </button>
+            
+             <div className="text-center mt-4">
+              <button 
+                type="button"
+                onClick={() => router.push('/login')}
+                className="text-slate-500 hover:text-slate-300 text-sm"
+              >
+                Kembali ke Login
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-200 font-mono p-3 sm:p-4 flex flex-col gap-4 overflow-x-hidden selection:bg-green-900">

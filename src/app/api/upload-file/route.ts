@@ -114,7 +114,14 @@ export async function POST(req: Request) {
         .replace(/[^a-zA-Z0-9-_ ]/g, "")
         .replace(/\s+/g, "-");
       const kasTypeLabel = cashType === "out" ? "out" : "in";
-      const baseName = `${safeOutlet}_${kasTypeLabel}_${dd}-${mm}-${yyyy}.${finalExt}`;
+      
+      // Fix: Include original filename and timestamp to prevent overwriting and identifying files
+      const sanitizedOriginalName = (filename || "file")
+        .substring(0, 50) // Limit length
+        .replace(/[^a-zA-Z0-9-_]/g, "-");
+      const timestamp = Date.now();
+      
+      const baseName = `${safeOutlet}_${kasTypeLabel}_${dd}-${mm}-${yyyy}_${sanitizedOriginalName}_${timestamp}.${finalExt}`;
       safeName = baseName;
       folder = path.join("uploads", "kas", typeKey, monthKey, dayKey);
     } else if (context === "warehouse-complaint") {
@@ -133,12 +140,12 @@ export async function POST(req: Request) {
 
     const isProd = !!process.env.VERCEL;
     if (isProd) {
-      const uploaded = await put(`${folder}/${safeName}`, workBuffer, {
+      const uploaded = await put(`${folder}/${safeName}`, workBuffer as any, {
         access: "public",
         addRandomSuffix: true,
         contentType: finalMime,
-        token: process.env.BLOB_READ_WRITE_TOKEN,
-      });
+        token: process.env.BLOB_READ_WRITE_TOKEN || "",
+      } as any);
       return NextResponse.json({ success: true, path: uploaded.url });
     } else {
       const publicDir = path.join(process.cwd(), "public", folder);
