@@ -452,9 +452,9 @@ const DawaMonitoring: React.FC = () => {
 
   const getSortIcon = (name: string) => { 
     if (!sortConfig || sortConfig.key !== name) {
-      return <span className="opacity-0 group-hover:opacity-100 ml-1">⇅</span>;
+      return <span className="text-slate-600 ml-1">⇅</span>;
     }
-    return sortConfig.direction === "asc" ? <span className="ml-1">↑</span> : <span className="ml-1">↓</span>;
+    return sortConfig.direction === "asc" ? <span className="ml-1 text-emerald-400">↑</span> : <span className="ml-1 text-emerald-400">↓</span>;
   };
 
   const criticalIssuesCount = maintenanceQueue.filter(
