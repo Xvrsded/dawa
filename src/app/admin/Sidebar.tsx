@@ -17,6 +17,7 @@ type MenuItemCfg = {
     | "inventoryOpen"
     | "riwayatOpen"
     | "dataMasterOpen"
+    | "resetDataOpen"
     | "laporanOpen"
     | "besarOpen";
   children?: MenuItemCfg[];
@@ -30,6 +31,8 @@ export default function CashierSidebar() {
     setActiveMenu,
     dataMasterOpen,
     setDataMasterOpen,
+    resetDataOpen,
+    setResetDataOpen,
     setIsPageLoading,
   } = useCashierState();
   const router = useRouter();
@@ -55,6 +58,8 @@ export default function CashierSidebar() {
   const expandState = {
     dataMasterOpen,
     setDataMasterOpen,
+    resetDataOpen,
+    setResetDataOpen,
   } as const;
 
   // Konfigurasi Sidebar via variable menuItems (flexibel & nested)
@@ -69,7 +74,16 @@ export default function CashierSidebar() {
         { id: "dm-roles", name: "Roles", icon: "🧩", route: "/admin/data-master/roles" },
         { id: "dm-permissions", name: "Permissions", icon: "🔐", route: "/admin/data-master/permissions" },
         { id: "dm-tenant", name: "Tenant", icon: "🏢", route: "/admin/data-master/tenant" },
-        { id: "dm-hapus-saldo-teknisi", name: "Reset Petty Cash", icon: "🧹", route: "/admin/hapus-saldo-teknisi" },
+      ],
+    },
+    {
+      id: "reset-data",
+      name: "Reset Data",
+      icon: "♻️",
+      expandKey: "resetDataOpen",
+      children: [
+        { id: "rd-hapus-saldo-teknisi", name: "Reset Petty Cash", icon: "🧹", route: "/admin/hapus-saldo-teknisi" },
+        { id: "rd-reset-data-outlet", name: "Reset Data Outlet", icon: "🏪", route: "/admin/reset-data/outlet" },
       ],
     },
     {

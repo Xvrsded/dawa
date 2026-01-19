@@ -19,7 +19,8 @@ export default function Navigation() {
       if (pathname === "/admin/data-master/tenant") return "Data Master > Tenant";
       return "Data Master";
     }
-    if (pathname === "/admin/hapus-saldo-teknisi") return "Data Master > Reset Petty Cash";
+    if (pathname === "/admin/hapus-saldo-teknisi") return "Reset Data > Reset Petty Cash";
+    if (pathname === "/admin/reset-data/outlet") return "Reset Data > Reset Data Outlet";
     if (pathname === "/admin/register-QRIS") return "Daftarkan QRIS";
     return "Admin";
   };
