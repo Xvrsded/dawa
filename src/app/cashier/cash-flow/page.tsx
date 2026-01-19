@@ -780,11 +780,10 @@ export default function CashFlowPage() {
                     if (
                       !selectedKasMasuk ||
                       !amount ||
-                      !notes ||
                       !attachedFile
                     ) {
                       alert(
-                        "Harap isi semua field (jenis, jumlah, catatan) dan unggah lampiran."
+                        "Harap isi field (jenis, jumlah) dan unggah lampiran."
                       );
                       return;
                     }
@@ -1067,11 +1066,10 @@ export default function CashFlowPage() {
                       !selectedKeluarSource ||
                       (selectedKeluarSource === "Lainnya" &&
                         !keluarSourceOther.trim()) ||
-                      !notes ||
                       !attachedFile
                     ) {
                       alert(
-                        "Harap isi semua field (jenis, jumlah, sumber, catatan) dan unggah lampiran."
+                        "Harap isi field (jenis, jumlah, sumber) dan unggah lampiran."
                       );
                       return;
                     }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { fetchMaintenanceJobs, fetchMaintenanceJobTechnicians, fetchOutletAttendance, fetchMonitoringTransactionSummary, fetchMonitoringOutletPerformance } from "../services/database";
 import {
@@ -17,11 +17,6 @@ import {
 const DawaMonitoring: React.FC = () => {
   const router = useRouter();
   const [currentTime, setCurrentTime] = useState<Date>(new Date());
-  const [latestUpdate, setLatestUpdate] = useState<Date>(new Date());
-  const lastMaintenanceSigRef = useRef<string>("");
-  const lastPurchasingSigRef = useRef<string>("");
-  const lastLowStockSigRef = useRef<string>("");
-  const lastLowStockOutletSigRef = useRef<string>("");
   const [totalPoToday, setTotalPoToday] = useState<number>(0);
   const [poChangePercent, setPoChangePercent] = useState<number | null>(null);
   const [totalMaintenanceTickets, setTotalMaintenanceTickets] = useState<number>(0);
@@ -29,22 +24,7 @@ const DawaMonitoring: React.FC = () => {
   const [stockAlerts, setStockAlerts] = useState<
     { item: string; stock: number; region: string; status: string }[]
   >([]);
-  const [stockAlertsOutlet, setStockAlertsOutlet] = useState<
-    { item: string; stock: number; region: string; status: string }[]
-  >([]);
-
-  const [purchasingQueue, setPurchasingQueue] = useState<
-    {
-      id: string;
-      outlet: string;
-      item: string;
-      qty: number;
-      status: string;
-      time: string;
-    }[]
-  >([]);
   const [stockAlertsError, setStockAlertsError] = useState<string | null>(null);
-  const [stockAlertsOutletError, setStockAlertsOutletError] = useState<string | null>(null);
   const [outletPerformance, setOutletPerformance] = useState<
     {
       outlet_id: string;
@@ -81,18 +61,42 @@ const DawaMonitoring: React.FC = () => {
     } catch {
       // ignore localStorage errors
     }
-    router.replace("/login?monitoring=1");
+    router.replace("/login");
   };
 
-  // Guard: pastikan akses monitoring lewat PIN di halaman login
-  useEffect(() => {
-    if (typeof window === "undefined") return;
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
 
-    const granted = localStorage.getItem("monitoring_access_granted");
-    if (granted !== "1") {
-      router.replace("/login?monitoring=1");
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const granted = localStorage.getItem("monitoring_access_granted");
+      if (granted === "1") {
+        setIsAuthorized(true);
+      }
     }
-  }, [router]);
+  }, []);
+
+  const handlePinSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    // Default PIN: 123456
+    if (pin === "123456") {
+      setIsAuthorized(true);
+      localStorage.setItem("monitoring_access_granted", "1");
+      setError("");
+    } else {
+      setError("PIN Salah!");
+      setPin("");
+    }
+  };
+
+  const handlePinChange = (value: string) => {
+    if (value.length <= 6) {
+      setPin(value);
+    }
+  };
+
+
 
   // Efek jam digital real-time
   useEffect(() => {
@@ -126,72 +130,72 @@ const DawaMonitoring: React.FC = () => {
     }).format(value || 0);
   };
 
-  // // Mock Data: Antrian Purchasing
-  // const purchasingQueue = [
-  //   {
-  //     id: "REQ-9012",
-  //     outlet: "Outlet Jakarta Selatan 04",
-  //     item: "Madu Habbatussauda 500gr",
-  //     qty: 50,
-  //     status: "URGENT",
-  //     time: "08:15",
-  //     type: "Restock",
-  //   },
-  //   {
-  //     id: "REQ-9013",
-  //     outlet: "Outlet Bekasi Barat 01",
-  //     item: "Sari Kurma Premium",
-  //     qty: 120,
-  //     status: "PENDING",
-  //     time: "08:30",
-  //     type: "Restock",
-  //   },
-  //   {
-  //     id: "REQ-9014",
-  //     outlet: "Outlet Bandung Dago",
-  //     item: "Zaitun Extra Virgin",
-  //     qty: 30,
-  //     status: "PROCESSING",
-  //     time: "09:05",
-  //     type: "Special",
-  //   },
-  //   {
-  //     id: "REQ-9015",
-  //     outlet: "Outlet Depok Margonda",
-  //     item: "Herbal Batuk Anak",
-  //     qty: 200,
-  //     status: "URGENT",
-  //     time: "09:12",
-  //     type: "Restock",
-  //   },
-  //   {
-  //     id: "REQ-9016",
-  //     outlet: "Outlet Tangerang Kota",
-  //     item: "Vitamin C 1000mg",
-  //     qty: 100,
-  //     status: "SHIPPED",
-  //     time: "09:45",
-  //     type: "Restock",
-  //   },
-  //   {
-  //     id: "REQ-9017",
-  //     outlet: "Outlet Bogor Tengah",
-  //     item: "Masker Medis Box",
-  //     qty: 50,
-  //     status: "PENDING",
-  //     time: "10:00",
-  //     type: "Restock",
-  //   },
-  //   {
-  //     id: "REQ-9018",
-  //     outlet: "Outlet Surabaya Gubeng",
-  //     item: "Propolis Diamond",
-  //     qty: 15,
-  //     status: "PROCESSING",
-  //     time: "10:15",
-  //     type: "Special",
-  //   },
-  // ];
+  // Mock Data: Antrian Purchasing
+  const purchasingQueue = [
+    {
+      id: "REQ-9012",
+      outlet: "Outlet Jakarta Selatan 04",
+      item: "Madu Habbatussauda 500gr",
+      qty: 50,
+      status: "URGENT",
+      time: "08:15",
+      type: "Restock",
+    },
+    {
+      id: "REQ-9013",
+      outlet: "Outlet Bekasi Barat 01",
+      item: "Sari Kurma Premium",
+      qty: 120,
+      status: "PENDING",
+      time: "08:30",
+      type: "Restock",
+    },
+    {
+      id: "REQ-9014",
+      outlet: "Outlet Bandung Dago",
+      item: "Zaitun Extra Virgin",
+      qty: 30,
+      status: "PROCESSING",
+      time: "09:05",
+      type: "Special",
+    },
+    {
+      id: "REQ-9015",
+      outlet: "Outlet Depok Margonda",
+      item: "Herbal Batuk Anak",
+      qty: 200,
+      status: "URGENT",
+      time: "09:12",
+      type: "Restock",
+    },
+    {
+      id: "REQ-9016",
+      outlet: "Outlet Tangerang Kota",
+      item: "Vitamin C 1000mg",
+      qty: 100,
+      status: "SHIPPED",
+      time: "09:45",
+      type: "Restock",
+    },
+    {
+      id: "REQ-9017",
+      outlet: "Outlet Bogor Tengah",
+      item: "Masker Medis Box",
+      qty: 50,
+      status: "PENDING",
+      time: "10:00",
+      type: "Restock",
+    },
+    {
+      id: "REQ-9018",
+      outlet: "Outlet Surabaya Gubeng",
+      item: "Propolis Diamond",
+      qty: 15,
+      status: "PROCESSING",
+      time: "10:15",
+      type: "Special",
+    },
+  ];
 
   // Data: Antrian Maintenance (di-load dari database)
 
@@ -225,28 +229,6 @@ const DawaMonitoring: React.FC = () => {
       default:
         return "text-gray-300";
     }
-  };
-
-  const toDisplayStatus = (verificationStatus: string | null | undefined) => {
-    const raw = (verificationStatus || "pending").toLowerCase();
-    if (raw === "diverifikasi") return "SHIPPED";
-    if (raw === "complain") return "URGENT";
-    return "PENDING";
-  };
-
-  const formatDateTimeShort = (ts: any) => {
-    if (!ts) return "-";
-    const d = new Date(ts);
-    if (Number.isNaN(d.getTime())) return "-";
-    return d.toLocaleString("id-ID", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-      timeZone: "Asia/Jakarta",
-    });
   };
 
   useEffect(() => {
@@ -335,145 +317,13 @@ const DawaMonitoring: React.FC = () => {
     };
 
     loadMaintenanceData();
-
-    const intervalId = window.setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      loadMaintenanceData();
-    }, 60000);
-
-    const onVisibilityChange = () => {
-      if (document.hidden) return;
-      loadMaintenanceData();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-
-    return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, []);
-
-  useEffect(() => {
-    const loadLowStockOutlet = async () => {
-      try {
-        setStockAlertsOutletError(null);
-        const res = await fetch("/api/monitoring/low-stock?limit=50");
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json().catch(() => null);
-
-        if (json?.success === false) {
-          throw new Error(json?.error || "Failed to fetch low stock outlet data");
-        }
-        const data = Array.isArray(json?.data) ? json.data : [];
-
-        setStockAlertsOutlet(
-          data.map((row: any) => {
-            const qty = Number(row.qty || 0);
-            return {
-              item: row.item_name || "-",
-              stock: qty,
-              region: row.warehouse_name || "-",
-              status: getStockStatus(qty),
-            };
-          })
-        );
-
-        const lowStockSig = JSON.stringify(
-          data
-            .map((row: any) => [row.item_id || row.item_name, Number(row.qty || 0), row.warehouse_id || row.warehouse_name])
-            .slice(0, 50)
-        );
-        if (lowStockSig !== lastLowStockOutletSigRef.current) {
-          lastLowStockOutletSigRef.current = lowStockSig;
-          setLatestUpdate(new Date());
-        }
-      } catch (err) {
-        console.error("Failed to load low stock outlet warnings:", err);
-        setStockAlertsOutletError(err instanceof Error ? err.message : "Failed to fetch low stock outlet data");
-        setStockAlertsOutlet([]);
-      }
-    };
-
-    loadLowStockOutlet();
-
-    const intervalId = window.setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      loadLowStockOutlet();
-    }, 60000);
-
-    const onVisibilityChange = () => {
-      if (document.hidden) return;
-      loadLowStockOutlet();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-
-    return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, []);
-
-  useEffect(() => {
-    const loadPurchasingQueue = async () => {
-      try {
-        const res = await fetch("/api/monitoring/pending-outlet-shipment?limit=20", {
-          cache: "no-store",
-        });
-        const json = await res.json().catch(() => null);
-
-        if (!res.ok || json?.success === false) {
-          setPurchasingQueue([]);
-          return;
-        }
-
-        const rows = Array.isArray(json?.data) ? json.data : [];
-        const mapped = rows.map((r: any) => ({
-          id: r.warehouse_sale_item_id || r.warehouse_sale_id || r.id,
-          outlet: r.outlet_name || r.outlet_id || "-",
-          item: r.item_name || r.item_id || "-",
-          qty: Number(r.qty || 0),
-          status: toDisplayStatus(r.verification_status),
-          time: formatDateTimeShort(r.created_at),
-        }));
-        setPurchasingQueue(mapped);
-
-        const purchasingSig = JSON.stringify(
-          mapped.map((m: any) => [m.id, m.qty, m.status, m.time]).slice(0, 20)
-        );
-        if (purchasingSig !== lastPurchasingSigRef.current) {
-          lastPurchasingSigRef.current = purchasingSig;
-          setLatestUpdate(new Date());
-        }
-      } catch (e) {
-        console.error("Failed to load purchasing queue:", e);
-        setPurchasingQueue([]);
-      }
-    };
-
-    loadPurchasingQueue();
-
-    const intervalId = window.setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      loadPurchasingQueue();
-    }, 60000);
-
-    const onVisibilityChange = () => {
-      if (document.hidden) return;
-      loadPurchasingQueue();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-
-    return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
   }, []);
 
   useEffect(() => {
     const loadLowStock = async () => {
       try {
         setStockAlertsError(null);
-        const res = await fetch("/api/monitoring/low-stock-warehouse?limit=50");
+        const res = await fetch("/api/monitoring/low-stock?limit=50");
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json().catch(() => null);
 
@@ -536,6 +386,59 @@ const DawaMonitoring: React.FC = () => {
 
   const isMaintenanceHighLoad = urgentMaintenanceTickets > 10;
 
+  if (!isAuthorized) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-slate-900 rounded-2xl border border-slate-800 p-8 shadow-2xl">
+          <div className="text-center mb-8">
+            <div className="w-16 h-16 bg-emerald-600 rounded-xl mx-auto flex items-center justify-center shadow-[0_0_20px_rgba(5,150,105,0.4)] mb-4">
+              <Activity size={32} className="text-white" />
+            </div>
+            <h1 className="text-2xl font-bold text-white mb-2">Monitoring Access</h1>
+            <p className="text-slate-400">Masukkan PIN untuk mengakses dashboard</p>
+          </div>
+
+          <form onSubmit={handlePinSubmit} className="space-y-6">
+            <div>
+              <input
+                type="password"
+                value={pin}
+                onChange={(e) => handlePinChange(e.target.value)}
+                className="w-full bg-slate-950 border-2 border-slate-700 rounded-xl px-4 py-4 text-center text-3xl tracking-[1em] text-white focus:border-emerald-500 focus:outline-none transition-colors"
+                placeholder="••••••"
+                maxLength={6}
+                autoFocus
+              />
+            </div>
+
+            {error && (
+              <div className="text-red-500 text-center text-sm font-semibold animate-pulse">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-4 rounded-xl transition-all transform hover:scale-[1.02] shadow-lg"
+            >
+              Buka Dashboard
+            </button>
+            
+             <div className="text-center mt-4">
+              <button 
+                type="button"
+                onClick={() => router.push('/login')}
+                className="text-slate-500 hover:text-slate-300 text-sm"
+              >
+                Kembali ke Login
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-200 font-mono p-3 sm:p-4 flex flex-col gap-4 overflow-x-hidden selection:bg-green-900">
       {/* --- HEADER SECTION --- */}
@@ -546,7 +449,7 @@ const DawaMonitoring: React.FC = () => {
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-wider text-emerald-400 uppercase leading-tight">
-              Sprint Dashboard - DAWA
+              DAWA MONITORING
             </h1>
             <p className="text-slate-400 text-sm sm:text-base lg:text-lg uppercase tracking-widest">
               Pusat Kendali Operasional
@@ -766,14 +669,14 @@ const DawaMonitoring: React.FC = () => {
         </div>
 
         {/* SECTION 4: BOTTOM ALERTS & WAREHOUSE */}
-        <div className="h-auto grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-          {/* Stock Alerts: Warehouse */}
-          <div className="bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 relative overflow-hidden min-h-[160px]">
+        <div className="h-auto md:h-48 grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+          {/* Stock Alerts */}
+          <div className="bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 relative overflow-hidden">
             <div className="flex items-center gap-2 mb-3 text-amber-400">
               <AlertTriangle size={20} />
-              <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">Low Stock Warehouse</h3>
+              <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">Low Stock Warning</h3>
             </div>
-            <div className="space-y-3 max-h-48 overflow-y-auto pr-1">
+            <div className="space-y-3 max-h-[156px] overflow-y-auto pr-1">
               {stockAlerts.map((alert, idx) => (
                 <div
                   key={idx}
@@ -792,47 +695,16 @@ const DawaMonitoring: React.FC = () => {
               ))}
               {stockAlerts.length === 0 && (
                 <div className="text-slate-500 text-xs sm:text-sm">
-                  {stockAlertsError ? `Gagal memuat low stock warehouse: ${stockAlertsError}` : "Tidak ada stok menipis."}
+                  {stockAlertsError ? `Gagal memuat low stock: ${stockAlertsError}` : "Tidak ada stok menipis."}
                 </div>
               )}
             </div>
-            <div className="absolute inset-0 border-2 border-red-500/20 rounded-lg pointer-events-none animate-pulse" />
-          </div>
-
-          {/* Stock Alerts: Outlet */}
-          <div className="bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 relative overflow-hidden min-h-[160px]">
-            <div className="flex items-center gap-2 mb-3 text-amber-400">
-              <AlertTriangle size={20} />
-              <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">Low Stock Outlet</h3>
-            </div>
-            <div className="space-y-3 max-h-48 overflow-y-auto pr-1">
-              {stockAlertsOutlet.map((alert, idx) => (
-                <div
-                  key={idx}
-                  className="flex justify-between items-center bg-slate-800/50 p-2 rounded px-3 gap-3"
-                >
-                  <div>
-                    <div className="text-xs sm:text-sm text-white font-semibold">{alert.item}</div>
-                    <div className="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1">
-                      <MapPin size={10} /> {alert.region}
-                    </div>
-                  </div>
-                  <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${getStatusColor(alert.status)}`}>
-                    {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
-                  </div>
-                </div>
-              ))}
-              {stockAlertsOutlet.length === 0 && (
-                <div className="text-slate-500 text-xs sm:text-sm">
-                  {stockAlertsOutletError ? `Gagal memuat low stock outlet: ${stockAlertsOutletError}` : "Tidak ada stok menipis."}
-                </div>
-              )}
-            </div>
+            {/* Blinking red border for urgency */}
             <div className="absolute inset-0 border-2 border-red-500/20 rounded-lg pointer-events-none animate-pulse" />
           </div>
 
           {/* Regional Performance Map / Summary */}
-          <div className="bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 flex flex-col justify-between md:col-span-2">
+          <div className="bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 flex flex-col justify-between">
             <div className="flex items-center gap-2 text-emerald-400 mb-2">
               <Activity size={20} />
               <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">

@@ -266,11 +266,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
     // Best-effort: putuskan koneksi Bluetooth printer saat user logout
     try {
       connectionService.disconnect();
     } catch {}
+
+    // Call server to clear cookie
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        cache: "no-store",
+      });
+    } catch (e) {
+      console.error("Failed to call logout API", e);
+    }
 
     // Get current user ID before clearing
     let userId: string | undefined;
