@@ -130,14 +130,14 @@ export default function Navigation() {
       return;
     }
 
-    /*if (pathname === "/central-kitchen-warehouse/transaksi") {
+    if (pathname === "/central-kitchen-warehouse/transaksi") {
       if (currentSection !== "Transaksi") {
         setCurrentSection("Transaksi");
         setDisplayedSection("Transaksi");
         setActiveMenu("Transaksi");
       }
       return;
-    }*/
+    }
 
     // Halaman Forecasting Warehouse
     if (pathname === "/central-kitchen-warehouse/forecasting-warehouse") {
@@ -202,14 +202,14 @@ export default function Navigation() {
       return;
     }
 
-    /*if (pathname === "/central-kitchen-warehouse/transaksi-outlet") {
+    if (pathname === "/central-kitchen-warehouse/transaksi-outlet") {
       if (currentSection !== "Transaksi ke Outlet") {
         setCurrentSection("Transaksi ke Outlet");
         setDisplayedSection("Transaksi ke Outlet");
         setActiveMenu("Transaksi ke Outlet");
       }
       return;
-    }*/
+    }
 
     // Halaman Info & Bantuan
     if (pathname === "/central-kitchen-warehouse/info-bantuan") {

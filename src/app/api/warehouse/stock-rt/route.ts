@@ -28,7 +28,7 @@ export async function GET(req: Request) {
         i.name AS item_name,
         i.sku,
         i.image,
-        i.safety_stock,
+        COALESCE(iws.safety_stock, 0) AS safety_stock,
         i.item_category_id,
         ic.name AS category_name,
         ws.qty AS current_stock,
@@ -41,6 +41,8 @@ export async function GET(req: Request) {
       LEFT JOIN item i ON i.id = ws.item_id
       LEFT JOIN unit u ON i.unit_id = u.id
       LEFT JOIN item_category ic ON i.item_category_id = ic.id
+      LEFT JOIN item_warehouse_safety_stock iws
+        ON iws.item_id = i.id AND iws.warehouse_id = ws.warehouse_id
       ${whereClause}
       ORDER BY ic.name NULLS LAST, i.name;
     `;

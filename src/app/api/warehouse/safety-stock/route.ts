@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
         i.sku,
         i.description,
         i.image,
-        i.safety_stock,
+        COALESCE(iws.safety_stock, 0) AS safety_stock,
         u.name AS unit_name,
         ic.name AS category_name,
         wi.id AS warehouse_item_id,
@@ -65,6 +65,8 @@ export async function GET(req: NextRequest) {
       JOIN warehouse_item wi ON wi.item_id = i.id AND wi.warehouse_id = $1
       LEFT JOIN item_category ic ON i.item_category_id = ic.id
       LEFT JOIN unit u ON i.unit_id = u.id
+      LEFT JOIN item_warehouse_safety_stock iws
+        ON iws.item_id = i.id AND iws.warehouse_id = $1
       LEFT JOIN LATERAL (
         SELECT SUM(ws.qty) AS qty
         FROM warehouse_stock ws
@@ -104,6 +106,19 @@ export async function PUT(req: NextRequest) {
       );
     }
 
+    const warehouseId = await getPrimaryWarehouseIdForUser(user.id);
+
+    if (!warehouseId) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "User belum dikonfigurasi di warehouse_admin, sehingga tidak ada gudang yang bisa diakses.",
+        },
+        { status: 400 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     const { item_id, safety_stock } = body || {};
 
@@ -132,18 +147,20 @@ export async function PUT(req: NextRequest) {
     const newSafetyStock = Number(safety_stock) || 0;
 
     const result = await pool.query(
-      `UPDATE item
-         SET safety_stock = $1,
-             updated_at = NOW()
-       WHERE id = $2
-       RETURNING id, name, sku, safety_stock, description, item_category_id, unit_id, created_at, updated_at`,
-      [newSafetyStock, item_id]
+      `
+      INSERT INTO item_warehouse_safety_stock (item_id, warehouse_id, safety_stock, created_at, updated_at)
+      VALUES ($1, $2, $3, NOW(), NOW())
+      ON CONFLICT (item_id, warehouse_id)
+      DO UPDATE SET safety_stock = EXCLUDED.safety_stock, updated_at = NOW()
+      RETURNING id, item_id, warehouse_id, safety_stock, created_at, updated_at
+      `,
+      [item_id, warehouseId, newSafetyStock]
     );
 
     if (result.rowCount === 0) {
       return NextResponse.json(
-        { success: false, message: "Item tidak ditemukan" },
-        { status: 404 }
+        { success: false, message: "Gagal menyimpan safety stock" },
+        { status: 500 }
       );
     }
 

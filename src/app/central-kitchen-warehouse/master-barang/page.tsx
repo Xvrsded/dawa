@@ -16,7 +16,7 @@ export default function MasterBarangPage() {
   const [hargaBeli, setHargaBeli] = useState("");
   const [hargaJual, setHargaJual] = useState("");
   const [deskripsi, setDeskripsi] = useState("");
-  /*const [gambarFile, setGambarFile] = useState<File | null>(null);*/
+  const [gambarFile, setGambarFile] = useState<File | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importLoading, setImportLoading] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
@@ -184,11 +184,24 @@ export default function MasterBarangPage() {
     setHargaBeli("");
     setHargaJual("");
     setDeskripsi("");
-    /*setGambarFile(null);*/
+    setGambarFile(null);
     setKategoriId("");
     setUnitName("");
     setIsEditMode(false);
     setEditingItemId(null);
+  };
+
+  // Tambahkan ini di sekitar baris 213 (setelah handleImageDragOver)
+  const handleImageDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsImageDragging(true);
+  };
+
+  const handleImageDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsImageDragging(false);
   };
 
   const handleFileFromDrop = async (file: File) => {
@@ -215,16 +228,16 @@ export default function MasterBarangPage() {
   };
 
 
-  /*const handleImageFile = (file: File) => {
+  const handleImageFile = (file: File) => {
     if (!file.type.startsWith("image/")) {
       alert("File harus berupa gambar");
       return;
     }
 
     setGambarFile(file);
-  };*/
+  };
 
-  /*const handleImageDrop = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleImageDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
     setIsImageDragging(false);
@@ -233,14 +246,11 @@ export default function MasterBarangPage() {
     if (!file) return;
 
     handleImageFile(file);
-  };*/
+  };
 
-  /*const handleImageDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleImageDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
-  };*/  
-
-  /*const handleImageDragEnter = () => setIsImageDragging(true);
-  const handleImageDragLeave = () => setIsImageDragging(false);*/
+  };
 
   const fetchUnits = async () => {
     try {
@@ -2061,7 +2071,7 @@ export default function MasterBarangPage() {
 
       const method = isEditMode ? "PUT" : "POST";
       let imageUrl: string | null = null;
-      /*if (gambarFile) {
+      if (gambarFile) {
         const imageBase64 = await new Promise<string | null>((resolve) => {
           const reader = new FileReader();
           reader.onloadend = () => {
@@ -2101,7 +2111,7 @@ export default function MasterBarangPage() {
             return;
           }
         }
-      }*/
+      }
 
       let mappedUnitId: string | null = null;
       if (unitName && unitList.length > 0) {
@@ -2896,7 +2906,7 @@ export default function MasterBarangPage() {
                 />
               </div>
 
-              {/*<div className="space-y-1">
+              <div className="space-y-1">
                 <label className="block text-gray-700 text-xs sm:text-sm">
                   Gambar Barang
                 </label>
@@ -2911,7 +2921,7 @@ export default function MasterBarangPage() {
                   }}
                 />
 
-                {/* Drag & Drop Area *//*}
+                {/* Drag & Drop Area */}
                 <div
                   onClick={() => imageInputRef.current?.click()}
                   onDrop={handleImageDrop}
@@ -2947,7 +2957,7 @@ export default function MasterBarangPage() {
                     </>
                   )}
                 </div>
-              </div>*/}
+              </div>
 
               <div className="flex justify-end gap-2 pt-2">
                 <button

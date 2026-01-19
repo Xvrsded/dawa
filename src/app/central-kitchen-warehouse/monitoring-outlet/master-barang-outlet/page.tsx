@@ -60,17 +60,37 @@ export default function MasterBarangOutletPage() {
       const rows: any[] = Array.isArray(json?.data) ? json.data : [];
 
       // Mapping mentah dari response ke OutletItem
-      const rawMapped: OutletItem[] = rows.map((r) => ({
-        id: String(r.item_id || r.id),
-        kode: r.sku || "",
-        namaBarang: r.item_name || r.name || "",
-        satuan: r.unit_name || "",
-        kategori: r.category_name || "",
-        limitStok:
-          r.safety_stock_outlet !== undefined && r.safety_stock_outlet !== null
-            ? Number(r.safety_stock_outlet) || 0
-            : 0,
-      }));
+      const rawMapped: OutletItem[] = rows.map((r) => {
+        const rawCategory = (r.category_name || "").toString().trim().toLowerCase();
+        let mappedCategory = "";
+
+        if (rawCategory) {
+          if (
+            rawCategory === "bahan baku" ||
+            rawCategory === "bahan_baku" ||
+            rawCategory.includes("bahan baku")
+          ) {
+            mappedCategory = "Bahan Baku";
+          } else if (
+            rawCategory === "peralatan" ||
+            rawCategory.includes("peralatan")
+          ) {
+            mappedCategory = "Peralatan";
+          }
+        }
+
+        return {
+          id: String(r.item_id || r.id),
+          kode: r.sku || "",
+          namaBarang: r.item_name || r.name || "",
+          satuan: r.unit_name || "",
+          kategori: mappedCategory,
+          limitStok:
+            r.safety_stock_outlet !== undefined && r.safety_stock_outlet !== null
+              ? Number(r.safety_stock_outlet) || 0
+              : 0,
+        } as OutletItem;
+      });
 
       // Dedup di sisi UI: hanya satu baris per SKU yang ditampilkan.
       // Jika ada beberapa item dengan SKU sama, kita ambil entry pertama
@@ -215,10 +235,7 @@ export default function MasterBarangOutletPage() {
       window.alert("Nilai limit stok tidak valid");
       return;
     }
-    if (valueNum < 0) {
-      window.alert("Limit stok tidak boleh negatif");
-      return;
-    }
+    const clampedValue = valueNum < 0 ? 0 : valueNum;
 
     try {
       setSavingId(item.id);
@@ -230,7 +247,7 @@ export default function MasterBarangOutletPage() {
         body: JSON.stringify({
           item_id: item.id,
           outlet_id: outletId,
-          safety_stock_outlet: valueNum,
+          safety_stock_outlet: clampedValue,
         }),
       });
 
@@ -247,10 +264,11 @@ export default function MasterBarangOutletPage() {
             row.id === item.id
               ? {
                   ...row,
-                  limitStok: valueNum,
+                  limitStok: clampedValue,
                 }
               : row
           );
+
           return { ...prev, [outletId]: updated };
         });
       }
@@ -554,6 +572,7 @@ export default function MasterBarangOutletPage() {
                                 {isEditing ? (
                                   <input
                                     type="number"
+                                    min={0}
                                     className="w-full border border-neutral-300 rounded px-2 py-1 text-right text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
                                     value={editingValue}
                                     onChange={(e) => setEditingValue(e.target.value)}

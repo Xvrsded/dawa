@@ -41,7 +41,7 @@ export default function CashierSidebar() {
   useEffect(() => {
     if (pathname) {
       if (pathname.includes("/forecasting-warehouse")) setActiveMenu("Forecasting Pengiriman");
-      // if (pathname.includes("/transaksi")) setActiveMenu("Transaksi");
+      if (pathname.includes("/transaksi")) setActiveMenu("Transaksi");
       // Stok Masuk & Transfer Stok sekarang dianggap bagian dari Inventori
       if (
         pathname.includes("/stok-masuk") ||
@@ -138,7 +138,7 @@ export default function CashierSidebar() {
 
   // Variabel Menu Warehouse (diambil dari page.tsx)
   const menuItems: MenuItem[] = [
-    /*{
+    {
       name: "Transaksi",
       icon: (<svg aria-hidden="true"
       xmlns="http://www.w3.org/2000/svg"
@@ -155,7 +155,7 @@ export default function CashierSidebar() {
       <path d="M14 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
       <path d="M17 9v-2a2 2 0 0 0 -2 -2h-10a2 2 0 0 0 -2 2v6a2 2 0 0 0 2 2h2" />
     </svg>),
-    },*/
+    },
     {
       name: "Forecasting Pengiriman",
       icon: (<svg aria-hidden="true"
@@ -216,7 +216,7 @@ export default function CashierSidebar() {
     </svg>
     ),
     },
-    /*{
+    {
       name: "Riwayat Transaksi ke Outlet",
       icon: (<svg aria-hidden="true"
       xmlns="http://www.w3.org/2000/svg"
@@ -236,7 +236,7 @@ export default function CashierSidebar() {
       <path d="M21 6l0 13" />
     </svg>
     ),
-    },*/
+    },
     {
       name: "Monitoring Outlet",
       icon: (<svg aria-hidden="true"
@@ -337,14 +337,14 @@ export default function CashierSidebar() {
       let target = "/central-kitchen-warehouse";
       if (menuName === "Forecasting Pengiriman")
         target = "/central-kitchen-warehouse/forecasting-warehouse";
-      // else if (menuName === "Transaksi")
-        // target = "/central-kitchen-warehouse/transaksi";
-      if (menuName === "Master Barang")
+      else if (menuName === "Transaksi")
+        target = "/central-kitchen-warehouse/transaksi";
+      else if (menuName === "Master Barang")
         target = "/central-kitchen-warehouse/master-barang";
       else if (menuName === "Master Supplier")
         target = "/central-kitchen-warehouse/master-supplier";
-      /*else if (menuName === "Riwayat Transaksi ke Outlet")
-        target = "/central-kitchen-warehouse/transaksi-outlet";*/
+      else if (menuName === "Riwayat Transaksi ke Outlet")
+        target = "/central-kitchen-warehouse/transaksi-outlet";
       else if (menuName === "Monitoring Outlet")
         target = "/central-kitchen-warehouse/monitoring-outlet";
       else if (menuName === "Inventori")
