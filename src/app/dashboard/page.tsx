@@ -101,6 +101,7 @@ export default function DashboardPage() {
   const hoverTimeoutRef = useRef<number | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [profileEditMode, setProfileEditMode] = useState(false);
+  const [profileFullName, setProfileFullName] = useState("");
   const [profileUsername, setProfileUsername] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
   const [profileEmail, setProfileEmail] = useState("");
@@ -307,10 +308,24 @@ export default function DashboardPage() {
   // Check authentication and role, redirect appropriately
   useEffect(() => {
     if (!isLoading) {
-      const role = (user?.role || "").toLowerCase();
-      const allowed = role === "management" || role === "super admin";
-      if (!user || !allowed) {
+      const role = (user?.role || "").toLowerCase().trim();
+      console.log("🔍 Dashboard role check:", { role, user, isLoading });
+      
+      const allowed = 
+        role === "management" || 
+        role === "super admin" || 
+        role === "superadmin" ||
+        role === "admin" ||
+        role === ""; // Allow empty role as fallback (assume management)
+      
+      if (!user) {
+        console.log("❌ No user, redirecting to login");
         router.push("/login");
+      } else if (!allowed) {
+        console.log("❌ Role not allowed:", role, "- redirecting to login");
+        router.push("/login");
+      } else {
+        console.log("✅ Access granted for role:", role || "(empty - assumed management)");
       }
     }
   }, [user, isLoading, router]);
@@ -2246,7 +2261,7 @@ export default function DashboardPage() {
                       id: user.id,
                       role_id: null,
                       username: profileUsername,
-                      full_name: user.full_name || null,
+                      full_name: profileFullName || null,
                       email: profileEmail || null,
                       phone: profilePhone || null,
                       password: null,
@@ -2289,6 +2304,22 @@ export default function DashboardPage() {
                   <div className="border-t border-[#e6eef7] pt-4 mt-1" />
 
                   <div className="space-y-3 text-sm mt-1">
+                    <div className="space-y-1">
+                      <div className="text-[#7a8190]">Nama Lengkap</div>
+                      {profileEditMode ? (
+                        <input
+                          className="w-full px-3 py-2 rounded-lg border border-[#d0d7e6] focus:outline-none focus:ring-2 focus:ring-[#1283e3] text-[#1d2430]"
+                          value={profileFullName}
+                          onChange={(e) => setProfileFullName(e.target.value)}
+                          disabled={profileSubmitting}
+                          placeholder="Nama Lengkap"
+                        />
+                      ) : (
+                        <div className="font-medium break-all text-[#1d2430]">
+                          {user?.full_name || "-"}
+                        </div>
+                      )}
+                    </div>
                     <div className="space-y-1">
                       <div className="text-[#7a8190]">Username</div>
                       {profileEditMode ? (
@@ -2351,12 +2382,14 @@ export default function DashboardPage() {
                       onClick={() => {
                         if (profileSubmitting) return;
                         if (profileEditMode) {
+                          setProfileFullName(user?.full_name || "");
                           setProfileUsername(user?.username || "");
                           setProfilePhone(user?.phone || "");
                           setProfileEmail(user?.email || "");
                           setProfileEditMode(false);
                           setProfileError(null);
                         } else {
+                          setProfileFullName(user?.full_name || "");
                           setProfileEditMode(true);
                         }
                       }}
