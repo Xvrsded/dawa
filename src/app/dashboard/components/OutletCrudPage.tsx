@@ -405,7 +405,7 @@ export default function OutletCrudPage() {
 
     const currentlyActive = outlet.keeperIsActive !== false; // default true jika null/undefined
     const targetActive = !currentlyActive;
-    const label = targetActive ? 'menonaktifkan' : 'mengaktifkan';
+    const label = targetActive ? 'mengaktifkan' : 'menonaktifkan';
     const ok = typeof window !== 'undefined'
       ? window.confirm(`Apakah Anda yakin ingin ${label} akun kasir ini?`)
       : true;
@@ -653,9 +653,9 @@ export default function OutletCrudPage() {
                       type="button"
                       onClick={() => handleToggleActive(outlet)}
                       disabled={!outlet.keeperUserId || deletingId === outlet.id || togglingId === outlet.id}
-                      className={`px-3 py-1.5 text-xs rounded border ${outlet.keeperIsActive !== false ? 'border-yellow-400 text-yellow-700 bg-yellow-50' : 'border-green-500 text-green-700 bg-green-50'}`}
+                      className={`px-3 py-1.5 text-xs rounded border ${outlet.keeperIsActive !== false ? 'border-green-400 text-green-700 bg-green-50' : 'border-yellow-500 text-yellow-700 bg-yellow-50'}`}
                     >
-                      {outlet.keeperIsActive !== false ? 'Nonaktif' : 'Aktif'}
+                      {outlet.keeperIsActive !== false ? 'Aktif' : 'Nonaktif'}
                     </button>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1283e3]">
