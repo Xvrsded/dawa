@@ -307,13 +307,12 @@ export default function Navigation() {
             <div className="flex items-center space-x-2 sm:space-x-2">
               <PinSignal showLatency={true} className="mr-2" />
               {/* Draft POS Button */}
-              {!isPageLoading && currentSection === "Point of Sale" && (
+              {/* {!isPageLoading && currentSection === "Point of Sale" && (
                 <button
                   onClick={openDraftPage}
                   className="relative pl-1 p-2 hover:bg-white/10 rounded-lg transition-colors translate-y-0.5 cursor-pointer"
                   title="Buka Draft"
                 >
-                  {/* Hourglass icon for draft (replaces bell) */}
                   <svg
                     className="w-5 h-5 sm:w-6 sm:h-6 translate-x-0.5"
                     fill="currentColor"
@@ -327,7 +326,7 @@ export default function Navigation() {
                     </span>
                   )}
                 </button>
-              )}
+              )} */}
               {/* Logout: text on sm and above */}
               <button
                 onClick={handleLogout}
