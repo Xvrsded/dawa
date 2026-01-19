@@ -222,12 +222,27 @@ const DawaMonitoring: React.FC = () => {
             const ticketNum = String(index + 1).padStart(4, '0');
             const displayId = `${month}${day}${year}-${ticketNum}`;
 
+            // Helper untuk menormalisasi prioritas (Indo/Inggris mixed di DB)
+            const mapPriority = (p: string) => {
+              const upper = (p || "").toUpperCase();
+              if (upper === "TINGGI" || upper === "HIGH") return "HIGH";
+              if (upper === "SEDANG" || upper === "MEDIUM") return "MEDIUM";
+              if (upper === "RENDAH" || upper === "LOW") return "LOW";
+              if (upper === "KRITIS" || upper === "CRITICAL") return "CRITICAL";
+              if (upper === "DESAK" || upper === "URGENT") return "URGENT";
+              return upper; // Fallback
+            };
+
+            const rawPriority = job.priority || "-";
+            const normalizedPriority = mapPriority(rawPriority);
+
             return {
               id: job.id, // ticket id dari kolom id
               displayId: displayId,
               outlet: job.outlet_name || job.outlet_id || "-", // lokasi dari outlet_id/outlet_name
               issue: job.title || job.description || "-", // masalah dari title/description
-              priority: job.priority || "-", // prioritas dari kolom priority
+              priority: normalizedPriority, // prioritas yang sudah dinormalisasi
+              originalPriority: rawPriority, // simpan data asli jika perlu debug
               tech: techMap.get(job.id) || "Pending", // teknisi dari tabel relasi
             };
           });
@@ -236,7 +251,8 @@ const DawaMonitoring: React.FC = () => {
         setTotalMaintenanceTickets(mapped.length);
 
         const urgentCount = mapped.filter(
-          (m: { priority: string }) => (m.priority || "").toUpperCase() === "HIGH"
+          (m: { priority: string }) => 
+            ["HIGH", "URGENT", "CRITICAL"].includes((m.priority || "").toUpperCase())
         ).length;
         setUrgentMaintenanceTickets(urgentCount);
 
@@ -428,8 +444,8 @@ const DawaMonitoring: React.FC = () => {
     return sortConfig.direction === "asc" ? <span className="ml-1">↑</span> : <span className="ml-1">↓</span>;
   };
 
-  const highPriorityCount = maintenanceQueue.filter(
-    (row) => (row.priority || "").toUpperCase() === "HIGH"
+  const criticalIssuesCount = maintenanceQueue.filter(
+    (row) => ["HIGH", "URGENT", "CRITICAL"].includes((row.priority || "").toUpperCase())
   ).length;
 
   const poChangeText = poChangePercent === null
@@ -674,7 +690,7 @@ const DawaMonitoring: React.FC = () => {
               <Wrench size={24} /> Maintenance / Teknisi
             </h2>
             <span className="text-rose-400 text-xs sm:text-sm font-bold self-start sm:self-auto">
-              {highPriorityCount} HIGH PRIORITY ISSUES
+              {criticalIssuesCount} CRITICAL / HIGH ISSUES
             </span>
           </div>
 
