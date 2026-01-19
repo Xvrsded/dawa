@@ -55,7 +55,6 @@ export default function RiwayatOutletPage() {
   };
 
 
-  
   // Tab state: riwayat transaksi atau komplain
   const [activeTab, setActiveTab] = useState<"transaksi" | "komplain">(
     "transaksi"

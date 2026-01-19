@@ -43,7 +43,7 @@ function RouteChangeMonitor() {
   useEffect(() => {
     // Auto-redirect to Warehouse if accessing /central-kitchen-warehouse root
     if (pathname === "/central-kitchen-warehouse") {
-      router.push("/central-kitchen-warehouse/transaksi");
+      router.push("/central-kitchen-warehouse/forecasting-warehouse");
       return;
     }
 

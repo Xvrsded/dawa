@@ -101,6 +101,7 @@ export async function POST(req: NextRequest) {
     );
   } catch (err: any) {
     console.error("stock-outlet-system error:", err);
+    console.error("Stack trace:", err?.stack); // Added stack trace log
     return NextResponse.json(
       { success: false, message: String(err?.message || err) },
       { status: 500 }
@@ -113,6 +114,17 @@ async function handleCheck(
   pool: ReturnType<typeof getPool>,
   body: CheckRequestBody
 ) {
+  console.log("DEBUG: handleCheck started", { body }); 
+  
+  // Auto-migration: Ensure safety_stock column exists
+  try {
+    await pool.query(
+      `ALTER TABLE item ADD COLUMN IF NOT EXISTS safety_stock NUMERIC DEFAULT 0`
+    );
+  } catch (err) {
+    console.warn("Auto-migration for safety_stock failed:", err);
+  }
+
   // Normalisasi input: dukung request lama (menu_id + qty) dan baru (menus[])
   let menus: Array<{
     menu_id: string;

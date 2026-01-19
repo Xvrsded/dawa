@@ -15,6 +15,7 @@ type LatestSOItem = {
   qty: number;
   lost: number | null;
   damaged: number | null;
+  safety_stock_outlet?: number | null;
   description: string | null;
 };
 
@@ -354,7 +355,6 @@ export default function MonitoringSOOutletPage() {
       {/* Konten monitoring multi-outlet */}
       <div className="space-y-4">
         {(() => {
-          // Jika belum ada outlet yang dipilih, tetap tampilkan kartu + header tabel dengan placeholder
           if (!selectedOutletIds.length) {
             return (
               <div className="bg-white rounded-lg shadow-sm p-4 sm:p-5 text-sm text-gray-700 space-y-3 border border-gray-200">
@@ -379,13 +379,15 @@ export default function MonitoringSOOutletPage() {
                         <th className="px-3 py-2 text-center">Satuan</th>
                         <th className="px-3 py-2 text-center">Qty</th>
                         <th className="px-3 py-2 text-center">Rusak</th>
+                        <th className="px-3 py-2 text-center">Qty Warning</th>
+                        <th className="px-3 py-2 text-center">Status</th>
                         <th className="px-3 py-2">Keterangan</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr className="bg-white">
                         <td
-                          colSpan={7}
+                          colSpan={9}
                           className="px-3 py-4 text-center text-gray-500"
                         >
                           Pilih satu atau lebih outlet untuk melihat SO terakhir.
@@ -434,22 +436,16 @@ export default function MonitoringSOOutletPage() {
               >
                 {/* Ringkasan header SO per outlet */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm text-gray-800">
-                <div>
-                  <span className="font-semibold">Outlet:</span>{" "}
-                  <span>
-                    {selectedOutletIds.length === 0
-                      ? "-"
-                      : selectedOutletIds.length === 1
-                      ? outletList.find(o => String(o.id) === selectedOutletIds[0])?.name || "-"
-                      : `${selectedOutletIds.length} outlet`}
-                  </span>
-                </div>
+                  <div>
+                    <span className="font-semibold">Outlet:</span>{" "}
+                    <span>{resolvedOutletName}</span>
+                  </div>
 
-                <div className="text-right">
-                  <span className="font-semibold">Tanggal SO:</span>{" "}
-                  <span>-</span>
+                  <div className="text-right">
+                    <span className="font-semibold">Tanggal SO:</span>{" "}
+                    <span>{data ? formatDateID(data.opname_date) : "-"}</span>
+                  </div>
                 </div>
-              </div>
 
                 {/* Tabel item SO terakhir per outlet */}
                 <div className="relative overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-xl border border-neutral-200 mt-2">
@@ -462,6 +458,7 @@ export default function MonitoringSOOutletPage() {
                         <th className="px-3 py-2 text-center">Satuan</th>
                         <th className="px-3 py-2 text-center">Qty</th>
                         <th className="px-3 py-2 text-center">Rusak</th>
+                        <th className="px-3 py-2 text-center">Status</th>
                         <th className="px-3 py-2">Keterangan</th>
                       </tr>
                     </thead>
@@ -469,7 +466,7 @@ export default function MonitoringSOOutletPage() {
                       {loading && !data ? (
                         <tr className="bg-white">
                           <td
-                            colSpan={7}
+                            colSpan={9}
                             className="px-3 py-4 text-center text-gray-500"
                           >
                             Memuat data SO terakhir...
@@ -495,34 +492,50 @@ export default function MonitoringSOOutletPage() {
                           </td>
                         </tr>
                       ) : (
-                        data.items.map((item, idx) => (
-                          <tr
-                            key={item.id}
-                            className="bg-white border-b last:border-b-0 border-neutral-200"
-                          >
-                            <td className="px-3 py-2 text-center text-neutral-700">
-                              {idx + 1}
-                            </td>
-                            <td className="px-3 py-2 text-neutral-800">
-                              {item.item_name || "(Tanpa nama)"}
-                            </td>
-                            <td className="px-3 py-2 text-center text-neutral-800">
-                              {item.item_category || "-"}
-                            </td>
-                            <td className="px-3 py-2 text-center text-neutral-800">
-                              {item.unit_name || "-"}
-                            </td>
-                            <td className="px-3 py-2 text-center text-neutral-800">
-                              {item.qty ?? 0}
-                            </td>
-                            <td className="px-3 py-2 text-center text-neutral-800">
-                              {item.damaged ?? 0}
-                            </td>
-                            <td className="px-3 py-2 text-neutral-800">
-                              {item.description || "-"}
-                            </td>
-                          </tr>
-                        ))
+                        data.items.map((item, idx) => {
+                          const limit = Number(item.safety_stock_outlet ?? 0) || 0;
+                          const qty = Number(item.qty ?? 0) || 0;
+                          const isNotSafe = qty <= limit;
+                          const statusLabel = isNotSafe ? "Tidak Aman" : "Aman";
+
+                          return (
+                            <tr
+                              key={item.id}
+                              className={
+                                "border-b last:border-b-0 border-neutral-200 " +
+                                (isNotSafe ? "bg-red-200" : "bg-white")
+                              }
+                            >
+                              <td className="px-3 py-2 text-center text-neutral-700">
+                                {idx + 1}
+                              </td>
+                              <td className="px-3 py-2 text-neutral-800">
+                                {item.item_name || "(Tanpa nama)"}
+                              </td>
+                              <td className="px-3 py-2 text-center text-neutral-800">
+                                {item.item_category || "-"}
+                              </td>
+                              <td className="px-3 py-2 text-center text-neutral-800">
+                                {item.unit_name || "-"}
+                              </td>
+                              <td className="px-3 py-2 text-center text-neutral-800">
+                                {qty}
+                              </td>
+                              <td className="px-3 py-2 text-center text-neutral-800">
+                                {item.damaged ?? 0}
+                              </td>
+                              <td className="px-3 py-2 text-center text-neutral-800">
+                                {limit}
+                              </td>
+                              <td className="px-3 py-2 text-center text-neutral-800">
+                                {statusLabel}
+                              </td>
+                              <td className="px-3 py-2 text-neutral-800">
+                                {item.description || "-"}
+                              </td>
+                            </tr>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>

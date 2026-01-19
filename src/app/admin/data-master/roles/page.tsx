@@ -784,7 +784,7 @@ export default function RolesPage() {
         <div className="fixed inset-0 z-[10001] flex items-center justify-center bg-black/60">
           <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md text-gray-800">
             <p className="text-base">
-              Apakah Anda Yakin Ingin Keluar saat sadeng Mengisi Form ini?
+              Apakah Anda Yakin Ingin Keluar saat sadeng Mengisi Form ini? 
             </p>
             <div className="mt-6 flex justify-end gap-3">
               <button

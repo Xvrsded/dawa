@@ -38,12 +38,12 @@ export default function Navigation() {
   const getBreadcrumb = () => {
     // Halaman khusus: Stock Opname
     if (pathname === "/central-kitchen-warehouse/inventory/laporan-so") {
-      return "Stock Opname";
+      return "Inventori";
     }
 
     // Halaman khusus: Riwayat Stock Opname
     if (pathname === "/central-kitchen-warehouse/inventory/riwayat") {
-      return "Riwayat SO";
+      return "Inventori";
     }
 
     // Halaman inventori umum / lama
@@ -70,8 +70,12 @@ export default function Navigation() {
       return "Inventory";
     }
 
-    if (pathname === "/central-kitchen-warehouse/transaksi") {
-      return "Transaksi";
+    if (pathname === "/central-kitchen-warehouse/master-barang") {
+      return "Master Barang";
+    }
+
+    if (pathname === "/central-kitchen-warehouse/monitoring-outlet/master-barang-outlet") {
+      return "Master Barang Outlet";
     }
 
     if (pathname?.startsWith("/central-kitchen-warehouse/data-master")) {
@@ -126,14 +130,14 @@ export default function Navigation() {
       return;
     }
 
-    if (pathname === "/central-kitchen-warehouse/transaksi") {
+    /*if (pathname === "/central-kitchen-warehouse/transaksi") {
       if (currentSection !== "Transaksi") {
         setCurrentSection("Transaksi");
         setDisplayedSection("Transaksi");
         setActiveMenu("Transaksi");
       }
       return;
-    }
+    }*/
 
     // Halaman Forecasting Warehouse
     if (pathname === "/central-kitchen-warehouse/forecasting-warehouse") {
@@ -150,9 +154,9 @@ export default function Navigation() {
       pathname === "/central-kitchen-warehouse/inventory/stok-masuk" ||
       pathname === "/central-kitchen-warehouse/stok-masuk"
     ) {
-      if (currentSection !== "Stok Masuk") {
-        setCurrentSection("Stok Masuk");
-        setDisplayedSection("Stok Masuk");
+      if (currentSection !== "Inventori") {
+        setCurrentSection("Inventori");
+        setDisplayedSection("Inventori");
         setActiveMenu("Inventori");
       }
       return;
@@ -163,9 +167,9 @@ export default function Navigation() {
       pathname === "/central-kitchen-warehouse/inventory/transfer-stok" ||
       pathname === "/central-kitchen-warehouse/transfer-stok"
     ) {
-      if (currentSection !== "Transfer Stok") {
-        setCurrentSection("Transfer Stok");
-        setDisplayedSection("Transfer Stok");
+      if (currentSection !== "Inventori") {
+        setCurrentSection("Inventori");
+        setDisplayedSection("Inventori");
         setActiveMenu("Inventori");
       }
       return;
@@ -180,6 +184,15 @@ export default function Navigation() {
       return;
     }
 
+    if (pathname === "/central-kitchen-warehouse/monitoring-outlet/master-barang-outlet") {
+      if (currentSection !== "Monitoring Outlet") {
+        setCurrentSection("Monitoring Outlet");
+        setDisplayedSection("Monitoring Outlet");
+        setActiveMenu("Monitoring Outlet");
+      }
+      return;
+    }
+
     if (pathname === "/central-kitchen-warehouse/master-supplier") {
       if (currentSection !== "Master Supplier") {
         setCurrentSection("Master Supplier");
@@ -189,14 +202,14 @@ export default function Navigation() {
       return;
     }
 
-    if (pathname === "/central-kitchen-warehouse/transaksi-outlet") {
+    /*if (pathname === "/central-kitchen-warehouse/transaksi-outlet") {
       if (currentSection !== "Transaksi ke Outlet") {
         setCurrentSection("Transaksi ke Outlet");
         setDisplayedSection("Transaksi ke Outlet");
         setActiveMenu("Transaksi ke Outlet");
       }
       return;
-    }
+    }*/
 
     // Halaman Info & Bantuan
     if (pathname === "/central-kitchen-warehouse/info-bantuan") {
@@ -221,18 +234,18 @@ export default function Navigation() {
       return;
     }
 
-    if (pathname === "/central-kitchen-warehouse/ganti-operator") {
+    /*if (pathname === "/central-kitchen-warehouse/ganti-operator") {
       if (currentSection !== "Ganti Operator") {
         setCurrentSection("Ganti Operator");
         setDisplayedSection("Ganti Operator");
         setActiveMenu("Ganti Operator");
       }
       return;
-    }
+    }*/
 
     if (pathname === "/central-kitchen-warehouse") {
       const section = searchParams.get("section");
-      const next = section ? decodeURIComponent(section) : "Inventori";
+      const next = section ? decodeURIComponent(section) : "Master Barang";
       if (currentSection !== next) {
         setCurrentSection(next);
         setDisplayedSection(next);

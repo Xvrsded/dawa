@@ -19,12 +19,11 @@ export async function POST(req: NextRequest) {
 
     const pool = getPool();
 
-    // Gunakan transaksi supaya aman
+    // Coba hard delete dulu. Jika belum terpakai di transaksi mana pun, akan berhasil.
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
 
-      // 1) Coba hard delete langsung. Jika item belum dipakai di mana pun, ini akan berhasil.
       const hardDel = await client.query(
         `DELETE FROM item WHERE id = $1 RETURNING id, name, sku`,
         [body.id]
@@ -39,7 +38,6 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      // Jika tidak ada row yang terhapus, anggap item tidak ditemukan
       await client.query("ROLLBACK");
       return NextResponse.json(
         {
@@ -49,25 +47,19 @@ export async function POST(req: NextRequest) {
         { status: 404 }
       );
     } catch (err: any) {
-      // Jika gagal karena foreign key (item sudah dipakai di transaksi), fallback ke soft delete
+      // Jika gagal karena foreign key (item sudah dipakai di transaksi), fallback ke soft delete via kolom archived
       if (err && err.code === "23503") {
         try {
           await client.query("ROLLBACK");
         } catch {}
 
-        // Pastikan kolom is_deleted ada
-        try {
-          await pool.query(
-            `ALTER TABLE item ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE`
-          );
-        } catch {}
-
         const softRes = await pool.query(
           `UPDATE item
-             SET is_deleted = TRUE,
+             SET archived = TRUE,
                  updated_at = NOW()
            WHERE id = $1
-           RETURNING id, name, sku, is_deleted, updated_at`,
+             AND COALESCE(archived, FALSE) = FALSE
+           RETURNING id, name, sku, archived, updated_at`,
           [body.id]
         );
 
@@ -75,7 +67,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json(
             {
               success: false,
-              message: "Barang tidak ditemukan",
+              message: "Barang tidak ditemukan atau sudah diarsipkan",
             },
             { status: 404 }
           );
@@ -88,7 +80,7 @@ export async function POST(req: NextRequest) {
       }
 
       // Error lain: balas 500
-      console.error("Error hard deleting item:", err);
+      console.error("Error deleting item:", err);
       try {
         await client.query("ROLLBACK");
       } catch {}

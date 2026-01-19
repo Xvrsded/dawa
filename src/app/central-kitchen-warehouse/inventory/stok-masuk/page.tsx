@@ -3,6 +3,12 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import * as XLSX from "xlsx";
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import timezone from "dayjs/plugin/timezone";
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 type Warehouse = {
   id: string;
@@ -65,7 +71,6 @@ type WarehouseTransaction = {
 };
 
 export default function TransaksiPage() {
-  // Halaman ini sekarang hanya menampilkan transaksi masuk saja
   const router = useRouter();
   const [isTransferMode, setIsTransferMode] = useState(false);
   const [originWarehouse, setOriginWarehouse] = useState("");
@@ -75,6 +80,7 @@ export default function TransaksiPage() {
   const [items, setItems] = useState<WarehouseItem[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [manualNote, setManualNote] = useState<string>("");
   const [rows, setRows] = useState<StokMasukRow[]>([
     {
@@ -89,8 +95,6 @@ export default function TransaksiPage() {
   ]);
   const [rowSearch, setRowSearch] = useState<string[]>([""]);
   const [rowShowDropdown, setRowShowDropdown] = useState<boolean[]>([false]);
-
-  
   const [transferItems, setTransferItems] = useState<TransferItem[]>([]);
   const [transactionsLoading, setTransactionsLoading] = useState(false);
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
@@ -109,6 +113,7 @@ export default function TransaksiPage() {
   // Import Excel modal state
   const [showImportModal, setShowImportModal] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
 
   const formatDateID = (value?: string | Date | null) => {
     if (!value) return "-";
@@ -124,8 +129,20 @@ export default function TransaksiPage() {
     });
   };
 
+  const handleImportFile = (file: File) => {
+    if (!file.name.toLowerCase().endsWith(".xlsx")) {
+      alert("Hanya file Excel (.xlsx) yang diperbolehkan");
+      return;
+    }
 
-  // Generate template Excel stok masuk berbasis master barang (warehouse-item)
+    setImportError(null);
+    setImportFile(file);
+  };
+
+  // Generate template Excel stok masuk dengan format:
+  // Header: Nama Prod, Jumlah, Satuan, Supplier, Harga Beli
+  // Baris-baris berikutnya terisi nama produk, satuan, dan harga beli awal (base_cost)
+  // Area "Catatan" disediakan terpisah di bawah tabel (merge beberapa sel)
   const handleDownloadTemplate = () => {
     try {
       if (!items || items.length === 0) {
@@ -143,20 +160,29 @@ export default function TransaksiPage() {
         "Harga Beli",
       ];
 
-      const rowsAoA = items.map((it) => [
-        it.item_name || "",
-        "",
-        it.unit_name || "",
-        "",
-        "",
-      ]);
+      const rowsAoA = items.map((it) => {
+        const existingBaseCost = (it as any)?.base_cost;
+        const hasBaseCost =
+          existingBaseCost !== null &&
+          existingBaseCost !== undefined &&
+          !isNaN(Number(existingBaseCost)) &&
+          Number(existingBaseCost) > 0;
+
+        return [
+          it.item_name || "",
+          "", // Jumlah diisi manual saat import
+          it.unit_name || "",
+          "", // Supplier diisi manual / disesuaikan saat import
+          hasBaseCost ? Number(existingBaseCost) : "", // Harga Beli default dari master gudang jika sudah ada
+        ];
+      });
 
       const worksheet = XLSX.utils.aoa_to_sheet([header, ...rowsAoA]);
 
-      // Tambahkan area catatan di bawah tabel utama: 4 baris x 2 kolom
+      // Tambahkan area catatan di bawah tabel utama: 2 kolom (A-B) dan beberapa baris
       const totalRows = 1 + rowsAoA.length; // 1 header + N baris data
       const startNoteRow = totalRows + 2; // sisakan 1 baris kosong
-      const endNoteRow = startNoteRow + 3; // total 4 baris untuk catatan
+      const endNoteRow = startNoteRow + 2; // total 3 baris untuk catatan
 
       // Label "Catatan" di sel A{startNoteRow}
       const noteCellRef = `A${startNoteRow}`;
@@ -165,7 +191,7 @@ export default function TransaksiPage() {
         v: "Catatan",
       };
 
-      // Merge area 4 baris x 2 kolom (A{startNoteRow}:B{endNoteRow}) untuk catatan bebas
+      // Merge area beberapa baris x 2 kolom (A{startNoteRow}:B{endNoteRow}) untuk catatan bebas
       const merges = (worksheet as any)["!merges"] || [];
       merges.push({
         s: { r: startNoteRow - 1, c: 0 }, // A{startNoteRow}
@@ -202,8 +228,6 @@ export default function TransaksiPage() {
       try {
         const res = await fetch("/api/warehouse/admin");
         const json = await res.json().catch(() => null);
-        // API ini mengembalikan daftar warehouse yang bisa diakses user.
-        // Ambil warehouse pertama sebagai gudang aktif.
         const rows = json?.data || json;
         if (Array.isArray(rows) && rows.length > 0) {
           const first = rows[0];
@@ -380,7 +404,6 @@ export default function TransaksiPage() {
             supplier_name: (gr as any).supplier_name ?? null,
             invoice_number: (gr as any).invoice_number ?? null,
             created_at: gr.received_at || gr.created_at,
-            // Total = total jumlah barang masuk
             total_amount: totalQty,
             items,
             type: "masuk",
@@ -463,6 +486,7 @@ export default function TransaksiPage() {
     ]);
     setRowSearch([""]);
     setRowShowDropdown([false]);
+    setManualNote("");
     setIsAddItemModalOpen(false);
   };
 
@@ -509,10 +533,12 @@ export default function TransaksiPage() {
     });
   };
 
-  const handleSaveRows = async () => {
+  const saveRows = async (sourceRows: StokMasukRow[]) => {
     try {
       // Hanya baris yang punya item, nama, qty > 0 yang diproses
-      const validRows = rows.filter((r) => r.item_id && r.item_name && r.qty > 0);
+      const validRows = sourceRows.filter(
+        (r) => r.item_id && r.item_name && r.qty > 0
+      );
       if (validRows.length === 0) {
         setIsAddItemModalOpen(false);
         return;
@@ -580,7 +606,7 @@ export default function TransaksiPage() {
           warehouse_id: warehouseId || null,
           supplier_id: supplierId,
           invoice_number: invoiceNumber,
-          received_at: new Date().toISOString(),
+          received_at: dayjs().tz("Asia/Jakarta").format("YYYY-MM-DD HH:mm:ss"),
           status: "received",
           note:
             manualNote && manualNote.trim().length > 0
@@ -612,7 +638,8 @@ export default function TransaksiPage() {
           return;
         }
 
-        // 2) Untuk tiap item: update harga beli/stok dan buat goods_receipt_item
+        // 2) Untuk tiap item: update stok dan buat goods_receipt_item.
+        //    base_cost (harga beli master) hanya diisi sekali saat awal barang diinput.
         for (const [itemId, info] of Array.from(perItemMap.entries())) {
           const current = items.find((it) => it.item_id === itemId);
           const currentQty = Number(current?.qty ?? 0) || 0;
@@ -662,9 +689,7 @@ export default function TransaksiPage() {
         }
       }
 
-      // Tutup drawer dan refresh daftar transaksi masuk supaya batch baru tampil
-      setIsAddItemModalOpen(false);
-      // Muat ulang daftar goods_receipt tanpa full reload halaman
+      handleCloseAddItemModal();
       try {
         const res = await fetch("/api/goods-receipt");
         if (res.ok) {
@@ -769,6 +794,10 @@ export default function TransaksiPage() {
     }
   };
 
+  const handleSaveRows = async () => {
+    await saveRows(rows);
+  };
+
   const now = typeof window !== "undefined" ? new Date() : new Date();
   const msPerDay = 24 * 60 * 60 * 1000;
   const maxAgeMs = dateRange > 0 ? dateRange * msPerDay : null;
@@ -848,7 +877,9 @@ export default function TransaksiPage() {
       {/* Header utama */}
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2 sm:gap-3">
-
+          <div className="flex text-xl font-semibold flex-col text-black gap-1">
+            Stok Masuk
+          </div>
           <input
             type="text"
             className="h-8 w-40 sm:w-56 px-2 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -862,7 +893,12 @@ export default function TransaksiPage() {
       {showImportModal && (
         <div
           className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
-          onClick={() => setShowImportModal(false)}
+          onClick={() => {
+            setShowImportModal(false);
+            setImportFile(null);
+            setIsDragging(false);
+            setImportError(null);
+          }}
         >
           <div
             className="bg-white rounded-lg max-w-md w-full shadow-lg"
@@ -873,7 +909,12 @@ export default function TransaksiPage() {
                 Import Stok Masuk
               </h3>
               <button
-                onClick={() => setShowImportModal(false)}
+                onClick={() => {
+                  setShowImportModal(false);
+                  setImportFile(null);
+                  setIsDragging(false);
+                  setImportError(null);
+                }}
                 className="text-gray-400 hover:text-red-600"
               >
                 <svg
@@ -893,25 +934,65 @@ export default function TransaksiPage() {
             </div>
 
             <div className="px-5 py-4 space-y-4 text-sm text-gray-700">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  File (.xlsx)
-                </label>
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) {
+                    handleImportFile(file);
+                  }
+                }}
+                className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition
+                  ${
+                    isDragging
+                      ? "border-blue-500 bg-blue-50"
+                      : "border-gray-300 hover:border-blue-400"
+                  }`}
+                onClick={() => document.getElementById("stok-masuk-input")?.click()}
+              >
                 <input
+                  id="stok-masuk-input"
                   type="file"
                   accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  className="hidden"
                   onChange={(e) => {
-                    const file = e.target.files?.[0] || null;
-                    setImportFile(file);
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      handleImportFile(file);
+                    }
                   }}
-                  className="block w-full text-xs text-gray-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
                 />
-                {importFile && (
-                  <p className="mt-1 text-[11px] text-gray-500 truncate">
-                    File terpilih: {importFile.name}
-                  </p>
-                )}
+
+                <div className="flex flex-col items-center gap-2 text-sm text-gray-600">
+                  {importFile ? (
+                    <span className="font-semibold text-blue-600">
+                      {importFile.name}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="font-semibold">
+                        Drag & drop file Excel di sini
+                      </span>
+                      <span className="text-xs text-gray-400">
+                        atau klik untuk pilih file
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
+
+              {importError && (
+                <p className="mt-2 text-xs text-red-600 px-1">
+                  {importError}
+                </p>
+              )}
 
               <div className="mt-4 mb-4 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <button
@@ -926,7 +1007,12 @@ export default function TransaksiPage() {
 
             <div className="px-5 py-3 border-t border-gray-200 flex justify-end gap-2">
               <button
-                onClick={() => setShowImportModal(false)}
+                onClick={() => {
+                  setShowImportModal(false);
+                  setImportFile(null);
+                  setIsDragging(false);
+                  setImportError(null);
+                }}
                 className="px-3 py-1.5 rounded-md text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200"
               >
                 Tutup
@@ -951,15 +1037,166 @@ export default function TransaksiPage() {
                         json?.message ||
                         json?.error ||
                         "Import stok masuk gagal. Periksa format file Anda.";
+                      setImportError(msg);
                       window.alert(msg);
                       return;
                     }
 
-                    window.alert(
-                      "File import stok masuk berhasil dikirim. Data akan diproses sesuai pengaturan sistem."
+                    const importedRows: any[] = Array.isArray(json?.rows)
+                      ? json.rows
+                      : [];
+
+                    if (!importedRows.length) {
+                      window.alert(
+                        "File import stok masuk berhasil dibaca, tetapi tidak ada baris data yang valid."
+                      );
+                      return;
+                    }
+
+                    const mappedRows: StokMasukRow[] = [];
+                    let unmatchedCount = 0;
+
+                    for (const r of importedRows) {
+                      const namaProduk = (r.nama_produk ?? "")
+                        .toString()
+                        .trim();
+                      const qty = Number(r.jumlah ?? 0) || 0;
+                      const supplierRaw = (r.supplier ?? "").toString().trim();
+                      const hargaBeliRaw = Number(r.harga_beli ?? 0) || 0;
+                      const hasAnyDetail =
+                        qty > 0 || supplierRaw.length > 0 || hargaBeliRaw > 0;
+
+                      if (!namaProduk || !hasAnyDetail) {
+                        continue;
+                      }
+
+                      const foundItem = items.find((it) =>
+                        (it.item_name || "")
+                          .toString()
+                          .trim()
+                          .toLowerCase()
+                          .includes(namaProduk.toLowerCase())
+                      );
+
+                      if (!foundItem) {
+                        unmatchedCount++;
+                        continue;
+                      }
+
+                      const existingBaseCost = (foundItem as any)?.base_cost ?? null;
+                      const hasExistingBaseCost =
+                        existingBaseCost !== null &&
+                        existingBaseCost !== undefined &&
+                        !isNaN(Number(existingBaseCost)) &&
+                        Number(existingBaseCost) > 0;
+
+                      const hargaBeliFile = hargaBeliRaw;
+                      const effectivePurchasePrice = hasExistingBaseCost
+                        ? Number(existingBaseCost)
+                        : hargaBeliFile;
+
+                      const supplierName = (r.supplier ?? "")
+                        .toString()
+                        .trim()
+                        .toLowerCase();
+                      let supplierId: string | null = null;
+                      if (supplierName) {
+                        const foundSup = suppliers.find((sup: any) =>
+                          (sup?.name || "")
+                            .toString()
+                            .trim()
+                            .toLowerCase()
+                            .includes(supplierName)
+                        );
+                        if (foundSup?.id !== undefined && foundSup?.id !== null) {
+                          supplierId = String(foundSup.id);
+                        }
+                      }
+
+                      mappedRows.push({
+                        item_id: foundItem.item_id,
+                        item_name: foundItem.item_name,
+                        unit_name: foundItem.unit_name,
+                        qty,
+                        purchase_price: effectivePurchasePrice,
+                        total_price:
+                          qty > 0 && effectivePurchasePrice > 0
+                            ? qty * effectivePurchasePrice
+                            : 0,
+                        supplier_id: supplierId,
+                      });
+                    }
+
+                    if (!mappedRows.length) {
+                      window.alert(
+                        "Import berhasil dibaca, tetapi tidak ada baris yang bisa dicocokkan dengan master barang gudang. Pastikan kolom 'Nama Produk' sesuai dengan nama di Master Barang."
+                      );
+                      return;
+                    }
+
+                    setRows(mappedRows);
+                    setRowSearch(
+                      mappedRows.map((r) => (r.item_name ?? "").toString())
                     );
+                    setRowShowDropdown(new Array(mappedRows.length).fill(false));
+
+                    if (!manualNote) {
+                      let noteFromFile: string | null = null;
+
+                      // 1) Prioritas utama: kolom "Catatan" jika ada
+                      for (const r of importedRows) {
+                        const rawCatatan = (r.catatan ?? r.Catatan ?? "")
+                          .toString()
+                          .trim();
+                        if (rawCatatan) {
+                          noteFromFile = rawCatatan;
+                          break;
+                        }
+                      }
+
+                      if (!noteFromFile) {
+                        for (const r of importedRows) {
+                          const namaProdukNote = (r.nama_produk ?? "")
+                            .toString()
+                            .trim();
+                          const qtyNote = Number(r.jumlah ?? 0) || 0;
+                          const supplierNote = (r.supplier ?? "")
+                            .toString()
+                            .trim();
+                          const hargaNote = Number(r.harga_beli ?? 0) || 0;
+
+                          const isPureNoteRow =
+                            namaProdukNote &&
+                            qtyNote === 0 &&
+                            supplierNote.length === 0 &&
+                            hargaNote === 0;
+
+                          if (isPureNoteRow) {
+                            noteFromFile = namaProdukNote;
+                            break;
+                          }
+                        }
+                      }
+
+                      if (noteFromFile) {
+                        setManualNote(noteFromFile);
+                      } else {
+                        const fileName = json?.file?.name || importFile.name;
+                        setManualNote(
+                          `Import stok masuk dari file ${fileName}`.trim()
+                        );
+                      }
+                    }
+
                     setShowImportModal(false);
                     setImportFile(null);
+                    await saveRows(mappedRows);
+
+                    if (unmatchedCount > 0) {
+                      window.alert(
+                        `Beberapa baris (${unmatchedCount}) tidak bisa dicocokkan dengan master barang dan dilewati. Periksa kembali nama produk di file.`
+                      );
+                    }
                   } catch (err) {
                     console.error("Error uploading stok-masuk import file:", err);
                     window.alert(
@@ -1032,7 +1269,7 @@ export default function TransaksiPage() {
                       const d = new Date(tx.created_at);
                       return d.toLocaleDateString("id-ID", {
                         day: "2-digit",
-                        month: "2-digit",
+                        month: "short",
                         year: "numeric",
                       });
                     })()
@@ -1118,63 +1355,63 @@ export default function TransaksiPage() {
                 Tidak ada detail barang untuk batch ini.
               </div>
             ) : (
-              <div className="border rounded-md max-h-80 overflow-auto">
-                <table className="min-w-full text-xs sm:text-sm text-gray-800">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-3 py-2 border text-left">Nama Barang</th>
-                      <th className="px-3 py-2 border text-right">Jumlah</th>
-                      <th className="px-3 py-2 border text-right">Harga</th>
-                      <th className="px-3 py-2 border text-right">Subtotal</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {detailTransaction.items.map((item, idx) => {
-                      const extended = item as WarehouseTransactionItem & {
-                        sku?: string | null;
-                        safety_stock?: number | null;
-                      };
+              <div className="overflow-hidden border border-gray-200 rounded-xl shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead className="bg-gray-200">
+                      <tr>
+                        <th className="px-4 py-3.5 text-left font-semibold text-gray-900">Nama Barang</th>
+                        <th className="px-4 py-3.5 text-right font-semibold text-gray-900">Jumlah</th>
+                        <th className="px-4 py-3.5 text-right font-semibold text-gray-900">Harga</th>
+                        <th className="px-4 py-3.5 text-right font-semibold text-gray-900">Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 bg-white">
+                      {detailTransaction.items.length > 0 ? (
+                        detailTransaction.items.map((item, idx) => {
+                          const extended = item as WarehouseTransactionItem & {
+                            sku?: string | null;
+                            safety_stock?: number | null;
+                          };
 
-                      const qty = Number(extended.qty ?? 0) || 0;
-                      const unitPrice =
-                        extended.unit_price !== null &&
-                        extended.unit_price !== undefined
-                          ? Number(extended.unit_price)
-                          : 0;
-                      const subtotal = qty * unitPrice;
+                          const qty = Number(extended.qty ?? 0) || 0;
+                          const unitPrice = Number(extended.unit_price ?? 0);
+                          const subtotal = qty * unitPrice;
 
-                      const hargaText =
-                        unitPrice > 0
-                          ? unitPrice.toLocaleString("id-ID")
-                          : "-";
-
-                      const subtotalText =
-                        subtotal > 0
-                          ? subtotal.toLocaleString("id-ID")
-                          : "-";
-
-                      return (
-                        <tr
-                          key={idx}
-                          className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
-                        >
-                          <td className="px-3 py-2 border">
-                            {extended.item_name || "-"}
-                          </td>
-                          <td className="px-3 py-2 border text-right">
-                            {qty}
-                          </td>
-                          <td className="px-3 py-2 border">
-                            {hargaText}
-                          </td>
-                          <td className="px-3 py-2 border text-right">
-                            {subtotalText}
+                          return (
+                            <tr key={idx} className="hover:bg-blue-50/30 transition-colors">
+                              <td className="px-4 py-4">
+                                <div className="font-medium text-gray-900">
+                                  {extended.item_name || "-"}
+                                </div>
+                                {extended.sku && (
+                                  <div className="text-xs text-gray-500 mt-0.5 uppercase tracking-wider">
+                                    SKU: {extended.sku}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-4 py-4 text-right tabular-nums text-gray-600">
+                                {qty.toLocaleString("id-ID")}
+                              </td>
+                              <td className="px-4 py-4 text-right tabular-nums text-gray-600">
+                                {unitPrice > 0 ? `Rp ${unitPrice.toLocaleString("id-ID")}` : "-"}
+                              </td>
+                              <td className="px-4 py-4 text-right tabular-nums font-semibold text-blue-600">
+                                {subtotal > 0 ? `Rp ${subtotal.toLocaleString("id-ID")}` : "-"}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      ) : (
+                        <tr>
+                          <td colSpan={4} className="px-4 py-10 text-center text-gray-400 italic">
+                            Tidak ada item transaksi
                           </td>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
 
@@ -1191,30 +1428,37 @@ export default function TransaksiPage() {
         </div>
       )}
 
-      {/* Drawer tambah barang ke stok masuk (slide dari kanan, dengan transisi halus) */}
+      {/* Drawer tambah barang ke stok masuk */}
       <div
-        className={`fixed inset-0 z-50 flex justify-end bg-black/40 transition-opacity duration-300 ${
+        className={`fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-sm transition-opacity duration-300 ${
           isAddItemModalOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
         }`}
         onClick={handleCloseAddItemModal}
       >
         <div
-          className={`h-full w-full max-w-4xl bg-white shadow-xl border-l border-gray-200 p-4 sm:p-6 overflow-y-auto transform transition-transform duration-300 ease-out ${
+          className={`h-full w-full max-w-5xl bg-slate-50 shadow-2xl overflow-hidden flex flex-col transform transition-transform duration-300 ease-out ${
             isAddItemModalOpen ? "translate-x-0" : "translate-x-full"
           }`}
           onClick={(e) => e.stopPropagation()}
         >
+          {/* Header Drawer */}
+          <div className="px-6 py-4 bg-white border-b flex justify-between items-center">
+            <h2 className="text-lg font-bold text-gray-800">Tambah Stok Masuk</h2>
+            <button onClick={handleCloseAddItemModal} className="text-gray-400 hover:text-gray-600 transition-colors">
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
 
-            {/* Field catatan untuk batch stok masuk */}
-            <div className="mb-3 text-xs sm:text-sm">
-              <label className="block mb-1 text-gray-700">Catatan</label>
+          <div className="flex-1 overflow-y-auto p-6">
+            {/* Field catatan */}
+            <div className="mb-6 bg-white p-4 w-1/2 rounded-xl border border-gray-200 shadow-sm">
+              <label className="block mb-2 text-sm font-semibold text-gray-700">Catatan</label>
               <textarea
-                className="w-full rounded-md border px-2 py-1.5 text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                className="w-full rounded-lg border-gray-200 text-black border px-3 py-2 text-sm text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none resize-none min-h-[42px]"
                 rows={1}
                 value={manualNote}
                 onChange={(e) => {
                   const el = e.target;
-                  // reset height lalu sesuaikan ke konten supaya auto memanjang ke bawah
                   el.style.height = "auto";
                   el.style.height = `${el.scrollHeight}px`;
                   setManualNote(e.target.value);
@@ -1223,263 +1467,178 @@ export default function TransaksiPage() {
               />
             </div>
 
-            {/* Layout baris produk seperti tabel, multi-baris */}
-            <div className="text-xs sm:text-sm">
-              <div className="rounded-t-lg border border-gray-200 overflow-visible">
-                {/* Header */}
-                <div className="grid grid-cols-12 bg-blue-500 text-white font-semibold">
-                  <div className="px-3 py-2 col-span-2">Nama Produk</div>
-                  <div className="px-3 py-2 col-span-2 text-center">Jumlah</div>
-                  <div className="px-3 py-2 col-span-1 text-center">Satuan</div>
-                  <div className="px-3 py-2 col-span-3 text-center">Supplier</div>
-                  <div className="px-3 py-2 col-span-2 text-center">Harga Beli</div>
-                  <div className="px-3 py-2 col-span-2 text-center">Total Harga Beli</div>
-                </div>
+            {/* Grid Sistem (Bukan Tabel Kaku) */}
+            <div className="space-y-4">
+              {rows.map((row, index) => {
+                const selected = row.item_id && items.length ? items.find((i) => i.item_id === row.item_id) || null : null;
+                const search = rowSearch[index] ?? "";
+                const showDropdown = rowShowDropdown[index] ?? false;
+                const suggestions = search
+                  ? items.filter((it) =>
+                      (it.item_name || "")
+                        .toString()
+                        .toLowerCase()
+                        .includes(search.toLowerCase())
+                    )
+                  : items;
 
-                {/* Rows */}
-                {rows.map((row, index) => {
-                  const selected =
-                    row.item_id && items.length
-                      ? items.find((i) => i.item_id === row.item_id) || null
-                      : null;
-
-                  const search = rowSearch[index] ?? "";
-                  const showDropdown = rowShowDropdown[index] ?? false;
-                  const suggestions = search
-                    ? items.filter((it) =>
-                        (it.item_name || "")
-                          .toString()
-                          .toLowerCase()
-                          .includes(search.toLowerCase())
-                      )
-                    : items.slice(0, 20);
-
-                  return (
-                    <div
-                      key={index}
-                      className="grid grid-cols-12 border-t border-gray-200 bg-white items-stretch"
-                    >
-                      {/* Nama Produk */}
-                      <div className="col-span-2 border-r border-gray-200 px-2 py-2 flex flex-col gap-1 item-search-area">
-                        <div className="relative">
-                          <input
-                            type="text"
-                            className="w-full rounded-md border px-2 py-1.5 text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            placeholder="Cari / pilih produk"
-                            value={search}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setRowSearch((prev) => {
-                                const next = [...prev];
-                                next[index] = val;
-                                return next;
-                              });
-                              setRowShowDropdown((prev) => {
-                                const next = [...prev];
-                                next[index] = true;
-                                return next;
-                              });
-                            }}
-                            onFocus={() => {
-                              setRowShowDropdown((prev) => {
-                                const next = prev.map(() => false);
-                                next[index] = true;
-                                return next;
-                              });
-                            }}
-                          />
-                          {showDropdown && suggestions.length > 0 && (
-                            <div className="absolute left-0 right-0 mt-1 max-h-56 overflow-auto bg-white border border-gray-200 rounded-md shadow-lg text-xs sm:text-sm z-20">
-                              {suggestions.map((it) => (
-                                <button
-                                  key={it.item_id}
-                                  type="button"
-                                  className="w-full text-left px-2 py-1 hover:bg-blue-50 text-black"
-                                  onClick={() => {
-                                    // Jika barang sudah punya base_cost (harga beli existing),
-                                    // gunakan sebagai default purchase_price di baris ini supaya
-                                    // total_price bisa langsung dihitung.
-                                    const existingBaseCostRaw = (it as any)?.base_cost ?? null;
-                                    const existingBaseCost =
-                                      existingBaseCostRaw !== null && existingBaseCostRaw !== undefined
-                                        ? Number(existingBaseCostRaw)
-                                        : 0;
-
-                                    updateRow(index, {
-                                      item_id: it.item_id,
-                                      item_name: it.item_name,
-                                      unit_name: it.unit_name,
-                                      purchase_price: existingBaseCost > 0 ? existingBaseCost : 0,
-                                    });
-                                    setRowSearch((prev) => {
-                                      const next = [...prev];
-                                      next[index] = it.item_name;
-                                      return next;
-                                    });
-                                    setRowShowDropdown((prev) => {
-                                      const next = [...prev];
-                                      next[index] = false;
-                                      return next;
-                                    });
-                                  }}
-                                >
-                                  {it.item_name}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Jumlah */}
-                      <div className="col-span-2 border-r border-gray-200 px-2 py-2 flex items-center">
-                        <input
-                          type="number"
-                          min={0}
-                          value={row.qty === 0 ? "" : row.qty}
-                          onChange={(e) =>
-                            updateRow(index, {
-                              qty: Number(e.target.value) || 0,
-                            })
-                          }
-                          className="w-full rounded-md border px-2 py-1.5 text-xs sm:text-sm text-gray-900 text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                      </div>
-
-                      {/* Satuan */}
-                      <div className="col-span-1 border-r border-gray-200 px-2 py-2 flex items-center">
+                return (
+                  <div key={index} className="relative group bg-white rounded-xl border border-gray-200 shadow-sm p-4 hover:border-blue-300 transition-all">
+                    <div className="grid grid-cols-12 gap-3 items-end">
+                      {/* Baris Atas: Produk & Supplier */}
+                      <div className="col-span-12 lg:col-span-3 relative">
+                        <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Nama Produk</label>
                         <input
                           type="text"
-                          disabled
-                          value={row.unit_name || selected?.unit_name || "-"}
-                          className="w-full rounded-md border px-2 py-1.5 text-xs sm:text-sm text-gray-500 bg-gray-50 text-center"
+                          className="w-full rounded-lg text-black border-gray-200 border px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                          placeholder="Cari produk..."
+                          value={search}
+                          onFocus={() => {
+                            const n = rowShowDropdown.map(() => false);
+                            n[index] = true;
+                            setRowShowDropdown(n);
+                          }}
+                          onChange={(e) => {
+                            setRowSearch(prev => { const n = [...prev]; n[index]=e.target.value; return n; });
+                            setRowShowDropdown(prev => { const n = [...prev]; n[index]=true; return n; });
+                          }}
                         />
+                        {/* BAGIAN YANG DIUBAH: Dropdown & Overlay */}
+                        {showDropdown && (
+                          <>
+                            {/* Overlay transparan penangkap klik luar */}
+                            <div 
+                              className="fixed inset-0 z-[40]" 
+                              onClick={() => setRowShowDropdown(prev => {
+                                const n = [...prev];
+                                n[index] = false;
+                                return n;
+                              })}
+                            />
+                            
+                            {/* Panel List Barang */}
+                            <div className="absolute left-0 right-0 mt-2 max-h-48 overflow-auto bg-white border rounded-xl shadow-xl z-[50] py-1 border-gray-100">
+                              {suggestions.length > 0 ? (
+                                suggestions.map((it) => (
+                                  <button
+                                    key={it.item_id}
+                                    type="button" // Pastikan type button agar tidak trigger submit form
+                                    className="w-full text-left px-4 py-2 text-sm hover:bg-blue-50 transition-colors"
+                                    onClick={() => {
+                                      const cost = Number((it as any)?.base_cost ?? 0);
+                                      updateRow(index, { 
+                                        item_id: it.item_id, 
+                                        item_name: it.item_name, 
+                                        unit_name: it.unit_name, 
+                                        purchase_price: cost 
+                                      });
+                                      setRowSearch(prev => { const n = [...prev]; n[index] = it.item_name; return n; });
+                                      setRowShowDropdown(prev => { const n = [...prev]; n[index] = false; return n; });
+                                    }}
+                                  >
+                                    <div className="font-medium text-gray-800">{it.item_name}</div>
+                                    <div className="text-[10px] text-gray-400">Stok: {it.qty || 0} {it.unit_name}</div>
+                                  </button>
+                                ))
+                              ) : (
+                                <div className="px-4 py-3 text-xs text-gray-400 italic text-center">
+                                  Produk tidak ditemukan
+                                </div>
+                              )}
+                            </div>
+                          </>
+                        )}
                       </div>
 
-                      {/* Supplier */}
-                      <div className="col-span-3 border-r border-gray-200 px-2 py-2 flex items-center">
+                      <div className="col-span-12 lg:col-span-3">
+                        <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Supplier</label>
                         <select
+                          className="w-full rounded-lg text-black border-gray-200 border px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none appearance-none bg-white"
                           value={row.supplier_id ?? ""}
-                          onChange={(e) =>
-                            updateRow(index, {
-                              supplier_id: e.target.value || null,
-                            })
-                          }
-                          className="w-full rounded-md border px-2 py-1.5 text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                          onChange={(e) => updateRow(index, { supplier_id: e.target.value || null })}
                         >
-                          <option value="">Pilih supplier</option>
-                          {suppliers.map((sup: any) => (
-                            <option key={String(sup.id)} value={String(sup.id)}>
-                              {sup.name}
-                            </option>
-                          ))}
+                          <option value="">Pilih Supplier</option>
+                          {suppliers.map((sup: any) => <option key={sup.id} value={sup.id}>{sup.name}</option>)}
                         </select>
                       </div>
 
-                      {/* Harga Beli */}
-                      <div className="col-span-2 border-r border-gray-200 px-2 py-2 flex items-center">
-                        {(() => {
-                          const current =
-                            row.item_id && items.length
-                              ? items.find((i) => i.item_id === row.item_id) || null
-                              : null;
-                          // Hanya lihat base_cost sebagai harga beli yang sudah pernah diisi
-                          const existingBaseCostRaw = (current as any)?.base_cost ?? null;
-                          const existingBaseCost =
-                            existingBaseCostRaw !== null && existingBaseCostRaw !== undefined
-                              ? Number(existingBaseCostRaw)
-                              : 0;
-                          const hasExistingBaseCost = existingBaseCost > 0;
-
-                          return (
-                            <input
-                              type="number"
-                              min={0}
-                              step={100}
-                              disabled={hasExistingBaseCost}
-                              value={
-                                hasExistingBaseCost
-                                  ? existingBaseCost
-                                  : row.purchase_price || ""
-                              }
-                              onChange={(e) =>
-                                updateRow(index, {
-                                  purchase_price:
-                                    e.target.value === ""
-                                      ? 0
-                                      : Number(e.target.value) || 0,
-                                })
-                              }
-                              className="w-full rounded-md border px-2 py-1.5 text-xs sm:text-sm text-gray-900 text-right focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50 disabled:text-gray-500"
-                            />
-                          );
-                        })()}
+                      {/* Baris Bawah: Detail Angka */}
+                      <div className="col-span-4 lg:col-span-2">
+                        <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Jumlah</label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            className="w-full rounded-lg text-black border-gray-200 border px-3 py-2 text-sm text-center focus:ring-2 focus:ring-blue-500/20 outline-none"
+                            value={row.qty || ""}
+                            onChange={(e) => updateRow(index, { qty: Number(e.target.value) || 0 })}
+                          />
+                          <span className="text-xs text-gray-400 font-medium whitespace-nowrap">{row.unit_name || selected?.unit_name || "-"}</span>
+                        </div>
                       </div>
 
-                      {/* Total Harga Beli */}
-                      <div className="col-span-2 px-2 py-2 flex items-center justify-between gap-2">
-                        <input
-                          type="text"
-                          disabled
-                          value={(() => {
-                            const effectiveTotal =
-                              row.total_price && row.total_price > 0
-                                ? row.total_price
-                                : row.purchase_price && row.purchase_price > 0
-                                ? row.purchase_price
-                                : 0;
+                      <div className="col-span-8 lg:col-span-4">
+                        <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Harga Beli</label>
+                        <div className="relative">
+                          <span className="absolute left-3 top-2 text-gray-400 text-sm font-medium">Rp</span>
+                          <input
+                            type="number"
+                            className="w-full rounded-lg text-black border-gray-200 border pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-blue-500/20 outline-none disabled:bg-gray-50 disabled:text-gray-400"
+                            disabled={Number((selected as any)?.base_cost) > 0}
+                            value={row.purchase_price || ""}
+                            onChange={(e) => updateRow(index, { purchase_price: Number(e.target.value) || 0 })}
+                          />
+                        </div>
+                      </div>
 
-                            return effectiveTotal > 0
-                              ? String(Number(effectiveTotal).toLocaleString("id-ID"))
-                              : "0";
-                          })()}
-                          className="w-full rounded-md border px-2 py-1.5 text-xs sm:text-sm text-gray-600 bg-gray-50 text-right"
-                        />
+                      <div className="col-span-12 lg:col-span-4">
+                        <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Subtotal</label>
+                        <div className="w-full rounded-lg text-black border-gray-100 bg-gray-100 px-3 py-2 text-sm font-bold text-blue-600 text-right">
+                          Rp {((row.qty || 0) * (row.purchase_price || 0)).toLocaleString("id-ID")}
+                        </div>
+                      </div>
 
-                        {/* Hapus baris */}
+                      <div className="col-span-12 lg:col-span-8 text-right">
                         {rows.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveRow(index)}
-                            className="text-red-500 hover:text-red-700 text-lg leading-none px-2"
-                            title="Hapus baris"
-                          >
-                            ×
+                          <button onClick={() => handleRemoveRow(index)} className="text-red-400 hover:text-red-600 text-xs font-medium px-2 py-1 transition-colors">
+                            Hapus Item
                           </button>
                         )}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                className="mt-2 text-[11px] sm:text-xs text-blue-600 hover:text-blue-800 font-medium"
-                onClick={handleAddRow}
-              >
-                + Tambah Produk
-              </button>
+                  </div>
+                );
+              })}
             </div>
 
-            <div className="mt-4 flex justify-end gap-2 pb-2">
-              <button
-                type="button"
-                onClick={handleCloseAddItemModal}
-                className="px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-100"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveRows}
-                className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-semibold hover:bg-blue-700"
-              >
-                Simpan
-              </button>
-            </div>
+            <button
+              type="button"
+              className="mt-4 flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800 font-semibold py-2 px-4 rounded-lg hover:bg-blue-50 transition-all"
+              onClick={handleAddRow}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
+              Tambah Item Baru
+            </button>
+          </div>
+
+          {/* Footer Drawer */}
+          <div className="px-6 py-4 bg-white border-t flex justify-end gap-3 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+            <button
+              type="button"
+              onClick={handleCloseAddItemModal}
+              className="px-6 py-2 rounded-xl border border-gray-300 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-all"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveRows}
+              className="px-8 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 shadow-lg shadow-blue-500/30 transition-all active:scale-95"
+            >
+              Simpan Transaksi
+            </button>
           </div>
         </div>
       </div>
+    </div>
   );
 }

@@ -245,6 +245,8 @@ export default function POSPage() {
 
         const json: any = await res.json().catch(() => ({}));
         if (!res.ok || !json?.success || !json?.status) {
+          console.error("Stock check failed:", json);
+          if (!res.ok) alert(`System Error: ${json?.message || "Unknown error"}`);
           // Jika API gagal, fallback: tetap izinkan tambah ke keranjang agar tidak memblokir penjualan
           pendingAddToCartRef.current?.();
           return;

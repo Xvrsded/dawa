@@ -177,7 +177,8 @@ export default function LaporanSOPage() {
   return (
     <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-4">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-4">
-        <div className="flex flex-col gap-1">
+        <div className="flex text-xl font-semibold flex-col text-black gap-1">
+          Stok Opname
         </div>
 
         {/* Popup Atur Barang */}
@@ -376,100 +377,91 @@ export default function LaporanSOPage() {
           </table>
         </div>
 
-        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3 p-3 border-gray-200">
-          <div className="w-full md:w-1/2">
-            <label className="block text-xs md:text-sm font-medium text-gray-700 mb-1">
-              Catatan
-            </label>
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              rows={3}
-              className="w-70 resize-y rounded-md border border-gray-300 px-3 py-2 text-xs md:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="Catatan stock opname (opsional)"
-            />
-          </div>
-
-          <div className="w-full md:w-auto flex items-end justify-start md:justify-end gap-2">
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={() => {
-                setPeriod("");
-                setNote("");
-                setRows([]);
-                setSelectedIds([]);
-              }}
-              className="px-4 py-2 rounded-md border border-gray-300 bg-white text-xs md:text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              Reset
-            </button>
-
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={async () => {
-                if (!period) {
-                  alert("Tanggal stock opname wajib diisi.");
-                  return;
-                }
-                if (rows.length === 0) {
-                  alert("Pilih minimal 1 barang untuk stock opname.");
-                  return;
-                }
-                const itemsPayload = rows
-                  .filter((r) => r.jumlah && r.jumlah > 0)
-                  .map((r) => ({
-                    warehouse_item_id: r.warehouse_item_id,
-                    qty: r.jumlah,
-                    damaged: r.rusak || 0,
-                  }));
-                if (itemsPayload.length === 0) {
-                  alert("Isi jumlah (qty) minimal untuk 1 barang.");
-                  return;
-                }
-
-                try {
-                  setIsSaving(true);
-                  const res = await fetch("/api/warehouse/so-warehouse", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      period,
-                      note: note || null,
-                      items: itemsPayload,
-                    }),
-                  });
-                  const json = await res.json();
-                  if (!res.ok || !json?.success) {
-                    alert(json?.error || "Gagal menyimpan stock opname.");
-                    return;
-                  }
-
-                  alert("Stock opname berhasil disimpan.");
-                  // opsional: reset form
-                  setRows([]);
-                  setNote("");
+        <div className="p-4 border-t border-gray-100 bg-gray-50/50">
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="flex-1">
+              <label className="block text-xs md:text-sm font-semibold text-gray-700 mb-1.5 ml-1">
+                Catatan
+              </label>
+              <textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                className="w-full max-w-md rounded-xl border resize-none border-gray-200 bg-white px-4 py-2.5 text-xs md:text-sm text-gray-700 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 placeholder:text-gray-400"
+                placeholder=""
+              />
+            </div>
+            <div className="flex items-end justify-end gap-3 mt-2 md:mt-0">
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => {
                   setPeriod("");
+                  setNote("");
+                  setRows([]);
                   setSelectedIds([]);
-                } catch (err) {
-                  alert("Terjadi kesalahan saat menyimpan stock opname.");
-                } finally {
-                  setIsSaving(false);
-                }
-              }}
-              className="px-4 py-2 rounded-md bg-green-600 disabled:bg-green-400 text-white text-xs md:text-sm font-semibold hover:bg-green-700 disabled:cursor-not-allowed"
-            >
-              {isSaving ? "Menyimpan..." : "Simpan Stock Opname"}
-            </button>
+                }}
+                className="px-5 py-2.5 rounded-xl border border-gray-300 bg-white text-xs md:text-sm font-bold text-gray-600 shadow-sm hover:bg-gray-50 hover:border-gray-400 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={async () => {
+                  if (!period) { alert("Tanggal stock opname wajib diisi."); return; }
+                  if (rows.length === 0) { alert("Pilih minimal 1 barang."); return; }
+                  
+                  const itemsPayload = rows
+                    .filter((r) => r.jumlah && r.jumlah > 0)
+                    .map((r) => ({
+                      warehouse_item_id: r.warehouse_item_id,
+                      qty: r.jumlah,
+                      damaged: r.rusak || 0,
+                    }));
+
+                  if (itemsPayload.length === 0) { alert("Isi jumlah (qty) minimal 1 barang."); return; }
+
+                  try {
+                    setIsSaving(true);
+                    const res = await fetch("/api/warehouse/so-warehouse", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ period, note: note || null, items: itemsPayload }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok || !json?.success) {
+                      alert(json?.error || "Gagal menyimpan.");
+                      return;
+                    }
+                    alert("Stock opname berhasil disimpan.");
+                    setRows([]); setNote(""); setPeriod(""); setSelectedIds([]);
+                  } catch (err) {
+                    alert("Terjadi kesalahan sistem.");
+                  } finally {
+                    setIsSaving(false);
+                  }
+                }}
+                className="px-6 py-2.5 rounded-xl bg-emerald-600 text-white text-xs md:text-sm font-bold shadow-lg shadow-emerald-200 hover:bg-emerald-700 transition-all active:scale-95 disabled:bg-emerald-400 disabled:shadow-none disabled:cursor-not-allowed"
+              >
+                {isSaving ? (
+                  <span className="flex items-center gap-2">
+                    <svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    Menyimpan...
+                  </span>
+                ) : (
+                  "Simpan Stock Opname"
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </div>
-
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
         <div className="w-full md:w-1/2">
         </div>
-
         <div className="w-full md:w-auto flex items-end justify-start md:justify-end mt-2 md:mt-0">
         </div>
       </div>

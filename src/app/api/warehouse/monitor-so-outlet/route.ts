@@ -52,6 +52,7 @@ export async function GET(req: Request) {
         soi.qty,
         0 AS lost,
         soi.damaged,
+        COALESCE(ios.safety_stock, 0) AS safety_stock_outlet,
         soi.description AS item_description,
         soi.created_at AS item_created_at,
         soi.updated_at AS item_updated_at
@@ -63,6 +64,8 @@ export async function GET(req: Request) {
       LEFT JOIN item_category ic ON i.item_category_id = ic.id
       LEFT JOIN unit u ON soi.unit_id = u.id
       LEFT JOIN stock_opname_special_category sc ON so.special_category_id = sc.id
+      LEFT JOIN item_outlet_safety_stock ios
+        ON ios.item_id = soi.item_id AND ios.outlet_id = so.outlet_id
       ORDER BY soi.created_at ASC;
       `,
       [outletId, opnameType]
@@ -96,6 +99,7 @@ export async function GET(req: Request) {
           qty: r.qty,
           lost: r.lost,
           damaged: r.damaged,
+          safety_stock_outlet: r.safety_stock_outlet,
           description: r.item_description,
           created_at: r.item_created_at,
           updated_at: r.item_updated_at,
