@@ -193,11 +193,16 @@ export default function DashboardPage() {
   } | null>(null);
   const [dashboardMetricsLoading, setDashboardMetricsLoading] = useState(false);
   const [dashboardMetricsError, setDashboardMetricsError] = useState<string | null>(null);
-  const [lowStockItems, setLowStockItems] = useState<
+  const [lowStockWarehouseItems, setLowStockWarehouseItems] = useState<
     { item_id: string; item_name: string; unit_name: string | null; qty: number; safety_stock: number }[]
   >([]);
-  const [lowStockLoading, setLowStockLoading] = useState(false);
-  const [lowStockError, setLowStockError] = useState<string | null>(null);
+  const [lowStockWarehouseLoading, setLowStockWarehouseLoading] = useState(false);
+  const [lowStockWarehouseError, setLowStockWarehouseError] = useState<string | null>(null);
+  const [lowStockOutletItems, setLowStockOutletItems] = useState<
+    { outlet_id: string; outlet_name: string; item_id: string; item_name: string; unit_name: string | null; qty: number; safety_stock: number }[]
+  >([]);
+  const [lowStockOutletLoading, setLowStockOutletLoading] = useState(false);
+  const [lowStockOutletError, setLowStockOutletError] = useState<string | null>(null);
   const [showOutletRankingModal, setShowOutletRankingModal] = useState(false);
   const [showMenuRankingModal, setShowMenuRankingModal] = useState(false);
 
@@ -311,8 +316,8 @@ export default function DashboardPage() {
   }, [user, isLoading, router]);
 
   useEffect(() => {
-    if (currentPage !== "data-master") return;
-    if (currentSubPage !== "Setting Pin Dashboard Monitoring Potrait") return;
+    if (currentPage !== "pin-sprint-dashboard") return;
+    if (currentSubPage !== "Setting Pin Sprint Dashboard") return;
     setManagementPinNew("");
     setManagementPinConfirm("");
     setManagementPinMessage(null);
@@ -575,6 +580,95 @@ export default function DashboardPage() {
       }
     })();
   }, [currentPage]);
+
+  useEffect(() => {
+    if (currentPage !== "dashboard") return;
+
+    const loadLowStockWarehouse = async () => {
+      try {
+        setLowStockWarehouseLoading(true);
+        setLowStockWarehouseError(null);
+        const res = await fetch("/api/monitoring/low-stock-warehouse?limit=50", {
+          cache: "no-store",
+        });
+        const json = await res.json().catch(() => null);
+
+        if (!res.ok || json?.success === false) {
+          throw new Error(json?.error || `HTTP ${res.status}`);
+        }
+
+        const data = Array.isArray(json?.data) ? json.data : [];
+        setLowStockWarehouseItems(
+          data.map((row: any) => ({
+            item_id: String(row.item_id ?? ""),
+            item_name: row.item_name || "-",
+            unit_name: row.unit_name || null,
+            qty: Number(row.qty || 0),
+            safety_stock: Number(row.safety_stock || 0),
+          }))
+        );
+      } catch (e: any) {
+        setLowStockWarehouseError(e?.message || "Gagal memuat stok warehouse menipis");
+        setLowStockWarehouseItems([]);
+      } finally {
+        setLowStockWarehouseLoading(false);
+      }
+    };
+
+    const loadLowStockOutlet = async () => {
+      try {
+        setLowStockOutletLoading(true);
+        setLowStockOutletError(null);
+        const res = await fetch("/api/monitoring/low-stock?limit=50", {
+          cache: "no-store",
+        });
+        const json = await res.json().catch(() => null);
+
+        if (!res.ok || json?.success === false) {
+          throw new Error(json?.error || `HTTP ${res.status}`);
+        }
+
+        const data = Array.isArray(json?.data) ? json.data : [];
+        setLowStockOutletItems(
+          data.map((row: any) => ({
+            outlet_id: String(row.warehouse_id ?? ""),
+            outlet_name: row.warehouse_name || "-",
+            item_id: String(row.item_id ?? ""),
+            item_name: row.item_name || "-",
+            unit_name: row.unit_name || null,
+            qty: Number(row.qty || 0),
+            safety_stock: Number(row.safety_stock || 0),
+          }))
+        );
+      } catch (e: any) {
+        setLowStockOutletError(e?.message || "Gagal memuat stok outlet menipis");
+        setLowStockOutletItems([]);
+      } finally {
+        setLowStockOutletLoading(false);
+      }
+    };
+
+    loadLowStockWarehouse();
+    loadLowStockOutlet();
+
+    const intervalId = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      loadLowStockWarehouse();
+      loadLowStockOutlet();
+    }, 60000);
+
+    const onVisibilityChange = () => {
+      if (document.hidden) return;
+      loadLowStockWarehouse();
+      loadLowStockOutlet();
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [currentPage]);
   // Timeout for loading state
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -650,15 +744,21 @@ export default function DashboardPage() {
       },
       {
         key: "operasional",
-        title: "Operasional",
+        title: "Maintenance/Teknisi Ops",
         icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: ["Persetujuan Top Up", "Riwayat Top Up"],
+        items: ["Approval Petty Cash", "History Petty Cash"],
       },
       {
         key: "data-master",
         title: "Manajemen Akun",
         icon: <UserIcon className="w-5 h-5" />,
-        items: ["User", "Setting Pin Dashboard Monitoring Potrait"],
+        items: ["User"],
+      },
+      {
+        key: "pin-sprint-dashboard",
+        title: "Setting Pin Sprint Dashboard",
+        icon: <SettingsIcon className="w-5 h-5" />,
+        items: [] as string[],
       },
       {
         key: "info-bantuan",
@@ -781,15 +881,15 @@ export default function DashboardPage() {
           {currentPage === "data-master" &&
             currentSubPage === "Tenant" &&
             "Data Master / Tenant"}
-          {currentPage === "data-master" &&
-            currentSubPage === "Setting Pin Dashboard Monitoring Potrait" &&
-            "Data Master / Setting Pin Dashboard Monitoring Potrait"}
+          {currentPage === "pin-sprint-dashboard" &&
+            currentSubPage === "Setting Pin Sprint Dashboard" &&
+            "Setting Pin Sprint Dashboard"}
           {currentPage === "operasional" &&
-            (currentSubPage === "Persetujuan Top Up"
-              ? "Operasional / Persetujuan Top Up"
-              : currentSubPage === "Riwayat Top Up"
-              ? "Operasional / Riwayat Top Up"
-              : "Operasional Management")}
+            (currentSubPage === "Approval Petty Cash"
+              ? "Maintenance/Teknisi Ops / Approval Petty Cash"
+              : currentSubPage === "History Petty Cash"
+              ? "Maintenance/Teknisi Ops / History Petty Cash"
+              : "Maintenance/Teknisi Ops")}
           {currentPage === "inventory" &&
             "Inventory Management"}
         </div>
@@ -963,6 +1063,26 @@ export default function DashboardPage() {
                         <span className="font-medium">{section.title}</span>
                       </span>
                     </button>
+                  ) : section.key === "pin-sprint-dashboard" ? (
+                    <button
+                      className={`w-full flex items-center justify-between px-2 py-2 rounded-xl transition-all duration-200 ease-in-out ${
+                        currentPage === "pin-sprint-dashboard"
+                          ? "bg-[#e9f6ff] text-[#1283e3]"
+                          : "hover:bg-[#f2f7ff]"
+                      }`}
+                      onClick={() => {
+                        setCurrentPage("pin-sprint-dashboard");
+                        setCurrentSubPage("Setting Pin Sprint Dashboard");
+                      }}
+                      aria-current={
+                        currentPage === "pin-sprint-dashboard" ? "page" : undefined
+                      }
+                    >
+                      <span className="flex items-center gap-3">
+                        <span>{section.icon}</span>
+                        <span className="font-medium">{section.title}</span>
+                      </span>
+                    </button>
                   ) : section.key === "info-bantuan" ? (
                     <button
                       className="w-full flex items-center justify-between px-2 py-2 rounded-xl transition-all duration-200 ease-in-out hover:bg-[#f2f7ff]"
@@ -1126,6 +1246,12 @@ export default function DashboardPage() {
                   if (section.key === "pelanggan") {
                     setCurrentPage("pelanggan");
                     setCurrentSubPage("Pelanggan");
+                    return;
+                  }
+                  if (section.key === "pin-sprint-dashboard") {
+                    setCurrentPage("pin-sprint-dashboard");
+                    setCurrentSubPage("Setting Pin Sprint Dashboard");
+                    setOpen(true);
                     return;
                   }
                   if (section.key === "info-bantuan") {
@@ -1317,11 +1443,70 @@ export default function DashboardPage() {
                 <div className="space-y-3 text-sm">
                   <div>
                     <div className="text-xs font-semibold text-[#9ca3af] mb-1">STOK WAREHOUSE MENIPIS</div>
-                    <div className="text-[#6b7280] text-xs">Belum ada data stok menipis.</div>
+                    {lowStockWarehouseLoading && (
+                      <div className="text-[#6b7280] text-xs">Memuat stok menipis...</div>
+                    )}
+                    {!lowStockWarehouseLoading && lowStockWarehouseError && (
+                      <div className="text-[#6b7280] text-xs">Gagal memuat stok menipis: {lowStockWarehouseError}</div>
+                    )}
+                    {!lowStockWarehouseLoading && !lowStockWarehouseError && lowStockWarehouseItems.length === 0 && (
+                      <div className="text-[#6b7280] text-xs">Tidak ada stok menipis.</div>
+                    )}
+                    {!lowStockWarehouseLoading && !lowStockWarehouseError && lowStockWarehouseItems.length > 0 && (
+                      <div className="space-y-2 max-h-[168px] overflow-y-auto pr-1">
+                        {lowStockWarehouseItems.map((row) => (
+                          <div
+                            key={`${row.item_id}-${row.item_name}`}
+                            className="flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-[#111827] truncate">{row.item_name}</div>
+                              <div className="text-[11px] text-[#6b7280]">
+                                Safety stock: {Number(row.safety_stock || 0).toLocaleString("id-ID")}
+                              </div>
+                            </div>
+                            <div className="text-xs font-semibold text-red-600 whitespace-nowrap">
+                              {Number(row.qty || 0).toLocaleString("id-ID")} {row.unit_name || ""}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <div>
-                    <div className="text-xs font-semibold text-[#9ca3af] mb-1">BELUM LAPOR HARI INI</div>
-                    <div className="text-[#6b7280] text-xs">Semua outlet sudah melaporkan.</div>
+                    <div className="text-xs font-semibold text-[#9ca3af] mb-1">STOK OUTLET MENIPIS</div>
+                    {lowStockOutletLoading && (
+                      <div className="text-[#6b7280] text-xs">Memuat stok menipis...</div>
+                    )}
+                    {!lowStockOutletLoading && lowStockOutletError && (
+                      <div className="text-[#6b7280] text-xs">Gagal memuat stok menipis: {lowStockOutletError}</div>
+                    )}
+                    {!lowStockOutletLoading && !lowStockOutletError && lowStockOutletItems.length === 0 && (
+                      <div className="text-[#6b7280] text-xs">Tidak ada stok menipis.</div>
+                    )}
+                    {!lowStockOutletLoading && !lowStockOutletError && lowStockOutletItems.length > 0 && (
+                      <div className="space-y-2 max-h-[168px] overflow-y-auto pr-1">
+                        {lowStockOutletItems.map((row) => (
+                          <div
+                            key={`${row.outlet_id}-${row.item_id}-${row.item_name}`}
+                            className="flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-[#111827] truncate">{row.item_name}</div>
+                              <div className="text-[11px] text-[#6b7280] truncate">
+                                Outlet: {row.outlet_name}
+                              </div>
+                              <div className="text-[11px] text-[#6b7280]">
+                                Safety stock: {Number(row.safety_stock || 0).toLocaleString("id-ID")}
+                              </div>
+                            </div>
+                            <div className="text-xs font-semibold text-red-600 whitespace-nowrap">
+                              {Number(row.qty || 0).toLocaleString("id-ID")} {row.unit_name || ""}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1723,11 +1908,11 @@ export default function DashboardPage() {
         {currentPage === "data-master" && currentSubPage === "Tenant" && (
           <TenantPage />
         )}
-        {currentPage === "data-master" &&
-          currentSubPage === "Setting Pin Dashboard Monitoring Potrait" && (
+        {currentPage === "pin-sprint-dashboard" &&
+          currentSubPage === "Setting Pin Sprint Dashboard" && (
             <div className="bg-white rounded-xl border border-[#e6eef7] p-4">
               <h1 className="text-lg sm:text-xl font-semibold mb-2">
-                Setting Pin Dashboard Monitoring Potrait
+                Setting Pin Sprint Dashboard
               </h1>
 
               <div className="max-w-md">
@@ -1794,9 +1979,9 @@ export default function DashboardPage() {
             </div>
           )}
         {currentPage === "operasional" &&
-          (currentSubPage === "Persetujuan Top Up" ? (
+          (currentSubPage === "Approval Petty Cash" ? (
             <TopupApprovalPage />
-          ) : currentSubPage === "Riwayat Top Up" ? (
+          ) : currentSubPage === "History Petty Cash" ? (
             <TopupHistoryPage />
           ) : (
             <OperasionalPage

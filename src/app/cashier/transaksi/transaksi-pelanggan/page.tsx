@@ -38,13 +38,50 @@ export default function TransaksiPage() {
   const [paymentFilter, setPaymentFilter] = useState<"all" | "CASH" | "QRIS">(
     "all"
   );
+  const [orderNumberFilter, setOrderNumberFilter] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+
+  // Payment methods state
+  const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
+  const [products, setProducts] = useState<any[]>([]);
 
   const { user } = useAuth();
   const [showDetail, setShowDetail] = useState(false);
   const [detailTx, setDetailTx] = useState<any>(null);
   const [isClient, setIsClient] = useState(false);
   useEffect(() => setIsClient(true), []);
+
+  // Fetch payment methods and products
+  useEffect(() => {
+    const fetchPaymentMethods = async () => {
+      try {
+        const res = await fetch("/api/payment-method");
+        const json = await res.json();
+        if (res.ok && json.success) {
+          setPaymentMethods(json.data);
+        }
+      } catch (error) {
+        console.error("Error fetching payment methods:", error);
+      }
+    };
+
+    const fetchProducts = async () => {
+      try {
+        const res = await fetch("/api/products");
+        const json = await res.json();
+        if (res.ok && json.success) {
+          setProducts(json.data);
+        }
+      } catch (error) {
+        console.error("Error fetching products:", error);
+      }
+    };
+
+    if (user) {
+      fetchPaymentMethods();
+      fetchProducts();
+    }
+  }, [user]);
 
   const [showPrintProgress, setShowPrintProgress] = useState(false);
   const [printProgress, setPrintProgress] = useState(0);
@@ -199,6 +236,7 @@ export default function TransaksiPage() {
     if (!canPrint) return;
     setShowReceiptTypeOverlay(true);
   };
+  
   const formatRp = (n: any) =>
     `Rp. ${(Number(n) || 0).toLocaleString("id-ID")}`;
 
@@ -333,25 +371,51 @@ export default function TransaksiPage() {
 
       const enhancedReceiptData: EnhancedReceiptData = {
         transactionId:
-          detailTx.id || detailTx.order_number || `TRX-${Date.now()}`,
+          detailTx.order_number || detailTx.id || `TRX-${Date.now()}`,
+        orderNumber: detailTx.order_number || detailTx.id,
         date: detailTx.waktu || new Date().toLocaleString("id-ID"),
         kasir: cashierFirstName,
         buyerName: detailTx?.raw?.customer?.name,
         buyerWhatsapp: detailTx?.raw?.customer?.wa_number,
-        items: itemsSource.map((it: any) => ({
-          name: it.menu_name || it.name || "Unknown Item",
-          qty: Number(it.qty || it.quantity || 0),
-          price: Number(it.unit_price || it.price || 0),
-          notes: it.notes || it.catatan,
-        })),
+        items: itemsSource.map((it: any) => {
+          const qty = Number(it.qty || it.quantity || 0);
+          const unitPrice = Number(it.unit_price || it.price || 0);
+          const discount = Number(it.discount || 0);
+          const lineTotal = Number(it.line_total || 0);
+          
+          // Calculate unit discount for promo items
+          let unitDiscount = 0;
+          let calculatedPrice = unitPrice;
+          
+          if (discount > 0) {
+            unitDiscount = Math.round(discount / qty);
+            calculatedPrice = unitPrice - unitDiscount;
+          }
+          
+          return {
+            name: it.menu_name || it.name || "Unknown Item",
+            qty: qty,
+            price: calculatedPrice, // Use calculated price after discount
+            total: lineTotal, // Ensure line_total is sent correctly
+            normal_unit_price: unitPrice,
+            promo_unit_price: calculatedPrice,
+            order_type: it.order_type || 'DINE_IN',
+            item_type: it.item_type || 'NORMAL',
+            discount: discount,
+            unitDiscount: unitDiscount,
+            line_total: lineTotal, // Explicitly include line_total for receiptFormatter
+            notes: it.notes || it.catatan,
+          };
+        }),
         subtotal: subtotalValue,
         // Diskon diambil dari detailTx.discount atau detailTx.raw.discount_amount
         // (sudah dihitung di discountValue) supaya baris Diskon di struk benar.
         discount: discountValue,
         total: totalAfterDiscount,
-        paymentMethod: detailTx.metode,
-        cashReceived: Number(detailTx.cash_received || 0),
-        change: Number(detailTx.change || 0),
+        paymentMethod: detailTx.payment_method_name || detailTx.metode,
+        cashReceived: Number(detailTx?.raw?.paid_amount || detailTx?.cash_received || 0),
+        // Change = kembalian yang dihitung dari cashReceived - total
+        change: Number(detailTx?.raw?.paid_amount || detailTx?.cash_received || 0) - totalAfterDiscount,
         notes: detailTx.keterangan || "",
         outletName,
         outletAddress,
@@ -475,22 +539,48 @@ export default function TransaksiPage() {
         transaction: {
           transactionId: detailTx.id || detailTx.order_number,
           id: detailTx.id,
+          orderNumber: detailTx.order_number || detailTx.id,
           subtotal: subtotalValue,
           discount: discountValue,
           total: totalAfterDiscount,
           grand_total: totalAfterDiscount,
-          change: detailTx.change,
-          paymentMethod: detailTx.metode,
-          metode: detailTx.metode,
+          paid_amount: detailTx?.raw?.paid_amount || detailTx?.cash_received || 0,
+          change: detailTx?.raw?.change_amount || detailTx?.cash_change || 0,
+          paymentMethod: detailTx.payment_method_name || detailTx.metode,
+          metode: detailTx.payment_method_name || detailTx.metode,
           notes: detailTx.keterangan,
           keterangan: detailTx.keterangan,
           createdAt: detailTx.createdAt,
           items: Array.isArray(detailTx?.raw?.items)
-            ? detailTx.raw.items.map((it: any) => ({
-                name: it.menu_name || it.name || "Item",
-                qty: Number(it.qty || it.quantity || 0),
-                price: Number(it.unit_price || it.price || 0),
-              }))
+            ? detailTx.raw.items.map((it: any) => {
+                const qty = Number(it.qty || it.quantity || 0);
+                const unitPrice = Number(it.unit_price || it.price || 0);
+                const discount = Number(it.discount || 0);
+                const lineTotal = Number(it.line_total || 0);
+                
+                // Calculate unit discount for promo items
+                let unitDiscount = 0;
+                let calculatedPrice = unitPrice;
+                
+                if (discount > 0) {
+                  unitDiscount = Math.round(discount / qty);
+                  calculatedPrice = unitPrice - unitDiscount;
+                }
+                
+                return {
+                  name: it.menu_name || it.name || "Item",
+                  qty: qty,
+                  price: calculatedPrice, // Use calculated price after discount
+                  total: lineTotal,
+                  normal_unit_price: unitPrice,
+                  promo_unit_price: calculatedPrice,
+                  order_type: it.order_type || 'DINE_IN',
+                  item_type: it.item_type || 'NORMAL',
+                  discount: discount,
+                  unitDiscount: unitDiscount, // Add unit discount for PDF calculation
+                  unit_cost: Number(it.unit_cost || 0),
+                };
+              })
             : [],
         },
         outlet: {
@@ -690,7 +780,7 @@ export default function TransaksiPage() {
                 }
                 return user?.username || "kasir";
               })(),
-              metode: item.payment_method || "-",
+              metode: item.payment_method_name || item.payment_method || "-",
               status:
                 item.status === "success" ? "Sukses" : item.status || "Sukses",
               keterangan: item.note || "-",
@@ -820,8 +910,18 @@ export default function TransaksiPage() {
 
       // Metode pembayaran filter (CASH / QRIS)
       if (paymentFilter !== "all") {
-        const method = (t.metode || t.payment_method || "").toString();
+        const method = (t.payment_method_code || t.metode || t.payment_method || "").toString();
         if (method !== paymentFilter) return false;
+      }
+
+      // Order Number filter
+      if (orderNumberFilter !== "") {
+        // Check if transaction contains the filtered order number
+        const hasOrderNumber = (
+          String(t.order_number || t.id || "").toLowerCase().includes(orderNumberFilter.toLowerCase()) ||
+          String(t.id || "").toLowerCase().includes(orderNumberFilter.toLowerCase())
+        );
+        if (!hasOrderNumber) return false;
       }
 
       // Waktu filter (Hari Ini / Kemarin)
@@ -1027,24 +1127,47 @@ export default function TransaksiPage() {
                   Metode Pembayaran
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {[
-                    { key: "all" as const, label: "Semua" },
-                    { key: "CASH" as const, label: "CASH" },
-                    { key: "QRIS" as const, label: "QRIS" },
-                  ].map((opt) => (
+                  <button
+                    key="all"
+                    onClick={() => setPaymentFilter("all")}
+                    className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap bg-blue-100 hover:bg-blue-200 text-gray-700 ${
+                      paymentFilter === "all"
+                        ? "ring-2 ring-offset-1 ring-[#1283e3]"
+                        : ""
+                    } cursor-pointer`}
+                  >
+                    Semua
+                  </button>
+                  {paymentMethods.filter((method: any) => method.is_active).map((method: any) => (
                     <button
-                      key={opt.key}
-                      onClick={() => setPaymentFilter(opt.key)}
+                      key={method.code}
+                      onClick={() => setPaymentFilter(method.code)}
                       className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap bg-blue-100 hover:bg-blue-200 text-gray-700 ${
-                        paymentFilter === opt.key
+                        paymentFilter === method.code
                           ? "ring-2 ring-offset-1 ring-[#1283e3]"
                           : ""
                       } cursor-pointer`}
                     >
-                      {opt.label}
+                      {method.name}
                     </button>
                   ))}
                 </div>
+              </div>
+
+              <hr className="my-3 w-full border border-gray-300"/>
+
+              {/* Filter Kode/Order Number */}
+              <div>
+                <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-2">
+                  Filter Kode Transaksi
+                </p>
+                <input
+                  type="text"
+                  value={orderNumberFilter}
+                  onChange={(e) => setOrderNumberFilter(e.target.value)}
+                  placeholder="Masukkan Kode Transaksi..."
+                  className="w-full px-3 py-2 text-gray-700 border-2 border-gray-400 rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-sm"
+                />
               </div>
             </div>
           )}
@@ -1054,86 +1177,110 @@ export default function TransaksiPage() {
         <div className="bg-white rounded-lg border shadow-sm overflow-x-auto">
           {/* Desktop Table */}
           <div className="hidden lg:block">
-            <div className="grid grid-cols-8 gap-4 px-4 py-3 bg-gray-50 text-xs font-semibold text-gray-600 min-w-[900px]">
-              <div>ID</div>
-              <div>Waktu</div>
-              <div>Kasir</div>
-              <div>Metode</div>
-              <div>Status</div>
-              <div>Keterangan</div>
-              <div className="text-right">Total</div>
-              <div className="text-right">Aksi</div>
-            </div>
-            {filteredTransactions.length > 0 ? (
-              filteredTransactions.map((transaction, index) => (
-                <div
-                  key={`${transaction.id}-${index}`}
-                  className="grid grid-cols-8 gap-4 px-4 py-3 border-b border-gray-100 text-sm min-w-[900px]"
-                >
-                  <div
-                    className="font-medium text-gray-900 truncate"
-                    title={transaction.id || "-"}
-                  >
-                    {shortId(transaction.id)}
-                  </div>
-                  <div className="text-gray-600">{transaction.waktu}</div>
-                  <div className="text-gray-600">{transaction.kasir}</div>
-                  <div className="text-gray-600">
-                    {transaction.metode || "-"}
-                  </div>
-                  <div
-                    className={`w-16 py-1 text-center flex items-center justify-center rounded-lg text-xs font-semibold ${
-                      transaction.status === "cancelled"
-                        ? "bg-red-50 text-red-700 border border-red-200"
-                        : transaction.status === "Sukses"
-                        ? "bg-green-50 text-green-700 border border-green-200"
-                        : transaction.status === "failed"
-                        ? "bg-orange-50 text-orange-700 border border-orange-200"
-                        : "bg-gray-50 text-gray-700 border border-gray-200"
-                    }`}
-                  >
-                    {transaction.status}
-                  </div>
-                  <div
-                    className="text-gray-600 flex items-center justify-center text-[17px] overflow-hidden text-ellipsis"
-                    style={{
-                      display: "-webkit-box",
-                      WebkitLineClamp: 1,
-                      WebkitBoxOrient: "vertical" as const,
-                    }}
-                  >
-                    {transaction.keterangan || ""}
-                  </div>
-                  <div className="text-right font-medium text-gray-900 text-[16px]">
-                    {Number(transaction.discount || 0) > 0 ? (
-                      <div className="flex flex-col items-end">
-                        <span className="text-xs text-gray-500 line-through">
-                          {formatRp(transaction.subtotal)}
-                        </span>
-                        <span>{formatRp(transaction.total)}</span>
-                      </div>
-                    ) : (
-                      <span>{formatRp(transaction.total)}</span>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <button
-                      onClick={() => {
-                        setDetailTx(transaction);
-                        setShowDetail(true);
-                      }}
-                      className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs hover:bg-blue-700"
+            <table className="w-full min-w-[900px]">
+              <thead>
+                <tr className="bg-gray-50">
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '5%'}}>No.</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '15%'}}>ID</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '18%'}}>Waktu</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '12%'}}>Kasir</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '10%'}}>Metode</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '8%'}}>Status</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '20%'}}>Keterangan</th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '12%'}}>Total</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600" style={{width: '5%'}}>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTransactions.length > 0 ? (
+                  filteredTransactions.map((transaction, index) => (
+                    <tr
+                      key={`${transaction.id}-${index}`}
+                      className={`border-b text-sm ${
+                        index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
+                      }`}
                     >
-                      Detail
-                    </button>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="p-6 text-center text-gray-500 text-sm">
-                Belum ada Transaksi 2 Hari Terakhir
-              </div>
-            )}
+                      <td className="px-4 py-3 text-center font-semibold text-gray-600">{index + 1}</td>
+                      <td className="px-4 py-3">
+                        <div
+                          className="font-medium text-gray-900 text-center overflow-hidden"
+                          title={transaction.order_number || "-"}
+                          style={{
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {transaction.order_number || "-"}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-center text-gray-600">{transaction.waktu}</td>
+                      <td className="px-4 py-3 text-center text-gray-600">{transaction.kasir}</td>
+                      <td className="px-4 py-3 text-center text-gray-600">
+                        {transaction.payment_method_name || transaction.metode || "-"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div
+                          className={`w-16 py-1 text-center flex items-center justify-center rounded-lg text-xs font-semibold mx-auto ${
+                            transaction.status === "cancelled"
+                              ? "bg-red-50 text-red-700 border border-red-200"
+                              : transaction.status === "Sukses"
+                              ? "bg-green-50 text-green-700 border border-green-200"
+                              : transaction.status === "failed"
+                              ? "bg-orange-50 text-orange-700 border border-orange-200"
+                              : "bg-gray-50 text-gray-700 border border-gray-200"
+                          }`}
+                        >
+                          {transaction.status}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div
+                          className="text-gray-600 text-[17px] text-center overflow-hidden text-ellipsis"
+                          style={{
+                            display: "-webkit-box",
+                            WebkitLineClamp: 1,
+                            WebkitBoxOrient: "vertical" as const,
+                          }}
+                        >
+                          {transaction.keterangan || ""}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <div className="font-medium text-gray-900 text-[16px]">
+                          {Number(transaction.discount || 0) > 0 ? (
+                            <div className="flex flex-col items-center">
+                              <span className="text-xs text-gray-500 line-through">
+                                {formatRp(transaction.subtotal)}
+                              </span>
+                              <span>{formatRp(transaction.total)}</span>
+                            </div>
+                          ) : (
+                            <span>{formatRp(transaction.total)}</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          onClick={() => {
+                            setDetailTx(transaction);
+                            setShowDetail(true);
+                          }}
+                          className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs hover:bg-blue-700 cursor-pointer"
+                        >
+                          Detail
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={9} className="p-6 text-center text-gray-500 text-sm">
+                      Belum ada Transaksi 2 Hari Terakhir
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
 
           {/* Mobile/Tablet Cards */}
@@ -1149,10 +1296,10 @@ export default function TransaksiPage() {
                     <div className="flex-1 min-w-0">
                       <div
                         className="font-medium text-gray-900 text-sm truncate"
-                        title={transaction.id || "-"}
+                        title={transaction.order_number || "-"}
                       >
                         <span className="font-semibold">ID:</span>{" "}
-                        {transaction.id}
+                        {transaction.order_number || transaction.id}
                       </div>
                       <div className="text-sm text-gray-500 mt-1">
                         <span className="font-semibold">Waktu:</span>{" "}
@@ -1189,7 +1336,7 @@ export default function TransaksiPage() {
                         Metode:
                       </span>
                       <div className="font-medium text-gray-900">
-                        {transaction.metode || "-"}
+                        {transaction.payment_method_name || transaction.metode || "-"}
                       </div>
                     </div>
                   </div>
@@ -1306,16 +1453,16 @@ export default function TransaksiPage() {
               </button>
             </div>
             <div className="space-y-2 text-gray-800 text-sm">
-              {/* <div>
-                <span className="font-semibold">ID Transaksi:</span>{" "}
-                {detailTx?.id || "-"}
-              </div> */}
               <div>
-                <span className="font-semibold">Tanggal Transaksi:</span>{" "}
+                <span className="font-semibold">Id:</span>{" "}
+                {detailTx?.order_number || detailTx?.id || "-"}
+              </div>
+              <div>
+                <span className="font-semibold">Tanggal:</span>{" "}
                 {detailTx?.waktu || "-"}
               </div>
               <div>
-                <span className="font-semibold">Nama Kasir:</span>{" "}
+                <span className="font-semibold">Kasir:</span>{" "}
                 {detailTx?.kasir || "-"}
               </div>
               <div>
@@ -1331,6 +1478,10 @@ export default function TransaksiPage() {
                 >
                   {detailTx?.status || "Gagal"}
                 </span>
+              </div>
+              <div>
+                <span className="font-semibold">Metode Pembayaran:</span>{" "}
+                {detailTx?.payment_method_name || detailTx?.metode || "-"}
               </div>
               <div className="pt-2">
                 <span className="font-semibold">Catatan:</span>
@@ -1357,72 +1508,110 @@ export default function TransaksiPage() {
               </div>
             </div>
 
+            {/* Table Produk */}
             <div className="mt-4 border-t border-gray-600 pt-3">
               <h4 className="font-semibold text-gray-900 mb-2">
                 Pembelian Produk:
               </h4>
-              <div className="overflow-x-auto bg-white border border-gray-100 shadow-sm">
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-gray-100 text-gray-700">
-                    <tr>
-                      <th className="p-2 border text-center">No</th>
-                      <th className="p-2 border text-center">Nama Produk</th>
-                      <th className="p-2 border text-center">Harga Awal</th>
-                      <th className="p-2 border text-center">Discount</th>
-                      <th className="p-2 border text-center">Jumlah</th>
-                      <th className="p-2 border text-center">Harga Total</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-gray-100 text-gray-700">
-                    {(detailTx?.raw?.items || []).length > 0 ? (
-                      detailTx.raw.items.map((it: any, i: number) => (
-                        <tr
-                          key={i}
-                          className="border-t hover:bg-blue-50/60 transition-colors"
-                        >
-                          <td className="p-2 border text-center font-semibold w-10">{i + 1}.</td>
-                          <td className="p-2 border text-left">
-                            {it.menu_name || "-"}
-                          </td>
-                          <td className="p-2 border text-center">
-                            {formatRp(it.unit_price)}
-                          </td>
-                          <td className="p-2 border text-center">
-                            {formatRp(it.discount || 0)}
-                          </td>
-                          <td className="p-2 border text-center">{Number(it.qty || 0)}</td>
-                          <td className="p-2 border text-center">
-                            {Number(it.discount || 0) > 0 ? (
-                              <div className="flex flex-col">
-                                <span className="text-xs text-gray-500 line-through">
-                                  {formatRp(
-                                    Number(it.unit_price || 0) *
-                                      Number(it.qty || 0)
+              
+              {/* Group items by order_type */}
+              {(() => {
+                const items = detailTx?.raw?.items || [];
+                const dineInItems = items.filter((it: any) => it.order_type === 'DINE_IN');
+                const takeAwayItems = items.filter((it: any) => it.order_type === 'TAKE_AWAY');
+                
+                const renderProductTable = (tableItems: any[], title: string, bgColor: string) => {
+                  if (tableItems.length === 0) return null;
+                  
+                  return (
+                    <div className="mb-4">
+                      <h5 className="font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                        <span className={`px-2 py-1 rounded text-xs font-semibold ${bgColor}`}>
+                          {title}
+                        </span>
+                        <span className="text-xs text-gray-500">
+                          ({tableItems.length} produk)
+                        </span>
+                      </h5>
+                      <div className="overflow-x-auto bg-white border border-gray-100 shadow-sm">
+                        <table className="w-full text-sm text-left">
+                          <thead className="bg-gray-100 text-gray-700">
+                            <tr>
+                              <th className="p-2 border text-center">No</th>
+                              <th className="p-2 border text-center">Nama Produk</th>
+                              <th className="p-2 border text-center">Tipe</th>
+                              <th className="p-2 border text-center">Harga Awal</th>
+                              <th className="p-2 border text-center">Discount</th>
+                              <th className="p-2 border text-center">Jumlah</th>
+                              <th className="p-2 border text-center">Harga Total</th>
+                            </tr>
+                          </thead>
+                          <tbody className="bg-gray-50 text-gray-700">
+                            {tableItems.map((it: any, i: number) => (
+                              <tr
+                                key={i}
+                                className="border-t hover:bg-blue-50/60 transition-colors"
+                              >
+                                <td className="p-2 border text-center font-semibold w-10">{i + 1}.</td>
+                                <td className="p-2 border text-left">
+                                  {it.menu_name || "-"}
+                                </td>
+                                <td className="p-2 border text-center">
+                                  <span className={`px-2 py-1 rounded text-xs font-semibold ${
+                                    it.item_type === 'PROMO' 
+                                      ? 'bg-purple-100 text-purple-700 border border-purple-200'
+                                      : 'bg-blue-100 text-blue-700 border border-blue-200'
+                                  }`}>
+                                    {it.item_type || 'NORMAL'}
+                                  </span>
+                                </td>
+                                <td className="p-2 border text-center">
+                                  {formatRp(it.unit_price)}
+                                </td>
+                                <td className="p-2 border text-center">
+                                  {formatRp(it.discount || 0)}
+                                </td>
+                                <td className="p-2 border text-center">{Number(it.qty || 0)}</td>
+                                <td className="p-2 border text-center">
+                                  {Number(it.discount || 0) > 0 ? (
+                                    <div className="flex flex-col">
+                                      <span className="text-xs text-gray-500 line-through">
+                                        {formatRp(
+                                          Number(it.unit_price || 0) *
+                                            Number(it.qty || 0)
+                                        )}
+                                      </span>
+                                      <span>{formatRp(it.line_total)}</span>
+                                    </div>
+                                  ) : (
+                                    <span>{formatRp(it.line_total)}</span>
                                   )}
-                                </span>
-                                <span>{formatRp(it.line_total)}</span>
-                              </div>
-                            ) : (
-                              <span>{formatRp(it.line_total)}</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td
-                          colSpan={5}
-                          className="p-3 text-center text-gray-700"
-                        >
-                          Memuat...
-                        </td>
-                      </tr>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                };
+                
+                return (
+                  <>
+                    {renderProductTable(dineInItems, '🍽️ Dine In', 'bg-green-100 text-green-700')}
+                    {renderProductTable(takeAwayItems, '🥡 Take Away', 'bg-orange-100 text-orange-700')}
+                    
+                    {dineInItems.length === 0 && takeAwayItems.length === 0 && (
+                      <div className="text-center text-gray-500 py-4 bg-gray-50 rounded-lg border border-gray-100">
+                        Memuat data produk...
+                      </div>
                     )}
-                  </tbody>
-                </table>
-              </div>
+                  </>
+                );
+              })()}
             </div>
 
+            {/* Summary Transaksi */}
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="px-3 py-2 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 rounded-xl border border-indigo-100 flex flex-col sm:flex-row sm:items-center sm:justify-between text-sm sm:col-span-2 shadow-sm">
                 <div className="flex items-center gap-2">
@@ -1458,6 +1647,34 @@ export default function TransaksiPage() {
                   })()}
                 </span>
               </div>
+              <div className="px-3 py-2 bg-gradient-to-r from-green-50 via-emerald-50 to-teal-50 rounded-xl border border-green-100 flex flex-col sm:flex-row sm:items-center sm:justify-between text-sm shadow-sm">
+                <div className="flex items-center gap-2">
+                  <span className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-full bg-white shadow text-xs font-semibold text-green-600">
+                    💰
+                  </span>
+                  <span className="font-semibold text-gray-700">
+                    Uang yang Diberikan:
+                  </span>
+                </div>
+                <span className="mt-2 sm:mt-0 font-bold text-gray-900 text-right">
+                  {formatRp(detailTx?.raw?.paid_amount || detailTx?.cash_received || 0)}
+                </span>
+              </div>
+              <div className="px-3 py-2 bg-gradient-to-r from-orange-50 via-amber-50 to-yellow-50 rounded-xl border border-orange-100 flex flex-col sm:flex-row sm:items-center sm:justify-between text-sm shadow-sm">
+                <div className="flex items-center gap-2">
+                  <span className="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-full bg-white shadow text-xs font-semibold text-orange-600">
+                    🔄
+                  </span>
+                  <span className="font-semibold text-gray-700">
+                    Kembalian:
+                  </span>
+                </div>
+                <span className="mt-2 sm:mt-0 font-bold text-gray-900 text-right">
+                  {formatRp(detailTx?.raw?.change_amount || detailTx?.cash_change || 0)}
+                </span>
+              </div>
+
+              {/* Trigger Cetak Transaksi */}
               <div className="mt-4 flex flex-col sm:flex-row gap-3 sm:col-span-2">
                 {(() => {
                   const canPrint = checkPrinterConnected();

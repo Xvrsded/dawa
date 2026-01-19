@@ -1,15 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/database";
+import { getOutletIdForUser, readAuthFromRequestPerUserAsync } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
   try {
     const pool = getPool();
     const { searchParams } = new URL(req.url);
 
+    const { user, error } = await readAuthFromRequestPerUserAsync(req);
+    if (error || !user) {
+      return NextResponse.json(
+        { success: false, data: [], error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const outletId = user.outlet_id || (await getOutletIdForUser(user.id));
+
     // Ensure compatibility: some environments may not yet have item.is_deleted
     try {
       await pool.query(
         `ALTER TABLE item ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE`
+      );
+    } catch {}
+
+    // Ensure compatibility: safety stock table may not yet have archived column
+    try {
+      await pool.query(
+        `ALTER TABLE item_outlet_safety_stock ADD COLUMN IF NOT EXISTS archived BOOLEAN DEFAULT FALSE`
       );
     } catch {}
 
@@ -19,28 +37,33 @@ export async function GET(req: NextRequest) {
     const result = await pool.query(
       `
       SELECT
-        ws.warehouse_id,
-        COALESCE(w.name, '-') AS warehouse_name,
+        os.outlet_id AS warehouse_id,
+        COALESCE(o.name, '-') AS warehouse_name,
         i.id AS item_id,
         COALESCE(i.name, '-') AS item_name,
         i.sku,
-        COALESCE(i.safety_stock, 0) AS safety_stock,
-        COALESCE(ws.qty, 0) AS qty,
+        COALESCE(ioss.safety_stock, 0) AS safety_stock,
+        COALESCE(os.qty, 0) AS qty,
         u.name AS unit_name
-      FROM warehouse_stock ws
-      LEFT JOIN warehouse w ON w.id = ws.warehouse_id
-      LEFT JOIN item i ON i.id = ws.item_id
+      FROM outlet_stock os
+      LEFT JOIN outlet o ON o.id = os.outlet_id
+      LEFT JOIN item i ON i.id = os.item_id
+      LEFT JOIN item_outlet_safety_stock ioss
+        ON ioss.outlet_id = os.outlet_id
+       AND ioss.item_id = os.item_id
+       AND COALESCE(ioss.archived, FALSE) = FALSE
       LEFT JOIN unit u ON u.id = i.unit_id
-      WHERE COALESCE(ws.archived, FALSE) = FALSE
-        AND COALESCE(w.archived, FALSE) = FALSE
+      WHERE ($1::uuid IS NULL OR os.outlet_id = $1)
+        AND COALESCE(os.archived, FALSE) = FALSE
+        AND COALESCE(o.archived, FALSE) = FALSE
         AND COALESCE(i.archived, FALSE) = FALSE
         AND COALESCE(i.is_deleted, FALSE) = FALSE
-        AND COALESCE(i.safety_stock, 0) > 0
-        AND COALESCE(ws.qty, 0) < COALESCE(i.safety_stock, 0)
-      ORDER BY COALESCE(ws.qty, 0) ASC, i.name ASC
-      LIMIT $1;
+        AND COALESCE(ioss.safety_stock, 0) > 0
+        AND COALESCE(os.qty, 0) < COALESCE(ioss.safety_stock, 0)
+      ORDER BY COALESCE(os.qty, 0) ASC, i.name ASC
+      LIMIT $2;
       `,
-      [limit]
+      [outletId, limit]
     );
 
     return NextResponse.json({

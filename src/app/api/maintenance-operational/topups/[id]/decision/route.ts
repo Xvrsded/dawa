@@ -69,6 +69,16 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
 
     const approvalProof = `/images/topup_proof/${filename}`;
 
+    // Ensure we never create duplicate credit mutations for the same topup
+    // (best-effort: in some environments we might not have permission)
+    try {
+      await client.query(
+        `CREATE UNIQUE INDEX IF NOT EXISTS maintenance_operational_balance_mutations_unique_credit_per_topup
+         ON maintenance_operational_balance_mutations (topup_id)
+         WHERE mutation_type = 'credit'`
+      );
+    } catch {}
+
     await client.query("BEGIN");
 
     // Lock topup row
@@ -117,18 +127,28 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         );
       }
 
-      // Insert mutation
-      await client.query(
-        `INSERT INTO maintenance_operational_balance_mutations
-          (id, technician_id, topup_id, amount, mutation_type, description, created_at)
-         VALUES (uuid_generate_v4(), $1, $2, $3, 'credit', $4, NOW())`,
-        [
-          technicianId,
-          topupId,
-          amount,
-          String(topup.description || "Top up balance")
-        ]
+      // Insert mutation (idempotent: avoid duplicate history/saldo for same topup)
+      const existingMutation = await client.query(
+        `SELECT 1
+         FROM maintenance_operational_balance_mutations
+         WHERE topup_id = $1 AND mutation_type = 'credit'
+         LIMIT 1`,
+        [topupId]
       );
+
+      if (existingMutation.rowCount === 0) {
+        await client.query(
+          `INSERT INTO maintenance_operational_balance_mutations
+            (id, technician_id, topup_id, amount, mutation_type, description, created_at)
+           VALUES (uuid_generate_v4(), $1, $2, $3, 'credit', $4, NOW())`,
+          [
+            technicianId,
+            topupId,
+            amount,
+            String(topup.description || "Top up balance")
+          ]
+        );
+      }
 
       // Upsert balance
       const balRes = await client.query(
