@@ -40,6 +40,7 @@ const DawaMonitoring: React.FC = () => {
     {
       id: string;
       displayId: string;
+      timestamp: string;
       outlet: string;
       issue: string;
       priority: string;
@@ -156,21 +157,21 @@ const DawaMonitoring: React.FC = () => {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "URGENT":
-        return "text-red-500 animate-pulse font-bold";
-      case "CRITICAL":
-        return "text-red-500 animate-pulse font-bold";
       case "PENDING":
         return "text-amber-400";
+      case "TINGGI":
       case "HIGH":
         return "text-red-500 animate-pulse font-bold";
       case "PROCESSING":
         return "text-blue-400";
       case "SHIPPED":
         return "text-green-400";
+      case "SEDANG":
       case "MEDIUM":
         return "text-blue-300";
+      case "RENDAH":
       case "LOW":
+      case "RINGAN":
         return "text-gray-400";
       case "EMPTY":
         return "bg-red-900 text-white px-2 rounded";
@@ -214,34 +215,67 @@ const DawaMonitoring: React.FC = () => {
 
         const mapped = (jobs || [])
           .filter((job: any) => !job.archived)
+          .sort((a: any, b: any) => {
+            // Sort by created_at ascending untuk numbering yang konsisten
+            const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
+            const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
+            return dateA - dateB;
+          })
           .map((job: any, index: number) => {
-            const date = new Date();
-            const year = String(date.getFullYear()).slice(-2);
-            const month = String(date.getMonth() + 1).padStart(2, '0');
-            const day = String(date.getDate()).padStart(2, '0');
-            const ticketNum = String(index + 1).padStart(4, '0');
-            const displayId = `${month}${day}${year}-${ticketNum}`;
+            // Generate displayId dari created_at database (format: MMDDYY-XXXX)
+            let displayId = "-";
+            if (job.created_at) {
+              const createdDate = new Date(job.created_at);
+              const year = String(createdDate.getFullYear()).slice(-2);
+              const month = String(createdDate.getMonth() + 1).padStart(2, '0');
+              const day = String(createdDate.getDate()).padStart(2, '0');
+              
+              // Hitung urutan tiket di hari yang sama
+              const sameDay = (jobs || [])
+                .filter((j: any) => !j.archived && j.created_at)
+                .filter((j: any) => {
+                  const jDate = new Date(j.created_at);
+                  return jDate.getDate() === createdDate.getDate() &&
+                         jDate.getMonth() === createdDate.getMonth() &&
+                         jDate.getFullYear() === createdDate.getFullYear();
+                })
+                .sort((a: any, b: any) => {
+                  return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+                });
+              
+              const ticketNum = sameDay.findIndex((j: any) => j.id === job.id) + 1;
+              const ticketNumStr = String(ticketNum).padStart(4, '0');
+              displayId = `${month}${day}${year}-${ticketNumStr}`;
+            }
 
-            // Helper untuk menormalisasi prioritas (Indo/Inggris mixed di DB)
+            // Helper untuk menormalisasi prioritas ke BAHASA INDONESIA
             const mapPriority = (p: string) => {
               const upper = (p || "").toUpperCase();
-              if (upper === "TINGGI" || upper === "HIGH") return "HIGH";
-              if (upper === "SEDANG" || upper === "MEDIUM") return "MEDIUM";
-              if (upper === "RENDAH" || upper === "LOW") return "LOW";
-              if (upper === "KRITIS" || upper === "CRITICAL") return "CRITICAL";
-              if (upper === "DESAK" || upper === "URGENT") return "URGENT";
+              if (upper === "TINGGI" || upper === "HIGH") return "TINGGI";
+              if (upper === "SEDANG" || upper === "MEDIUM") return "SEDANG";
+              if (upper === "RENDAH" || upper === "LOW" || upper === "RINGAN") return "RINGAN";
               return upper; // Fallback
             };
 
             const rawPriority = job.priority || "-";
             const normalizedPriority = mapPriority(rawPriority);
 
+            // Format timestamp dari created_at database (format: DD/M/YYYY, HH.MM.SS WIB)
+            let timestamp = "-";
+            if (job.created_at) {
+              const createdDate = new Date(job.created_at);
+              const dateStr = `${createdDate.getDate()}/${createdDate.getMonth() + 1}/${createdDate.getFullYear()}`;
+              const time = `${String(createdDate.getHours()).padStart(2, '0')}.${String(createdDate.getMinutes()).padStart(2, '0')}.${String(createdDate.getSeconds()).padStart(2, '0')}`;
+              timestamp = `${dateStr}, ${time} WIB`;
+            }
+
             return {
               id: job.id, // ticket id dari kolom id
-              displayId: displayId,
+              displayId: displayId, // ticket ID dari created_at + urutan di hari yang sama
+              timestamp: timestamp, // waktu tiket dibuat dari database
               outlet: job.outlet_name || job.outlet_id || "-", // lokasi dari outlet_id/outlet_name
               issue: job.title || job.description || "-", // masalah dari title/description
-              priority: normalizedPriority, // prioritas yang sudah dinormalisasi
+              priority: normalizedPriority, // prioritas yang sudah dinormalisasi (INDO)
               originalPriority: rawPriority, // simpan data asli jika perlu debug
               tech: techMap.get(job.id) || "Pending", // teknisi dari tabel relasi
             };
@@ -252,7 +286,7 @@ const DawaMonitoring: React.FC = () => {
 
         const urgentCount = mapped.filter(
           (m: { priority: string }) => 
-            ["HIGH", "URGENT", "CRITICAL"].includes((m.priority || "").toUpperCase())
+            ["TINGGI", "HIGH"].includes((m.priority || "").toUpperCase())
         ).length;
         setUrgentMaintenanceTickets(urgentCount);
 
@@ -407,11 +441,9 @@ const DawaMonitoring: React.FC = () => {
       sortableItems.sort((a, b) => {
         if (sortConfig.key === "priority") {
           const priorityOrder: { [key: string]: number } = { 
-            CRITICAL: 5, 
-            URGENT: 4, 
-            HIGH: 3, 
-            MEDIUM: 2, 
-            LOW: 1 
+            TINGGI: 3, HIGH: 3,
+            SEDANG: 2, MEDIUM: 2,
+            RENDAH: 1, LOW: 1, RINGAN: 1
           };
           const aVal = priorityOrder[(a.priority || "").toUpperCase()] || 0;
           const bVal = priorityOrder[(b.priority || "").toUpperCase()] || 0;
@@ -445,7 +477,7 @@ const DawaMonitoring: React.FC = () => {
   };
 
   const criticalIssuesCount = maintenanceQueue.filter(
-    (row) => ["HIGH", "URGENT", "CRITICAL"].includes((row.priority || "").toUpperCase())
+    (row) => ["TINGGI", "HIGH"].includes((row.priority || "").toUpperCase())
   ).length;
 
   const poChangeText = poChangePercent === null
@@ -702,6 +734,7 @@ const DawaMonitoring: React.FC = () => {
             <table className="w-full min-w-[520px] text-left">
               <thead>
                 <tr className="text-slate-500 uppercase text-xs sm:text-sm border-b border-slate-700">
+                  <th className="p-2">Timestamp</th>
                   <th 
                     className="p-2 cursor-pointer hover:text-slate-300 group select-none"
                     onClick={() => requestSort("displayId")}
@@ -722,6 +755,9 @@ const DawaMonitoring: React.FC = () => {
               <tbody className="text-sm sm:text-base lg:text-lg">
                 {sortedMaintenanceQueue.map((row, idx) => (
                   <tr key={idx} className="border-b border-slate-800/50">
+                    <td className="p-2 font-mono text-emerald-400 whitespace-nowrap">
+                      {row.timestamp}
+                    </td>
                     <td className="p-2 font-mono text-slate-400 whitespace-nowrap">
                       {row.displayId}
                     </td>
@@ -737,7 +773,7 @@ const DawaMonitoring: React.FC = () => {
                 ))}
                 {sortedMaintenanceQueue.length === 0 && (
                    <tr>
-                    <td colSpan={5} className="p-4 text-center text-slate-500 text-sm">
+                    <td colSpan={6} className="p-4 text-center text-slate-500 text-sm">
                       Tidak ada tiket yang cocok.
                     </td>
                   </tr>
