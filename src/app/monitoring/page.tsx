@@ -449,7 +449,7 @@ const DawaMonitoring: React.FC = () => {
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-wider text-emerald-400 uppercase leading-tight">
-              DAWA MONITORING
+              SPRINT DASHBOARD
             </h1>
             <p className="text-slate-400 text-sm sm:text-base lg:text-lg uppercase tracking-widest">
               Pusat Kendali Operasional
@@ -477,7 +477,7 @@ const DawaMonitoring: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-3 sm:gap-4 h-auto md:h-32">
         <div className="bg-slate-900 border-l-4 border-blue-500 p-3 sm:p-4 rounded shadow flex flex-col justify-between">
           <div className="flex justify-between items-start gap-2">
-            <span className="text-slate-400 uppercase text-xs sm:text-sm">Total PO Hari Ini</span>
+            <span className="text-slate-400 uppercase text-xs sm:text-sm">Total Order Tiket Hari Ini</span>
             <ShoppingCart className="text-blue-500" />
           </div>
           <div className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white">
@@ -589,7 +589,15 @@ const DawaMonitoring: React.FC = () => {
               <tbody className="text-sm sm:text-base lg:text-lg">
                 {maintenanceQueue.map((row, idx) => (
                   <tr key={idx} className="border-b border-slate-800/50">
-                    <td className="p-2 font-mono text-slate-400 whitespace-nowrap">{row.id}</td>
+                    <td className="p-2 font-mono text-slate-400 whitespace-nowrap">
+                      {(() => {
+                        const date = new Date();
+                        const month = String(date.getMonth() + 1).padStart(2, '0');
+                        const day = String(date.getDate()).padStart(2, '0');
+                        const ticketNum = String(idx + 1).padStart(4, '0');
+                        return `${month}${day}-${ticketNum}`;
+                      })()}
+                    </td>
                     <td className="p-2 text-white whitespace-nowrap">{row.outlet}</td>
                     <td className="p-2 text-slate-300">{row.issue}</td>
                     <td className="p-2 text-blue-300 flex items-center gap-1 whitespace-nowrap">

@@ -156,8 +156,8 @@ export default function AbsensiKaryawanPage() {
             <tr className="bg-[#f6f7f9] text-[#1d2430]">
               <th className="text-left px-4 py-2 border-b">Tanggal</th>
               <th className="text-left px-4 py-2 border-b">Nama</th>
-              <th className="text-left px-4 py-2 border-b">Jam Masuk</th>
-              <th className="text-left px-4 py-2 border-b">Jam Pulang</th>
+              <th className="text-left px-4 py-2 border-b">Jam Masuk (24h)</th>
+              <th className="text-left px-4 py-2 border-b">Jam Pulang (24h)</th>
               <th className="text-left px-4 py-2 border-b">Foto Masuk</th>
               <th className="text-left px-4 py-2 border-b">Foto Pulang</th>
               <th className="text-left px-4 py-2 border-b">Status</th>
