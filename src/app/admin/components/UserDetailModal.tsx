@@ -200,7 +200,7 @@ export default function UserDetailModal() {
                         className="text-xs text-slate-800 mt-1"
                         title="Username"
                       >
-                        <span className="font-semibold">Username:</span> @
+                        <span className="font-semibold">Username: </span> @
                         {profileSummary.username}
                       </p>
                     </>

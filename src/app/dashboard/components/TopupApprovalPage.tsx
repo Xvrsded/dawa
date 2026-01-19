@@ -18,8 +18,9 @@ export default function TopupApprovalPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [files, setFiles] = useState<Record<string, File | null>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [approveId, setApproveId] = useState<string | null>(null);
+  const [approveFile, setApproveFile] = useState<File | null>(null);
 
   const reload = async () => {
     try {
@@ -52,25 +53,27 @@ export default function TopupApprovalPage() {
     });
   }, [rows, search]);
 
-  const submitDecision = async (id: string, decision: "approved" | "rejected") => {
-    const file = files[id];
-    if (!file) {
+  const submitDecision = async (
+    id: string,
+    decision: "approved" | "rejected",
+    proofFile?: File | null
+  ) => {
+    if (decision === "approved" && !(proofFile instanceof File)) {
       alert("Bukti top up wajib diupload dulu");
       return;
     }
 
-    const ok = window.confirm(
+    const ok =
       decision === "approved"
-        ? "Yakin mau SETUJUI top up ini?"
-        : "Yakin mau TOLAK top up ini?"
-    );
+        ? true
+        : window.confirm("Yakin mau TOLAK top up ini?");
     if (!ok) return;
 
     try {
       setBusyId(id);
       const form = new FormData();
       form.append("decision", decision);
-      form.append("proof", file);
+      if (proofFile) form.append("proof", proofFile);
 
       const res = await fetch(`/api/maintenance-operational/topups/${id}/decision`, {
         method: "POST",
@@ -79,13 +82,24 @@ export default function TopupApprovalPage() {
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error || "Gagal memproses top up");
 
-      setFiles((prev) => ({ ...prev, [id]: null }));
+      setApproveId(null);
+      setApproveFile(null);
       await reload();
     } catch (e: any) {
       alert(e?.message || "Gagal memproses top up");
     } finally {
       setBusyId(null);
     }
+  };
+
+  const openApproveModal = (id: string) => {
+    setApproveId(id);
+    setApproveFile(null);
+  };
+
+  const closeApproveModal = () => {
+    setApproveId(null);
+    setApproveFile(null);
   };
 
   return (
@@ -122,7 +136,6 @@ export default function TopupApprovalPage() {
                 <th className="px-4 py-3">Jumlah</th>
                 <th className="px-4 py-3">Deskripsi</th>
                 <th className="px-4 py-3">Waktu Request</th>
-                <th className="px-4 py-3">Bukti</th>
                 <th className="px-4 py-3">Aksi</th>
               </tr>
             </thead>
@@ -148,28 +161,12 @@ export default function TopupApprovalPage() {
                         ? new Date(r.requested_at).toLocaleString("id-ID")
                         : "-"}
                     </td>
-                    <td className="px-4 py-3 text-xs md:text-sm text-[#4a5260]">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={busy}
-                        onChange={(e) => {
-                          const f = e.target.files?.[0] || null;
-                          setFiles((prev) => ({ ...prev, [r.id]: f }));
-                        }}
-                      />
-                      {files[r.id] ? (
-                        <div className="text-[11px] text-[#6e7787] mt-1 truncate max-w-[240px]">
-                          {files[r.id]?.name}
-                        </div>
-                      ) : null}
-                    </td>
                     <td className="px-4 py-3 text-xs md:text-sm text-[#4a5260] whitespace-nowrap">
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => submitDecision(r.id, "approved")}
+                          onClick={() => openApproveModal(r.id)}
                           className={`px-3 py-2 rounded-md text-xs font-semibold border transition-colors ${
                             busy
                               ? "bg-[#e6eef7] text-[#7a8190] border-[#e6eef7] cursor-not-allowed"
@@ -199,6 +196,52 @@ export default function TopupApprovalPage() {
           </table>
         </div>
       )}
+
+      {approveId ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-lg bg-white border border-[#e6eef7]">
+            <div className="p-4 border-b border-[#e6eef7]">
+              <div className="text-sm font-semibold text-[#1d2430]">Upload bukti top up</div>
+              <div className="text-xs text-[#6e7787]">Pilih gambar bukti sebelum menyetujui.</div>
+            </div>
+
+            <div className="p-4">
+              <input
+                type="file"
+                accept="image/*"
+                disabled={busyId === approveId}
+                onChange={(e) => setApproveFile(e.target.files?.[0] || null)}
+              />
+              {approveFile ? (
+                <div className="text-[11px] text-[#6e7787] mt-2 truncate">{approveFile.name}</div>
+              ) : null}
+            </div>
+
+            <div className="p-4 border-t border-[#e6eef7] flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={busyId === approveId}
+                onClick={closeApproveModal}
+                className="px-3 py-2 rounded-md text-xs font-semibold border border-[#dfe7f3] bg-white text-[#4a5260] hover:bg-[#f5f7fb]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={busyId === approveId}
+                onClick={() => submitDecision(approveId, "approved", approveFile)}
+                className={`px-3 py-2 rounded-md text-xs font-semibold border transition-colors ${
+                  busyId === approveId
+                    ? "bg-[#e6eef7] text-[#7a8190] border-[#e6eef7] cursor-not-allowed"
+                    : "bg-[#1283e3] text-white border-[#1283e3] hover:bg-[#0f6bb8]"
+                }`}
+              >
+                Setujui
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
