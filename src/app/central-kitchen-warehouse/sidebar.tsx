@@ -45,7 +45,7 @@ export default function CashierSidebar() {
       // Stok Masuk & Transfer Stok sekarang dianggap bagian dari Inventori
       if (
         pathname.includes("/stok-masuk") ||
-        pathname.includes("/transfer-stok") ||
+        //pathname.includes("/transfer-stok") ||
         pathname.includes("/inventory")
       ) {
         setActiveMenu("Inventori");
@@ -647,38 +647,33 @@ export default function CashierSidebar() {
                       </div>
                     </button>
 
-                    {/* Transfer Stok - submenu Inventori */}
+                    {/* Transfer Stok - submenu Inventori (LOCKED) */}
                     <button
                       type="button"
-                      onClick={() => {
-                        try {
-                          router.push(
-                            "/central-kitchen-warehouse/inventory/transfer-stok"
-                          );
-                        } catch {}
-                      }}
+                      // Locked: tidak bisa diklik / dinavigasi
                       className={`w-full flex items-center ${
                         sidebarOpen
                           ? "justify-between px-3"
                           : "justify-center px-0"
-                      } py-2 mt-1 rounded-lg text-gray-700 hover:bg-gray-50 transition-all duration-300 ease-smooth cursor-pointer`}
-                      title={!sidebarOpen ? "Transfer Stok" : undefined}
+                      } py-2 mt-1 rounded-lg text-gray-400 bg-gray-50 cursor-not-allowed`}
+                      title={!sidebarOpen ? "Transfer Stok (Terkunci)" : "Transfer Stok (Terkunci)"}
                     >
                       <div
                         className={`flex items-center ${
                           sidebarOpen ? "space-x-2" : ""
                         }`}
                       >
-                        <svg aria-hidden="true"
+                        <svg
+                          aria-hidden="true"
                           xmlns="http://www.w3.org/2000/svg"
                           width="32"
                           height="32"
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="#000000"
-                          stroke-width="1"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
+                          strokeWidth="1"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
                         >
                           <path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
                           <path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
@@ -693,6 +688,20 @@ export default function CashierSidebar() {
                           Transfer Stok
                         </span>
                       </div>
+                      {sidebarOpen && (
+                        <span className="ml-2 text-gray-400">
+                          <svg
+                            aria-hidden="true"
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                          >
+                            <path d="M12 2a5 5 0 0 1 5 5v3a3 3 0 0 1 3 3v6a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-6a3 3 0 0 1 3 -3v-3a5 5 0 0 1 5 -5m0 12a2 2 0 0 0 -1.995 1.85l-.005 .15a2 2 0 1 0 2 -2m0 -10a3 3 0 0 0 -3 3v3h6v-3a3 3 0 0 0 -3 -3" />
+                          </svg>
+                        </span>
+                      )}
                     </button>
 
                     {/* Riwayat - Direct Navigation */}

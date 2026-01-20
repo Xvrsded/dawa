@@ -28,8 +28,9 @@ const generateSuratJalanPdf = async (opts: {
   outletName: string;
   items: { sku?: string; code?: string; name: string; unit: string; qty: number }[];
   saleDate?: string; // ISO
+  transactionNumber?: string; // No Transaksi untuk nama file
 }) => {
-  const { warehouseSaleId, outletName, items, saleDate } = opts;
+  const { warehouseSaleId, outletName, items, saleDate, transactionNumber } = opts;
 
   const doc = new jsPDF("p", "mm", "a4");
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -139,7 +140,29 @@ const generateSuratJalanPdf = async (opts: {
   doc.line(colWidth * 1.5 - lineHalfWidth, lineOffsetY, colWidth * 1.5 + lineHalfWidth, lineOffsetY);
   doc.line(colWidth * 2.5 - lineHalfWidth, lineOffsetY, colWidth * 2.5 + lineHalfWidth, lineOffsetY);
 
-  doc.save(`Surat-Jalan.pdf`);
+  // Tentukan No Transaksi untuk nama file, pakai transactionNumber dari frontend
+  // dan pastikan prefix-nya 'S'
+  let noTransaksiRaw = (transactionNumber || "").toString().trim();
+
+  if (!noTransaksiRaw) {
+    // fallback kalau tidak ada: gunakan warehouseSaleId saja
+    noTransaksiRaw = warehouseSaleId;
+  }
+
+  let noTransaksi = noTransaksiRaw;
+  if (!noTransaksi.startsWith("S")) {
+    // Kalau format sebelumnya misalnya D-... atau C-..., ganti huruf depan menjadi S
+    if (noTransaksi.length > 0) {
+      noTransaksi = "S" + noTransaksi.slice(1);
+    } else {
+      noTransaksi = "S";
+    }
+  }
+
+  // Bersihkan karakter yang tidak valid untuk nama file
+  const safeNoTransaksi = noTransaksi.replace(/[\\/:*?"<>|]/g, "-");
+
+  doc.save(`Surat Jalan ${safeNoTransaksi}.pdf`);
 };
 
 export default function POSPage() {
@@ -1751,8 +1774,10 @@ export default function POSPage() {
     // Tampilkan popup \"Transaksi berhasil\"
     setShowPaymentSuccess(true);
     setSuccessTransaction(transaction);
-    // ID warehouse_sale hasil penyimpanan transaksi
+    // ID & No Transaksi (order_number) hasil penyimpanan transaksi
     const warehouseSaleId: string | undefined = saveJson?.data?.id;
+    const orderNumberFromBackend: string | undefined =
+      (saveJson?.data?.order_number || "") as string;
 
     if (warehouseSaleId) {
       (async () => {
@@ -1774,6 +1799,9 @@ export default function POSPage() {
               qty: item.quantity,
             })),
             saleDate: new Date().toISOString(),
+            // Untuk Surat Jalan, pakai order_number dari backend (TICKET ID WH)
+            // lalu di dalam helper akan dipaksa prefix 'S'
+            transactionNumber: orderNumberFromBackend,
           });
           suratJalanStatus = "success";
         } catch (e) {
