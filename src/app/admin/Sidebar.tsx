@@ -72,6 +72,7 @@ export default function CashierSidebar() {
         { id: "dm-hapus-saldo-teknisi", name: "Reset Petty Cash", icon: "🧹", route: "/admin/hapus-saldo-teknisi" },
         { id: "dm-reset-db-tiket-maintenance", name: "Reset Tiket Maintenance", icon: "🛠️", route: "/admin/reset-db-tiket-maintenance" },
         { id: "dm-reset-db-history-saldo-teknisi", name: "Reset History Petty Cash", icon: "📜", route: "/admin/reset-db-history-saldo-teknisi" },
+        { id: "dm-reset-db-history-transaksi-outlet", name: "Reset History Transaksi", icon: "🧾", route: "/admin/reset-db-history-transaksi-outlet" },
       ],
     },
     {
