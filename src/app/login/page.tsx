@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../contexts/AuthContext";
 import Link from "next/link";
+import { Key, X, Send } from "lucide-react";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -13,6 +14,11 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [techRedirect, setTechRedirect] = useState<string | null>(null);
+
+  // State untuk Modal Lupa Password
+  const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
+  const [forgotData, setForgotData] = useState({ usernameId: '', namaPenjaga: '' });
+
   const router = useRouter();
   const { login, setShowPrinterWarning, setHasShownPrinterWarning } = useAuth();
 
@@ -118,6 +124,14 @@ export default function LoginPage() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSendWA = (e: React.FormEvent) => {
+    e.preventDefault();
+    const phoneNumber = "6285795241685"; // Nomor Admin Management
+    const message = `Halo Admin Le Kasira Dawa,%0A%0ASaya ingin mengajukan reset password untuk akun kasir:%0A- *Username ID:* ${forgotData.usernameId}%0A- *Nama Penjaga:* ${forgotData.namaPenjaga}%0A%0AMohon bantuannya. Terima kasih!`;
+    window.open(`https://wa.me/${phoneNumber}?text=${message}`, '_blank');
+    setIsForgotModalOpen(false);
   };
 
   return (
@@ -289,11 +303,10 @@ export default function LoginPage() {
                     <span className="relative block w-5 h-5">
                       {/* Eye Open */}
                       <svg
-                        className={`absolute inset-0 w-5 h-5 transition-all duration-200 ease-out ${
-                          showPassword
-                            ? "opacity-100 rotate-0 scale-100"
-                            : "opacity-0 -rotate-90 scale-90"
-                        }`}
+                        className={`absolute inset-0 w-5 h-5 transition-all duration-200 ease-out ${showPassword
+                          ? "opacity-100 rotate-0 scale-100"
+                          : "opacity-0 -rotate-90 scale-90"
+                          }`}
                         fill="currentColor"
                         viewBox="0 0 20 20"
                         aria-hidden={!showPassword}
@@ -307,11 +320,10 @@ export default function LoginPage() {
                       </svg>
                       {/* Eye Off */}
                       <svg
-                        className={`absolute inset-0 w-5 h-5 transition-all duration-200 ease-out ${
-                          showPassword
-                            ? "opacity-0 rotate-90 scale-90"
-                            : "opacity-100 rotate-0 scale-100"
-                        }`}
+                        className={`absolute inset-0 w-5 h-5 transition-all duration-200 ease-out ${showPassword
+                          ? "opacity-0 rotate-90 scale-90"
+                          : "opacity-100 rotate-0 scale-100"
+                          }`}
                         fill="currentColor"
                         viewBox="0 0 20 20"
                         aria-hidden={showPassword}
@@ -439,10 +451,10 @@ export default function LoginPage() {
                   className="group relative w-full flex justify-center py-4 border-2 border-[#1283e3] text-[#1283e3] font-bold rounded-3xl hover:bg-[#1283e3] hover:text-white transition-all duration-300 shadow-sm hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-[#1283e3]/30"
                 >
                   <span className="flex items-center z-10">
-                    <svg 
-                      className="w-5 h-5 mr-2" 
-                      fill="none" 
-                      stroke="currentColor" 
+                    <svg
+                      className="w-5 h-5 mr-2"
+                      fill="none"
+                      stroke="currentColor"
                       viewBox="0 0 24 24"
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 002 2h2a2 2 0 002-2z" />
@@ -451,10 +463,73 @@ export default function LoginPage() {
                   </span>
                 </Link>
               </div>
+
+              <div
+                className="animate-fade-in-up"
+                style={{ animationDelay: "1.4s" }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setIsForgotModalOpen(true)}
+                  className="group relative w-full flex justify-center py-4 border-2 border-[#1283e3] text-[#1283e3] font-bold rounded-3xl hover:bg-[#1283e3] hover:text-white transition-all duration-300 shadow-sm hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-[#1283e3]/30"
+                >
+                  <span className="flex items-center z-10">
+                    <Key className="w-5 h-5 mr-2" />
+                    Lupa Password
+                  </span>
+                </button>
+              </div>
             </form>
           </div>
         </div>
       </div>
+
+      {/* GLOBAL MODAL LUPA PASSWORD */}
+      {isForgotModalOpen && (
+        <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div className="bg-[#1283e3] p-4 flex justify-between items-center text-white">
+              <h5 className="font-bold flex items-center gap-2 text-lg">
+                <Key size={20} /> Form Reset Password
+              </h5>
+              <button onClick={() => setIsForgotModalOpen(false)} className="hover:bg-[#0f6bb8] p-1 rounded-full transition-colors">
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSendWA} className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Username ID</label>
+                <input
+                  required
+                  type="text"
+                  className="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-[#1283e3] outline-none"
+                  value={forgotData.usernameId}
+                  onChange={(e) => setForgotData({ ...forgotData, usernameId: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Nama Penjaga</label>
+                <input
+                  required
+                  type="text"
+                  className="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-[#1283e3] outline-none"
+                  value={forgotData.namaPenjaga}
+                  onChange={(e) => setForgotData({ ...forgotData, namaPenjaga: e.target.value })}
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full bg-[#1283e3] hover:bg-[#0f6bb8] text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2 transition-all shadow-md active:scale-95"
+              >
+                <Send size={18} /> Hubungi Admin Management (WA)
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
