@@ -128,7 +128,7 @@ export default function LoginPage() {
 
   const handleSendWA = (e: React.FormEvent) => {
     e.preventDefault();
-    const phoneNumber = "6285795241685"; // Nomor Admin Management
+    const phoneNumber = "6285119988170"; // Nomor Admin Management
     const message = `Halo Admin Le Kasira Dawa,%0A%0ASaya ingin mengajukan reset password untuk akun kasir:%0A- *Username ID:* ${forgotData.usernameId}%0A- *Nama Penjaga:* ${forgotData.namaPenjaga}%0A%0AMohon bantuannya. Terima kasih!`;
     window.open(`https://wa.me/${phoneNumber}?text=${message}`, '_blank');
     setIsForgotModalOpen(false);
@@ -340,6 +340,20 @@ export default function LoginPage() {
                 </div>
               </div>
 
+              {/* Lupa Password Link */}
+              <div
+                className="flex justify-end -mt-2 animate-fade-in-up"
+                style={{ animationDelay: "0.9s" }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setIsForgotModalOpen(true)}
+                  className="text-[#1283e3] hover:underline text-sm font-medium transition-all"
+                >
+                  Lupa Password?
+                </button>
+              </div>
+
               {error && (
                 <div className="bg-red-50 border-2 border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm animate-shake">
                   <div className="flex items-center">
@@ -369,7 +383,7 @@ export default function LoginPage() {
                       rel="noopener noreferrer"
                       className="ml-3 px-3 py-1 rounded-lg bg-[#1283e3] text-white hover:bg-[#0f6bb8] transition-colors"
                     >
-                      Buka dawa-kring.leeasy.id
+                      Buka beta-kring-dawa.leeasy.id
                     </a>
                   </div>
                 </div>
@@ -463,22 +477,6 @@ export default function LoginPage() {
                   </span>
                 </Link>
               </div>
-
-              <div
-                className="animate-fade-in-up"
-                style={{ animationDelay: "1.4s" }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setIsForgotModalOpen(true)}
-                  className="group relative w-full flex justify-center py-4 border-2 border-[#1283e3] text-[#1283e3] font-bold rounded-3xl hover:bg-[#1283e3] hover:text-white transition-all duration-300 shadow-sm hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-[#1283e3]/30"
-                >
-                  <span className="flex items-center z-10">
-                    <Key className="w-5 h-5 mr-2" />
-                    Lupa Password
-                  </span>
-                </button>
-              </div>
             </form>
           </div>
         </div>
@@ -503,7 +501,8 @@ export default function LoginPage() {
                 <input
                   required
                   type="text"
-                  className="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-[#1283e3] outline-none"
+                  className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-gray-900 placeholder-gray-400"
+                  placeholder="Masukkan username ID"
                   value={forgotData.usernameId}
                   onChange={(e) => setForgotData({ ...forgotData, usernameId: e.target.value })}
                 />
@@ -514,7 +513,8 @@ export default function LoginPage() {
                 <input
                   required
                   type="text"
-                  className="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-[#1283e3] outline-none"
+                  className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-gray-900 placeholder-gray-400"
+                  placeholder="Masukkan nama penjaga"
                   value={forgotData.namaPenjaga}
                   onChange={(e) => setForgotData({ ...forgotData, namaPenjaga: e.target.value })}
                 />
