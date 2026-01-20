@@ -28,6 +28,7 @@ export default function Navigation() {
     if (pathname === "/admin/register-QRIS") return "Daftarkan QRIS";
     if (pathname === "/admin/reset-kas-masuk-outlet") return "Data Master > Reset Kas Masuk Outlet";
     if (pathname === "/admin/reset-kas-keluar-outlet") return "Data Master > Reset Kas Keluar Outlet";
+    if (pathname === "/admin/reset-data-absen") return "Data Master > Reset Data Absen";
     return "Admin";
   };
 
