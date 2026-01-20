@@ -82,6 +82,7 @@ export default function CashierSidebar() {
         { id: "dm-reset-kas-masuk-outlet", name: "Reset Kas Masuk Outlet", icon: "💰", route: "/admin/reset-kas-masuk-outlet" },
         { id: "dm-reset-kas-keluar-outlet", name: "Reset Kas Keluar Outlet", icon: "💸", route: "/admin/reset-kas-keluar-outlet" },
         { id: "dm-reset-data-absen", name: "Reset Data Absen", icon: "🕒", route: "/admin/reset-data-absen" },
+        { id: "dm-reset-stock-opname", name: "Reset Stock Opname", icon: "📦", route: "/admin/reset-stock-opname" },
       ],
     },
     {
