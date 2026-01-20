@@ -61,7 +61,10 @@ import {
   CalendarIcon,
   MenuIcon,
   CheckIcon,
+  CheckCircleIcon,
   LockIcon,
+  EyeIcon,
+  EyeSlashIcon,
 } from "../components/Icons";
 import DatabaseConnectionPopup from "../components/DatabaseConnectionPopup";
 import ResetFitur from "../ResetFitur/ResetFitur";
@@ -109,6 +112,15 @@ export default function DashboardPage() {
   const [profileEmail, setProfileEmail] = useState("");
   const [profileSubmitting, setProfileSubmitting] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
+
+  // Password Change State
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordSubmitting, setPasswordSubmitting] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+  const [showPasswords, setShowPasswords] = useState(false);
 
   const [managementPinNew, setManagementPinNew] = useState("");
   const [managementPinConfirm, setManagementPinConfirm] = useState("");
@@ -979,6 +991,20 @@ export default function DashboardPage() {
                       <span>Profil</span>
                     </button>
                     <button
+                      onClick={() => {
+                        setNewPassword("");
+                        setConfirmPassword("");
+                        setPasswordError(null);
+                        setPasswordSuccess(null);
+                        setShowPasswordModal(true);
+                        setProfileDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/20 transition-all duration-200 ease-in-out text-left"
+                    >
+                      <LockIcon className="w-4 h-4" />
+                      <span>Ubah Password</span>
+                    </button>
+                    <button
                       onClick={() => setShowLogoutConfirm(true)}
                       className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-red-500/20 transition-all duration-200 ease-in-out text-left text-red-200"
                     >
@@ -1270,6 +1296,20 @@ export default function DashboardPage() {
                           <span>Profil</span>
                         </li>
                         <li
+                          className="px-4 h-11 flex items-center gap-3 text-[15px] hover:bg-[#f2f7ff] cursor-pointer popover-item"
+                          onClick={() => {
+                            setNewPassword("");
+                            setConfirmPassword("");
+                            setPasswordError(null);
+                            setPasswordSuccess(null);
+                            setShowPasswordModal(true);
+                            setHoverSection(null);
+                          }}
+                        >
+                          <LockIcon className="w-4 h-4" />
+                          <span>Ubah Password</span>
+                        </li>
+                        <li
                           className="px-4 h-11 flex items-center gap-3 text-[15px] hover:bg-red-50 cursor-pointer popover-item text-red-600"
                           onClick={() => {
                             setHoverSection(null);
@@ -1420,7 +1460,7 @@ export default function DashboardPage() {
             {/* Top metric cards (layout mirip wireframe kedua) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
               <div className="bg-white rounded-xl border border-[#e6eef7] p-4 flex flex-col gap-1">
-                <div className="text-xs text-[#6b7486] uppercase tracking-wide">Omzet Hari Ini</div>
+                <div className="text-xs text-[#6b7486] uppercase tracking-wide">Omzet</div>
                 <div className="text-2xl font-semibold text-[#111827]">
                   Rp {Number(dashboardMetrics?.omzetHariIni || 0).toLocaleString('id-ID')}
                 </div>
@@ -1504,8 +1544,8 @@ export default function DashboardPage() {
                   </button>
                 </div>
 
-                <div className="rounded-lg border border-slate-800 bg-slate-950 overflow-hidden">
-                  <div className="max-h-[520px] overflow-auto">
+                <div className="rounded-lg border border-slate-800 bg-slate-950 overflow-hidden h-[350px] relative">
+                  <div className="origin-top-left transform scale-[0.65] w-[153.85%] h-[153.85%] overflow-y-auto overflow-x-hidden">
                     <DawaMonitoring embedded />
                   </div>
                 </div>
@@ -2421,6 +2461,155 @@ export default function DashboardPage() {
                 </div>
               </div>
             </form>
+          </div>
+        </>
+      )}
+
+      {/* Change Password Modal */}
+      {showPasswordModal && (
+        <>
+          <div
+            className="fixed inset-0 z-50 bg-black/30"
+            onClick={() => {
+              if (!passwordSubmitting) {
+                setShowPasswordModal(false);
+              }
+            }}
+          />
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-sm w-[90%]">
+            <div className="bg-white rounded-3xl shadow-2xl border border-[#d9e2f2] overflow-hidden">
+              <div className="h-16 bg-gradient-to-r from-[#1283e3] to-[#0f6bb8] flex items-center px-6">
+                <LockIcon className="w-5 h-5 text-white mr-2" />
+                <h3 className="text-white font-semibold">Ubah Password</h3>
+              </div>
+              <div className="p-6 space-y-4">
+                {passwordSuccess ? (
+                  <div className="py-8 flex flex-col items-center justify-center animate-fade-in text-center">
+                    <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mb-4 ring-8 ring-green-50">
+                      <CheckCircleIcon className="w-10 h-10 text-green-600 animate-bounce-short" />
+                    </div>
+                    <h4 className="text-xl font-bold text-[#1d2430] mb-2">
+                      Password Diperbarui!
+                    </h4>
+                    <p className="text-sm text-[#7a8190] leading-relaxed">
+                      Password baru Anda telah berhasil disimpan.<br />
+                      Sesi login Anda tetap aktif.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex justify-start">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewPassword("P@sswoD!");
+                          setConfirmPassword("P@sswoD!");
+                          setPasswordError(null);
+                        }}
+                        className="text-[10px] uppercase tracking-wider font-bold px-2 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded-md hover:bg-amber-100 transition-colors"
+                      >
+                        Set Default: P@sswoD!
+                      </button>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-sm text-[#7a8190]">Password Baru</label>
+                      <div className="relative">
+                        <input
+                          type={showPasswords ? "text" : "password"}
+                          className="w-full px-3 py-2 rounded-lg border border-[#d0d7e6] focus:outline-none focus:ring-2 focus:ring-[#1283e3] text-[#1d2430] pr-10"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="Minimal 4 karakter"
+                          disabled={passwordSubmitting}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPasswords(!showPasswords)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7a8190] hover:text-[#1283e3] transition-colors"
+                        >
+                          {showPasswords ? <EyeSlashIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-sm text-[#7a8190]">Konfirmasi Password</label>
+                      <div className="relative">
+                        <input
+                          type={showPasswords ? "text" : "password"}
+                          className="w-full px-3 py-2 rounded-lg border border-[#d0d7e6] focus:outline-none focus:ring-2 focus:ring-[#1283e3] text-[#1d2430] pr-10"
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="Ulangi password baru"
+                          disabled={passwordSubmitting}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPasswords(!showPasswords)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7a8190] hover:text-[#1283e3] transition-colors"
+                        >
+                          {showPasswords ? <EyeSlashIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {passwordError && (
+                      <div className="text-xs text-red-600 bg-red-50 p-2 rounded border border-red-100 italic">
+                        {passwordError}
+                      </div>
+                    )}
+
+                    <div className="flex gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowPasswordModal(false)}
+                        className="flex-1 px-4 py-2.5 rounded-lg border border-[#d0d7e6] text-[#7a8190] hover:bg-gray-50 transition-colors text-sm font-semibold"
+                        disabled={passwordSubmitting}
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (newPassword !== confirmPassword) {
+                            setPasswordError("Konfirmasi password tidak cocok");
+                            return;
+                          }
+                          if (newPassword.length < 4) {
+                            setPasswordError("Password minimal 4 karakter");
+                            return;
+                          }
+
+                          setPasswordSubmitting(true);
+                          setPasswordError(null);
+                          try {
+                            const res = await fetch("/api/user/password", {
+                              method: "PUT",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ newPassword }),
+                            });
+                            const json = await res.json().catch(() => ({}));
+                            if (!res.ok) throw new Error(json.error || "Gagal mengubah password");
+                            
+                            setPasswordSuccess("Password berhasil diperbarui!");
+                            setTimeout(() => {
+                               setShowPasswordModal(false);
+                            }, 2000);
+                          } catch (err: any) {
+                            setPasswordError(err.message);
+                          } finally {
+                            setPasswordSubmitting(false);
+                          }
+                        }}
+                        className="flex-1 px-4 py-2.5 rounded-lg bg-[#1283e3] text-white hover:bg-[#0f6bb8] transition-colors text-sm font-semibold shadow-md active:scale-95 disabled:opacity-60"
+                        disabled={passwordSubmitting}
+                      >
+                        {passwordSubmitting ? "Menyimpan..." : "Simpan"}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
           </div>
         </>
       )}

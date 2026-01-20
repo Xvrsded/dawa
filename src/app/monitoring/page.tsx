@@ -565,7 +565,7 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-200 font-mono p-3 sm:p-4 flex flex-col gap-4 overflow-x-hidden selection:bg-green-900">
+    <div className={`${embedded ? "h-full" : "min-h-screen"} bg-slate-950 text-slate-200 font-mono p-3 sm:p-4 flex flex-col gap-4 overflow-x-hidden selection:bg-green-900`}>
       {/* --- HEADER SECTION --- */}
       {!embedded && (
         <header className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 border-b-4 border-emerald-600 pb-4 bg-slate-900/50 p-4 rounded-lg shadow-lg">

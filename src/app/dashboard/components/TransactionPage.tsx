@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
 type TxItem = {
   id: string;
@@ -45,6 +46,7 @@ export default function TransactionPage() {
   const [isSearchFocused, setIsSearchFocused] = useState<boolean>(false);
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>("all");
   const router = useRouter();
 
   const formatRp = (n: number | string | null | undefined) =>
@@ -159,8 +161,20 @@ export default function TransactionPage() {
       });
     }
 
+    if (selectedPaymentMethod !== "all") {
+      list = list.filter((t) => t.payment_method_name === selectedPaymentMethod);
+    }
+
     return list;
-  }, [data, search, startDate, endDate]);
+  }, [data, search, startDate, endDate, selectedStatus, selectedPaymentMethod]);
+
+  const paymentMethods = useMemo(() => {
+    const methods = new Set<string>();
+    data.forEach((t) => {
+      if (t.payment_method_name) methods.add(t.payment_method_name);
+    });
+    return Array.from(methods).sort();
+  }, [data]);
 
   const totalTransaksi = filteredData.length;
   const totalNominal = useMemo(
@@ -171,6 +185,27 @@ export default function TransactionPage() {
     () => filteredData.reduce((s, t) => s + (t.items?.length || 0), 0),
     [filteredData]
   );
+
+  const chartData = useMemo(() => {
+    const counts: Record<string, number> = {};
+    filteredData.forEach((t) => {
+      const method = t.payment_method_name || "Tidak Diketahui";
+      counts[method] = (counts[method] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
+  }, [filteredData]);
+
+  const COLORS = [
+    "#0ea5e9", // Sky 500
+    "#10b981", // Emerald 500
+    "#f59e0b", // Amber 500
+    "#ef4444", // Red 500
+    "#8b5cf6", // Violet 500
+    "#ec4899", // Pink 500
+    "#6366f1", // Indigo 500
+  ];
 
   return (
     <div className="flex flex-col">
@@ -190,60 +225,185 @@ export default function TransactionPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 mb-2">
-        <div className="h-10 px-3 rounded-md bg-white border border-[#dfe7f3] flex items-center gap-2">
-          <span className="text-[#7a8190]">🔍</span>
-          <input
-            placeholder="Cari No. Order / Keterangan / Outlet"
-            className="outline-none flex-1 h-full pr-3 text-sm"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onFocus={() => setIsSearchFocused(true)}
-            onBlur={() => setIsSearchFocused(false)}
-          />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+        {/* Pie Chart Section */}
+        <div className="lg:col-span-1 bg-white rounded-xl border border-[#e6eef7] p-5 shadow-sm flex flex-col">
+          <div className="text-sm font-semibold text-[#1d2430] mb-4 flex items-center gap-2">
+            <span>📊</span> Distribusi Metode Bayar
+          </div>
+          <div className="flex-1 min-h-[220px] w-full relative">
+            {chartData.length > 0 ? (
+              <>
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={chartData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={70}
+                      outerRadius={90}
+                      paddingAngle={4}
+                      dataKey="value"
+                      animationBegin={0}
+                      animationDuration={1000}
+                    >
+                      {chartData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} stroke="rgba(255,255,255,0.2)" strokeWidth={1} />
+                      ))}
+                    </Pie>
+                    <Tooltip 
+                      contentStyle={{ 
+                        borderRadius: '12px', 
+                        border: 'none', 
+                        boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
+                        fontSize: '12px',
+                        fontWeight: '600'
+                      }}
+                    />
+                    <Legend 
+                      verticalAlign="bottom" 
+                      align="center"
+                      iconType="circle" 
+                      wrapperStyle={{ fontSize: '11px', paddingTop: '20px', fontWeight: '500' }} 
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                {/* Center Label for Donut */}
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none mb-4">
+                  <div className="text-[10px] uppercase tracking-wider text-[#7a8190] font-bold">Total</div>
+                  <div className="text-xl font-bold text-[#1d2430]">{totalTransaksi}</div>
+                </div>
+              </>
+            ) : (
+              <div className="h-full flex items-center justify-center text-sm text-[#94a3b8] italic">
+                Tidak ada data untuk grafik
+              </div>
+            )}
+          </div>
         </div>
-        <div className="h-10 flex items-center gap-2">
-          <select
-            className="h-10 px-3 rounded-md bg-white border border-[#dfe7f3] text-sm"
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-          >
-            <option value="all">Semua</option>
-            <option value="success">Sukses</option>
-            <option value="cancelled">Batal</option>
-            <option value="failed">Gagal</option>
-          </select>
-        </div>
-        <div className="h-10 flex items-center gap-2">
-          <select
-            className="h-10 px-3 rounded-md bg-white border border-[#dfe7f3] text-sm"
-            value={selectedOutlet}
-            onChange={(e) => setSelectedOutlet(e.target.value)}
-          >
-            <option value="all">Semua Outlet</option>
-            {outlets.map((o) => (
-              <option key={o.id} value={o.id}>{o.name}</option>
-            ))}
-          </select>
-        </div>
-        <div className="flex items-center gap-2">
-          <input
-            type="date"
-            className="h-10 px-3 rounded-md bg-white border border-[#dfe7f3] text-sm"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
-          <span className="text-[#7a8190] text-sm">sampai</span>
-          <input
-            type="date"
-            className="h-10 px-3 rounded-md bg-white border border-[#dfe7f3] text-sm"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-          />
+
+        {/* Search & Filters Placeholder container to maintain height if needed, 
+            but we'll move the filters below for better flow if desired. 
+            User asked for Pie Chart, putting it side-by-side with something or above. 
+            Let's put filters in the remaining 2/3 on desktop or keep them separate.
+        */}
+        <div className="lg:col-span-2 flex flex-col gap-4">
+          <div className="bg-gradient-to-br from-[#f0f9ff] to-[#e0f2fe] border border-[#bae6fd] rounded-xl p-6 flex flex-col justify-center h-full shadow-sm relative overflow-hidden group">
+            <div className="absolute -right-6 -top-6 w-24 h-24 bg-blue-400/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+            
+            <h4 className="text-[#0369a1] font-bold text-base mb-3 flex items-center gap-2">
+              <span className="p-1.5 bg-white rounded-lg shadow-sm">💡</span> Insight Transaksi
+            </h4>
+            
+            <p className="text-[15px] text-[#0c4a6e] leading-relaxed mb-6">
+              Berdasarkan filter saat ini, metode pembayaran dominan adalah <span className="bg-[#0284c7] text-white px-2 py-0.5 rounded-md font-bold mx-1">{chartData[0]?.name || "-"}</span> dengan kontribusi sebanyak <span className="font-bold underline decoration-sky-300 underline-offset-4">{chartData[0]?.value || 0}</span> transaksi.
+            </p>
+            
+            <div className="grid grid-cols-2 gap-4 mt-auto">
+              <div className="bg-white/60 backdrop-blur-sm border border-white p-3 rounded-xl shadow-sm">
+                <div className="text-[11px] text-[#0369a1] font-bold uppercase tracking-wider mb-1 opacity-70">Rata-rata / Transaksi</div>
+                <div className="text-lg font-black text-[#0c4a6e]">{formatRp(totalNominal / (totalTransaksi || 1))}</div>
+              </div>
+              <div className="bg-white/60 backdrop-blur-sm border border-white p-3 rounded-xl shadow-sm">
+                <div className="text-[11px] text-[#0369a1] font-bold uppercase tracking-wider mb-1 opacity-70">Pangsa Dominan</div>
+                <div className="text-xl font-black text-[#0c4a6e]">
+                  {((chartData[0]?.value || 0) / (totalTransaksi || 1) * 100).toFixed(1)}%
+                  <span className="ml-1 text-[10px] font-medium text-[#0369a1]/60">dari total</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-      <div className="mb-3 text-xs text-[#7a8190]">
-        Klik baris transaksi untuk melihat detail transaksi.
+
+      <div className="bg-white rounded-xl border border-[#e6eef7] p-5 mb-4 shadow-sm">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
+          {/* Search */}
+          <div className="lg:col-span-4">
+            <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Pencarian</label>
+            <div className="h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] flex items-center gap-2 focus-within:ring-2 focus-within:ring-[#1283e3]/20 focus-within:border-[#1283e3] transition-all">
+              <span className="text-[#94a3b8]">🔍</span>
+              <input
+                placeholder="Cari No. Order / Keterangan / Outlet"
+                className="bg-transparent outline-none flex-1 h-full text-sm text-[#1e293b] placeholder:text-[#94a3b8]"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onFocus={() => setIsSearchFocused(true)}
+                onBlur={() => setIsSearchFocused(false)}
+              />
+            </div>
+          </div>
+
+          {/* Date Range */}
+          <div className="lg:col-span-4">
+            <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Periode Transaksi</label>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+              <span className="text-[#94a3b8] text-sm">-</span>
+              <input
+                type="date"
+                className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Filters Row */}
+          <div className="lg:col-span-4 grid grid-cols-3 gap-3">
+             {/* Outlet */}
+             <div>
+              <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Outlet</label>
+              <select
+                className="w-full h-10 px-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+                value={selectedOutlet}
+                onChange={(e) => setSelectedOutlet(e.target.value)}
+              >
+                <option value="all">Semua</option>
+                {outlets.map((o) => (
+                  <option key={o.id} value={o.id}>{o.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Status */}
+            <div>
+              <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Status</label>
+              <select
+                className="w-full h-10 px-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+              >
+                <option value="all">Semua</option>
+                <option value="success">Sukses</option>
+                <option value="cancelled">Batal</option>
+                <option value="failed">Gagal</option>
+              </select>
+            </div>
+
+            {/* Payment Method */}
+             <div>
+              <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Metode Bayar</label>
+              <select
+                className="w-full h-10 px-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+                value={selectedPaymentMethod}
+                onChange={(e) => setSelectedPaymentMethod(e.target.value)}
+              >
+                <option value="all">Semua</option>
+                {paymentMethods.map((pm) => (
+                  <option key={pm} value={pm}>
+                    {pm}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="rounded-xl border border-[#e6eef7] bg-white overflow-hidden">
@@ -319,11 +479,22 @@ export default function TransactionPage() {
       </div>
 
       {detail && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+        <div 
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          onClick={() => setDetail(null)}
+        >
+          <div 
+            className="bg-white rounded-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between px-5 py-4 border-b">
               <div className="font-semibold text-lg">Detail Transaksi</div>
-              <button className="text-[#7a8190] hover:text-red-600" onClick={() => setDetail(null)}>✕</button>
+              <button 
+                className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 text-sm font-medium transition-colors" 
+                onClick={() => setDetail(null)}
+              >
+                Tutup
+              </button>
             </div>
 
             <div className="p-5 space-y-3 text-sm">

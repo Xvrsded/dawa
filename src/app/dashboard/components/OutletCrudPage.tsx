@@ -467,6 +467,15 @@ export default function OutletCrudPage() {
     setShowKeeperPasswordConfirm(false);
   };
 
+  const handleSetDefaultKeeperPassword = () => {
+    setFormData(prev => ({
+      ...prev,
+      akunPenjagaPassword: "P@ssword!",
+      akunPenjagaPasswordConfirm: "P@ssword!",
+    } as any));
+    setPasswordError("");
+  };
+
   const openAddModal = () => {
     resetForm();
     setEditingOutlet(null);
@@ -1060,6 +1069,13 @@ export default function OutletCrudPage() {
                             {showKeeperPassword ? "Sembunyikan" : "Tampilkan"}
                           </button>
                         </div>
+                        <button
+                          type="button"
+                          onClick={handleSetDefaultKeeperPassword}
+                          className="mt-1 text-[11px] font-bold text-[#1283e3] hover:text-[#0f6bb8] underline uppercase tracking-tight"
+                        >
+                          Gunakan Password Default
+                        </button>
                       </div>
                       <div className="md:col-span-2">
                         <label className="block text-sm font-medium text-[#1d2430] mb-1">Konfirmasi Password Akun Penjaga</label>
