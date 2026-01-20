@@ -8,6 +8,7 @@ import ProductListPage from "./components/ProductListPage";
 import CategoryPage from "./components/CategoryPage";
 import PackagePage from "./components/PackagePage";
 import OthersPage from "./components/OthersPage";
+import DawaMonitoring from "../monitoring/page";
 import PinSignal from "../pin-signal/PinSignal";
 import VoucherDiscountPage from "./components/VoucherDiscountPage";
 import InventoryPage from "./components/InventoryPage";
@@ -139,6 +140,10 @@ export default function DashboardPage() {
     return { start, end };
   });
 
+  const [ringkasanCabangRangeMode, setRingkasanCabangRangeMode] = useState<
+    "day" | "week" | "month" | "custom"
+  >("week");
+
   const [usageSummary, setUsageSummary] = useState<{
     x1: number;
     x2: number;
@@ -195,16 +200,6 @@ export default function DashboardPage() {
   } | null>(null);
   const [dashboardMetricsLoading, setDashboardMetricsLoading] = useState(false);
   const [dashboardMetricsError, setDashboardMetricsError] = useState<string | null>(null);
-  const [lowStockWarehouseItems, setLowStockWarehouseItems] = useState<
-    { item_id: string; item_name: string; unit_name: string | null; qty: number; safety_stock: number }[]
-  >([]);
-  const [lowStockWarehouseLoading, setLowStockWarehouseLoading] = useState(false);
-  const [lowStockWarehouseError, setLowStockWarehouseError] = useState<string | null>(null);
-  const [lowStockOutletItems, setLowStockOutletItems] = useState<
-    { outlet_id: string; outlet_name: string; item_id: string; item_name: string; unit_name: string | null; qty: number; safety_stock: number }[]
-  >([]);
-  const [lowStockOutletLoading, setLowStockOutletLoading] = useState(false);
-  const [lowStockOutletError, setLowStockOutletError] = useState<string | null>(null);
   const [showOutletRankingModal, setShowOutletRankingModal] = useState(false);
   const [showMenuRankingModal, setShowMenuRankingModal] = useState(false);
 
@@ -245,6 +240,17 @@ export default function DashboardPage() {
       window.clearTimeout(hoverTimeoutRef.current);
       hoverTimeoutRef.current = null;
     }
+  };
+
+  const parseDateInput = (value: string) => {
+    const parts = value.split("-").map((v) => Number(v));
+    if (parts.length !== 3) return null;
+    const [y, m, d] = parts;
+    if (!y || !m || !d) return null;
+    const dt = new Date(y, m - 1, d);
+    if (Number.isNaN(dt.getTime())) return null;
+    dt.setHours(0, 0, 0, 0);
+    return dt;
   };
 
   // All useState hooks must be called before any conditional returns
@@ -385,8 +391,45 @@ export default function DashboardPage() {
   };
 
   // Helpers to format dates consistently
-  const fmtDate = (d: Date) => d.toISOString().split("T")[0];
+  const fmtDate = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  };
   const fmtHour = (d: Date) => `${d.getHours().toString().padStart(2, "0")}:00`;
+
+  useEffect(() => {
+    if (ringkasanCabangRangeMode === "custom") return;
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+
+    if (ringkasanCabangRangeMode === "day") {
+      setDashboardDateRange({ start: now, end: now });
+      return;
+    }
+
+    if (ringkasanCabangRangeMode === "week") {
+      const day = now.getDay();
+      const diffToMonday = (day + 6) % 7;
+      const start = new Date(now);
+      start.setDate(now.getDate() - diffToMonday);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      end.setHours(0, 0, 0, 0);
+      setDashboardDateRange({ start, end });
+      return;
+    }
+
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const start = new Date(y, m, 1);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(y, m + 1, 0);
+    end.setHours(0, 0, 0, 0);
+    setDashboardDateRange({ start, end });
+  }, [ringkasanCabangRangeMode]);
 
   const [usageYearStr, usageMonthStr] = usageMonth.split("-");
   const fallbackNow = new Date();
@@ -582,7 +625,10 @@ export default function DashboardPage() {
     setDashboardMetricsError(null);
     (async () => {
       try {
-        const res = await fetch('/api/dashboard/overview');
+        const params = new URLSearchParams();
+        params.set("start_date", fmtDate(dashboardDateRange.start));
+        params.set("end_date", fmtDate(dashboardDateRange.end));
+        const res = await fetch(`/api/dashboard/overview?${params.toString()}`);
         const json = await res.json().catch(() => ({}));
         if (!res.ok || json?.success === false) {
           throw new Error(json?.error || 'Gagal memuat ringkasan dashboard');
@@ -595,96 +641,7 @@ export default function DashboardPage() {
         setDashboardMetricsLoading(false);
       }
     })();
-  }, [currentPage]);
-
-  useEffect(() => {
-    if (currentPage !== "dashboard") return;
-
-    const loadLowStockWarehouse = async () => {
-      try {
-        setLowStockWarehouseLoading(true);
-        setLowStockWarehouseError(null);
-        const res = await fetch("/api/monitoring/low-stock-warehouse?limit=50", {
-          cache: "no-store",
-        });
-        const json = await res.json().catch(() => null);
-
-        if (!res.ok || json?.success === false) {
-          throw new Error(json?.error || `HTTP ${res.status}`);
-        }
-
-        const data = Array.isArray(json?.data) ? json.data : [];
-        setLowStockWarehouseItems(
-          data.map((row: any) => ({
-            item_id: String(row.item_id ?? ""),
-            item_name: row.item_name || "-",
-            unit_name: row.unit_name || null,
-            qty: Number(row.qty || 0),
-            safety_stock: Number(row.safety_stock || 0),
-          }))
-        );
-      } catch (e: any) {
-        setLowStockWarehouseError(e?.message || "Gagal memuat stok warehouse menipis");
-        setLowStockWarehouseItems([]);
-      } finally {
-        setLowStockWarehouseLoading(false);
-      }
-    };
-
-    const loadLowStockOutlet = async () => {
-      try {
-        setLowStockOutletLoading(true);
-        setLowStockOutletError(null);
-        const res = await fetch("/api/monitoring/low-stock?limit=50", {
-          cache: "no-store",
-        });
-        const json = await res.json().catch(() => null);
-
-        if (!res.ok || json?.success === false) {
-          throw new Error(json?.error || `HTTP ${res.status}`);
-        }
-
-        const data = Array.isArray(json?.data) ? json.data : [];
-        setLowStockOutletItems(
-          data.map((row: any) => ({
-            outlet_id: String(row.warehouse_id ?? ""),
-            outlet_name: row.warehouse_name || "-",
-            item_id: String(row.item_id ?? ""),
-            item_name: row.item_name || "-",
-            unit_name: row.unit_name || null,
-            qty: Number(row.qty || 0),
-            safety_stock: Number(row.safety_stock || 0),
-          }))
-        );
-      } catch (e: any) {
-        setLowStockOutletError(e?.message || "Gagal memuat stok outlet menipis");
-        setLowStockOutletItems([]);
-      } finally {
-        setLowStockOutletLoading(false);
-      }
-    };
-
-    loadLowStockWarehouse();
-    loadLowStockOutlet();
-
-    const intervalId = window.setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      loadLowStockWarehouse();
-      loadLowStockOutlet();
-    }, 60000);
-
-    const onVisibilityChange = () => {
-      if (document.hidden) return;
-      loadLowStockWarehouse();
-      loadLowStockOutlet();
-    };
-
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [currentPage]);
+  }, [currentPage, dashboardDateRange]);
   // Timeout for loading state
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -1377,6 +1334,87 @@ export default function DashboardPage() {
               <h2 className="text-lg sm:text-xl font-semibold">
                 Ringkasan Cabang
               </h2>
+              <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+                <div className="inline-flex rounded-lg border border-gray-200 bg-white overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setRingkasanCabangRangeMode("day")}
+                    className={`px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      ringkasanCabangRangeMode === "day"
+                        ? "bg-[#1283e3] text-white"
+                        : "text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    Day
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRingkasanCabangRangeMode("week")}
+                    className={`px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      ringkasanCabangRangeMode === "week"
+                        ? "bg-[#1283e3] text-white"
+                        : "text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    Week
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRingkasanCabangRangeMode("month")}
+                    className={`px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      ringkasanCabangRangeMode === "month"
+                        ? "bg-[#1283e3] text-white"
+                        : "text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    Bulan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRingkasanCabangRangeMode("custom")}
+                    className={`px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      ringkasanCabangRangeMode === "custom"
+                        ? "bg-[#1283e3] text-white"
+                        : "text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    Custom
+                  </button>
+                </div>
+
+                {ringkasanCabangRangeMode === "custom" && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-gray-600">Dari:</span>
+                    <input
+                      type="date"
+                      value={fmtDate(dashboardDateRange.start)}
+                      onChange={(e) => {
+                        const dt = parseDateInput(e.target.value);
+                        if (!dt) return;
+                        setDashboardDateRange((prev) => {
+                          const end = prev.end;
+                          return dt > end ? { start: dt, end: dt } : { start: dt, end };
+                        });
+                      }}
+                      className="px-2 py-1.5 border border-gray-200 rounded-md text-xs"
+                    />
+                    <span className="text-xs text-gray-600">Sampai:</span>
+                    <input
+                      type="date"
+                      value={fmtDate(dashboardDateRange.end)}
+                      onChange={(e) => {
+                        const dt = parseDateInput(e.target.value);
+                        if (!dt) return;
+                        setDashboardDateRange((prev) => {
+                          const start = prev.start;
+                          return dt < start ? { start: dt, end: dt } : { start, end: dt };
+                        });
+                      }}
+                      className="px-2 py-1.5 border border-gray-200 rounded-md text-xs"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Top metric cards (layout mirip wireframe kedua) */}
@@ -1451,78 +1489,24 @@ export default function DashboardPage() {
             {/* Middle row: Penting Diperhatikan & Transaksi Terbaru */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
               {/* Penting Diperhatikan */}
-              <div className="bg-white rounded-xl border border-[#e6eef7] p-4 flex flex-col gap-4">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-red-50 text-red-500 flex items-center justify-center text-lg">!</div>
-                  <div className="text-sm font-semibold text-[#111827]">Penting Diperhatikan</div>
-                </div>
-                <div className="space-y-3 text-sm">
+              <div className="bg-white rounded-xl border border-[#e6eef7] p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-semibold text-[#9ca3af] mb-1">STOK WAREHOUSE MENIPIS</div>
-                    {lowStockWarehouseLoading && (
-                      <div className="text-[#6b7280] text-xs">Memuat stok menipis...</div>
-                    )}
-                    {!lowStockWarehouseLoading && lowStockWarehouseError && (
-                      <div className="text-[#6b7280] text-xs">Gagal memuat stok menipis: {lowStockWarehouseError}</div>
-                    )}
-                    {!lowStockWarehouseLoading && !lowStockWarehouseError && lowStockWarehouseItems.length === 0 && (
-                      <div className="text-[#6b7280] text-xs">Tidak ada stok menipis.</div>
-                    )}
-                    {!lowStockWarehouseLoading && !lowStockWarehouseError && lowStockWarehouseItems.length > 0 && (
-                      <div className="space-y-2 max-h-[168px] overflow-y-auto pr-1">
-                        {lowStockWarehouseItems.map((row) => (
-                          <div
-                            key={`${row.item_id}-${row.item_name}`}
-                            className="flex items-center justify-between gap-3"
-                          >
-                            <div className="min-w-0">
-                              <div className="text-xs font-semibold text-[#111827] truncate">{row.item_name}</div>
-                              <div className="text-[11px] text-[#6b7280]">
-                                Safety stock: {Number(row.safety_stock || 0).toLocaleString("id-ID")}
-                              </div>
-                            </div>
-                            <div className="text-xs font-semibold text-red-600 whitespace-nowrap">
-                              {Number(row.qty || 0).toLocaleString("id-ID")} {row.unit_name || ""}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    <div className="text-sm font-semibold text-[#111827]">Sprint Dashboard</div>
+                    <div className="text-xs text-[#6b7280]">Preview Sprint Dashboard</div>
                   </div>
-                  <div>
-                    <div className="text-xs font-semibold text-[#9ca3af] mb-1">STOK OUTLET MENIPIS</div>
-                    {lowStockOutletLoading && (
-                      <div className="text-[#6b7280] text-xs">Memuat stok menipis...</div>
-                    )}
-                    {!lowStockOutletLoading && lowStockOutletError && (
-                      <div className="text-[#6b7280] text-xs">Gagal memuat stok menipis: {lowStockOutletError}</div>
-                    )}
-                    {!lowStockOutletLoading && !lowStockOutletError && lowStockOutletItems.length === 0 && (
-                      <div className="text-[#6b7280] text-xs">Tidak ada stok menipis.</div>
-                    )}
-                    {!lowStockOutletLoading && !lowStockOutletError && lowStockOutletItems.length > 0 && (
-                      <div className="space-y-2 max-h-[168px] overflow-y-auto pr-1">
-                        {lowStockOutletItems.map((row) => (
-                          <div
-                            key={`${row.outlet_id}-${row.item_id}-${row.item_name}`}
-                            className="flex items-center justify-between gap-3"
-                          >
-                            <div className="min-w-0">
-                              <div className="text-xs font-semibold text-[#111827] truncate">{row.item_name}</div>
-                              <div className="text-[11px] text-[#6b7280] truncate">
-                                Outlet: {row.outlet_name}
-                              </div>
-                              <div className="text-[11px] text-[#6b7280]">
-                                Safety stock: {Number(row.safety_stock || 0).toLocaleString("id-ID")}
-                              </div>
-                            </div>
-                            <div className="text-xs font-semibold text-red-600 whitespace-nowrap">
-                              {Number(row.qty || 0).toLocaleString("id-ID")} {row.unit_name || ""}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                  <button
+                    type="button"
+                    className="text-xs text-[#1283e3] hover:underline"
+                    onClick={() => router.push("/monitoring")}
+                  >
+                    Buka
+                  </button>
+                </div>
+
+                <div className="rounded-lg border border-slate-800 bg-slate-950 overflow-hidden">
+                  <div className="max-h-[520px] overflow-auto">
+                    <DawaMonitoring embedded />
                   </div>
                 </div>
               </div>

@@ -1,56 +1,123 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getPool } from '@/lib/database';
 
-export async function GET() {
+function isValidISODate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+export async function GET(req: NextRequest) {
   const pool = getPool();
   try {
-    // Hitung omzet & total transaksi khusus untuk HARI INI (CURRENT_DATE)
+    const url = new URL(req.url);
+    const startDate = url.searchParams.get('start_date');
+    const endDate = url.searchParams.get('end_date');
+
+    // Default: hari ini (Asia/Jakarta)
+    const start = startDate && isValidISODate(startDate) ? startDate : null;
+    const end = endDate && isValidISODate(endDate) ? endDate : null;
+    if ((startDate && !start) || (endDate && !end)) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid start_date/end_date (expected YYYY-MM-DD)' },
+        { status: 400 }
+      );
+    }
+
     const omzetRes = await pool.query(
-      `SELECT 
-         COALESCE(SUM(total_amount), 0) AS omzet_hari_ini,
+      `WITH bounds AS (
+         SELECT
+           COALESCE($1::date, (NOW() AT TIME ZONE 'Asia/Jakarta')::date) AS start_date,
+           COALESCE($2::date, (NOW() AT TIME ZONE 'Asia/Jakarta')::date) AS end_date
+       )
+       SELECT 
+         COALESCE(SUM(t.total_amount), 0) AS omzet_hari_ini,
          COUNT(*) AS total_transaksi
-       FROM transaction
-       WHERE created_at::date = CURRENT_DATE`
+       FROM transaction t
+       CROSS JOIN bounds b
+       WHERE t.status = 'success'
+         AND COALESCE(t.archived, FALSE) = FALSE
+         AND (t.created_at AT TIME ZONE 'Asia/Jakarta') >= b.start_date
+         AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  (b.end_date + INTERVAL '1 day')`,
+      [start, end]
     );
     const omzetRow = omzetRes.rows[0] || { omzet_hari_ini: 0, total_transaksi: 0 };
 
-    // Hitung total semua transaksi (tanpa batas tanggal) untuk kartu Total Transaksi
+    // Total transaksi (mengikuti periode ringkasan)
     const totalTxRes = await pool.query(
-      `SELECT COUNT(*)::bigint AS total_transaksi_semua FROM transaction`
+      `WITH bounds AS (
+         SELECT
+           COALESCE($1::date, (NOW() AT TIME ZONE 'Asia/Jakarta')::date) AS start_date,
+           COALESCE($2::date, (NOW() AT TIME ZONE 'Asia/Jakarta')::date) AS end_date
+       )
+       SELECT COUNT(*)::bigint AS total_transaksi_semua
+       FROM transaction t
+       CROSS JOIN bounds b
+       WHERE t.status = 'success'
+         AND COALESCE(t.archived, FALSE) = FALSE
+         AND (t.created_at AT TIME ZONE 'Asia/Jakarta') >= b.start_date
+         AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  (b.end_date + INTERVAL '1 day')`,
+      [start, end]
     );
     const totalTxRow = totalTxRes.rows[0] || { total_transaksi_semua: 0 };
 
-    // Ranking cabang berdasarkan total omzet dari seluruh transaksi (tertinggi -> terendah)
+    // Ranking cabang berdasarkan total omzet pada periode terpilih
     const outletRes = await pool.query(
-      `SELECT 
+      `WITH bounds AS (
+         SELECT
+           COALESCE($1::date, (NOW() AT TIME ZONE 'Asia/Jakarta')::date) AS start_date,
+           COALESCE($2::date, (NOW() AT TIME ZONE 'Asia/Jakarta')::date) AS end_date
+       )
+       SELECT 
          o.id,
          COALESCE(o.name, '-') AS outlet_name,
          COALESCE(o.code, '') AS outlet_code,
          COALESCE(SUM(t.total_amount), 0) AS total_omzet
        FROM transaction t
+       CROSS JOIN bounds b
        LEFT JOIN outlet o ON o.id = t.outlet_id
+       WHERE t.status = 'success'
+         AND COALESCE(t.archived, FALSE) = FALSE
+         AND (t.created_at AT TIME ZONE 'Asia/Jakarta') >= b.start_date
+         AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  (b.end_date + INTERVAL '1 day')
        GROUP BY o.id, o.name, o.code
-       ORDER BY total_omzet DESC`
+       ORDER BY total_omzet DESC`,
+      [start, end]
     );
     const outletRow = outletRes.rows[0] || null;
 
-    // Menu terlaris (berdasarkan total qty dari seluruh transaksi)
+    // Menu terlaris (berdasarkan total qty pada periode terpilih)
     const menuRes = await pool.query(
-      `SELECT 
+      `WITH bounds AS (
+         SELECT
+           COALESCE($1::date, (NOW() AT TIME ZONE 'Asia/Jakarta')::date) AS start_date,
+           COALESCE($2::date, (NOW() AT TIME ZONE 'Asia/Jakarta')::date) AS end_date
+       )
+       SELECT 
          m.id,
          COALESCE(m.name, '-') AS menu_name,
          COALESCE(SUM(ti.qty), 0) AS total_qty
        FROM transaction_item ti
        JOIN transaction t ON t.id = ti.transaction_id
+       CROSS JOIN bounds b
        LEFT JOIN menu m ON m.id = ti.menu_id
+       WHERE t.status = 'success'
+         AND COALESCE(t.archived, FALSE) = FALSE
+         AND COALESCE(ti.archived, FALSE) = FALSE
+         AND (t.created_at AT TIME ZONE 'Asia/Jakarta') >= b.start_date
+         AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  (b.end_date + INTERVAL '1 day')
        GROUP BY m.id, m.name
-       ORDER BY total_qty DESC`
+       ORDER BY total_qty DESC`,
+      [start, end]
     );
     const menuRow = menuRes.rows[0] || null;
 
-    // Transaksi terbaru (berdasarkan item transaksi), ambil 5 paling baru tanpa batasan tanggal
+    // Transaksi terbaru (berdasarkan item transaksi), ambil 5 paling baru pada periode
     const latestRes = await pool.query(
-      `SELECT 
+      `WITH bounds AS (
+         SELECT
+           COALESCE($1::date, (NOW() AT TIME ZONE 'Asia/Jakarta')::date) AS start_date,
+           COALESCE($2::date, (NOW() AT TIME ZONE 'Asia/Jakarta')::date) AS end_date
+       )
+       SELECT 
          t.id,
          t.created_at,
          COALESCE(o.name, '-') AS outlet_name,
@@ -59,10 +126,17 @@ export async function GET() {
          COALESCE(ti.line_total, 0) AS total
        FROM transaction_item ti
        JOIN transaction t ON t.id = ti.transaction_id
+       CROSS JOIN bounds b
        LEFT JOIN outlet o ON o.id = t.outlet_id
        LEFT JOIN menu m ON m.id = ti.menu_id
+       WHERE t.status = 'success'
+         AND COALESCE(t.archived, FALSE) = FALSE
+         AND COALESCE(ti.archived, FALSE) = FALSE
+         AND (t.created_at AT TIME ZONE 'Asia/Jakarta') >= b.start_date
+         AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  (b.end_date + INTERVAL '1 day')
        ORDER BY t.created_at DESC
-       LIMIT 5`
+       LIMIT 5`,
+      [start, end]
     );
 
     const overview = {
