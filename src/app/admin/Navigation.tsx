@@ -30,6 +30,7 @@ export default function Navigation() {
     if (pathname === "/admin/reset-kas-keluar-outlet") return "Data Master > Reset Kas Keluar Outlet";
     if (pathname === "/admin/reset-data-absen") return "Data Master > Reset Data Absen";
     if (pathname === "/admin/reset-stock-opname") return "Data Master > Reset Stock Opname";
+    if (pathname === "/admin/reset-data-customer") return "Data Master > Reset Data Customer";
     return "Admin";
   };
 
