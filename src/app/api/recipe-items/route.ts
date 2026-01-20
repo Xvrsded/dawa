@@ -335,16 +335,16 @@ export async function DELETE(request: Request) {
     const { id } = await request.json();
     if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
     
-    // Soft delete instead of hard delete
+    // Hard delete - actually remove the record from database
     const rows = await query(
-      'UPDATE recipe_item SET archived = TRUE, updated_at = NOW() WHERE id = $1 AND COALESCE(archived, FALSE) = FALSE RETURNING id',
+      'DELETE FROM recipe_item WHERE id = $1 RETURNING id',
       [id]
     );
     
     if (rows.length === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ message: 'Archived', id: rows[0].id });
+    return NextResponse.json({ message: 'Deleted', id: rows[0].id });
   } catch (error) {
-    console.error('Error archiving recipe item:', error);
-    return NextResponse.json({ error: 'Failed to archive recipe item' }, { status: 500 });
+    console.error('Error deleting recipe item:', error);
+    return NextResponse.json({ error: 'Failed to delete recipe item' }, { status: 500 });
   }
 }
