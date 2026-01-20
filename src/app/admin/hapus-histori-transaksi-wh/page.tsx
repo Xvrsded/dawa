@@ -25,6 +25,7 @@ export default function HapusHistoriTransaksiWhPage() {
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
   const [detailTx, setDetailTx] = useState<OutletSaleRow | null>(null);
   const [showConfirmReset, setShowConfirmReset] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const formatDateTimeID = (value: string | null) => {
     if (!value) return "-";
@@ -86,6 +87,34 @@ export default function HapusHistoriTransaksiWhPage() {
       setErrorMsg(e?.message || "Gagal memuat data transaksi");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDeleteRow = async (row: OutletSaleRow) => {
+    const ok = window.confirm("Yakin ingin menghapus transaksi ini?");
+    if (!ok) return;
+
+    setDeletingId(row.id);
+    setSubmitError(null);
+
+    try {
+      const res = await fetch("/api/warehouse/delete-transaction", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: row.id }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.success === false) {
+        throw new Error(json?.message || json?.error || "Gagal menghapus transaksi WH");
+      }
+
+      setRows((prev) => prev.filter((r) => r.id !== row.id));
+    } catch (err: any) {
+      console.error("Error hapus transaksi WH (per baris):", err);
+      setSubmitError(err?.message || "Terjadi kesalahan saat menghapus transaksi WH");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -352,6 +381,9 @@ export default function HapusHistoriTransaksiWhPage() {
                     <th className="px-4 py-2 text-left font-semibold whitespace-nowrap">
                       Keterangan
                     </th>
+                    <th className="px-4 py-2 text-left font-semibold whitespace-nowrap">
+                      Aksi
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -387,6 +419,16 @@ export default function HapusHistoriTransaksiWhPage() {
                       </td>
                       <td className="px-4 py-2 text-sm text-gray-800">
                         {tx.keterangan}
+                      </td>
+                      <td className="px-4 py-2 whitespace-nowrap text-sm text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteRow(tx)}
+                          disabled={submitting || deletingId === tx.id}
+                          className="px-3 py-1 rounded-lg border border-red-500 text-[11px] sm:text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          {deletingId === tx.id ? "Menghapus..." : "Hapus"}
+                        </button>
                       </td>
                     </tr>
                   ))}
