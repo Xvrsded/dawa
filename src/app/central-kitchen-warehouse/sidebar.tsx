@@ -53,10 +53,13 @@ export default function CashierSidebar() {
         // Semua halaman di bawah monitoring-outlet (termasuk master-barang-outlet baru)
         // dianggap bagian dari menu "Monitoring Outlet" di sidebar.
         setActiveMenu("Monitoring Outlet");
-      } else if (pathname.includes("/master-barang")) {
-        setActiveMenu("Master Barang");
-      } else if (pathname.includes("/master-supplier")) {
-        setActiveMenu("Master Supplier");
+      } else if (
+        pathname.includes("/master-barang") ||
+        pathname.includes("/master-supplier") ||
+        pathname.includes("/data-master/")
+      ) {
+        setActiveMenu("Data Master");
+        setDataMasterOpen(true);
       } else if (pathname.includes("/info-bantuan")) {
         setActiveMenu("Info & Bantuan");
       }
@@ -139,24 +142,6 @@ export default function CashierSidebar() {
   // Variabel Menu Warehouse (diambil dari page.tsx)
   const menuItems: MenuItem[] = [
     {
-      name: "Transaksi",
-      icon: (<svg aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#000000"
-      stroke-width="1"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M7 9m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z" />
-      <path d="M14 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
-      <path d="M17 9v-2a2 2 0 0 0 -2 -2h-10a2 2 0 0 0 -2 2v6a2 2 0 0 0 2 2h2" />
-    </svg>),
-    },
-    {
       name: "Forecasting Pengiriman",
       icon: (<svg aria-hidden="true"
       xmlns="http://www.w3.org/2000/svg"
@@ -178,7 +163,7 @@ export default function CashierSidebar() {
     ),
     },
     {
-      name: "Master Barang",
+      name: "Transaksi",
       icon: (<svg aria-hidden="true"
       xmlns="http://www.w3.org/2000/svg"
       width="32"
@@ -190,31 +175,10 @@ export default function CashierSidebar() {
       stroke-linecap="round"
       stroke-linejoin="round"
     >
-      <path d="M3 21v-13l9 -4l9 4v13" />
-      <path d="M13 13h4v8h-10v-6h6" />
-      <path d="M13 21v-9a1 1 0 0 0 -1 -1h-2a1 1 0 0 0 -1 1v3" />
-    </svg>
-    ),
-    },
-    {
-      name: "Master Supplier",
-      icon: (<svg aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#000000"
-      stroke-width="1"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M7 5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
-      <path d="M5 22v-5l-1 -1v-4a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4l-1 1v5" />
-      <path d="M17 5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
-      <path d="M15 22v-4h-2l2 -6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1l2 6h-2v4" />
-    </svg>
-    ),
+      <path d="M7 9m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z" />
+      <path d="M14 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+      <path d="M17 9v-2a2 2 0 0 0 -2 -2h-10a2 2 0 0 0 -2 2v6a2 2 0 0 0 2 2h2" />
+    </svg>),
     },
     {
       name: "Riwayat Transaksi ke Outlet",
@@ -238,25 +202,25 @@ export default function CashierSidebar() {
     ),
     },
     {
-      name: "Monitoring Outlet",
-      icon: (<svg aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#000000"
-      stroke-width="1"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M3 21l18 0" />
-      <path d="M3 7v1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1h-18l2 -4h14l2 4" />
-      <path d="M5 21l0 -10.15" />
-      <path d="M19 21l0 -10.15" />
-      <path d="M9 21v-4a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4" />
-    </svg>
-    ),
+      name: "Data Master",
+      icon: (
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="32"
+          height="32"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 4h16v6H4z" />
+          <path d="M4 14h16v6H4z" />
+          <path d="M4 10h16" />
+        </svg>
+      ),
     },
     {
       name: "Inventori",
@@ -280,6 +244,27 @@ export default function CashierSidebar() {
       <path d="M12 13.5v-5.5l-5 -3l5 -3l5 3v5.5" />
       <path d="M7 5.03v5.455" />
       <path d="M12 8l5 -3" />
+    </svg>
+    ),
+    },
+    {
+      name: "Monitoring Outlet",
+      icon: (<svg aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+      width="32"
+      height="32"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#000000"
+      stroke-width="1"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M3 21l18 0" />
+      <path d="M3 7v1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1h-18l2 -4h14l2 4" />
+      <path d="M5 21l0 -10.15" />
+      <path d="M19 21l0 -10.15" />
+      <path d="M9 21v-4a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4" />
     </svg>
     ),
     },
@@ -339,10 +324,6 @@ export default function CashierSidebar() {
         target = "/central-kitchen-warehouse/forecasting-warehouse";
       else if (menuName === "Transaksi")
         target = "/central-kitchen-warehouse/transaksi";
-      else if (menuName === "Master Barang")
-        target = "/central-kitchen-warehouse/master-barang";
-      else if (menuName === "Master Supplier")
-        target = "/central-kitchen-warehouse/master-supplier";
       else if (menuName === "Riwayat Transaksi ke Outlet")
         target = "/central-kitchen-warehouse/transaksi-outlet";
       else if (menuName === "Monitoring Outlet")
@@ -424,6 +405,13 @@ export default function CashierSidebar() {
                       // Saat membuka Monitoring Outlet, pastikan submenu Inventori tertutup
                       setInventoryOpen(false);
                       setMonitoringOutletOpen(willOpen);
+                    } else if (item.name === "Data Master") {
+                      setActiveMenu("Data Master");
+                      const willOpen = !dataMasterOpen;
+                      // Tutup dropdown lain saat Data Master dibuka
+                      setInventoryOpen(false);
+                      setMonitoringOutletOpen(false);
+                      setDataMasterOpen(willOpen);
                     } else {
                       onMenuClick(item.name);
                     }
@@ -479,10 +467,7 @@ export default function CashierSidebar() {
                         e.stopPropagation();
                         setActiveMenu("Inventori");
                         const willOpen = !inventoryOpen;
-                        if (willOpen) {
-                          // Tutup Data Master jika Inventory dibuka
-                          setDataMasterOpen(false);
-                        }
+                        if (willOpen) setDataMasterOpen(false);
                         setInventoryOpen(willOpen);
                       }}
                       onKeyDown={(e) => {
@@ -500,6 +485,32 @@ export default function CashierSidebar() {
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  )}
+                  {item.name === "Data Master" && (
+                    <svg
+                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${
+                        dataMasterOpen ? "rotate-180" : ""
+                      } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveMenu("Data Master");
+                        const willOpen = !dataMasterOpen;
+                        // Tutup dropdown lain saat Data Master dibuka
+                        setInventoryOpen(false);
+                        setMonitoringOutletOpen(false);
+                        setDataMasterOpen(willOpen);
+                      }}
                     >
                       <path
                         strokeLinecap="round"
@@ -1119,119 +1130,88 @@ export default function CashierSidebar() {
                           !sidebarOpen ? "dropdown-collapsed-box" : ""
                         }`}
                       >
-                        {/* User */}
+                        {/* Master Supplier */}
                         <div className="relative">
                           <button
                             onClick={() => {
                               try {
-                                router.push("/central-kitchen-warehouse/data-master/user");
+                                router.push("/central-kitchen-warehouse/master-supplier");
                               } catch {}
                             }}
                             className={`w-full ${
                               sidebarOpen ? "text-left px-3" : "text-center"
                             } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
-                            title={!sidebarOpen ? "User" : undefined}
+                            title={!sidebarOpen ? "Master Supplier" : undefined}
                           >
                             {sidebarOpen ? (
-                              <div
-                                className={`flex items-center ${
-                                  sidebarOpen ? "space-x-2" : ""
-                                }`}
-                              >
-                                👥
+                              <div className={`flex items-center ${sidebarOpen ? "space-x-2" : ""}`}>
+                                <span>
+                                  <svg
+                                    aria-hidden="true"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="24"
+                                    height="24"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="#000000"
+                                    strokeWidth="1"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  >
+                                    <path d="M7 5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+                                    <path d="M5 22v-5l-1 -1v-4a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4l-1 1v5" />
+                                    <path d="M17 5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+                                    <path d="M15 22v-4h-2l2 -6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1l2 6h-2v4" />
+                                  </svg>
+                                </span>
                                 <span className="ml-2 text-sm lg:text-[15px] font-semibold">
-                                  User
+                                  Master Supplier
                                 </span>
                               </div>
                             ) : (
-                              "👥"
+                              <span>MS</span>
                             )}
                           </button>
                         </div>
-                        {/* Roles */}
+                        {/* Master Barang */}
                         <div className="relative">
                           <button
                             onClick={() => {
                               try {
-                                router.push("/central-kitchen-warehouse/data-master/roles");
+                                router.push("/central-kitchen-warehouse/master-barang");
                               } catch {}
                             }}
                             className={`w-full ${
                               sidebarOpen ? "text-left px-3" : "text-center"
                             } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
-                            title={!sidebarOpen ? "Roles" : undefined}
+                            title={!sidebarOpen ? "Master Barang" : undefined}
                           >
                             {sidebarOpen ? (
-                              <div
-                                className={`flex items-center ${
-                                  sidebarOpen ? "space-x-2" : ""
-                                }`}
-                              >
-                                🧩
+                              <div className={`flex items-center ${sidebarOpen ? "space-x-2" : ""}`}>
+                                <span>
+                                  <svg
+                                    aria-hidden="true"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="24"
+                                    height="24"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="#000000"
+                                    strokeWidth="1"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  >
+                                    <path d="M3 21v-13l9 -4l9 4v13" />
+                                    <path d="M13 13h4v8h-10v-6h6" />
+                                    <path d="M13 21v-9a1 1 0 0 0 -1 -1h-2a1 1 0 0 0 -1 1v3" />
+                                  </svg>
+                                </span>
                                 <span className="ml-2 text-sm lg:text-[15px] font-semibold">
-                                  Roles
+                                  Master Barang
                                 </span>
                               </div>
                             ) : (
-                              "🧩"
-                            )}
-                          </button>
-                        </div>
-                        {/* Permissions */}
-                        <div className="relative">
-                          <button
-                            onClick={() => {
-                              try {
-                                router.push("/central-kitchen-warehouse/data-master/permissions");
-                              } catch {}
-                            }}
-                            className={`w-full ${
-                              sidebarOpen ? "text-left px-3" : "text-center"
-                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
-                            title={!sidebarOpen ? "Permissions" : undefined}
-                          >
-                            {sidebarOpen ? (
-                              <div
-                                className={`flex items-center ${
-                                  sidebarOpen ? "space-x-2" : ""
-                                }`}
-                              >
-                                🔐
-                                <span className="ml-2 text-sm lg:text-[15px] font-semibold">
-                                  Permissions
-                                </span>
-                              </div>
-                            ) : (
-                              "🔐"
-                            )}
-                          </button>
-                        </div>
-                        {/* Tenant */}
-                        <div className="relative">
-                          <button
-                            onClick={() => {
-                              try {
-                                router.push("/central-kitchen-warehouse/data-master/tenant");
-                              } catch {}
-                            }}
-                            className={`w-full ${
-                              sidebarOpen ? "text-left px-3" : "text-center"
-                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
-                            title={!sidebarOpen ? "Tenant" : undefined}
-                          >
-                            {sidebarOpen ? (
-                              <div
-                                className={`flex items-center ${
-                                  sidebarOpen ? "space-x-2" : ""
-                                }`}
-                              >
-                                🏢
-                                <span className="ml-2 text-sm lg:text-[15px] font-semibold">
-                                  Tenant
-                                </span>
-                              </div>
-                            ) : (
-                              "🏢"
+                              <span>MB</span>
                             )}
                           </button>
                         </div>

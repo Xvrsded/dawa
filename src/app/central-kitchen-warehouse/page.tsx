@@ -19,7 +19,7 @@ export default function CentralKitchenWarehousePage() {
         return;
       }
 
-      router.replace("/central-kitchen-warehouse/transaksi");
+      router.replace("/central-kitchen-warehouse/forecasting-warehouse");
     }
   }, [user, isLoading, router]);
 
