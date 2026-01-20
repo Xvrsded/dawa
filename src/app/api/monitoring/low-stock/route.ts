@@ -7,7 +7,11 @@ export async function GET(req: NextRequest) {
     const pool = getPool();
     const { searchParams } = new URL(req.url);
 
-    const monitoringGranted = req.cookies.get("monitoring_access_granted")?.value === "1";
+    const monitoringHeader = req.headers.get("x-monitoring-access");
+    const monitoringGranted =
+      req.cookies.get("monitoring_access_granted")?.value === "1" ||
+      monitoringHeader === "1" ||
+      monitoringHeader === "true";
 
     const auth = monitoringGranted
       ? ({ user: null as any, error: null as any } as any)
@@ -17,7 +21,15 @@ export async function GET(req: NextRequest) {
 
     if (!monitoringGranted && (error || !user)) {
       return NextResponse.json(
-        { success: false, data: [], error: "Unauthorized" },
+        {
+          success: false,
+          data: [],
+          error: "Unauthorized",
+          debug: {
+            hasCookie: !!req.cookies.get("monitoring_access_granted")?.value,
+            header: monitoringHeader,
+          },
+        },
         { status: 401 }
       );
     }

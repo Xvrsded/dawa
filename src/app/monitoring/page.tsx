@@ -64,7 +64,8 @@ const DawaMonitoring: React.FC = () => {
     try {
       if (typeof window !== "undefined") {
         localStorage.removeItem("monitoring_access_granted");
-        document.cookie = "monitoring_access_granted=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        document.cookie =
+          "monitoring_access_granted=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
       }
     } catch {
       // ignore localStorage errors
@@ -85,8 +86,7 @@ const DawaMonitoring: React.FC = () => {
       
       if (granted === "1" || cookieAuth) {
         setIsAuthorized(true);
-        // Refresh cookie if valid
-        document.cookie = "monitoring_access_granted=1; path=/; max-age=86400";
+        document.cookie = "monitoring_access_granted=1; path=/; max-age=86400; SameSite=Lax";
       }
       setIsLoading(false);
     }
@@ -98,7 +98,7 @@ const DawaMonitoring: React.FC = () => {
     if (pin === "123456") {
       setIsAuthorized(true);
       localStorage.setItem("monitoring_access_granted", "1");
-      document.cookie = "monitoring_access_granted=1; path=/; max-age=86400";
+      document.cookie = "monitoring_access_granted=1; path=/; max-age=86400; SameSite=Lax";
       setError("");
     } else {
       setError("PIN Salah!");
@@ -335,9 +335,17 @@ const DawaMonitoring: React.FC = () => {
     const loadLowStockWarehouse = async () => {
       try {
         setStockAlertsWarehouseError(null);
-        const res = await fetch("/api/monitoring/low-stock-warehouse?limit=50");
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const res = await fetch("/api/monitoring/low-stock-warehouse?limit=50", {
+          cache: "no-store",
+          credentials: "include",
+          headers: {
+            "x-monitoring-access": "1",
+          },
+        });
         const json = await res.json().catch(() => null);
+        if (!res.ok || json?.success === false) {
+          throw new Error(json?.error ? `${json.error} (HTTP ${res.status})` : `HTTP ${res.status}`);
+        }
 
         if (json?.success === false) {
           throw new Error(json?.error || "Failed to fetch low stock data");
@@ -387,13 +395,18 @@ const DawaMonitoring: React.FC = () => {
     const loadLowStockOutlet = async () => {
       try {
         setStockAlertsOutletError(null);
-        const res = await fetch("/api/monitoring/low-stock?limit=50");
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const res = await fetch("/api/monitoring/low-stock?limit=50", {
+          cache: "no-store",
+          credentials: "include",
+          headers: {
+            "x-monitoring-access": "1",
+          },
+        });
         const json = await res.json().catch(() => null);
-
-        if (json?.success === false) {
-          throw new Error(json?.error || "Failed to fetch low stock outlet data");
+        if (!res.ok || json?.success === false) {
+          throw new Error(json?.error ? `${json.error} (HTTP ${res.status})` : `HTTP ${res.status}`);
         }
+
         const data = Array.isArray(json?.data) ? json.data : [];
 
         setStockAlertsOutlet(

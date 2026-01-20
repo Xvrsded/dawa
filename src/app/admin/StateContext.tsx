@@ -10,6 +10,8 @@ type AdminStateContextValue = {
   setActiveMenu: (menu: string) => void;
   dataMasterOpen: boolean;
   setDataMasterOpen: (open: boolean) => void;
+  resetDataOpen: boolean;
+  setResetDataOpen: (open: boolean) => void;
   isPageLoading: boolean;
   setIsPageLoading: (loading: boolean) => void;
   showUserDetail: boolean;
@@ -29,6 +31,7 @@ export function CashierStateProvider({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeMenu, setActiveMenu] = useState("Data Master");
   const [dataMasterOpen, setDataMasterOpen] = useState(false);
+  const [resetDataOpen, setResetDataOpen] = useState(false);
   const [isPageLoading, setIsPageLoading] = useState(false);
   const [showUserDetail, setShowUserDetail] = useState<boolean>(false);
 
@@ -39,6 +42,8 @@ export function CashierStateProvider({
     setActiveMenu,
     dataMasterOpen,
     setDataMasterOpen,
+    resetDataOpen,
+    setResetDataOpen,
     isPageLoading,
     setIsPageLoading,
     showUserDetail,

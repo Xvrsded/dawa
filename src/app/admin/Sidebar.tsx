@@ -17,6 +17,7 @@ type MenuItemCfg = {
     | "inventoryOpen"
     | "riwayatOpen"
     | "dataMasterOpen"
+    | "resetDataOpen"
     | "laporanOpen"
     | "besarOpen";
   children?: MenuItemCfg[];
@@ -30,6 +31,8 @@ export default function CashierSidebar() {
     setActiveMenu,
     dataMasterOpen,
     setDataMasterOpen,
+    resetDataOpen,
+    setResetDataOpen,
     setIsPageLoading,
   } = useCashierState();
   const router = useRouter();
@@ -55,6 +58,8 @@ export default function CashierSidebar() {
   const expandState = {
     dataMasterOpen,
     setDataMasterOpen,
+    resetDataOpen,
+    setResetDataOpen,
   } as const;
 
   // Konfigurasi Sidebar via variable menuItems (flexibel & nested)
