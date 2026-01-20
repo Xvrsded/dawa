@@ -68,6 +68,16 @@ export default function ResetDbHistoryTransaksiOutletPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5; // Tampilkan 5 data per halaman
+  
+  // Calculate pagination
+  const totalPages = Math.ceil(rows.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const currentRows = rows.slice(startIndex, endIndex);
+
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [adminPassword, setAdminPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -158,11 +168,11 @@ export default function ResetDbHistoryTransaksiOutletPage() {
         )}
 
         <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="text-sm text-gray-700">
               Total transaksi saat ini: <span className="font-semibold">{loading ? "..." : String(count)}</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <button
                 onClick={fetchCount}
                 disabled={loading}
@@ -185,125 +195,185 @@ export default function ResetDbHistoryTransaksiOutletPage() {
         </div>
 
         <div className="bg-white rounded-lg shadow-sm overflow-hidden border border-gray-200">
-          <div className="overflow-x-auto max-h-[500px] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
-            <table className="w-full relative">
-              <thead className="bg-gray-50 sticky top-0 z-10 shadow-sm">
-                <tr>
-                  {getColumns(rows.length > 0 ? rows[0] : null).map((k) => (
-                    <th
-                      key={k}
-                      className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 whitespace-nowrap"
-                    >
-                      {k.replace(/_/g, " ")}
+          {/* Scroll hint */}
+          <div className="bg-blue-50 border-b border-blue-200 px-4 py-2 flex items-center gap-2 text-xs sm:text-sm text-blue-700">
+            <svg className="w-4 h-4 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+            </svg>
+            <span className="font-medium">Geser tabel ke samping untuk melihat semua kolom</span>
+            <svg className="w-4 h-4 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+            </svg>
+          </div>
+          
+          {/* Table wrapper with gradient indicators */}
+          <div className="relative">
+            {/* Left gradient shadow */}
+            <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-white to-transparent pointer-events-none z-[5] hidden sm:block"></div>
+            
+            {/* Right gradient shadow */}
+            <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white to-transparent pointer-events-none z-[5] hidden sm:block"></div>
+            
+            <div className="overflow-x-auto max-h-[500px] overflow-y-auto scrollbar-thin scrollbar-thumb-blue-400 scrollbar-track-gray-100 hover:scrollbar-thumb-blue-500">
+              <table className="w-full relative min-w-max">
+                <thead className="bg-gray-50 sticky top-0 z-10 shadow-sm">
+                  <tr>
+                    {getColumns(rows.length > 0 ? rows[0] : null).map((k) => (
+                      <th
+                        key={k}
+                        className="px-3 sm:px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 whitespace-nowrap"
+                      >
+                        {k.replace(/_/g, " ")}
+                      </th>
+                    ))}
+                    <th className="px-3 sm:px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 whitespace-nowrap sticky right-0 z-20">
+                      Aksi
                     </th>
-                  ))}
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 whitespace-nowrap sticky right-0 z-20">
-                    Aksi
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {loading ? (
-                  <tr>
-                    <td
-                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length) + 1}
-                      className="px-4 py-6 text-center text-sm font-semibold text-gray-800"
-                    >
-                      Memuat data...
-                    </td>
                   </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length) + 1}
-                      className="px-4 py-6 text-center text-sm font-semibold text-gray-800"
-                    >
-                      Tidak ada data
-                    </td>
-                  </tr>
-                ) : (
-                  rows.map((r, idx) => (
-                    <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
-                      {getColumns(rows[0]).map((k) => (
-                        <td
-                          key={k}
-                          className={`px-4 py-3 whitespace-nowrap text-sm text-gray-700 ${
-                            k === "id" || k === "order_number" ? "font-mono text-gray-500" : ""
-                          }`}
-                        >
-                          {formatCell(r?.[k])}
-                        </td>
-                      ))}
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
-                         <button
-                           onClick={async () => {
-                             if(confirm("Yakin hapus transaksi ini?")) {
-                               try {
-                                 const res = await fetch(`/api/admin/reset-transactions-history?id=${r.id}`, { method: "DELETE" });
-                                 if(!res.ok) throw new Error("Gagal hapus");
-                                 fetchCount();
-                               } catch(e) {
-                                  alert("Gagal menghapus data");
-                               }
-                             }
-                           }}
-                           className="text-red-600 hover:text-red-900 font-semibold"
-                         >
-                           Hapus
-                         </button>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {loading ? (
+                    <tr>
+                      <td
+                        colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length) + 1}
+                        className="px-3 sm:px-4 py-6 text-center text-xs sm:text-sm font-semibold text-gray-800"
+                      >
+                        Memuat data...
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : currentRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length) + 1}
+                        className="px-3 sm:px-4 py-6 text-center text-xs sm:text-sm font-semibold text-gray-800"
+                      >
+                        Tidak ada data
+                      </td>
+                    </tr>
+                  ) : (
+                    currentRows.map((r, idx) => (
+                      <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                        {getColumns(rows[0]).map((k) => (
+                          <td
+                            key={k}
+                            className={`px-3 sm:px-4 py-3 whitespace-nowrap text-xs sm:text-sm text-gray-700 ${
+                              k === "id" || k === "order_number" ? "font-mono text-gray-500" : ""
+                            }`}
+                          >
+                            {formatCell(r?.[k])}
+                          </td>
+                        ))}
+                        <td className="px-3 sm:px-4 py-3 whitespace-nowrap text-xs sm:text-sm text-gray-700">
+                           <button
+                             onClick={async () => {
+                               if(confirm("Yakin hapus transaksi ini?")) {
+                                 try {
+                                   const res = await fetch(`/api/admin/reset-transactions-history?id=${r.id}`, { method: "DELETE" });
+                                   if(!res.ok) throw new Error("Gagal hapus");
+                                   fetchCount();
+                                 } catch(e) {
+                                    alert("Gagal menghapus data");
+                                 }
+                               }
+                             }}
+                             className="text-red-600 hover:text-red-900 font-semibold text-xs sm:text-sm"
+                           >
+                             Hapus
+                           </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
+          
+          {/* Pagination Controls */}
+          {rows.length > itemsPerPage && (
+            <div className="bg-gray-50 px-4 py-3 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="text-xs sm:text-sm text-gray-700">
+                Menampilkan <span className="font-semibold">{startIndex + 1}</span> - <span className="font-semibold">{Math.min(endIndex, rows.length)}</span> dari <span className="font-semibold">{rows.length}</span> transaksi
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  ← Sebelumnya
+                </button>
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium ${
+                        currentPage === page
+                          ? "bg-blue-600 text-white"
+                          : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Selanjutnya →
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {confirmOpen && (
-          <div className="fixed inset-0 z-[10005] flex items-center justify-center bg-black/60">
-            <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md text-gray-800">
-              <h3 className="text-lg font-semibold text-red-600">⚠ Konfirmasi Reset History Transaksi</h3>
-              <p className="text-sm text-gray-600 mt-2">
+          <div className="fixed inset-0 z-[10005] flex items-center justify-center bg-black/60 p-4">
+            <div className="bg-white rounded-xl shadow-xl p-4 sm:p-6 w-full max-w-md text-gray-800">
+              <h3 className="text-base sm:text-lg font-semibold text-red-600">⚠ Konfirmasi Reset History Transaksi</h3>
+              <p className="text-xs sm:text-sm text-gray-600 mt-2">
                 Total data yang akan dihapus: <span className="font-semibold">{String(count)}</span>
                 <br />
                 Tindakan ini <b>TIDAK DAPAT DIBATALKAN</b>. Semua riwayat penjualan kasir akan hilang permanen.
               </p>
 
               <div className="mt-4">
-                <label className="text-sm font-semibold text-gray-800">Password Akun Login</label>
+                <label className="text-xs sm:text-sm font-semibold text-gray-800">Password Akun Login</label>
                 <input
                   type="password"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
-                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   placeholder="Masukkan password akun yang sedang login..."
                 />
               </div>
 
               {submitError && (
-                <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs sm:text-sm text-red-700">
                   {submitError}
                 </div>
               )}
               {submitSuccess && (
-                <div className="mt-3 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
+                <div className="mt-3 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs sm:text-sm text-green-700">
                   {submitSuccess}
                 </div>
               )}
 
-              <div className="mt-6 flex justify-end gap-3">
+              <div className="mt-6 flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
                 <button
                   onClick={closeConfirm}
                   disabled={submitting}
-                  className="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm disabled:opacity-50"
+                  className="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm disabled:opacity-50 w-full sm:w-auto"
                 >
                   Batal
                 </button>
                 <button
                   onClick={doReset}
                   disabled={submitting || !adminPassword}
-                  className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm disabled:opacity-50"
+                  className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm disabled:opacity-50 w-full sm:w-auto"
                 >
                   {submitting ? "Memproses..." : "Ya, Hapus Semua"}
                 </button>
