@@ -104,6 +104,36 @@ export async function POST(req: Request) {
       );
     }
 
+    // Generate dan set order_number untuk warehouse_sale yang baru dibuat
+    // Format awal mengikuti TICKET ID WH: A-WH-CC-DDMMYY-XXXXX
+    // Di sini status awal kita set sebagai Draft (D); bisa diubah ke S/C saat proses verifikasi nanti.
+    const outletRes = await client.query(
+      `SELECT code FROM outlet WHERE id = $1`,
+      [outlet_id]
+    );
+    const outletCode: string = (outletRes.rows[0]?.code || "").toString().trim();
+
+    const now = new Date();
+    const day = String(now.getDate()).padStart(2, "0");
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const yearShort = String(now.getFullYear()).slice(-2);
+    const datePart = `${day}${month}${yearShort}`;
+
+    const statusCode = "D"; // awalnya draft/pending
+
+    const numericPart = (warehouseSaleId || "").replace(/\D/g, "");
+    const sequence = (numericPart.slice(-5) || "0").padStart(5, "0");
+
+    const orderNumber = `${statusCode}-WH-${outletCode}-${datePart}-${sequence}`;
+
+    await client.query(
+      `UPDATE warehouse_sale
+         SET order_number = $1,
+             updated_at = NOW()
+       WHERE id = $2`,
+      [orderNumber, warehouseSaleId]
+    );
+
     // Buat juga catatan goods_issue sebagai tracking internal perpindahan stok
     // (tidak dipakai langsung sebagai sumber tampilan untuk halaman transaksi outlet)
     const giInsert = await client.query(
@@ -175,26 +205,30 @@ export async function POST(req: Request) {
       );
 
       const currentQty = Number(stockRes.rows[0]?.qty || 0);
+
+      // Jika belum ada stok sama sekali ATAU stok 0 / kurang dari qty yang diminta,
+      // batalkan seluruh transaksi.
+      if (stockRes.rows.length === 0 || currentQty <= 0 || qty > currentQty) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Stok barang gudang tidak mencukupi atau belum tersedia. Periksa Master Barang / stok gudang terlebih dahulu.",
+          },
+          { status: 400 }
+        );
+      }
+
       const newQtyRaw = currentQty - qty;
       const newQty = newQtyRaw < 0 ? 0 : newQtyRaw;
 
-      if (stockRes.rows.length > 0) {
-        await client.query(
-          `UPDATE warehouse_stock
-           SET qty = $1, updated_at = NOW()
-           WHERE id = $2`,
-          [newQty, stockRes.rows[0].id]
-        );
-      } else {
-        await client.query(
-          `INSERT INTO warehouse_stock (
-             warehouse_id,
-             item_id,
-             qty
-           ) VALUES ($1, $2, $3)`,
-          [warehouseId, item.item_id, newQty]
-        );
-      }
+      await client.query(
+        `UPDATE warehouse_stock
+         SET qty = $1, updated_at = NOW()
+         WHERE id = $2`,
+        [newQty, stockRes.rows[0].id]
+      );
 
       // Catat pergerakan stok di stock_audit (delta negatif = barang keluar)
       await client.query(
@@ -211,9 +245,15 @@ export async function POST(req: Request) {
 
     await client.query("COMMIT");
 
+    // Kembalikan juga order_number yang baru saja digenerate
     return NextResponse.json({
       success: true,
-      data: { id: warehouseSaleId, warehouse_id: warehouseId, outlet_id },
+      data: {
+        id: warehouseSaleId,
+        warehouse_id: warehouseId,
+        outlet_id,
+        order_number: orderNumber,
+      },
     });
   } catch (e: any) {
     await client.query("ROLLBACK");

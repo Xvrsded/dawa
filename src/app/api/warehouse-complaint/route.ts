@@ -138,6 +138,7 @@ export async function POST(req: Request) {
 
       if (action === "resolve") {
         const complaintId = body?.complaint_id as string | undefined;
+
         if (!complaintId) {
           await client.query("ROLLBACK");
           return NextResponse.json(
@@ -166,6 +167,22 @@ export async function POST(req: Request) {
              SET report_status = 'menunggu_laporan', updated_at = NOW()
            WHERE complaint_id = $1 AND report_status = 'pending'`,
           [complaintId]
+        );
+
+        // Kembalikan status transaksi ke 'diverifikasi' dan ubah prefix No Transaksi menjadi 'S'
+        await client.query(
+          `UPDATE warehouse_sale ws
+             SET verification_status = 'diverifikasi',
+                 order_number = CASE
+                   WHEN order_number IS NULL OR order_number = '' THEN order_number
+                   ELSE 'S' || SUBSTRING(order_number FROM 2)
+                 END,
+                 updated_at = NOW()
+            FROM warehouse_sale_complaint c
+           WHERE c.id = $1
+             AND c.warehouse_sale_id = ws.id
+             AND ws.outlet_id = $2`,
+          [complaintId, outletId]
         );
 
         await client.query("COMMIT");
@@ -234,6 +251,50 @@ export async function POST(req: Request) {
         "quantity_mismatch",
       ]);
 
+      // Ambil sale_date dari warehouse_sale untuk disimpan di complaint dan generate complaint_number
+      const saleRes = await client.query(
+        `SELECT sale_date FROM warehouse_sale WHERE id = $1 AND outlet_id = $2`,
+        [warehouse_sale_id, outletId]
+      );
+
+      if (saleRes.rowCount === 0) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { success: false, message: "Transaksi tidak ditemukan" },
+          { status: 404 }
+        );
+      }
+
+      const saleDate = saleRes.rows[0].sale_date as Date;
+
+      // Generate complaint_number: K-WH-CC-DDMMYY-XXXXX
+      const complaintId = uuidv4();
+
+      const outletRes = await client.query(
+        `SELECT code FROM outlet WHERE id = $1`,
+        [outletId]
+      );
+      const outletCode: string = (outletRes.rows[0]?.code || "").toString().trim();
+
+      const d = saleDate instanceof Date ? saleDate : new Date(saleDate);
+      const day = String(d.getDate()).padStart(2, "0");
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const yearShort = String(d.getFullYear()).slice(-2);
+      const datePart = `${day}${month}${yearShort}`;
+
+      const numericPart = complaintId.replace(/\D/g, "");
+      const sequence = (numericPart.slice(-5) || "0").padStart(5, "0");
+
+      const complaintNumber = `K-WH-${outletCode}-${datePart}-${sequence}`;
+
+      // Insert header complaint dengan status 'open'
+      await client.query(
+        `INSERT INTO warehouse_sale_complaint (
+           id, warehouse_sale_id, outlet_id, sale_date, outlet_keeper_id, status, complaint_number, created_at, updated_at, archived
+         ) VALUES ($1,$2,$3,$4,$5,'open',$6,NOW(),NOW(),false)`,
+        [complaintId, warehouse_sale_id, outletId, saleDate, outletKeeperId, complaintNumber]
+      );
+
       for (const it of items) {
         const itemId = it?.item_id as string | undefined;
         const issueType = (it?.issue_type || "").toString();
@@ -293,42 +354,6 @@ export async function POST(req: Request) {
             { status: 400 }
           );
         }
-      }
-
-      // Ambil sale_date dari warehouse_sale untuk disimpan di complaint
-      const saleRes = await client.query(
-        `SELECT sale_date
-           FROM warehouse_sale
-          WHERE id = $1 AND outlet_id = $2`,
-        [warehouse_sale_id, outletId]
-      );
-
-      if (saleRes.rowCount === 0) {
-        await client.query("ROLLBACK");
-        return NextResponse.json(
-          { success: false, message: "Transaksi tidak ditemukan" },
-          { status: 404 }
-        );
-      }
-
-      const saleDate = saleRes.rows[0].sale_date as Date;
-
-      // Insert complaint induk
-      const complaintId = uuidv4();
-      await client.query(
-        `INSERT INTO warehouse_sale_complaint (
-           id, warehouse_sale_id, outlet_id, sale_date, outlet_keeper_id, status, created_at, updated_at, archived
-         ) VALUES ($1,$2,$3,$4,$5,'open', NOW(), NOW(), false)`,
-        [complaintId, warehouse_sale_id, outletId, saleDate, outletKeeperId]
-      );
-
-      // Insert item-item complaint
-      for (const it of items) {
-        const itemId = it.item_id;
-        const issueType = it.issue_type;
-        const qtyProblem = Number(it.qty_problem);
-        const desc = it.description;
-        const attachmentUrl = it.attachment_url;
 
         const complaintItemId = uuidv4();
         await client.query(
@@ -347,10 +372,15 @@ export async function POST(req: Request) {
         );
       }
 
-      // Update sale status -> complain
+      // Update sale status -> complain dan ubah prefix No Transaksi menjadi 'C'
       const { rowCount } = await client.query(
         `UPDATE warehouse_sale
-           SET verification_status = 'complain', updated_at = NOW()
+           SET verification_status = 'complain',
+               order_number = CASE
+                 WHEN order_number IS NULL OR order_number = '' THEN order_number
+                 ELSE 'C' || SUBSTRING(order_number FROM 2)
+               END,
+               updated_at = NOW()
          WHERE id = $1 AND outlet_id = $2`,
         [warehouse_sale_id, outletId]
       );
@@ -364,7 +394,8 @@ export async function POST(req: Request) {
       }
 
       await client.query("COMMIT");
-      return NextResponse.json({ success: true, id: complaintId });
+      return NextResponse.json({ success: true });
+
     } catch (e) {
       await client.query("ROLLBACK");
       throw e;
