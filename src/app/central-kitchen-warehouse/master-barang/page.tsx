@@ -2259,12 +2259,14 @@ export default function MasterBarangPage() {
   const safeStockCount = items.filter((i) => {
     const qty = Number(i.qty ?? 0);
     const safe = Number(i.safety_stock ?? 0);
+    if (!Number.isFinite(safe) || safe <= 0) return false; // stok aman belum disetting
     return qty > safe;
   }).length;
 
   const unsafeStockCount = items.filter((i) => {
     const qty = Number(i.qty ?? 0);
     const safe = Number(i.safety_stock ?? 0);
+    if (!Number.isFinite(safe) || safe <= 0) return false; // stok aman belum disetting
     return qty <= safe;
   }).length;
 
@@ -2563,7 +2565,10 @@ export default function MasterBarangPage() {
               <tbody className="divide-y divide-gray-100">
                 {sortedItems.map((item, index) => {
                   const rowId = String(item.item_id ?? item.id ?? item.sku ?? index);
-                  const isLowStock = Number(item.qty ?? 0) <= Number(item.safety_stock ?? 0);
+                  const qtyVal = Number(item.qty ?? 0);
+                  const safeVal = Number(item.safety_stock ?? 0);
+                  const hasSafeStock = Number.isFinite(safeVal) && safeVal > 0;
+                  const isLowStock = hasSafeStock ? qtyVal <= safeVal : false;
                   const createdOrUpdated = item.updated_at ?? item.created_at;
               
                   return (
@@ -2609,10 +2614,14 @@ export default function MasterBarangPage() {
                       {item.qty ?? 0}
                     </td>
                     <td className="px-3 py-2 text-xs sm:text-sm text-center hidden md:table-cell whitespace-nowrap text-gray-800">
-                      {Number(item.safety_stock ?? 0) || 0}
+                      {hasSafeStock ? safeVal : "-"}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap text-xs sm:text-sm text-center hidden md:table-cell text-gray-800">
-                      {Number(item.qty ?? 0) > Number(item.safety_stock ?? 0) ? "Aman" : "Tidak Aman"}
+                      {!hasSafeStock
+                        ? "Belum Disetting"
+                        : qtyVal > safeVal
+                        ? "Aman"
+                        : "Tidak Aman"}
                     </td>
                     <td className="px-3 py-2 text-gray-800 text-xs sm:text-sm text-center hidden md:table-cell">
                       {item.description || "-"}
