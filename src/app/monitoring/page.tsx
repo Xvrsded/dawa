@@ -964,7 +964,9 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       {/* FOOTER TICKER */}
       {!embedded && (
         <div className="bg-emerald-900/30 text-emerald-400 p-2 sm:p-3 rounded border border-emerald-800/50 text-center uppercase text-[10px] sm:text-sm tracking-widest animate-pulse">
-          System Status: All Services Operational  b7 Sync Terakhir: 2 Detik Lalu  b7 Manager on Duty: Bpk. Hartono
+          <a href="https://leeasy.id" target="_blank" rel="noopener noreferrer">
+            Powered By Le easy Gen AI
+          </a>
         </div>
       )}
     </div>
