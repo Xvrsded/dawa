@@ -13,21 +13,22 @@ export async function GET(request: Request) {
           ri.recipe_id,
           ri.item_id,
           i.name AS item_name,
-          ri.unit_id,
-          u.name AS unit_name,
+          ri.unit_basic_id,
+          u.name AS unit_basic_name,
           ri.item_type,
           ri.is_optional,
           ri.parent_item_id,
-          ri.qty,
-          ri.qty_per_kg,
-          ri.unit_cost_per_kg,
-          ri.cost_per_qty,
+          ri.qty_basic,
+          ri.cost_basic_per_qty,
+          ri.unit_convert,
+          ri.qty_convert,
+          ri.cost_per_qty_convert,
           ri.note,
           ri.created_at,
           ri.updated_at
         FROM recipe_item ri
         LEFT JOIN item i ON ri.item_id = i.id
-        LEFT JOIN unit u ON ri.unit_id = u.id
+        LEFT JOIN unit u ON ri.unit_basic_id = u.id
         WHERE COALESCE(ri.archived, FALSE) = FALSE
         ORDER BY ri.created_at DESC
       `);
@@ -40,21 +41,22 @@ export async function GET(request: Request) {
         ri.recipe_id,
         ri.item_id,
         i.name AS item_name,
-        ri.unit_id,
-        u.name AS unit_name,
+        ri.unit_basic_id,
+        u.name AS unit_basic_name,
         ri.item_type,
         ri.is_optional,
         ri.parent_item_id,
-        ri.qty,
-        ri.qty_per_kg,
-        ri.unit_cost_per_kg,
-        ri.cost_per_qty,
+        ri.qty_basic,
+        ri.cost_basic_per_qty,
+        ri.unit_convert,
+        ri.qty_convert,
+        ri.cost_per_qty_convert,
         ri.note,
         ri.created_at,
         ri.updated_at
       FROM recipe_item ri
       LEFT JOIN item i ON ri.item_id = i.id
-      LEFT JOIN unit u ON ri.unit_id = u.id
+      LEFT JOIN unit u ON ri.unit_basic_id = u.id
       WHERE ri.recipe_id = $1 AND COALESCE(ri.archived, FALSE) = FALSE
       ORDER BY ri.created_at DESC`,
       [recipeId]
@@ -71,36 +73,38 @@ export async function POST(request: Request) {
     const { 
       recipe_id, 
       item_id, 
-      unit_id, 
+      unit_basic_id, 
       item_type = 'RAW_MATERIAL',
       is_optional = false,
       parent_item_id,
-      qty, 
-      qty_per_kg, 
-      unit_cost_per_kg, 
-      cost_per_qty, 
+      qty_basic, 
+      cost_basic_per_qty, 
+      unit_convert,
+      qty_convert,
+      cost_per_qty_convert, 
       note 
     } = await request.json();
     
-    if (!recipe_id || !item_id || !unit_id) {
-      return NextResponse.json({ error: 'recipe_id, item_id, unit_id are required' }, { status: 400 });
+    if (!recipe_id || !item_id || !unit_basic_id) {
+      return NextResponse.json({ error: 'recipe_id, item_id, unit_basic_id are required' }, { status: 400 });
     }
     
     const rows = await query(
-      `INSERT INTO recipe_item (recipe_id, item_id, unit_id, item_type, is_optional, parent_item_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, NOW(), NOW())
-       RETURNING id, recipe_id, item_id, unit_id, item_type, is_optional, parent_item_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at`,
+      `INSERT INTO recipe_item (recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, NOW(), NOW())
+       RETURNING id, recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at`,
       [
         recipe_id, 
         item_id, 
-        unit_id, 
+        unit_basic_id, 
         item_type, 
         is_optional, 
         parent_item_id || null, 
-        qty ?? null, 
-        qty_per_kg ?? null, 
-        unit_cost_per_kg ?? null, 
-        cost_per_qty ?? null, 
+        qty_basic ?? null, 
+        cost_basic_per_qty ?? null, 
+        unit_convert ?? null,
+        qty_convert ?? null,
+        cost_per_qty_convert ?? null, 
         note ?? null
       ]
     );
@@ -117,14 +121,15 @@ export async function PUT(request: Request) {
       id, 
       recipe_id, 
       item_id, 
-      unit_id, 
+      unit_basic_id, 
       item_type, 
       is_optional, 
       parent_item_id, 
-      qty, 
-      qty_per_kg, 
-      unit_cost_per_kg, 
-      cost_per_qty, 
+      qty_basic, 
+      cost_basic_per_qty, 
+      unit_convert,
+      qty_convert,
+      cost_per_qty_convert, 
       note 
     } = await request.json();
     
@@ -132,7 +137,7 @@ export async function PUT(request: Request) {
     
     // Get current item to check if structural fields changed
     const currentItem = await query(
-      'SELECT recipe_id, item_id, unit_id, item_type, parent_item_id FROM recipe_item WHERE id = $1 AND COALESCE(archived, FALSE) = FALSE',
+      'SELECT recipe_id, item_id, unit_basic_id, item_type, parent_item_id FROM recipe_item WHERE id = $1 AND COALESCE(archived, FALSE) = FALSE',
       [id]
     );
     
@@ -144,7 +149,7 @@ export async function PUT(request: Request) {
     const structuralFieldsChanged = 
       (recipe_id !== undefined && recipe_id !== current.recipe_id) ||
       (item_id !== undefined && item_id !== current.item_id) ||
-      (unit_id !== undefined && unit_id !== current.unit_id) ||
+      (unit_basic_id !== undefined && unit_basic_id !== current.unit_basic_id) ||
       (item_type !== undefined && item_type !== current.item_type) ||
       (parent_item_id !== undefined && parent_item_id !== current.parent_item_id);
     
@@ -154,20 +159,21 @@ export async function PUT(request: Request) {
       
       // Create new record with updated values
       const newRecord = await query(
-        `INSERT INTO recipe_item (recipe_id, item_id, unit_id, item_type, is_optional, parent_item_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, NOW(), NOW())
-         RETURNING id, recipe_id, item_id, unit_id, item_type, is_optional, parent_item_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at`,
+        `INSERT INTO recipe_item (recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, NOW(), NOW())
+         RETURNING id, recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at`,
         [
           recipe_id ?? current.recipe_id, 
           item_id ?? current.item_id, 
-          unit_id ?? current.unit_id, 
+          unit_basic_id ?? current.unit_basic_id, 
           item_type ?? current.item_type, 
           is_optional ?? false, 
           parent_item_id ?? current.parent_item_id, 
-          qty ?? null, 
-          qty_per_kg ?? null, 
-          unit_cost_per_kg ?? null, 
-          cost_per_qty ?? null, 
+          qty_basic ?? null, 
+          cost_basic_per_qty ?? null, 
+          unit_convert ?? null,
+          qty_convert ?? null,
+          cost_per_qty_convert ?? null, 
           note ?? null
         ]
       );
@@ -176,16 +182,17 @@ export async function PUT(request: Request) {
       // Only update non-structural fields
       const rows = await query(
         `UPDATE recipe_item
-         SET is_optional=$1, qty=$2, qty_per_kg=$3, unit_cost_per_kg=$4, cost_per_qty=$5, note=$6, updated_at=NOW()
-         WHERE id=$7
-         RETURNING id, recipe_id, item_id, unit_id, item_type, is_optional, parent_item_id, 
-                  qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at`,
+         SET is_optional=$1, qty_basic=$2, cost_basic_per_qty=$3, unit_convert=$4, qty_convert=$5, cost_per_qty_convert=$6, note=$7, updated_at=NOW()
+         WHERE id=$8
+         RETURNING id, recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, 
+                  qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at`,
         [
           is_optional ?? false, 
-          qty ?? null, 
-          qty_per_kg ?? null, 
-          unit_cost_per_kg ?? null, 
-          cost_per_qty ?? null, 
+          qty_basic ?? null, 
+          cost_basic_per_qty ?? null, 
+          unit_convert ?? null,
+          qty_convert ?? null,
+          cost_per_qty_convert ?? null, 
           note ?? null, 
           id
         ]

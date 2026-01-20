@@ -171,9 +171,10 @@ export async function PUT(request: Request) {
     const menuIdChanged = currentMenuId !== menu_id && menu_id;
     const menuCategoryIdChanged = currentMenuCategoryId !== menu_category_id && menu_category_id;
     
-    // If any relation changed, soft delete old recipe and create new one
-    if (menuIdChanged || menuCategoryIdChanged) {
-      console.log('Relations changed, performing soft delete and creating new recipe');
+    // If menu_id changed, soft delete old recipe and create new one
+    // But if only menu_category_id changed, just update directly
+    if (menuIdChanged) {
+      console.log('Menu ID changed, performing soft delete and creating new recipe');
       console.log('Changes:', { menuIdChanged, menuCategoryIdChanged });
       
       // Soft delete old recipe
@@ -206,7 +207,7 @@ export async function PUT(request: Request) {
       console.log('New recipe created successfully:', result[0]);
       return NextResponse.json(result[0]);
     } else {
-      // Normal update if no relations changed
+      // Normal update if no menu_id change (including menu_category_id changes)
       const result = await query(
         'UPDATE recipe SET menu_id = $1, name = $2, total_cost = $3, selling_price = $4, head_cost = $5, modal_plus_head = $6, hpp_percent = $7, updated_at = NOW() WHERE id = $8 RETURNING id, menu_id, name, total_cost, selling_price, head_cost, modal_plus_head, hpp_percent, created_at, updated_at',
         [menu_id || null, name || null, total_cost || null, selling_price || null, head_cost || null, modal_plus_head || null, hpp_percent || null, id]
