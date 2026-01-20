@@ -184,20 +184,20 @@ export default function ResetDbHistoryTransaksiOutletPage() {
           </div>
         </div>
 
-        <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
+        <div className="bg-white rounded-lg shadow-sm overflow-hidden border border-gray-200">
+          <div className="overflow-x-auto max-h-[500px] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
+            <table className="w-full relative">
+              <thead className="bg-gray-50 sticky top-0 z-10 shadow-sm">
                 <tr>
                   {getColumns(rows.length > 0 ? rows[0] : null).map((k) => (
                     <th
                       key={k}
-                      className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500"
+                      className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 whitespace-nowrap"
                     >
                       {k.replace(/_/g, " ")}
                     </th>
                   ))}
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500">
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 whitespace-nowrap sticky right-0 z-20">
                     Aksi
                   </th>
                 </tr>
