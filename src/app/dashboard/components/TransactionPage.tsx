@@ -42,12 +42,36 @@ export default function TransactionPage() {
   const [selectedOutlet, setSelectedOutlet] = useState<string>("all");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [search, setSearch] = useState<string>("");
+  const [isSearchFocused, setIsSearchFocused] = useState<boolean>(false);
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
   const router = useRouter();
 
   const formatRp = (n: number | string | null | undefined) =>
     `Rp ${Number(n || 0).toLocaleString("id-ID")}`;
+
+  const highlightText = (text: string, search: string) => {
+    if (!search.trim()) return text;
+    
+    const regex = new RegExp(`(${search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+    const parts = text.split(regex);
+    
+    return (
+      <span>
+        {parts.map((part, index) => {
+          const isMatch = regex.test(part);
+          regex.lastIndex = 0; // Reset regex state
+          return isMatch ? (
+            <span key={index} className="bg-yellow-200 text-black font-semibold px-0.5 rounded">
+              {part}
+            </span>
+          ) : (
+            <span key={index}>{part}</span>
+          );
+        })}
+      </span>
+    );
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -143,11 +167,14 @@ export default function TransactionPage() {
     () => filteredData.reduce((s, t) => s + Number(t.total_amount || 0), 0),
     [filteredData]
   );
+  const totalItems = useMemo(
+    () => filteredData.reduce((s, t) => s + (t.items?.length || 0), 0),
+    [filteredData]
+  );
 
   return (
     <div className="flex flex-col">
       <div className="text-xl font-semibold text-[#1d2430] mb-2">Transaksi</div>
-      <div className="text-sm text-[#7a8190] mb-3">{totalTransaksi} Transaksi</div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
         <div className="bg-white rounded-lg border p-4">
           <div className="text-sm text-[#7a8190]">Total Transaksi</div>
@@ -159,7 +186,7 @@ export default function TransactionPage() {
         </div>
         <div className="bg-white rounded-lg border p-4">
           <div className="text-sm text-[#7a8190]">Dengan Jumlah Item</div>
-          <div className="text-2xl font-bold text-[#1d2430]">{data.reduce((s,t)=> s + (t.items?.length||0), 0)}</div>
+          <div className="text-2xl font-bold text-[#1d2430]">{totalItems}</div>
         </div>
       </div>
 
@@ -171,6 +198,8 @@ export default function TransactionPage() {
             className="outline-none flex-1 h-full pr-3 text-sm"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            onFocus={() => setIsSearchFocused(true)}
+            onBlur={() => setIsSearchFocused(false)}
           />
         </div>
         <div className="h-10 flex items-center gap-2">
@@ -235,7 +264,7 @@ export default function TransactionPage() {
               <tbody>
                 {loading && (
                   <tr>
-                    <td colSpan={7} className="p-8 text-center text-[#7a8190]">Memuat...</td>
+                    <td colSpan={7} className="p-8 text-center text-[#7a8190]">Memuat Data Transaksi...</td>
                   </tr>
                 )}
                 {!loading && error && (
@@ -249,8 +278,7 @@ export default function TransactionPage() {
                 {!loading && !error && filteredData.length === 0 && (
                   <tr>
                     <td colSpan={7} className="p-8 text-center text-[#7a8190]">
-                      Data tidak ditemukan. Jika data Anda hilang, harap login kembali untuk sinkronisasi. {" "}
-                      <a href="/login" className="text-[#1283e3] underline">Login</a>
+                      Data Transaksi Tidak di Temukan
                     </td>
                   </tr>
                 )}
@@ -262,12 +290,12 @@ export default function TransactionPage() {
                       className="border-b border-[#eef2f7] text-sm text-center hover:bg-[#f9fbff] cursor-pointer"
                     >
                       <td className="px-4 py-3 truncate text-center" title={t.order_number || "-"}>
-                        {t.order_number || "-"}
+                        {isSearchFocused && search ? highlightText(t.order_number || "-", search) : (t.order_number || "-")}
                       </td>
-                      <td className="px-4 py-3 text-center">{new Date(t.created_at).toLocaleString("id-ID")}</td>
-                      <td className="px-4 py-3 text-center text-[#525a69] truncate">{t.note || "-"}</td>
+                      <td className="px-4 py-3 text-center">{isSearchFocused && search ? highlightText(new Date(t.created_at).toLocaleString("id-ID"), search) : new Date(t.created_at).toLocaleString("id-ID")}</td>
+                      <td className="px-4 py-3 text-center text-[#525a69] truncate">{isSearchFocused && search ? highlightText(t.note || "-", search) : (t.note || "-")}</td>
                       <td className="px-4 py-3 text-center truncate" title={t.outlet?.name || t.outlet?.id || "-"}>
-                        {t.outlet?.name || "-"}
+                        {isSearchFocused && search ? highlightText(t.outlet?.name || "-", search) : (t.outlet?.name || "-")}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className={`px-2 py-1 rounded-full text-xs font-medium ${

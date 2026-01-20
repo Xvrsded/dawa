@@ -2,17 +2,176 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
+// Helper function to format quantity without .0
+const formatQuantityForInput = (qty: number | null | undefined | string): string => {
+  if (qty === null || qty === undefined || qty === '') return "";
+  
+  // Convert to number if it's a string
+  const numQty = typeof qty === 'string' ? parseFloat(qty) : qty;
+  
+  if (isNaN(numQty)) return String(qty);
+  
+  return numQty % 1 === 0 ? String(numQty) : String(numQty);
+};
+
+// Helper function to format Rupiah
+const formatRupiah = (amount: number | null | undefined | string) => {
+  if (amount === null || amount === undefined || amount === '') return 'Rp. 0';
+  
+  // Convert to number if it's a string
+  const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+  
+  if (isNaN(numAmount)) return 'Rp. 0';
+  
+  // Round to nearest integer to avoid decimals
+  const roundedAmount = Math.round(numAmount);
+  
+  // Format dengan titik sebagai pemisah ribuan, tanpa koma
+  return `Rp. ${roundedAmount.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+};
+
 // Format currency function
 const formatCurrency = (value: number | null | undefined): string => {
-  if (value === null || value === undefined) return "Rp. 0";
-  return `Rp. ${value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
+  if (value === null || value === undefined) return 'Rp 0';
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(value);
+};
+
+// Helper function to convert quantity between units
+const convertQuantity = (qty: number | null | undefined, fromUnit: string | null | undefined, toUnit: string | null | undefined): number | null => {
+  if (qty === null || qty === undefined || !fromUnit || !toUnit) return null;
+  
+  const from = fromUnit.toLowerCase().trim();
+  const to = toUnit.toLowerCase().trim();
+  
+  // If same unit, no conversion needed
+  if (from === to) return qty;
+  
+  // Skip conversion for 'pcs' - treat as individual units
+  if (from === 'pcs' || to === 'pcs') return qty;
+  
+  // Define conversion factors (base unit: gram) - using lowercase codes from database
+  const conversionFactors: { [key: string]: number } = {
+    'mg': 0.001,    // 1 mg = 0.001 gram
+    'gr': 1,        // 1 gr = 1 gram
+    'g': 1,         // 1 g = 1 gram
+    'kg': 1000,     // 1 kg = 1000 gram
+    'ton': 1000000, // 1 ton = 1,000,000 gram
+    'ml': 1,        // 1 ml = 1 gram (assuming water density)
+    'l': 1000,      // 1 l = 1000 gram (assuming water density)
+    'lt': 1000,     // 1 lt = 1000 gram (assuming water density)
+    'pcs': 1,       // 1 pcs = 1 gram (default for packaging)
+    'pc': 1,        // 1 pc = 1 gram (default for packaging)
+    'pack': 1,      // 1 pack = 1 gram (default for packaging)
+    'box': 1,       // 1 box = 1 gram (default for packaging)
+  };
+  
+  const fromFactor = conversionFactors[from];
+  const toFactor = conversionFactors[to];
+  
+  if (!fromFactor || !toFactor) return qty; // Return original if conversion not supported
+  
+  // Convert to base unit (gram) then to target unit
+  const baseQty = qty * fromFactor;
+  const convertedQty = baseQty / toFactor;
+  
+  // Handle edge case where conversion might result in invalid number
+  if (isNaN(convertedQty) || !isFinite(convertedQty)) return qty;
+  
+  return convertedQty;
+};
+
+// Helper function to format quantity with unit conversion
+const formatQtyWithUnitConversion = (qty: number | null | undefined | string, unitBasicName: string | null | undefined, unitConvert: string | null | undefined) => {
+  if (qty === null || qty === undefined || qty === '') return '-';
+  
+  // Convert to number if it's a string
+  const numQty = typeof qty === 'string' ? parseFloat(qty) : qty;
+  
+  if (isNaN(numQty)) return '-';
+  
+  if (!unitConvert || unitConvert === 'null') {
+    // No conversion unit, just show basic unit
+    const unit = unitBasicName || '';
+    const formattedQty = numQty % 1 === 0 ? String(numQty) : numQty.toFixed(2);
+    return `${formattedQty} ${unit}`;
+  }
+  
+  // Convert quantity using unit names (for display)
+  const convertedQty = convertQuantity(numQty, unitBasicName, unitConvert);
+  if (convertedQty === null || convertedQty === undefined) return `${numQty} ${unitBasicName || ''}`;
+  
+  // Format without .0 if it's an integer
+  const formattedQty = convertedQty % 1 === 0 ? String(convertedQty) : convertedQty.toFixed(2);
+  
+  return `${formattedQty}`;
+};
+
+// Price conversion helper function  
+const formatPriceWithUnitConversion = (price: number | null | undefined | string, qty: number | null | undefined | string, unitBasicName: string | null | undefined, unitConvert: string | null | undefined) => {
+  if (price === null || price === undefined || price === '' || qty === null || qty === undefined || qty === '') return 'Rp. 0';
+  
+  // Convert to numbers if they are strings
+  const numPrice = typeof price === 'string' ? parseFloat(price) : price;
+  const numQty = typeof qty === 'string' ? parseFloat(qty) : qty;
+  
+  if (isNaN(numPrice) || isNaN(numQty)) return 'Rp. 0';
+  
+  // If no conversion unit, just return basic price
+  if (!unitConvert || unitConvert === 'null') {
+    return formatRupiah(numPrice);
+  }
+  
+  // Check if unit_convert is a UUID (from backend) - if so, don't convert, just display as is
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(unitConvert);
+  
+  if (isUuid) {
+    // Unit convert is UUID, price is already calculated in DB, just display it
+    return formatRupiah(numPrice);
+  }
+  
+  // For other cases with actual unit names, we can still do conversion if needed
+  const basicUnit = unitBasicName?.toLowerCase();
+  const convertUnit = unitConvert?.toLowerCase();
+  
+  if (basicUnit === 'gr' && convertUnit === 'kg') {
+    // For gr to kg, the price should already be multiplied by 1000 in DB
+    // So we just display it as is
+    return formatRupiah(numPrice);
+  }
+  
+  // For other conversions, calculate price per converted unit
+  const convertedQty = convertQuantity(numQty, unitBasicName, unitConvert);
+  
+  if (convertedQty === null || convertedQty === 0) {
+    return formatRupiah(numPrice);
+  }
+  
+  // Calculate price per converted unit
+  const pricePerConvertedUnit = numPrice / convertedQty;
+  return formatRupiah(pricePerConvertedUnit);
 };
 
 // Parse currency function
 const parseCurrency = (value: string): number => {
-  // Remove "Rp. " and all dots, then parse as number
+  // Remove "Rp. ", all dots, and convert to number
   const cleanValue = value.replace(/Rp\.\s*/g, '').replace(/\./g, '');
   return cleanValue ? parseInt(cleanValue, 10) : 0;
+};
+
+// Format input value as Rupiah while typing
+const formatInputRupiah = (value: string): string => {
+  // Remove non-numeric characters
+  const cleanValue = value.replace(/[^0-9]/g, '');
+  if (!cleanValue) return '';
+  
+  // Format with dots as thousand separators
+  const number = parseInt(cleanValue, 10);
+  return number.toLocaleString('id-ID');
 };
 
 type Recipe = {
@@ -37,15 +196,19 @@ type RecipeItem = {
   recipe_id: string;
   item_id: string;
   item_name?: string | null;
-  unit_id: string | null;
-  unit_name?: string | null;
+  unit_basic_id: string | null;
+  unit_basic_name?: string | null;
+  unit_basic_code?: string | null;
   item_type: 'RAW_MATERIAL' | 'PACKAGING';
   is_optional: boolean;
   parent_item_id?: string | null;
-  qty: number | null;
-  qty_per_kg: number | null;
-  unit_cost_per_kg: number | null;
-  cost_per_qty: number | null;
+  qty_basic: number | null;
+  cost_basic_per_qty: number | null;
+  unit_convert: string | null;
+  unit_convert_name?: string | null;
+  unit_convert_code?: string | null;
+  qty_convert: number | null;
+  cost_per_qty_convert: number | null;
   note?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -61,7 +224,7 @@ type Bahan = {
   item_category_id?: string | null;
 };
 
-type Unit = { id: string; name: string };
+type Unit = { id: string; name: string; code: string };
 
 type MenuCategory = { id: string; name: string };
 
@@ -105,6 +268,15 @@ export default function RecipePage() {
   // State for search filter
   const [searchFilter, setSearchFilter] = useState("");
 
+  // State for editing and form management
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [originalEditItem, setOriginalEditItem] = useState<RecipeItem | null>(null);
+  const [enableAutoConversion, setEnableAutoConversion] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Recipe | null>(null);
+
+  // Loading and feedback states
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   // Reset fields if selected product is no longer available
   useEffect(() => {
     if (newMenuId) {
@@ -143,38 +315,43 @@ export default function RecipePage() {
 
   const [newItem, setNewItem] = useState<{
     item_id: string;
-    unit_id: string;
+    unit_basic_id: string;
     item_type: 'RAW_MATERIAL' | 'PACKAGING';
     is_optional: boolean;
     parent_item_id: string;
-    qty: string;
-    qty_per_kg: string;
-    unit_cost_per_kg: string;
-    cost_per_qty: string;
+    qty_basic: string;
+    cost_basic_per_qty: string;
+    unit_convert: string;
+    qty_convert: string;
+    cost_per_qty_convert: string;
     note: string;
   }>({ 
     item_id: "", 
-    unit_id: "", 
+    unit_basic_id: "", 
     item_type: 'RAW_MATERIAL',
     is_optional: false,
     parent_item_id: "",
-    qty: "", 
-    qty_per_kg: "", 
-    unit_cost_per_kg: "", 
-    cost_per_qty: "",
-    note: ""
+    qty_basic: "", 
+    cost_basic_per_qty: "", 
+    unit_convert: "",
+    qty_convert: "", 
+    cost_per_qty_convert: "",
+    note: "",
   });
 
-  const [pendingDelete, setPendingDelete] = useState<Recipe | null>(null);
-  const [editingItemId, setEditingItemId] = useState<string | null>(null);
-  
-  // Loading and feedback states
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  // State untuk tracking apakah konversi otomatis harus aktif
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [submitMessage, setSubmitMessage] = useState('');
   const [pendingDeleteItemId, setPendingDeleteItemId] = useState<string | null>(null);
-  const [originalEditItem, setOriginalEditItem] = useState<RecipeItem | null>(null);
   const [isDeletingRecipe, setIsDeletingRecipe] = useState(false);
+
+  // State untuk mobile responsive visibility
+  const [showMobileForm, setShowMobileForm] = useState(true);
+  const [showMobileTable, setShowMobileTable] = useState(true);
+
+  // Unit names for dynamic headers
+  const [unitBasicName, setUnitBasicName] = useState("Unit");
+  const [unitConvertName, setUnitConvertName] = useState("kg");
 
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
   const [editMenuId, setEditMenuId] = useState("");
@@ -187,7 +364,7 @@ export default function RecipePage() {
   const [isCreatingRecipe, setIsCreatingRecipe] = useState(false);
   const [editMenuCategoryId, setEditMenuCategoryId] = useState("");
   const [editUnitId, setEditUnitId] = useState("");
-  const [estimationSourceRecipe, setEstimationSourceRecipe] = useState<Recipe | null>(null); // NEW: Store estimation source
+  const [estimationSourceRecipe, setEstimationSourceRecipe] = useState<Recipe | null>(null);
 
   const [itemCategories, setItemCategories] = useState<{id: string; name: string}[]>([]);
   const [recipeItemCategorySettings, setRecipeItemCategorySettings] = useState<Record<string, boolean>>({});
@@ -224,9 +401,9 @@ export default function RecipePage() {
     
     // Compare all relevant fields
     const fieldsToCompare: (keyof RecipeItem)[] = [
-      'item_id', 'unit_id', 'item_type', 'is_optional', 
-      'parent_item_id', 'qty', 'qty_per_kg', 'unit_cost_per_kg', 
-      'cost_per_qty', 'note'
+      'item_id', 'unit_basic_id', 'item_type', 'is_optional', 
+      'parent_item_id', 'qty_basic', 'cost_basic_per_qty', 'unit_convert',
+      'qty_convert', 'cost_per_qty_convert', 'note'
     ];
     
     return fieldsToCompare.some(field => {
@@ -403,21 +580,119 @@ export default function RecipePage() {
     return items.some(item => 
       !item.is_optional && 
       item.item_type === 'PACKAGING' && 
-      !item.archived
+      !item.archived &&
+      item.recipe_id === selected?.id &&
+      (item.parent_item_id === null || item.parent_item_id === undefined)
     );
-  }, [items]);
+  }, [items, selected?.id]);
 
   // Check if recipe has default raw material item
   const hasDefaultRawMaterial = useMemo(() => {
     return items.some(item => 
       !item.is_optional && 
       item.item_type === 'RAW_MATERIAL' && 
-      !item.archived
+      !item.archived &&
+      item.recipe_id === selected?.id &&
+      (item.parent_item_id === null || item.parent_item_id === undefined)
     );
-  }, [items]);
+  }, [items, selected?.id]);
 
-  // Auto-reset to default type when no default items exist for specific type
+  // Check if current item is in create mode
+  const isCreateMode = !editingItemId;
+  const isUpdateMode = !!editingItemId;
+
+  // MODE DEFINITIONS
+  // =================
+  
+  // CREATE MODE: User is adding new item
+  // - editingItemId = null
+  // - isCreateMode = true
+  // - isUpdateMode = false
+  // - Logic: Auto-set based on existing defaults
+  
+  // UPDATE MODE: User is editing existing item  
+  // - editingItemId = string
+  // - isCreateMode = false
+  // - isUpdateMode = true
+  // - Logic: Preserve existing item properties
+
+  // SAFETY CHECKS
+  // =============
+  
+  // Check if editing item has optional children (prevents level changes)
+  const isDefaultItemWithRelations = useMemo(() => {
+    if (!editingItemId) return false;
+    const editingItem = items.find(item => item.id === editingItemId);
+    return editingItem && !editingItem.is_optional && 
+           items.some(item => item.parent_item_id === editingItemId && !item.archived);
+  }, [editingItemId, items]);
+
+  // Check if current item type allows level changes
+  const canChangeLevel = useMemo(() => {
+    if (isUpdateMode && isDefaultItemWithRelations) return false;
+    if (isCreateMode) return true;
+    return true;
+  }, [isCreateMode, isUpdateMode, isDefaultItemWithRelations]);
+
+  // Check if current item type allows type changes
+  const canChangeType = useMemo(() => {
+    if (isUpdateMode && isDefaultItemWithRelations) return false;
+    if (isCreateMode) return true;
+    return true;
+  }, [isCreateMode, isUpdateMode, isDefaultItemWithRelations]);
+
+  // MODE-SPECIFIC LOGIC
+  // ===================
+
+  // CREATE MODE: Auto-set logic based on existing defaults
+  const createModeLogic = useMemo(() => {
+    if (!isCreateMode) return null;
+
+    return {
+      // RAW_MATERIAL logic
+      rawMaterial: {
+        canBeDefault: true,
+        canBeOptional: hasDefaultRawMaterial,
+        defaultLevel: hasDefaultRawMaterial ? 'optional' : 'default'
+      },
+      
+      // PACKAGING logic  
+      packaging: {
+        canBeDefault: !hasDefaultPackaging,
+        canBeOptional: hasDefaultPackaging,
+        defaultLevel: hasDefaultPackaging ? 'optional' : 'default',
+        autoSetToOptional: hasDefaultPackaging
+      }
+    };
+  }, [isCreateMode, hasDefaultRawMaterial, hasDefaultPackaging]);
+
+  // UPDATE MODE: Preserve existing item properties
+  const updateModeLogic = useMemo(() => {
+    if (!isUpdateMode) return null;
+    
+    const editingItem = items.find(item => item.id === editingItemId);
+    if (!editingItem) return null;
+
+    return {
+      // Preserve current item type and level
+      currentType: editingItem.item_type,
+      currentLevel: editingItem.is_optional ? 'optional' : 'default',
+      hasChildren: isDefaultItemWithRelations,
+      
+      // Determine what can be changed
+      canChangeType: !isDefaultItemWithRelations,
+      canChangeLevel: !isDefaultItemWithRelations
+    };
+  }, [isUpdateMode, editingItemId, items, isDefaultItemWithRelations]);
+
+  // MODE-SPECIFIC AUTO-SET LOGIC
+  // ==============================
+  
+  // CREATE MODE: Auto-set based on existing defaults
   useEffect(() => {
+    if (!isCreateMode) return;
+
+    // RAW_MATERIAL: Reset to default if no default exists
     if (newItem.item_type === 'RAW_MATERIAL' && !hasDefaultRawMaterial && newItem.is_optional) {
       setNewItem(prev => ({
         ...prev,
@@ -425,9 +700,17 @@ export default function RecipePage() {
         parent_item_id: ""
       }));
     }
-  }, [newItem.item_type, hasDefaultRawMaterial, newItem.is_optional]);
 
-  useEffect(() => {
+    // PACKAGING: Auto-set to optional if default exists
+    if (newItem.item_type === 'PACKAGING' && hasDefaultPackaging && !newItem.is_optional) {
+      setNewItem(prev => ({
+        ...prev,
+        is_optional: true,
+        parent_item_id: ""
+      }));
+    }
+
+    // PACKAGING: Reset to default if no default exists
     if (newItem.item_type === 'PACKAGING' && !hasDefaultPackaging && newItem.is_optional) {
       setNewItem(prev => ({
         ...prev,
@@ -435,17 +718,27 @@ export default function RecipePage() {
         parent_item_id: ""
       }));
     }
-  }, [newItem.item_type, hasDefaultPackaging, newItem.is_optional]);
+  }, [isCreateMode, newItem.item_type, hasDefaultRawMaterial, hasDefaultPackaging, newItem.is_optional]);
 
-  // Auto-set to optional when packaging type is selected and default packaging exists
+  // UPDATE MODE: Preserve existing properties (no auto-set)
   useEffect(() => {
-    if (newItem.item_type === 'PACKAGING' && hasDefaultPackaging && !newItem.is_optional) {
-      setNewItem(prev => ({
-        ...prev,
-        is_optional: true
-      }));
+    if (!isUpdateMode) return;
+    // In update mode, we preserve the existing item properties
+    // No auto-set logic needed for update mode
+  }, [isUpdateMode]);
+
+  // Update unit names based on first item
+  useEffect(() => {
+    if (items.length > 0) {
+      const firstItem = items[0];
+      if (firstItem.unit_basic_name) {
+        setUnitBasicName(firstItem.unit_basic_name);
+      }
+      // For unit convert, try to get from API or use default
+      // For now, we'll use "kg" as default since that's most common
+      setUnitConvertName("kg");
     }
-  }, [newItem.item_type, hasDefaultPackaging, newItem.is_optional]);
+  }, [items]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -486,12 +779,6 @@ export default function RecipePage() {
     return filteredItems.filter(bahan => !usedItemIds.includes(bahan.id));
   }, [filteredItems, items]);
 
-  // Helper function to format Rupiah
-  const formatRupiah = (amount: number | null | undefined) => {
-    if (amount === null || amount === undefined) return 'Rp. 0';
-    return `Rp. ${amount.toLocaleString('id-ID')}`;
-  };
-
   // Helper function to get display format for item type and optional status
   const getItemDisplay = (item: RecipeItem, allItems: RecipeItem[]) => {
     const typeName = item.item_type === 'RAW_MATERIAL' ? 'Bahan Baku' : 'Kemasan';
@@ -513,17 +800,53 @@ export default function RecipePage() {
     return `Optional ${typeName} ${item.item_name || ''}`;
   };
 
-  const handleItemSelect = (item: any) => {
-    setNewItem((s) => ({
-      ...s,
-      item_id: item.id,
-      unit_id: item.unit_id || s.unit_id || "",
-    }));
-    setItemSearchQuery(item.nama_bahan);
+  // Function to handle item selection
+  const handleItemSelect = (bahan: any) => {
+    setNewItem((s) => {
+      const updated = {
+        ...s,
+        item_id: bahan.id,
+        qty_basic: bahan.qty ? formatQuantityForInput(bahan.qty) : "",
+        cost_basic_per_qty: bahan.harga ? formatInputRupiah(bahan.harga.toString()) : "",
+        unit_basic_id: bahan.unit_id || "",
+        item_type: bahan.item_type || 'RAW_MATERIAL',
+        is_optional: false,
+        parent_item_id: "",
+        unit_convert: "",
+        qty_convert: "",
+        cost_per_qty_convert: "",
+        note: ""
+      };
+      
+      // Auto-calculate qty_convert if both units and qty_basic are available AND auto-conversion is enabled
+      if (enableAutoConversion && updated.unit_basic_id && s.unit_convert && updated.qty_basic) {
+        const basicUnit = unitList.find(u => u.id === updated.unit_basic_id)?.code?.toLowerCase();
+        const convertUnit = unitList.find(u => u.id === s.unit_convert)?.code?.toLowerCase();
+        
+        if (basicUnit && convertUnit) {
+          const convertedQty = convertQuantity(parseFloat(updated.qty_basic), basicUnit, convertUnit);
+          if (convertedQty !== null) {
+            updated.qty_convert = convertedQty % 1 === 0 ? convertedQty.toString() : convertedQty.toFixed(2);
+          }
+        }
+      }
+      
+      return updated;
+    });
     setShowItemDropdown(false);
+    setItemSearchQuery(bahan.nama_bahan || "");
   };
 
-  // Update search query when editing item changes
+  // Enable auto-conversion when user makes changes in edit mode
+  useEffect(() => {
+    if (editingItemId && !enableAutoConversion) {
+      // Check if user has made any changes from original
+      const hasChanges = hasEditChanges;
+      if (hasChanges) {
+        setEnableAutoConversion(true);
+      }
+    }
+  }, [newItem, editingItemId, hasEditChanges]);
   useEffect(() => {
     if (editingItemId) {
       const editingItem = items.find(item => item.id === editingItemId);
@@ -940,11 +1263,20 @@ export default function RecipePage() {
       const hpp_percent = editHppPercent ? Number(editHppPercent) : null;
       
       // Check if product was changed (we have original data AND menu_id actually changed)
+      console.log('=== PRODUCT CHANGE DEBUG ===');
+      console.log('originalRecipeData:', !!originalRecipeData);
+      console.log('editMenuId:', editMenuId);
+      console.log('editingRecipe.menu_id:', editingRecipe.menu_id);
+      console.log('Product changed?', originalRecipeData && editMenuId !== editingRecipe.menu_id);
+      console.log('=== END PRODUCT CHANGE DEBUG ===');
+      
       if (originalRecipeData && editMenuId !== editingRecipe.menu_id) {
+        console.log('=== TAKING PATH: PRODUCT CHANGED ===');
         
         // STEP 1: Create new recipe for old product with ORIGINAL data (not estimation)
         const oldProduct = menuList.find(m => m.id === editingRecipe.menu_id);
         if (oldProduct) {
+          console.log('Found old product:', oldProduct.name, 'ID:', oldProduct.id);
           const newRecipeResponse = await fetch("/api/recipe", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -962,11 +1294,37 @@ export default function RecipePage() {
           
           if (newRecipeResponse.ok) {
             const newRecipe = await newRecipeResponse.json();
+            console.log('New recipe created for old product:', newRecipe.id, newRecipe.name);
             
             // Copy recipe_items from old recipe to new recipe
             try {
+              console.log('About to fetch old recipe items...');
               const itemsResponse = await fetch(`/api/recipe-items?recipe_id=${editingRecipe.id}&source=recipe_page&include_archived=true`);
+              console.log('Items response status:', itemsResponse.status);
               const oldItems = await itemsResponse.json();
+              console.log('Fetched old items:', oldItems?.length || 0, 'items:', oldItems);
+              
+              // Log detail setiap item untuk melihat field yang kosong
+              if (Array.isArray(oldItems) && oldItems.length > 0) {
+                console.log('=== DETAILED ITEM ANALYSIS ===');
+                oldItems.forEach((item, index) => {
+                  console.log(`Item ${index + 1}: ${item.item_name || 'Unknown'}`);
+                  console.log('  - unit_basic_id:', item.unit_basic_id);
+                  console.log('  - qty_basic:', item.qty_basic, '(type:', typeof item.qty_basic, ')');
+                  console.log('  - cost_basic_per_qty:', item.cost_basic_per_qty, '(type:', typeof item.cost_basic_per_qty, ')');
+                  console.log('  - unit_convert:', item.unit_convert);
+                  console.log('  - qty_convert:', item.qty_convert, '(type:', typeof item.qty_convert, ')');
+                  console.log('  - cost_per_qty_convert:', item.cost_per_qty_convert, '(type:', typeof item.cost_per_qty_convert, ')');
+                  console.log('  - parent_item_id:', item.parent_item_id);
+                  console.log('  - is_optional:', item.is_optional);
+                  console.log('  - note:', item.note);
+                  console.log('  - item_type:', item.item_type);
+                  console.log('  - created_at:', item.created_at);
+                  console.log('  - updated_at:', item.updated_at);
+                  console.log('  ---');
+                });
+                console.log('=== END DETAILED ITEM ANALYSIS ===');
+              }
               
               if (Array.isArray(oldItems) && oldItems.length > 0) {
                 
@@ -1021,14 +1379,15 @@ export default function RecipePage() {
                   const newItemData = {
                     recipe_id: finalRecipe.id, // Use finalRecipe.id instead of newRecipe.id
                     item_id: item.item_id,
-                    unit_id: item.unit_id,
+                    unit_basic_id: item.unit_basic_id,
                     item_type: item.item_type,
                     is_optional: false, // Ensure default items stay default
                     parent_item_id: null, // Default items have no parent
-                    qty: item.qty,
-                    qty_per_kg: item.qty_per_kg,
-                    unit_cost_per_kg: item.unit_cost_per_kg,
-                    cost_per_qty: item.cost_per_qty,
+                    qty_basic: item.qty_basic,
+                    cost_basic_per_qty: item.cost_basic_per_qty,
+                    unit_convert: item.unit_convert,
+                    qty_convert: item.qty_convert,
+                    cost_per_qty_convert: item.cost_per_qty_convert,
                     note: item.note,
                   };
                   
@@ -1054,14 +1413,15 @@ export default function RecipePage() {
                   const newItemData = {
                     recipe_id: finalRecipe.id, // Use finalRecipe.id instead of newRecipe.id
                     item_id: item.item_id,
-                    unit_id: item.unit_id,
+                    unit_basic_id: item.unit_basic_id,
                     item_type: item.item_type,
                     is_optional: true, // Ensure optional items stay optional
                     parent_item_id: newParentId, // Use mapped parent ID
-                    qty: item.qty,
-                    qty_per_kg: item.qty_per_kg,
-                    unit_cost_per_kg: item.unit_cost_per_kg,
-                    cost_per_qty: item.cost_per_qty,
+                    qty_basic: item.qty_basic,
+                    cost_basic_per_qty: item.cost_basic_per_qty,
+                    unit_convert: item.unit_convert,
+                    qty_convert: item.qty_convert,
+                    cost_per_qty_convert: item.cost_per_qty_convert,
                     note: item.note,
                   };
                   
@@ -1117,9 +1477,15 @@ export default function RecipePage() {
         }
       } else {
         // Check if category changed (but product remains the same)
-        // Get current category from the menu (not from recipe)
+        // Get current category from menu (not from recipe)
         const currentMenu = menuList.find(m => m.id === editingRecipe.menu_id);
         const currentCategoryId = currentMenu?.category_id || null;
+        
+        console.log('=== CONDITIONAL LOGIC DEBUG ===');
+        console.log('editMenuId:', editMenuId);
+        console.log('editingRecipe.menu_id:', editingRecipe.menu_id);
+        console.log('currentCategoryId:', currentCategoryId);
+        console.log('editCategoryId:', editCategoryId);
         
         // Category changed if: product stays same AND category actually changes
         const categoryChanged = 
@@ -1127,7 +1493,120 @@ export default function RecipePage() {
           currentCategoryId !== editCategoryId && // Category actually changes
           editCategoryId !== null; // New category is selected
         
-        if (categoryChanged) {
+        console.log('categoryChanged:', categoryChanged);
+        console.log('=== END CONDITIONAL LOGIC DEBUG ===');
+        
+        // NEW CONDITION: If menu_id stays the same but other fields changed, update directly
+        const menuIdUnchanged = editMenuId === editingRecipe.menu_id;
+        const otherFieldsChanged = 
+          selling_price !== editingRecipe.selling_price ||
+          modal_plus_head !== editingRecipe.modal_plus_head ||
+          hpp_percent !== editingRecipe.hpp_percent ||
+          editingRecipe.total_cost !== null || // User edited total_cost
+          editingRecipe.head_cost !== null; // User edited head_cost
+        
+        if (menuIdUnchanged && (categoryChanged || otherFieldsChanged)) {
+          console.log('=== TAKING PATH: UPDATE RECIPE DIRECTLY ===');
+          console.log('menuIdUnchanged:', menuIdUnchanged);
+          console.log('categoryChanged:', categoryChanged);
+          console.log('otherFieldsChanged:', otherFieldsChanged);
+          // Update menu category directly without creating new data
+          if (categoryChanged && currentMenu) {
+            try {
+              const menuUpdateResponse = await fetch("/api/menu", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  id: editingRecipe.menu_id,
+                  menu_category_id: editCategoryId || null,
+                }),
+              });
+              
+              if (!menuUpdateResponse.ok) {
+                throw new Error("Gagal mengupdate kategori menu");
+              }
+            } catch (error) {
+              showFeedback('error', "Gagal mengupdate kategori menu");
+              setIsSavingRecipe(false);
+              return;
+            }
+          }
+          
+          // Update recipe fields directly
+          try {
+            const recipeUpdateResponse = await fetch("/api/recipe", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id: editingRecipe.id,
+                name: editingRecipe.name, // Include name
+                menu_id: editingRecipe.menu_id, // Include menu_id
+                selling_price: selling_price,
+                modal_plus_head: modal_plus_head,
+                hpp_percent: hpp_percent,
+                total_cost: editingRecipe.total_cost, // Use edited value if available
+                head_cost: editingRecipe.head_cost, // Use edited value if available
+                menu_category_id: editCategoryId || null,
+              }),
+            });
+            
+            if (!recipeUpdateResponse.ok) {
+              throw new Error("Gagal mengupdate data resep");
+            }
+            
+            // Update local state
+            setRecipes((prev) =>
+              prev.map((r) =>
+                r.id === editingRecipe.id
+                  ? {
+                      ...r,
+                      name: editingRecipe.name || r.name, // Keep existing name
+                      menu_id: editingRecipe.menu_id, // Keep existing menu_id
+                      menu_category_id: editCategoryId || null, // Update menu_category_id
+                      selling_price,
+                      modal_plus_head,
+                      hpp_percent,
+                      total_cost: editingRecipe.total_cost || r.total_cost,
+                      head_cost: editingRecipe.head_cost || r.head_cost,
+                    }
+                  : r
+              )
+            );
+            
+            // Update selected state
+            setSelected((prev) => {
+              if (prev?.id === editingRecipe.id) {
+                return {
+                  ...prev,
+                  name: editingRecipe.name || prev.name, // Keep existing name
+                  menu_id: editingRecipe.menu_id, // Keep existing menu_id
+                  menu_category_id: editCategoryId || null, // Update menu_category_id
+                  selling_price,
+                  modal_plus_head,
+                  hpp_percent,
+                  total_cost: editingRecipe.total_cost || prev.total_cost,
+                  head_cost: editingRecipe.head_cost || prev.head_cost,
+                };
+              }
+              return prev;
+            });
+            
+            showFeedback('success', 'Berhasil mengupdate data resep');
+            
+            // Refresh recipe items to ensure data consistency
+            if (selected?.id === editingRecipe.id) {
+              fetchRecipeItems(editingRecipe.id);
+            }
+            
+          } catch (error) {
+            showFeedback('error', "Gagal mengupdate data resep");
+            setIsSavingRecipe(false);
+            return;
+          }
+          
+        } else if (categoryChanged) {
+          console.log('=== TAKING PATH: CATEGORY CHANGED ===');
+          console.log('categoryChanged:', categoryChanged);
           
           // STEP 1: Soft delete old menu and create new menu with new category
           const currentProduct = menuList.find(m => m.id === editingRecipe.menu_id);
@@ -1220,14 +1699,40 @@ export default function RecipePage() {
                 });
                 
                 // STEP 3: Soft delete old recipe_items and create new ones with new recipe_id
+                console.log('=== ABOUT TO START RECIPE ITEMS MIGRATION ===');
+                console.log('Editing recipe ID:', editingRecipe.id);
+                
                 try {
+                  console.log('=== INSIDE TRY BLOCK ===');
                   const itemsResponse = await fetch(`/api/recipe-items?recipe_id=${editingRecipe.id}&source=recipe_page`);
+                  console.log('Items response status:', itemsResponse.status);
                   const oldItems = await itemsResponse.json();
+                  console.log('=== AFTER FETCHING OLD ITEMS ===');
+                  
+                  console.log('=== STARTING RECIPE ITEMS MIGRATION ===');
+                  console.log('Fetched old recipe items:', oldItems);
+                  console.log('Old items count:', oldItems?.length || 0);
+                  console.log('Type of oldItems:', typeof oldItems);
+                  console.log('Is array?', Array.isArray(oldItems));
+                  
+                  // Debug: Show all items with is_optional status
+                  if (Array.isArray(oldItems) && oldItems.length > 0) {
+                    console.log('All items with is_optional status:');
+                    try {
+                      oldItems.forEach(item => {
+                        console.log(`- ${item.item_name}: is_optional = ${item.is_optional}, parent_item_id = ${item.parent_item_id}`);
+                      });
+                    } catch (error) {
+                      console.error('Error in debug loop:', error);
+                    }
+                  }
                   
                   if (Array.isArray(oldItems) && oldItems.length > 0) {
                     
                     // Soft delete old recipe_items
+                    console.log(`Soft deleting ${oldItems.length} recipe items from old recipe ${editingRecipe.id}`);
                     for (const item of oldItems) {
+                      console.log('Soft deleting item:', item.id, item.item_name);
                       await fetch("/api/recipe-items", {
                         method: "PUT",
                         headers: { "Content-Type": "application/json" },
@@ -1237,30 +1742,70 @@ export default function RecipePage() {
                         }),
                       });
                     }
-                    
+ 　 　 　 　 　 　
+                    console.log(`Creating new recipe items for new recipe ${newRecipe.id}`);
                     // Create new recipe_items with new recipe_id
                     if (!Array.isArray(oldItems) || oldItems.length === 0) {
                       // No recipe_items to migrate
+                      console.log('No recipe items to migrate');
                     } else {
                       // Create mapping of old item IDs to new item IDs
                       const itemIdMapping: Record<string, string> = {};
-                      
+ 　 　 　 　 　 　 　
                       // First, create all default items and store the mapping
                       const defaultItems = oldItems.filter(item => !item.is_optional);
                       for (const item of defaultItems) {
+                        console.log('Processing default item:', item);
+                        console.log('Raw item values:', {
+                          id: item.id,
+                          item_name: item.item_name,
+                          qty_basic: item.qty_basic,
+                          cost_basic_per_qty: item.cost_basic_per_qty,
+                          qty_convert: item.qty_convert,
+                          cost_per_qty_convert: item.cost_per_qty_convert
+                        });
+                        
                         const recipeItemData: Partial<RecipeItem> = {
                           recipe_id: newRecipe.id,
                           item_id: item.item_id,
-                          unit_id: item.unit_id, // Keep original unit_id from old item
+                          unit_basic_id: item.unit_basic_id || null, // Handle undefined/null properly
                           item_type: item.item_type || 'RAW_MATERIAL', // Default to RAW_MATERIAL if missing
                           is_optional: item.is_optional || false,
                           parent_item_id: item.parent_item_id && item.parent_item_id !== '' ? item.parent_item_id : null,
-                          qty: item.qty || 0,
-                          qty_per_kg: item.qty_per_kg || 0,
-                          unit_cost_per_kg: item.unit_cost_per_kg || 0,
-                          cost_per_qty: item.cost_per_qty || 0,
+                          qty_basic: (item.qty_basic !== null && item.qty_basic !== undefined) ? Number(item.qty_basic) : 0, // Convert to number
+                          cost_basic_per_qty: (item.cost_basic_per_qty !== null && item.cost_basic_per_qty !== undefined) ? Number(item.cost_basic_per_qty) : 0, // Convert to number
+                          unit_convert: item.unit_convert || null, // Use unit_convert from old item
+                          qty_convert: (item.qty_convert !== null && item.qty_convert !== undefined) ? Number(item.qty_convert) : 0, // Convert to number
+                          cost_per_qty_convert: (item.cost_per_qty_convert !== null && item.cost_per_qty_convert !== undefined) ? Number(item.cost_per_qty_convert) : 0, // Convert to number
                           note: item.note || null,
                         };
+                        
+                        console.log('Recipe item data to be sent:', recipeItemData);
+                        
+                        // Validate required fields before sending
+                        if (!recipeItemData.qty_basic || recipeItemData.qty_basic <= 0) {
+                          console.error('Invalid qty_basic for item:', item, 'qty_basic:', recipeItemData.qty_basic);
+                          continue; // Skip this item if qty_basic is invalid
+                        }
+                        
+                        if (!recipeItemData.item_id) {
+                          console.error('Invalid item_id for item:', item, 'item_id:', recipeItemData.item_id);
+                          continue; // Skip this item if item_id is invalid
+                        }
+                        
+                        if (!recipeItemData.recipe_id) {
+                          console.error('Invalid recipe_id for item:', item, 'recipe_id:', recipeItemData.recipe_id);
+                          continue; // Skip this item if recipe_id is invalid
+                        }
+                        
+                        // Special validation: unit_basic_id can be null for some items (like packaging)
+                        // But if it's undefined, convert to null
+                        if (recipeItemData.unit_basic_id === undefined) {
+                          recipeItemData.unit_basic_id = null;
+                          console.log('Converted undefined unit_basic_id to null for item:', item.item_name);
+                        }
+                        
+                        console.log('Sending recipe item to API...');
                         
                         const response = await fetch("/api/recipe-items", {
                           method: "POST",
@@ -1271,18 +1816,52 @@ export default function RecipePage() {
                         if (response.ok) {
                           const newItem = await response.json();
                           itemIdMapping[item.id] = newItem.id;
+                          console.log(`Created new recipe item: ${newItem.id} for item: ${item.item_name || 'Unknown'}`);
+                        } else {
+                          console.error('Failed to create recipe item for:', item);
+                          const errorData = await response.json();
+                          console.error('Error details:', errorData);
+                          console.error('Response status:', response.status, response.statusText);
                         }
                       }
                       
                       // Then, create optional items with updated parent_item_id
                       const optionalItems = oldItems.filter(item => item.is_optional);
+                      console.log('Filtering for optional items...');
+                      console.log('Found optional items:', optionalItems.length, optionalItems.map(item => ({ id: item.id, name: item.item_name, parent_id: item.parent_item_id })));
+                      
+                      if (optionalItems.length === 0) {
+                        console.log('No optional items found in old recipe - skipping optional items creation');
+                      }
                       
                       for (const item of optionalItems) {
+                        console.log('Processing optional item:', item);
+                        
                         // Check if the parent_item_id exists in mapping
+                        console.log('Checking parent mapping for item:', item.item_name, 'parent_item_id:', item.parent_item_id);
+                        console.log('Available itemIdMapping:', itemIdMapping);
+                        
                         const hasValidParent = itemIdMapping.hasOwnProperty(item.parent_item_id || '');
                         let newParentId = hasValidParent ? itemIdMapping[item.parent_item_id || ''] : null;
                         
-                        // If parent is not found in mapping, try to find a default item with the same name
+                        console.log('Parent mapping result:', {
+                          hasValidParent,
+                          newParentId,
+                          originalParentId: item.parent_item_id
+                        });
+                        
+                        console.log('Raw optional item values:', {
+                          id: item.id,
+                          item_name: item.item_name,
+                          qty_basic: item.qty_basic,
+                          cost_basic_per_qty: item.cost_basic_per_qty,
+                          qty_convert: item.qty_convert,
+                          cost_per_qty_convert: item.cost_per_qty_convert,
+                          parent_item_id: item.parent_item_id,
+                          newParentId: newParentId
+                        });
+                        
+                        // If parent is not found in mapping, try to find a default item with same name
                         if (!hasValidParent && item.parent_item_id) {
                           // First try: Find default item with same name
                           let parentItem = oldItems.find(oldItem => 
@@ -1305,25 +1884,86 @@ export default function RecipePage() {
                           }
                         }
                         
+                        // Copy conversion data from parent item if available
                         const recipeItemData: Partial<RecipeItem> = {
                           recipe_id: newRecipe.id,
                           item_id: item.item_id,
-                          unit_id: item.unit_id, // Keep original unit_id from old item
+                          unit_basic_id: item.unit_basic_id || null, // Handle undefined/null properly
                           item_type: item.item_type || 'RAW_MATERIAL', // Default to RAW_MATERIAL if missing
                           is_optional: item.is_optional || false,
                           parent_item_id: newParentId, // Use mapped parent ID
-                          qty: item.qty || 0,
-                          qty_per_kg: item.qty_per_kg || 0,
-                          unit_cost_per_kg: item.unit_cost_per_kg || 0,
-                          cost_per_qty: item.cost_per_qty || 0,
+                          qty_basic: (item.qty_basic !== null && item.qty_basic !== undefined) ? item.qty_basic : 0, // Explicit null check
+                          cost_basic_per_qty: (item.cost_basic_per_qty !== null && item.cost_basic_per_qty !== undefined) ? item.cost_basic_per_qty : 0,
+                          unit_convert: item.unit_convert || null, // Use unit_convert from old item
+                          qty_convert: (item.qty_convert !== null && item.qty_convert !== undefined) ? item.qty_convert : 0,
+                          cost_per_qty_convert: (item.cost_per_qty_convert !== null && item.cost_per_qty_convert !== undefined) ? item.cost_per_qty_convert : 0,
                           note: item.note || null,
                         };
                         
-                        await fetch("/api/recipe-items", {
+                        if (newParentId) {
+                          const parentData = oldItems.find(oldItem => 
+                            !oldItem.is_optional && 
+                            oldItem.id === item.parent_item_id
+                          );
+                          
+                          if (parentData) {
+                            console.log('Copying conversion data from parent:', parentData.item_name, {
+                              unit_convert: parentData.unit_convert,
+                              qty_convert: parentData.qty_convert,
+                              cost_per_qty_convert: parentData.cost_per_qty_convert
+                            });
+                            
+                            // Copy conversion data from parent
+                            recipeItemData.unit_convert = parentData.unit_convert || null;
+                            recipeItemData.qty_convert = parentData.qty_convert || 0;
+                            recipeItemData.cost_per_qty_convert = parentData.cost_per_qty_convert || 0;
+                          } else {
+                            console.warn('No parent data found for optional item:', item.item_name, 'with parent_item_id:', item.parent_item_id);
+                          }
+                        } else {
+                          console.warn('No valid parent found for optional item:', item.item_name, 'parent_item_id:', item.parent_item_id, 'newParentId:', newParentId);
+                        }
+                        
+                        // Validate required fields before sending
+                        if (!recipeItemData.qty_basic || recipeItemData.qty_basic <= 0) {
+                          console.error('Invalid qty_basic for optional item:', item, 'qty_basic:', recipeItemData.qty_basic);
+                          continue; // Skip this item if qty_basic is invalid
+                        }
+                        
+                        if (!recipeItemData.item_id) {
+                          console.error('Invalid item_id for optional item:', item, 'item_id:', recipeItemData.item_id);
+                          continue; // Skip this item if item_id is invalid
+                        }
+                        
+                        if (!recipeItemData.recipe_id) {
+                          console.error('Invalid recipe_id for optional item:', item, 'recipe_id:', recipeItemData.recipe_id);
+                          continue; // Skip this item if recipe_id is invalid
+                        }
+                        
+                        // Special validation: unit_basic_id can be null for some items (like packaging)
+                        // But if it's undefined, convert to null
+                        if (recipeItemData.unit_basic_id === undefined) {
+                          recipeItemData.unit_basic_id = null;
+                          console.log('Converted undefined unit_basic_id to null for item:', item.item_name);
+                        }
+                        
+                        console.log('Optional recipe item data to be sent:', recipeItemData);
+                        console.log('Sending optional recipe item to API...');
+                        
+                        const response = await fetch("/api/recipe-items", {
                           method: "POST",
                           headers: { "Content-Type": "application/json" },
                           body: JSON.stringify(recipeItemData),
                         });
+                        
+                        if (response.ok) {
+                          console.log(`Created new optional recipe item for: ${item.item_name || 'Unknown'}`);
+                        } else {
+                          console.error('Failed to create optional recipe item for:', item);
+                          const errorData = await response.json();
+                          console.error('Error details:', errorData);
+                          console.error('Response status:', response.status, response.statusText);
+                        }
                       }
                     }
                   }
@@ -1519,7 +2159,7 @@ export default function RecipePage() {
   // Form validation function
   const isFormValid = () => {
     // Required fields
-    if (!newItem.item_id || !newItem.unit_id || !newItem.item_type) {
+    if (!newItem.item_id || !newItem.unit_basic_id || !newItem.item_type) {
       return false;
     }
     
@@ -1529,7 +2169,7 @@ export default function RecipePage() {
     }
     
     // Numeric fields
-    if (!newItem.qty || !newItem.qty_per_kg || !newItem.unit_cost_per_kg || !newItem.cost_per_qty) {
+    if (!newItem.qty_basic || !newItem.qty_convert || !newItem.unit_convert || !newItem.cost_per_qty_convert) {
       return false;
     }
     
@@ -1545,20 +2185,25 @@ export default function RecipePage() {
   const resetForm = () => {
     setNewItem({
       item_id: "", 
-      unit_id: "", 
+      unit_basic_id: "", 
       item_type: 'RAW_MATERIAL',
       is_optional: false,
       parent_item_id: "",
-      qty: "", 
-      qty_per_kg: "", 
-      unit_cost_per_kg: "", 
-      cost_per_qty: "",
+      qty_basic: "", 
+      cost_basic_per_qty: "", 
+      unit_convert: "",
+      qty_convert: "", 
+      cost_per_qty_convert: "",
       note: ""
     });
     setEditingItemId(null);
     setOriginalEditItem(null);
+    setEnableAutoConversion(true); // Aktifkan kembali konversi otomatis
     setItemSearchQuery("");
     setShowItemDropdown(false);
+    // Reset mobile visibility
+    setShowMobileForm(true);
+    setShowMobileTable(true);
   };
 
   // Show feedback message
@@ -1853,19 +2498,114 @@ export default function RecipePage() {
     setSubmitMessage('Memproses...');
     
     try {
+      // Get unit information for conversion
+      const basicUnit = unitList.find(u => u.id === newItem.unit_basic_id)?.code?.toLowerCase();
+      const convertUnit = unitList.find(u => u.id === newItem.unit_convert)?.code?.toLowerCase();
+      
+      // Calculate proper converted values based on unit relationship
+      let finalQtyConvert = null;
+      let finalCostPerQtyConvert = null;
+      
+      if (newItem.qty_basic && basicUnit && convertUnit) {
+        const basicQty = parseFloat(newItem.qty_basic);
+        const convertedQty = convertQuantity(basicQty, basicUnit, convertUnit);
+        
+        if (convertedQty !== null) {
+          finalQtyConvert = convertedQty;
+          
+          // Calculate converted price
+          if (newItem.cost_basic_per_qty) {
+            const basicPrice = parseFloat(newItem.cost_basic_per_qty.replace(/[^\d]/g, ''));
+            
+            // Special case: gr to kg conversion - multiply by 1000
+            if (basicUnit === 'gr' && convertUnit === 'kg') {
+              finalCostPerQtyConvert = basicPrice * 1000;
+            } else {
+              // Regular conversion: price per converted unit
+              finalCostPerQtyConvert = basicPrice / convertedQty * basicQty;
+            }
+          }
+        }
+      }
+      
       const payload = {
         recipe_id: selected.id,
         item_id: newItem.item_id,
-        unit_id: newItem.unit_id,
+        unit_basic_id: newItem.unit_basic_id,
         item_type: newItem.item_type,
         is_optional: newItem.is_optional,
         parent_item_id: newItem.parent_item_id || null,
-        qty: newItem.qty ? Number(newItem.qty) : null,
-        qty_per_kg: newItem.qty_per_kg ? Number(newItem.qty_per_kg) : null,
-        unit_cost_per_kg: newItem.unit_cost_per_kg ? Number(newItem.unit_cost_per_kg) : null,
-        cost_per_qty: newItem.cost_per_qty ? Number(newItem.cost_per_qty) : null,
+        qty_basic: newItem.qty_basic ? Number(newItem.qty_basic) : null,
+        cost_basic_per_qty: newItem.cost_basic_per_qty ? Number(newItem.cost_basic_per_qty.replace(/[^\d]/g, '')) : null,
+        unit_convert: newItem.unit_convert,
+        qty_convert: finalQtyConvert, // Use calculated converted quantity
+        cost_per_qty_convert: finalCostPerQtyConvert, // Use calculated converted price
         note: newItem.note || null,
       } as any;
+
+      // Check if editing and unit has changed - if so, create versioning
+      if (editingItemId && originalEditItem) {
+        const unitBasicChanged = originalEditItem.unit_basic_id !== newItem.unit_basic_id;
+        const unitConvertChanged = originalEditItem.unit_convert !== newItem.unit_convert;
+        
+        if (unitBasicChanged || unitConvertChanged) {
+          // Show confirmation dialog
+          const confirmMessage = unitBasicChanged && unitConvertChanged 
+            ? "Anda mengubah Satuan Dasar dan Satuan Konversi. Ini akan membuat versi baru dan mengarsipkan data lama. Lanjutkan?"
+            : unitBasicChanged 
+              ? "Anda mengubah Satuan Dasar. Ini akan membuat versi baru dan mengarsipkan data lama. Lanjutkan?"
+              : "Anda mengubah Satuan Konversi. Ini akan membuat versi baru dan mengarsipkan data lama. Lanjutkan?";
+          
+          if (!confirm(confirmMessage)) {
+            setIsSubmitting(false);
+            return;
+          }
+          
+          // Soft delete old version first
+          console.log('Unit changed, creating version...');
+          try {
+            const softDeleteRes = await fetch("/api/recipe-items", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id: editingItemId,
+                archived: true
+              }),
+            });
+            
+            if (!softDeleteRes.ok) {
+              throw new Error("Gagal mengarsipkan data lama");
+            }
+            
+            console.log('Old version archived successfully');
+            
+            // Create new version (treat as POST)
+            const method = "POST";
+            const body = payload;
+            
+            const res = await fetch("/api/recipe-items", {
+              method,
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+            });
+            const json = await res.json();
+            if (!res.ok) throw new Error(json?.error || "Gagal membuat versi baru");
+            
+            // Success feedback
+            showFeedback('success', 'Satuan berhasil diubah, versi baru dibuat');
+            
+            // Reset form and refresh
+            resetForm();
+            fetchRecipeItems(selected.id);
+            return; // Exit early since we handled it differently
+            
+          } catch (e: any) {
+            showFeedback('error', e?.message || "Gagal membuat versi baru");
+            setIsSubmitting(false);
+            return;
+          }
+        }
+      }
 
       const method = editingItemId ? "PUT" : "POST";
       const body = editingItemId ? { ...payload, id: editingItemId } : payload;
@@ -2601,6 +3341,9 @@ export default function RecipePage() {
                   onClick={() => {
                     resetForm();
                     setDetailOpen(false);
+                    // Reset mobile visibility when closing modal
+                    setShowMobileForm(true);
+                    setShowMobileTable(true);
                   }}
                 >
                   ×
@@ -2608,17 +3351,32 @@ export default function RecipePage() {
               </div>
             </div>
 
-            {/* Scrollable Content - Form and Table */}
             <div className="flex-1 overflow-hidden flex flex-col lg:flex-row">
               {/* Form Section */}
-              <div className="w-full lg:w-2/5 xl:w-1/3 p-4 sm:p-6 border-b lg:border-b-0 lg:border-r border-gray-200 overflow-y-auto">
-                <div className="space-y-4">
-                  <div className="text-sm font-semibold text-gray-700 mb-3 pb-2 border-b border-gray-200">
-                    {editingItemId ? 'Edit Bahan' : 'Tambah Bahan Baru'}
+              <div className="w-full lg:w-2/5 xl:w-1/3 p-4 sm:p-6 border-b lg:border-b-0 lg:border-r border-gray-200 overflow-y-auto overflow-x-auto">
+                <div className="space-y-4 min-w-[480px]">
+                  <div className={`text-sm font-semibold text-gray-700 mb-3 pb-2 ${showMobileForm ? 'border-b border-gray-200 mb-3' : ''}`}>
+                    <button 
+                      className="lg:hidden flex items-center gap-2 text-left w-full hover:bg-gray-50 p-2 rounded -m-2 transition-colors"
+                      onClick={() => setShowMobileForm(!showMobileForm)}
+                    >
+                      <svg 
+                        className={`w-4 h-4 transition-transform ${showMobileForm ? 'rotate-90' : ''}`} 
+                        fill="none" 
+                        stroke="currentColor" 
+                        viewBox="0 0 24 24"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                      {editingItemId ? 'Edit Bahan' : 'Tambah Bahan Baru'}
+                    </button>
+                    <span className="hidden lg:block">{editingItemId ? 'Edit Bahan' : 'Tambah Bahan Baru'}</span>
                   </div>
                   
-                  {/* First Row - 3 inputs */}
-                  <div className="grid grid-cols-1 gap-3">
+                    {/* Form Content - Hide/Show based on mobile visibility */}
+                    <div className={`${showMobileForm ? 'block' : 'hidden lg:block'}`}>
+                    {/* First Row - 3 inputs */}
+                  <div className="grid grid-cols-1 gap-3 mb-4">
                     <div>
                       <label className="block text-xs font-medium mb-1">Bahan Baku</label>
                       <div className="relative">
@@ -2695,45 +3453,48 @@ export default function RecipePage() {
                     </div>
                   </div>
 
-                  {/* Second Row - 2 inputs */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Second Row - 3 inputs */}
+                  <div className={`grid ${newItem.is_optional ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2"} gap-3 mb-4`}>
                     <div>
-                      <label className="block text-xs font-medium mb-1">Tipe Item</label>
+                      <label className="block text-xs font-medium mb-1">Tipe Penggunaan:</label>
                       <select
                         className="border rounded px-3 py-2 w-full text-sm"
                         value={newItem.item_type}
-                        onChange={(e) => setNewItem((s) => ({ ...s, item_type: e.target.value as 'RAW_MATERIAL' | 'PACKAGING' }))}
+                        onChange={(e) => {
+                          const newType = e.target.value as 'RAW_MATERIAL' | 'PACKAGING';
+                          setNewItem((s) => ({ 
+                            ...s, 
+                            item_type: newType,
+                            // Apply CREATE MODE auto-set logic
+                            ...(isCreateMode && {
+                              is_optional: createModeLogic?.packaging.autoSetToOptional && newType === 'PACKAGING' ? true : s.is_optional,
+                              parent_item_id: createModeLogic?.packaging.autoSetToOptional && newType === 'PACKAGING' ? "" : s.parent_item_id
+                            })
+                          }));
+                        }}
+                        disabled={!canChangeType}
                       >
                         <option value="RAW_MATERIAL">Bahan Baku</option>
                         <option value="PACKAGING">
-                          Kemasan {hasDefaultPackaging ? '(Maks Default 1)' : ''}
+                          Kemasan {hasDefaultPackaging ? '(Default Sudah Ada)' : ''}
                         </option>
                       </select>
-                      {hasDefaultPackaging && (
-                        <div className="text-xs text-gray-500 mt-1">
+                      
+                      {/* Mode-specific messages */}
+                      {isCreateMode && createModeLogic?.packaging.autoSetToOptional && (
+                        <div className="text-xs text-orange-500 mt-1">
                           Kemasan default sudah ada. Item baru akan otomatis menjadi Optional.
+                        </div>
+                      )}
+                      
+                      {!canChangeType && (
+                        <div className="text-xs text-red-500 mt-1">
+                          Tipe Tidak Bisa Diubah Karena Ada Relasi Data Optional!
                         </div>
                       )}
                     </div>
                     <div>
-                      <label className="block text-xs font-medium mb-1">Satuan</label>
-                      <select
-                        className="border rounded px-3 py-2 w-full text-sm"
-                        value={newItem.unit_id}
-                        onChange={(e) => setNewItem((s) => ({ ...s, unit_id: e.target.value }))}
-                      >
-                        <option value="">Pilih satuan</option>
-                        {unitList.map((u) => (
-                          <option key={u.id} value={u.id}>{u.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Third Row - 2 inputs */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium mb-1">Tipe</label>
+                      <label className="block text-xs font-medium mb-1">Level Recipe:</label>
                       <select
                         className="border rounded px-3 py-2 w-full text-sm"
                         value={newItem.is_optional ? 'optional' : 'default'}
@@ -2742,49 +3503,77 @@ export default function RecipePage() {
                           is_optional: e.target.value === 'optional',
                           parent_item_id: e.target.value === 'optional' ? s.parent_item_id : ""
                         }))}
-                        disabled={editingItemId && !newItem.is_optional && items.some(item => 
-                          item.parent_item_id === editingItemId && item.is_optional
-                        )}
+                        disabled={!canChangeLevel}
                       >
-                        {/* Show Default option unless it's packaging type and default packaging already exists */}
-                        {!(newItem.item_type === 'PACKAGING' && hasDefaultPackaging) && (
-                          <option value="default">Default</option>
+                        {/* CREATE MODE: Dynamic options based on type and existing defaults */}
+                        {isCreateMode && (
+                          <>
+                            {/* RAW_MATERIAL options */}
+                            {newItem.item_type === 'RAW_MATERIAL' && (
+                              <>
+                                <option value="default">Default</option>
+                                {createModeLogic?.rawMaterial.canBeOptional && (
+                                  <option value="optional">Optional</option>
+                                )}
+                              </>
+                            )}
+                            
+                            {/* PACKAGING options */}
+                            {newItem.item_type === 'PACKAGING' && (
+                              <>
+                                {createModeLogic?.packaging.canBeDefault && (
+                                  <option value="default">Default</option>
+                                )}
+                                {createModeLogic?.packaging.canBeOptional && (
+                                  <option value="optional">Optional</option>
+                                )}
+                              </>
+                            )}
+                          </>
                         )}
-                        {/* Show optional option based on item type and existing defaults */}
-                        {(newItem.item_type === 'RAW_MATERIAL' && hasDefaultRawMaterial) || 
-                         (newItem.item_type === 'PACKAGING' && hasDefaultPackaging) ? (
-                          <option value="optional">Optional</option>
-                        ) : null}
+                        
+                        {/* UPDATE MODE: Preserve existing level */}
+                        {isUpdateMode && (
+                          <>
+                            <option value={updateModeLogic?.currentLevel}>
+                              {updateModeLogic?.currentLevel === 'default' ? 'Default' : 'Optional'}
+                            </option>
+                            {!updateModeLogic?.hasChildren && (
+                              <option value={updateModeLogic?.currentLevel === 'default' ? 'optional' : 'default'}>
+                                {updateModeLogic?.currentLevel === 'default' ? 'Optional' : 'Default'}
+                              </option>
+                            )}
+                          </>
+                        )}
                       </select>
-                      {editingItemId && !newItem.is_optional && items.some(item => 
-                        item.parent_item_id === editingItemId && item.is_optional
-                      ) && (
+                      
+                      {/* Mode-specific messages */}
+                      {!canChangeLevel && (
                         <p className="text-xs text-red-500 mt-1">
-                          Tidak bisa diubah Lagi!
+                          Level tidak bisa diubah karena ada relasi data optional!
                         </p>
                       )}
-                      {/* Show message for raw material without defaults */}
-                      {newItem.item_type === 'RAW_MATERIAL' && !hasDefaultRawMaterial && (
-                        <div className="text-xs text-gray-500 mt-1">
-                          Tambahkan bahan baku default terlebih dahulu sebelum bisa menambahkan optional.
-                        </div>
-                      )}
-                      {/* Show message for packaging without defaults */}
-                      {newItem.item_type === 'PACKAGING' && !hasDefaultPackaging && (
-                        <div className="text-xs text-gray-500 mt-1">
-                          Tambahkan kemasan default terlebih dahulu sebelum bisa menambahkan optional.
-                        </div>
-                      )}
-                      {/* Show message for packaging with existing default */}
-                      {newItem.item_type === 'PACKAGING' && hasDefaultPackaging && (
-                        <div className="text-xs text-gray-500 mt-1">
-                          Kemasan default sudah ada. Hanya bisa menambahkan optional.
-                        </div>
+                      
+                      {isCreateMode && (
+                        <>
+                          {newItem.item_type === 'RAW_MATERIAL' && !createModeLogic?.rawMaterial.canBeOptional && (
+                            <div className="text-xs text-gray-500 mt-1">
+                              Tambahkan bahan baku default terlebih dahulu sebelum bisa menambahkan optional.
+                            </div>
+                          )}
+                          
+                          {newItem.item_type === 'PACKAGING' && !createModeLogic?.packaging.canBeOptional && (
+                            <div className="text-xs text-gray-500 mt-1">
+                              Tambahkan kemasan default terlebih dahulu sebelum bisa menambahkan optional.
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
+                    {/* Only show parent item selection for optional items */}
                     {newItem.is_optional && (
                       <div>
-                        <label className="block text-xs font-medium mb-1">Pilih Item Utama</label>
+                        <label className="block text-xs font-medium mb-1">Pilih Recipe Default:</label>
                         <select
                           className="border rounded px-3 py-2 w-full text-sm"
                           value={newItem.parent_item_id}
@@ -2806,78 +3595,245 @@ export default function RecipePage() {
                         </select>
                       </div>
                     )}
-                      <div>
-                        <label className="block text-xs font-medium mb-1">Takaran Default</label>
-                        <input
-                          type="text"
-                          step="0.01"
-                          className="border rounded px-3 py-2 w-full text-sm"
-                          value={newItem.qty}
-                          onChange={(e) => {
-                            const value = e.target.value;
-                            // Only allow numbers and one dot
-                            const sanitized = value
-                              .replace(/[^0-9.]/g, '') // Remove non-numeric chars and commas
-                              .replace(/(\..*?)\./g, '$1'); // Remove additional dots
-                            setNewItem((s) => ({ ...s, qty: sanitized }));
-                          }}
-                          placeholder="0"
-                        />
-                      </div>
+                  </div>
+
+                  {/* Third Row - 3 inputs */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Satuan Base:</label>
+                      <select
+                        className="border rounded px-3 py-2 w-full text-sm"
+                        value={newItem.unit_basic_id}
+                        onChange={(e) => {
+                          setNewItem((s) => {
+                            const updated = { ...s, unit_basic_id: e.target.value };
+                            
+                            // Auto-calculate qty_convert if both units and qty_basic are available AND auto-conversion is enabled
+                            if (enableAutoConversion && e.target.value && s.unit_convert && s.qty_basic) {
+                              const basicUnit = unitList.find(u => u.id === e.target.value)?.code?.toLowerCase();
+                              const convertUnit = unitList.find(u => u.id === s.unit_convert)?.code?.toLowerCase();
+                              
+                              if (basicUnit && convertUnit) {
+                                const convertedQty = convertQuantity(parseFloat(s.qty_basic), basicUnit, convertUnit);
+                                if (convertedQty !== null) {
+                                  updated.qty_convert = convertedQty % 1 === 0 ? convertedQty.toString() : convertedQty.toFixed(2);
+                                }
+                              }
+                            }
+                            
+                            // Also auto-calculate cost_per_qty_convert if cost_basic_per_qty is available
+                            if (enableAutoConversion && e.target.value && s.unit_convert && s.qty_basic && s.cost_basic_per_qty) {
+                              const basicUnit = unitList.find(u => u.id === e.target.value)?.code?.toLowerCase();
+                              const convertUnit = unitList.find(u => u.id === s.unit_convert)?.code?.toLowerCase();
+                              
+                              if (basicUnit && convertUnit) {
+                                const convertedQty = convertQuantity(parseFloat(s.qty_basic), basicUnit, convertUnit);
+                                if (convertedQty !== null && convertedQty > 0) {
+                                  const basicPrice = parseFloat(s.cost_basic_per_qty?.replace(/[^\d]/g, '') || '0');
+                                  // Special case: gr to kg conversion - multiply by 1000
+                                  if (basicUnit === 'gr' && convertUnit === 'kg') {
+                                    const convertedPrice = basicPrice * 1000;
+                                    updated.cost_per_qty_convert = formatInputRupiah(convertedPrice.toString());
+                                  } else {
+                                    // Regular conversion: price per converted unit
+                                    const convertedPrice = basicPrice / convertedQty * parseFloat(s.qty_basic || '1');
+                                    updated.cost_per_qty_convert = formatInputRupiah(convertedPrice.toString());
+                                  }
+                                }
+                              }
+                            }
+                            
+                            return updated;
+                          });
+                        }}
+                      >
+                        <option value="">Pilih</option>
+                        {unitList.map((u) => (
+                          <option key={u.id} value={u.id}>{u.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Takaran Base:</label>
+                      <input
+                        type="text"
+                        step="0.01"
+                        className="border rounded px-3 py-2 w-full text-sm"
+                        value={newItem.qty_basic}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          const sanitized = value
+                            .replace(/[^0-9.]/g, '')
+                            .replace(/(\.\.*?)\./g, '$1');
+                          
+                          setNewItem((s) => {
+                            const updated = { ...s, qty_basic: sanitized };
+                            
+                            // Auto-calculate qty_convert if both units are selected AND auto-conversion is enabled
+                            if (enableAutoConversion && s.unit_basic_id && s.unit_convert && sanitized) {
+                              const basicUnit = unitList.find(u => u.id === s.unit_basic_id)?.code?.toLowerCase();
+                              const convertUnit = unitList.find(u => u.id === s.unit_convert)?.code?.toLowerCase();
+                              
+                              if (basicUnit && convertUnit) {
+                                const convertedQty = convertQuantity(parseFloat(sanitized), basicUnit, convertUnit);
+                                if (convertedQty !== null) {
+                                  updated.qty_convert = convertedQty % 1 === 0 ? convertedQty.toString() : convertedQty.toFixed(2);
+                                }
+                              }
+                            }
+                            
+                            return updated;
+                          });
+                        }}
+                        placeholder="0"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Harga Base:</label>
+                      <input
+                        type="text"
+                        step="0.01"
+                        className="border rounded px-3 py-2 w-full text-sm"
+                        value={formatInputRupiah(newItem.cost_basic_per_qty)}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          const formattedValue = formatInputRupiah(value);
+                          
+                          setNewItem((s) => {
+                            const updated = { ...s, cost_basic_per_qty: formattedValue };
+                            
+                            // Auto-calculate cost_per_qty_convert if both units and qty_convert are available AND auto-conversion is enabled
+                            if (enableAutoConversion && s.unit_basic_id && s.unit_convert && s.qty_basic && formattedValue) {
+                              const basicUnit = unitList.find(u => u.id === s.unit_basic_id)?.code?.toLowerCase();
+                              const convertUnit = unitList.find(u => u.id === s.unit_convert)?.code?.toLowerCase();
+                              
+                              if (basicUnit && convertUnit) {
+                                const convertedQty = convertQuantity(parseFloat(s.qty_basic), basicUnit, convertUnit);
+                                if (convertedQty !== null && convertedQty > 0) {
+                                  const basicPrice = parseFloat(formattedValue.replace(/[^\d]/g, ''));
+                                  // Special case: gr to kg conversion - multiply by 1000
+                                  if (basicUnit === 'gr' && convertUnit === 'kg') {
+                                    const convertedPrice = basicPrice * 1000;
+                                    updated.cost_per_qty_convert = formatInputRupiah(convertedPrice.toString());
+                                  } else {
+                                    // Regular conversion: price per converted unit
+                                    const convertedPrice = basicPrice / convertedQty * parseFloat(s.qty_basic || '1');
+                                    updated.cost_per_qty_convert = formatInputRupiah(convertedPrice.toString());
+                                  }
+                                }
+                              }
+                            }
+                            
+                            // Also ensure qty_convert is calculated if missing
+                            if (enableAutoConversion && s.unit_basic_id && s.unit_convert && s.qty_basic && !s.qty_convert) {
+                              const basicUnit = unitList.find(u => u.id === s.unit_basic_id)?.code?.toLowerCase();
+                              const convertUnit = unitList.find(u => u.id === s.unit_convert)?.code?.toLowerCase();
+                              
+                              if (basicUnit && convertUnit) {
+                                const convertedQty = convertQuantity(parseFloat(s.qty_basic), basicUnit, convertUnit);
+                                if (convertedQty !== null) {
+                                  updated.qty_convert = convertedQty % 1 === 0 ? convertedQty.toString() : convertedQty.toFixed(2);
+                                }
+                              }
+                            }
+                            
+                            return updated;
+                          });
+                        }}
+                        placeholder="0"
+                      />
+                    </div>
                   </div>
 
                   {/* Fourth Row - 3 inputs */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
                     <div>
-                      <label className="block text-xs font-medium mb-1">Takaran per-kg</label>
+                      <label className="block text-xs font-medium mb-1">Satuan Konversi:</label>
+                      <select
+                        className="border rounded px-3 py-2 w-full text-sm"
+                        value={newItem.unit_convert}
+                        onChange={(e) => {
+                          setNewItem((s) => {
+                            const updated = { ...s, unit_convert: e.target.value };
+                            
+                            // Auto-calculate qty_convert if both units and qty_basic are available AND auto-conversion is enabled
+                            if (enableAutoConversion && s.unit_basic_id && e.target.value && s.qty_basic) {
+                              const basicUnit = unitList.find(u => u.id === s.unit_basic_id)?.code?.toLowerCase();
+                              const convertUnit = unitList.find(u => u.id === e.target.value)?.code?.toLowerCase();
+                              
+                              if (basicUnit && convertUnit) {
+                                const convertedQty = convertQuantity(parseFloat(s.qty_basic), basicUnit, convertUnit);
+                                if (convertedQty !== null) {
+                                  updated.qty_convert = convertedQty % 1 === 0 ? convertedQty.toString() : convertedQty.toFixed(2);
+                                }
+                              }
+                            }
+                            
+                            return updated;
+                          });
+                        }}
+                      >
+                        <option value="">Pilih</option>
+                        {unitList.map((u) => (
+                          <option key={u.id} value={u.id}>{u.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Takaran Konversi:</label>
                       <input
                         type="text"
                         step="0.01"
                         className="border rounded px-3 py-2 w-full text-sm"
-                        value={newItem.qty_per_kg}
+                        value={newItem.qty_convert}
                         onChange={(e) => {
                           const value = e.target.value;
-                          // Only allow numbers and one dot
-                          const sanitized = value
-                            .replace(/[^0-9.]/g, '') // Remove non-numeric chars and commas
-                            .replace(/(\..*?)\./g, '$1'); // Remove additional dots
-                          setNewItem((s) => ({ ...s, qty_per_kg: sanitized }));
+                          // Allow decimal numbers, not Rupiah format
+                          setNewItem((s) => {
+                            const updated = { ...s, qty_convert: value };
+                            
+                            // Auto-calculate cost_per_qty_convert if both units are available
+                            // Enable auto-conversion when user manually changes qty_convert
+                            if (s.unit_basic_id && s.unit_convert && value) {
+                              const basicUnit = unitList.find(u => u.id === s.unit_basic_id)?.code?.toLowerCase();
+                              const convertUnit = unitList.find(u => u.id === s.unit_convert)?.code?.toLowerCase();
+                              
+                              if (basicUnit && convertUnit) {
+                                const convertedQty = convertQuantity(parseFloat(s.qty_basic), basicUnit, convertUnit);
+                                if (convertedQty !== null && convertedQty > 0) {
+                                  const basicPrice = parseFloat(s.cost_basic_per_qty?.replace(/[^\d]/g, '') || '0');
+                                  // Special case: gr to kg conversion - multiply by 1000
+                                  if (basicUnit === 'gr' && convertUnit === 'kg') {
+                                    const convertedPrice = basicPrice * 1000;
+                                    updated.cost_per_qty_convert = formatInputRupiah(convertedPrice.toString());
+                                  } else {
+                                    // Regular conversion: price per converted unit
+                                    const convertedPrice = basicPrice / convertedQty * parseFloat(s.qty_basic || '1');
+                                    updated.cost_per_qty_convert = formatInputRupiah(convertedPrice.toString());
+                                  }
+                                }
+                              }
+                            }
+                            
+                            return updated;
+                          });
                         }}
                         placeholder="0"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium mb-1">Harga/kg</label>
+                      <label className="block text-xs font-medium mb-1">Harga Konversi:</label>
                       <input
                         type="text"
                         step="0.01"
                         className="border rounded px-3 py-2 w-full text-sm"
-                        value={newItem.unit_cost_per_kg}
+                        value={newItem.cost_per_qty_convert}
                         onChange={(e) => {
                           const value = e.target.value;
-                          // Only allow numbers and one dot
-                          const sanitized = value
-                            .replace(/[^0-9.]/g, '') // Remove non-numeric chars and commas
-                            .replace(/(\..*?)\./g, '$1'); // Remove additional dots
-                          setNewItem((s) => ({ ...s, unit_cost_per_kg: sanitized }));
-                        }}
-                        placeholder="0"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium mb-1">Harga/qty</label>
-                      <input
-                        type="text"
-                        step="0.01"
-                        className="border rounded px-3 py-2 w-full text-sm"
-                        value={newItem.cost_per_qty}
-                        onChange={(e) => {
-                          const value = e.target.value;
-                          // Only allow numbers and one dot
-                          const sanitized = value
-                            .replace(/[^0-9.]/g, '') // Remove non-numeric chars and commas
-                            .replace(/(\..*?)\./g, '$1'); // Remove additional dots
-                          setNewItem((s) => ({ ...s, cost_per_qty: sanitized }));
+                          // Format as Rupiah while typing
+                          const formattedValue = formatInputRupiah(value);
+                          
+                          setNewItem((s) => ({ ...s, cost_per_qty_convert: formattedValue }));
                         }}
                         placeholder="0"
                       />
@@ -2885,31 +3841,49 @@ export default function RecipePage() {
                   </div>
 
                   {/* Fifth Row - Notes */}
-                  <div>
+                  <div className="mb-4">
                     <label className="block text-xs font-medium mb-1">Catatan</label>
                     <input className="border rounded px-3 py-2 w-full text-sm" value={newItem.note} onChange={(e)=>setNewItem(s=>({...s, note:e.target.value}))} placeholder="Catatan opsional" />
+                  </div>
                   </div>
                 </div>
               </div>
 
               {/* Table Section */}
-              <div className="w-full lg:w-3/5 xl:w-2/3 p-4 sm:p-6 overflow-y-auto">
-                <div className="text-sm font-semibold text-gray-700 mb-3 pb-2 border-b border-gray-200">
-                  Daftar Bahan Recipe
+              <div className="w-full lg:w-3/5 xl:w-2/3 p-4 sm:p-6 overflow-y-auto max-h-[600px]">
+                <div className={`text-sm font-semibold text-gray-700 pb-2 ${showMobileTable ? 'border-b border-gray-200 mb-3' : ''}`}>
+                  <button 
+                    className="lg:hidden flex items-center gap-2 text-left w-full hover:bg-gray-50 p-2 rounded -m-2 transition-colors"
+                    onClick={() => setShowMobileTable(!showMobileTable)}
+                  >
+                    <svg 
+                      className={`w-4 h-4 transition-transform ${showMobileTable ? 'rotate-90' : ''}`} 
+                      fill="none" 
+                      stroke="currentColor" 
+                      viewBox="0 0 24 24"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                    Daftar Bahan Recipe
+                  </button>
+                  <span className="hidden lg:block">Daftar Bahan Recipe</span>
                 </div>
                 
-                <div className="overflow-x-auto border border-gray-200 rounded-lg">
-                  <table className="w-full text-sm min-w-[800px]">
+                {/* Table Content - Hide/Show based on mobile visibility */}
+                <div className={`${showMobileTable ? 'block' : 'hidden lg:block'}`}>
+                  <div className="overflow-x-auto border border-gray-200 rounded-lg">
+                  <table className="w-full text-sm">
                     <thead className="bg-gray-50 sticky top-0 z-10">
                       <tr>
-                        <th className="text-left p-2 border-b border-gray-200 font-semibold text-xs">Bahan</th>
-                        <th className="text-left p-2 border-b border-gray-200 font-semibold text-xs">Tipe</th>
-                        <th className="text-center p-2 border-b border-gray-200 font-semibold text-xs">Satuan</th>
-                        <th className="text-center p-2 border-b border-gray-200 font-semibold text-xs">Qty</th>
-                        <th className="text-center p-2 border-b border-gray-200 font-semibold text-xs">Qty/kg</th>
-                        <th className="text-center p-2 border-b border-gray-200 font-semibold text-xs">Harga/qty</th>
-                        <th className="text-center p-2 border-b border-gray-200 font-semibold text-xs">Harga/kg</th>
-                        <th className="text-center p-2 border-b border-gray-200 font-semibold text-xs">Aksi</th>
+                        <th className="text-left p-3 border-b border-gray-200 font-semibold text-xs w-[25%]">Bahan</th>
+                        <th className="text-left p-3 border-b border-gray-200 font-semibold text-xs w-[10%]">Tipe</th>
+                        <th className="text-center p-3 border-b border-gray-200 font-semibold text-xs w-[8%]">Stn Base</th>
+                        <th className="text-center p-3 border-b border-gray-200 font-semibold text-xs w-[10%]">Qty Base</th>
+                        <th className="text-center p-3 border-b border-gray-200 font-semibold text-xs w-[12%]">Harga Base</th>
+                        <th className="text-center p-3 border-b border-gray-200 font-semibold text-xs w-[8%]">Stn Convert</th>
+                        <th className="text-center p-3 border-b border-gray-200 font-semibold text-xs w-[10%]">Qty Convert</th>
+                        <th className="text-center p-3 border-b border-gray-200 font-semibold text-xs w-[12%]">Harga Convert</th>
+                        <th className="text-center p-3 border-b border-gray-200 font-semibold text-xs w-[5%]">Aksi</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2924,7 +3898,7 @@ export default function RecipePage() {
                               className={`hover:bg-gray-50 border-b border-gray-100 ${hasChildren ? 'cursor-pointer' : ''}`}
                               onClick={() => hasChildren && toggleAccordion(group.default.id)}
                             >
-                              <td className="p-2">
+                              <td className="p-3">
                                 <div className="flex items-center gap-2">
                                   {hasChildren && (
                                     <svg 
@@ -2943,34 +3917,39 @@ export default function RecipePage() {
                                   </div>
                                 </div>
                               </td>
-                              <td className="p-2 text-xs">
+                              <td className="p-3 text-xs">
                                 {group.default.item_type === 'RAW_MATERIAL' ? 'Bahan Baku' : 'Kemasan'}
                               </td>
-                              <td className="p-2 text-center text-xs">{group.default.unit_name ?? '-'}</td>
-                              <td className="p-2 text-center text-xs">{group.default.qty ?? 0}</td>
-                              <td className="p-2 text-center text-xs">{group.default.qty_per_kg ?? 0}</td>
-                              <td className="p-2 text-center text-xs">{formatRupiah(group.default.cost_per_qty)}</td>
-                              <td className="p-2 text-center text-xs">{formatRupiah(group.default.unit_cost_per_kg)}</td>
-                              <td className="p-2 text-center">
+                              <td className="p-3 text-center text-xs">{group.default.unit_basic_name ?? '-'}</td>
+                              <td className="p-3 text-center text-xs">{formatQtyWithUnitConversion(group.default.qty_basic, group.default.unit_basic_name, group.default.unit_convert)}</td>
+                              <td className="p-3 text-center text-xs">{formatRupiah(group.default.cost_basic_per_qty)}</td>
+                              <td className="p-3 text-center text-xs">{group.default.unit_convert_name ?? '-'}</td>
+                              <td className="p-3 text-center text-xs">{formatQtyWithUnitConversion(group.default.qty_convert, group.default.unit_basic_name, group.default.unit_convert)}</td>
+                              <td className="p-3 text-center text-xs">{formatPriceWithUnitConversion(group.default.cost_per_qty_convert, group.default.qty_convert, group.default.unit_basic_name, group.default.unit_convert)}</td>
+                              <td className="p-3 text-center">
                                 <div className="flex gap-1 justify-center">
                                   <button
                                     className="text-blue-600 font-semibold underline cursor-pointer text-xs"
                                     onClick={(e) => {
+                                      e.preventDefault();
                                       e.stopPropagation();
                                       setEditingItemId(group.default.id);
                                       setOriginalEditItem(group.default);
-                                      setNewItem({
+                                      setEnableAutoConversion(true); // Aktifkan konversi otomatis saat edit untuk memperbaiki conversion
+                                      const newItemData = {
                                         item_id: group.default.item_id || "",
-                                        unit_id: group.default.unit_id || "",
+                                        unit_basic_id: group.default.unit_basic_id || "",
                                         item_type: group.default.item_type || 'RAW_MATERIAL',
                                         is_optional: group.default.is_optional || false,
                                         parent_item_id: group.default.parent_item_id || "",
-                                        qty: group.default.qty != null ? String(group.default.qty) : "",
-                                        qty_per_kg: group.default.qty_per_kg != null ? String(group.default.qty_per_kg) : "",
-                                        unit_cost_per_kg: group.default.unit_cost_per_kg != null ? String(group.default.unit_cost_per_kg) : "",
-                                        cost_per_qty: group.default.cost_per_qty != null ? String(group.default.cost_per_qty) : "",
+                                        qty_basic: formatQuantityForInput(group.default.qty_basic),
+                                        qty_convert: formatQuantityForInput(group.default.qty_convert),
+                                        unit_convert: group.default.unit_convert != null ? String(group.default.unit_convert) : "",
+                                        cost_basic_per_qty: group.default.cost_basic_per_qty != null ? String(group.default.cost_basic_per_qty) : "",
+                                        cost_per_qty_convert: group.default.cost_per_qty_convert != null ? String(group.default.cost_per_qty_convert) : "",
                                         note: group.default.note || "",
-                                      });
+                                      };
+                                      setNewItem(newItemData);
                                     }}
                                   >
                                     Edit
@@ -2991,41 +3970,46 @@ export default function RecipePage() {
                             {/* Optional Items (Accordion Content) */}
                             {isExpanded && group.children.map((child, index) => (
                               <tr key={child.id} className="bg-blue-50 border-b border-gray-100">
-                                <td className="p-2">
+                                <td className="p-3">
                                   <div className="pl-5">
                                     <div className="font-medium text-xs text-blue-700">
                                       {getOptionalItemDisplayName(child, index + 1)}
                                     </div>
                                   </div>
                                 </td>
-                                <td className="p-2 text-xs text-blue-700">
+                                <td className="p-3 text-xs text-blue-700">
                                   {child.item_type === 'RAW_MATERIAL' ? 'Bahan Baku' : 'Kemasan'}
                                 </td>
-                                <td className="p-2 text-center text-xs text-blue-700">{child.unit_name ?? '-'}</td>
-                                <td className="p-2 text-center text-xs text-blue-700">{child.qty ?? 0}</td>
-                                <td className="p-2 text-center text-xs text-blue-700">{child.qty_per_kg ?? 0}</td>
-                                <td className="p-2 text-center text-xs text-blue-700">{formatRupiah(child.cost_per_qty)}</td>
-                                <td className="p-2 text-center text-xs text-blue-700">{formatRupiah(child.unit_cost_per_kg)}</td>
-                                <td className="p-2 text-center">
+                                <td className="p-3 text-center text-xs text-blue-700">{child.unit_basic_name ?? '-'}</td>
+                                <td className="p-3 text-center text-xs text-blue-700">{formatQtyWithUnitConversion(child.qty_basic, child.unit_basic_name, child.unit_convert)}</td>
+                                <td className="p-3 text-center text-xs text-blue-700">{formatRupiah(child.cost_basic_per_qty)}</td>
+                                <td className="p-3 text-center text-xs text-blue-700">{child.unit_convert_name ?? '-'}</td>
+                                <td className="p-3 text-center text-xs text-blue-700">{formatQtyWithUnitConversion(child.qty_convert, child.unit_basic_name, child.unit_convert)}</td>
+                                <td className="p-3 text-center text-xs text-blue-700">{formatPriceWithUnitConversion(child.cost_per_qty_convert, child.qty_convert, child.unit_basic_name, child.unit_convert)}</td>
+                                <td className="p-3 text-center">
                                   <div className="flex gap-1 justify-center">
                                     <button
                                       className="text-blue-600 font-semibold underline cursor-pointer text-xs"
                                       onClick={(e) => {
+                                        e.preventDefault();
                                         e.stopPropagation();
                                         setEditingItemId(child.id);
                                         setOriginalEditItem(child);
-                                        setNewItem({
+                                        setEnableAutoConversion(true); // Aktifkan konversi otomatis saat edit untuk memperbaiki conversion
+                                        const newItemData = {
                                           item_id: child.item_id || "",
-                                          unit_id: child.unit_id || "",
+                                          unit_basic_id: child.unit_basic_id || "",
                                           item_type: child.item_type || 'RAW_MATERIAL',
                                           is_optional: child.is_optional || false,
                                           parent_item_id: child.parent_item_id || "",
-                                          qty: child.qty != null ? String(child.qty) : "",
-                                          qty_per_kg: child.qty_per_kg != null ? String(child.qty_per_kg) : "",
-                                          unit_cost_per_kg: child.unit_cost_per_kg != null ? String(child.unit_cost_per_kg) : "",
-                                          cost_per_qty: child.cost_per_qty != null ? String(child.cost_per_qty) : "",
+                                          qty_basic: formatQuantityForInput(child.qty_basic),
+                                          qty_convert: formatQuantityForInput(child.qty_convert),
+                                          unit_convert: child.unit_convert != null ? String(child.unit_convert) : "",
+                                          cost_basic_per_qty: child.cost_basic_per_qty != null ? String(child.cost_basic_per_qty) : "",
+                                          cost_per_qty_convert: child.cost_per_qty_convert != null ? String(child.cost_per_qty_convert) : "",
                                           note: child.note || "",
-                                        });
+                                        };
+                                        setNewItem(newItemData);
                                       }}
                                     >
                                       Edit
@@ -3060,30 +4044,36 @@ export default function RecipePage() {
                             <td className="p-2 text-xs text-orange-600">
                               {item.item_type === 'RAW_MATERIAL' ? 'Bahan Baku' : 'Kemasan'}
                             </td>
-                            <td className="p-2 text-center text-xs text-orange-600">{item.unit_name ?? '-'}</td>
-                            <td className="p-2 text-center text-xs text-orange-600">{item.qty ?? 0}</td>
-                            <td className="p-2 text-center text-xs text-orange-600">{item.qty_per_kg ?? 0}</td>
-                            <td className="p-2 text-center text-xs text-orange-600">{formatRupiah(item.cost_per_qty)}</td>
-                            <td className="p-2 text-center text-xs text-orange-600">{formatRupiah(item.unit_cost_per_kg)}</td>
+                            <td className="p-2 text-center text-xs text-orange-600">{item.unit_basic_name ?? '-'}</td>
+                            <td className="p-2 text-center text-xs text-orange-600">{formatQtyWithUnitConversion(item.qty_basic, item.unit_basic_name, item.unit_convert)}</td>
+                            <td className="p-2 text-center text-xs text-orange-600">{formatRupiah(item.cost_basic_per_qty)}</td>
+                            <td className="p-2 text-center text-xs text-orange-600">{item.unit_convert_name ?? '-'}</td>
+                            <td className="p-2 text-center text-xs text-orange-600">{formatQtyWithUnitConversion(item.qty_convert, item.unit_basic_name, item.unit_convert)}</td>
+                            <td className="p-2 text-center text-xs text-orange-600">{formatPriceWithUnitConversion(item.cost_per_qty_convert, item.qty_convert, item.unit_basic_name, item.unit_convert)}</td>
                             <td className="p-2 text-center">
                               <div className="flex gap-1 justify-center">
                                 <button
                                   className="text-blue-600 font-semibold underline cursor-pointer text-xs"
-                                  onClick={() => {
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
                                     setEditingItemId(item.id);
                                     setOriginalEditItem(item);
-                                    setNewItem({
+                                    setEnableAutoConversion(true); // Aktifkan konversi otomatis saat edit untuk memperbaiki conversion
+                                    const newItemData = {
                                       item_id: item.item_id || "",
-                                      unit_id: item.unit_id || "",
+                                      unit_basic_id: item.unit_basic_id || "",
                                       item_type: item.item_type || 'RAW_MATERIAL',
                                       is_optional: item.is_optional || false,
                                       parent_item_id: item.parent_item_id || "",
-                                      qty: item.qty != null ? String(item.qty) : "",
-                                      qty_per_kg: item.qty_per_kg != null ? String(item.qty_per_kg) : "",
-                                      unit_cost_per_kg: item.unit_cost_per_kg != null ? String(item.unit_cost_per_kg) : "",
-                                      cost_per_qty: item.cost_per_qty != null ? String(item.cost_per_qty) : "",
+                                      qty_basic: formatQuantityForInput(item.qty_basic),
+                                      qty_convert: formatQuantityForInput(item.qty_convert),
+                                      unit_convert: item.unit_convert != null ? String(item.unit_convert) : "",
+                                      cost_basic_per_qty: item.cost_basic_per_qty != null ? String(item.cost_basic_per_qty) : "",
+                                      cost_per_qty_convert: item.cost_per_qty_convert != null ? String(item.cost_per_qty_convert) : "",
                                       note: item.note || "",
-                                    });
+                                    };
+                                    setNewItem(newItemData);
                                   }}
                                 >
                                   Edit
@@ -3101,6 +4091,7 @@ export default function RecipePage() {
                       )}
                     </tbody>
                   </table>
+                </div>
                 </div>
               </div>
             </div>
