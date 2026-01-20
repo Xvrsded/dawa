@@ -20,6 +20,10 @@ export default function Navigation() {
       return "Data Master";
     }
     if (pathname === "/admin/hapus-saldo-teknisi") return "Data Master > Reset Petty Cash";
+    if (pathname === "/admin/reset-db-tiket-maintenance")
+      return "Data Master > Reset Tiket Maintenance";
+    if (pathname === "/admin/reset-db-history-saldo-teknisi")
+      return "Data Master > Reset History Petty Cash";
     if (pathname === "/admin/register-QRIS") return "Daftarkan QRIS";
     return "Admin";
   };
