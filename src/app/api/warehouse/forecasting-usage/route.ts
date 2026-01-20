@@ -75,9 +75,13 @@ export async function POST(req: NextRequest) {
 
     // 2) Cari semua recipe untuk menu-menu tersebut
     const recipeRes = await pool.query(
-      `SELECT id, menu_id
+      `SELECT DISTINCT ON (menu_id)
+          id,
+          menu_id
          FROM recipe
-        WHERE menu_id = ANY($1::uuid[])`,
+        WHERE menu_id = ANY($1::uuid[])
+          AND COALESCE(archived, FALSE) = FALSE
+        ORDER BY menu_id, created_at DESC, updated_at DESC`,
       [menuIds]
     );
 
@@ -108,7 +112,9 @@ export async function POST(req: NextRequest) {
     const riRes = await pool.query(
       `SELECT recipe_id, item_id, qty_per_kg
          FROM recipe_item
-        WHERE recipe_id = ANY($1::uuid[])`,
+        WHERE recipe_id = ANY($1::uuid[])
+          AND COALESCE(archived, FALSE) = FALSE
+          AND item_type = 'RAW_MATERIAL'`,
       [recipeIds]
     );
     const recipeItems = riRes.rows as {

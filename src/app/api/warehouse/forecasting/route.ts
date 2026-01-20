@@ -200,6 +200,13 @@ export async function GET(req: NextRequest) {
           SELECT
             DATE_TRUNC('week', (NOW() AT TIME ZONE 'Asia/Jakarta')) AS from_date,
             DATE_TRUNC('week', (NOW() AT TIME ZONE 'Asia/Jakarta')) + INTERVAL '7 days' AS to_date
+        ), latest_recipe AS (
+          SELECT DISTINCT ON (r.menu_id)
+            r.id,
+            r.menu_id
+          FROM recipe r
+          WHERE COALESCE(r.archived, FALSE) = FALSE
+          ORDER BY r.menu_id, r.created_at DESC, r.updated_at DESC
         )
         SELECT
           ri.item_id,
@@ -207,11 +214,16 @@ export async function GET(req: NextRequest) {
         FROM transaction t
         JOIN transaction_item ti ON ti.transaction_id = t.id
         JOIN menu m ON m.id = ti.menu_id
-        JOIN recipe r ON r.menu_id = m.id
+        JOIN latest_recipe r ON r.menu_id = m.id
         JOIN recipe_item ri ON ri.recipe_id = r.id
         CROSS JOIN bounds b
         WHERE t.outlet_id = $1
           AND t.status = 'success'
+          AND COALESCE(t.archived, FALSE) = FALSE
+          AND COALESCE(ti.archived, FALSE) = FALSE
+          AND COALESCE(m.archived, FALSE) = FALSE
+          AND COALESCE(ri.archived, FALSE) = FALSE
+          AND ri.item_type = 'RAW_MATERIAL'
           AND (t.created_at AT TIME ZONE 'Asia/Jakarta') >= b.from_date
           AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  b.to_date
         GROUP BY ri.item_id
