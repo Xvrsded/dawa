@@ -91,7 +91,13 @@ export default function TopupHistoryPage() {
             </thead>
             <tbody className="divide-y divide-[#ecf0f8]">
               {filtered.map((r) => {
-                const proof = r.approval_proof || null;
+                const proofRaw = r.approval_proof || null;
+                const proof = proofRaw
+                  ? String(proofRaw).replace(
+                      /^\/images\/topup_proof\//,
+                      "/uploads/topup_proof/"
+                    )
+                  : null;
                 return (
                   <tr key={r.id} className="bg-white">
                     <td className="px-4 py-3 text-xs md:text-sm font-medium text-[#1d2430] whitespace-nowrap">

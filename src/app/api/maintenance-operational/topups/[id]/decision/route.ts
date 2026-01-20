@@ -58,7 +58,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     if (decision === "approved") {
       const proofFile = file as File;
       // Save file to public/images/topup_proof
-      const uploadDir = path.join(process.cwd(), "public", "images", "topup_proof");
+      const uploadDir = path.join(process.cwd(), "public", "uploads", "topup_proof");
       await mkdir(uploadDir, { recursive: true });
 
       const originalName = sanitizeFilename(proofFile.name || "proof");
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       const arrayBuffer = await proofFile.arrayBuffer();
       await writeFile(destPath, Buffer.from(arrayBuffer));
 
-      approvalProof = `/images/topup_proof/${filename}`;
+      approvalProof = `/uploads/topup_proof/${filename}`;
     }
 
     // Ensure we never create duplicate credit mutations for the same topup
