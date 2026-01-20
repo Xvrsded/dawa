@@ -191,7 +191,6 @@ export default function MasterBarangPage() {
     setEditingItemId(null);
   };
 
-  // Tambahkan ini di sekitar baris 213 (setelah handleImageDragOver)
   const handleImageDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
@@ -208,7 +207,6 @@ export default function MasterBarangPage() {
     setImportFile(file);
     setImportError(null);
 
-    // pakai logic yang sama seperti handleFileChange
     const fakeEvent = {
       target: { files: [file] },
     } as unknown as React.ChangeEvent<HTMLInputElement>;
@@ -362,14 +360,12 @@ export default function MasterBarangPage() {
       }
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
 
-      // Baca sebagai array 2D untuk bisa mendeteksi baris header di mana saja
       const rows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1 }) as any[][];
 
       if (!rows || rows.length === 0) {
         throw new Error('File Excel kosong');
       }
 
-      // Deteksi baris header di 10 baris pertama (atau sampai habis)
       let headerRowIndex = -1;
       for (let i = 0; i < Math.min(rows.length, 10); i++) {
         const row = rows[i] || [];
@@ -393,7 +389,6 @@ export default function MasterBarangPage() {
 
       const headerRow = rows[headerRowIndex] || [];
 
-      // Validasi: header harus mengikuti template resmi
       const expectedHeaderVariants = [
         [
           "Kode Barang",
@@ -443,7 +438,6 @@ export default function MasterBarangPage() {
         });
         return obj;
       }).filter((rowObj) => {
-        // Buang baris kosong sepenuhnya
         return Object.values(rowObj).some((v) => v !== undefined && v !== null && v !== '');
       });
 

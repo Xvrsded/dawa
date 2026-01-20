@@ -24,6 +24,7 @@ export default function Navigation() {
       return "Data Master > Reset Tiket Maintenance";
     if (pathname === "/admin/reset-db-history-saldo-teknisi")
       return "Data Master > Reset History Petty Cash";
+    if (pathname === "/admin/hapus-histori-transaksi-wh") return "Data Master > Reset History WH Transaction";
     if (pathname === "/admin/register-QRIS") return "Daftarkan QRIS";
     return "Admin";
   };
