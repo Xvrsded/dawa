@@ -74,16 +74,9 @@ export default function CashierSidebar() {
         { id: "dm-roles", name: "Roles", icon: "🧩", route: "/admin/data-master/roles" },
         { id: "dm-permissions", name: "Permissions", icon: "🔐", route: "/admin/data-master/permissions" },
         { id: "dm-tenant", name: "Tenant", icon: "🏢", route: "/admin/data-master/tenant" },
-      ],
-    },
-    {
-      id: "reset-data",
-      name: "Reset Data",
-      icon: "♻️",
-      expandKey: "resetDataOpen",
-      children: [
-        { id: "rd-hapus-saldo-teknisi", name: "Reset Petty Cash", icon: "🧹", route: "/admin/hapus-saldo-teknisi" },
-        { id: "rd-reset-data-outlet", name: "Reset Data Outlet", icon: "🏪", route: "/admin/reset-data/outlet" },
+        { id: "dm-hapus-saldo-teknisi", name: "Reset Petty Cash", icon: "🧹", route: "/admin/hapus-saldo-teknisi" },
+        { id: "dm-reset-db-tiket-maintenance", name: "Reset Tiket Maintenance", icon: "🛠️", route: "/admin/reset-db-tiket-maintenance" },
+        { id: "dm-reset-db-history-saldo-teknisi", name: "Reset History Petty Cash", icon: "📜", route: "/admin/reset-db-history-saldo-teknisi" },
       ],
     },
     {
