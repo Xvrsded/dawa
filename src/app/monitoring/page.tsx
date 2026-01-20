@@ -14,7 +14,7 @@ import {
   MapPin,
 } from "lucide-react";
 
-const DawaMonitoring: React.FC = () => {
+const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const router = useRouter();
   const [currentTime, setCurrentTime] = useState<Date>(new Date());
   const [totalPoToday, setTotalPoToday] = useState<number>(0);
@@ -73,13 +73,14 @@ const DawaMonitoring: React.FC = () => {
     router.replace("/login");
   };
 
-  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [isAuthorized, setIsAuthorized] = useState(embedded);
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
 
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(!embedded);
 
   useEffect(() => {
+    if (embedded) return;
     if (typeof window !== "undefined") {
       const granted = localStorage.getItem("monitoring_access_granted");
       const cookieAuth = document.cookie.split('; ').find(row => row.startsWith('monitoring_access_granted='));
@@ -90,7 +91,7 @@ const DawaMonitoring: React.FC = () => {
       }
       setIsLoading(false);
     }
-  }, []);
+  }, [embedded]);
 
   const handlePinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -566,40 +567,42 @@ const DawaMonitoring: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-200 font-mono p-3 sm:p-4 flex flex-col gap-4 overflow-x-hidden selection:bg-green-900">
       {/* --- HEADER SECTION --- */}
-      <header className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 border-b-4 border-emerald-600 pb-4 bg-slate-900/50 p-4 rounded-lg shadow-lg">
-        <div className="flex items-center gap-3 sm:gap-4">
-          <div className="w-12 h-12 sm:w-16 sm:h-16 flex items-center justify-center">
-            <img 
-              src="/images/Logo-Dawa.png" 
-              alt="Logo Dawa" 
-              className="w-full h-full object-contain"
-            />
+      {!embedded && (
+        <header className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 border-b-4 border-emerald-600 pb-4 bg-slate-900/50 p-4 rounded-lg shadow-lg">
+          <div className="flex items-center gap-3 sm:gap-4">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 flex items-center justify-center">
+              <img 
+                src="/images/Logo-Dawa.png" 
+                alt="Logo Dawa" 
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div>
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-wider text-emerald-400 uppercase leading-tight">
+                SPRINT DASHBOARD
+              </h1>
+              <p className="text-slate-400 text-sm sm:text-base lg:text-lg uppercase tracking-widest">
+                Pusat Kendali Operasional Dawa
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-wider text-emerald-400 uppercase leading-tight">
-              SPRINT DASHBOARD
-            </h1>
-            <p className="text-slate-400 text-sm sm:text-base lg:text-lg uppercase tracking-widest">
-              Pusat Kendali Operasional Dawa
-            </p>
+          <button
+            type="button"
+            onClick={handleMonitoringLogout}
+            className="mt-2 md:mt-0 inline-flex items-center justify-center px-3 py-1.5 rounded-md border border-slate-600 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-slate-800 transition-colors self-start md:self-auto"
+          >
+            Logout Monitoring
+          </button>
+          <div className="text-left md:text-right">
+            <div className="text-3xl sm:text-4xl lg:text-6xl font-bold text-white tracking-widest tabular-nums leading-none break-words">
+              {formatTime(currentTime)}
+            </div>
+            <div className="text-sm sm:text-base lg:text-xl text-emerald-500 uppercase font-semibold mt-1">
+              {formatDate(currentTime)}
+            </div>
           </div>
-        </div>
-        <button
-          type="button"
-          onClick={handleMonitoringLogout}
-          className="mt-2 md:mt-0 inline-flex items-center justify-center px-3 py-1.5 rounded-md border border-slate-600 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-slate-800 transition-colors self-start md:self-auto"
-        >
-          Logout Monitoring
-        </button>
-        <div className="text-left md:text-right">
-          <div className="text-3xl sm:text-4xl lg:text-6xl font-bold text-white tracking-widest tabular-nums leading-none break-words">
-            {formatTime(currentTime)}
-          </div>
-          <div className="text-sm sm:text-base lg:text-xl text-emerald-500 uppercase font-semibold mt-1">
-            {formatDate(currentTime)}
-          </div>
-        </div>
-      </header>
+        </header>
+      )}
 
       {/* --- KPI CARDS (HEADS UP DISPLAY) --- */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-3 sm:gap-4 h-auto md:h-32">
@@ -648,13 +651,15 @@ const DawaMonitoring: React.FC = () => {
                 <AlertTriangle size={20} />
                 <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">LOW STOCK OUTLET WARNING</h3>
               </div>
-              <button
-                type="button"
-                onClick={() => router.push("/monitoring/low-stock-outlet")}
-                className="px-2 py-1 rounded border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 transition-colors"
-              >
-                Lihat detail
-              </button>
+              {!embedded && (
+                <button
+                  type="button"
+                  onClick={() => router.push("/monitoring/low-stock-outlet")}
+                  className="px-2 py-1 rounded border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 transition-colors"
+                >
+                  Lihat detail
+                </button>
+              )}
             </div>
             <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
               {stockAlertsOutlet.map((alert, idx) => (
@@ -691,13 +696,15 @@ const DawaMonitoring: React.FC = () => {
                 <AlertTriangle size={20} />
                 <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">LOW STOCK WAREHOUSE WARNING</h3>
               </div>
-              <button
-                type="button"
-                onClick={() => router.push("/monitoring/low-stock-warehouse")}
-                className="px-2 py-1 rounded border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 transition-colors"
-              >
-                Lihat detail
-              </button>
+              {!embedded && (
+                <button
+                  type="button"
+                  onClick={() => router.push("/monitoring/low-stock-warehouse")}
+                  className="px-2 py-1 rounded border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 transition-colors"
+                >
+                  Lihat detail
+                </button>
+              )}
             </div>
             <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
               {stockAlertsWarehouse.map((alert, idx) => (
@@ -955,9 +962,11 @@ const DawaMonitoring: React.FC = () => {
       </div>
 
       {/* FOOTER TICKER */}
-      <div className="bg-emerald-900/30 text-emerald-400 p-2 sm:p-3 rounded border border-emerald-800/50 text-center uppercase text-[10px] sm:text-sm tracking-widest animate-pulse">
-        System Status: All Services Operational  b7 Sync Terakhir: 2 Detik Lalu  b7 Manager on Duty: Bpk. Hartono
-      </div>
+      {!embedded && (
+        <div className="bg-emerald-900/30 text-emerald-400 p-2 sm:p-3 rounded border border-emerald-800/50 text-center uppercase text-[10px] sm:text-sm tracking-widest animate-pulse">
+          System Status: All Services Operational  b7 Sync Terakhir: 2 Detik Lalu  b7 Manager on Duty: Bpk. Hartono
+        </div>
+      )}
     </div>
   );
 };
