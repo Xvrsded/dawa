@@ -12,6 +12,8 @@ type Attendance = {
   status: "Hadir" | "Izin" | "Sakit" | "Alfa";
   checkInPhoto?: string | null;
   checkOutPhoto?: string | null;
+  outletId?: string;
+  outletName?: string;
 };
 
 export default function AbsensiKaryawanPage() {
@@ -23,6 +25,8 @@ export default function AbsensiKaryawanPage() {
     return { start: toStr(start), end: toStr(end) };
   });
   const [q, setQ] = useState("");
+  const [outlets, setOutlets] = useState<{id: string; name: string}[]>([]);
+  const [selectedOutlet, setSelectedOutlet] = useState<string>("");
   const [rows, setRows] = useState<Attendance[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +58,8 @@ export default function AbsensiKaryawanPage() {
           tanggal: r.tanggal || "",
           jamMasuk: r.jamMasuk || r.jam_masuk || "",
           jamPulang: r.jamPulang || r.jam_pulang || "",
+          outletId: r.outletId || r.outlet_id || "",
+          outletName: r.outletName || r.outlet_name || "",
           status:
             (r.status || "").toLowerCase() === "present"
               ? "Hadir"
@@ -76,15 +82,32 @@ export default function AbsensiKaryawanPage() {
     };
     fetchData();
     return () => controller.abort();
-  }, [range.start, range.end, q]);
+  }, [range.start, range.end, q, selectedOutlet]);
+
+  // Fetch outlets data
+  useEffect(() => {
+    const fetchOutlets = async () => {
+      try {
+        const res = await fetch('/api/outlet');
+        if (res.ok) {
+          const data = await res.json();
+          setOutlets(data.data || []);
+        }
+      } catch (error) {
+        console.error('Error fetching outlets:', error);
+      }
+    };
+    fetchOutlets();
+  }, []);
 
   const filtered = useMemo(() => rows.filter((d) => {
     const okName = !q || d.nama.toLowerCase().includes(q.toLowerCase());
+    const okOutlet = !selectedOutlet || d.outletId === selectedOutlet;
     const t = d.tanggal;
     return (
-      okName && (!range.start || t >= range.start) && (!range.end || t <= range.end)
+      okName && okOutlet && (!range.start || t >= range.start) && (!range.end || t <= range.end)
     );
-  }), [rows, q, range.start, range.end]);
+  }), [rows, q, selectedOutlet, range.start, range.end]);
 
   return (
     <div className="space-y-4">
@@ -116,12 +139,28 @@ export default function AbsensiKaryawanPage() {
             className="border border-[#e6eef7] rounded-lg px-3 py-2 w-56"
           />
         </div>
+        <div>
+          <label className="block text-sm mb-1">Pilih Outlet</label>
+          <select
+            value={selectedOutlet}
+            onChange={(e) => setSelectedOutlet(e.target.value)}
+            className="border border-[#e6eef7] rounded-lg px-3 py-2 w-56"
+          >
+            <option value="">Semua Outlet</option>
+            {outlets.map((outlet) => (
+              <option key={outlet.id} value={outlet.id}>
+                {outlet.name}
+              </option>
+            ))}
+          </select>
+        </div> 
         <button
           onClick={() => {
             try {
               // Prepare data for Excel export (exclude photo columns)
               const exportData = filtered.map(row => ({
                 'Tanggal': row.tanggal,
+                'Outlet': row.outletName || '-',
                 'Nama': row.nama,
                 'Jam Masuk': row.jamMasuk || '-',
                 'Jam Pulang': row.jamPulang || '-',
@@ -131,12 +170,54 @@ export default function AbsensiKaryawanPage() {
               // Create worksheet
               const ws = XLSX.utils.json_to_sheet(exportData);
               
+              // Set column widths for better readability
+              const colWidths = [
+                { wch: 15 }, // Tanggal
+                { wch: 25 }, // Outlet
+                { wch: 30 }, // Nama
+                { wch: 15 }, // Jam Masuk
+                { wch: 15 }, // Jam Pulang
+                { wch: 12 }, // Status
+              ];
+              ws['!cols'] = colWidths;
+              
+              // Apply text center alignment - simpler approach
+              const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+              for (let R = range.s.r; R <= range.e.r; ++R) {
+                // Skip header row (R = 0)
+                if (R === 0) continue;
+                
+                // Tanggal (Column A - index 0)
+                const cellTanggal = ws[XLSX.utils.encode_cell({ r: R, c: 0 })];
+                if (cellTanggal && !cellTanggal.s) {
+                  cellTanggal.s = { alignment: { horizontal: 'center' } };
+                }
+                
+                // Jam Masuk (Column D - index 3)
+                const cellJamMasuk = ws[XLSX.utils.encode_cell({ r: R, c: 3 })];
+                if (cellJamMasuk && !cellJamMasuk.s) {
+                  cellJamMasuk.s = { alignment: { horizontal: 'center' } };
+                }
+                
+                // Jam Pulang (Column E - index 4)
+                const cellJamPulang = ws[XLSX.utils.encode_cell({ r: R, c: 4 })];
+                if (cellJamPulang && !cellJamPulang.s) {
+                  cellJamPulang.s = { alignment: { horizontal: 'center' } };
+                }
+                
+                // Status (Column F - index 5)
+                const cellStatus = ws[XLSX.utils.encode_cell({ r: R, c: 5 })];
+                if (cellStatus && !cellStatus.s) {
+                  cellStatus.s = { alignment: { horizontal: 'center' } };
+                }
+              }
+              
               // Create workbook
               const wb = XLSX.utils.book_new();
               XLSX.utils.book_append_sheet(wb, ws, 'Absensi Karyawan');
               
               // Generate Excel file
-              const dateRange = `${range.start}_to_${range.end}`;
+              const dateRange = `${range.s.r === 0 ? 'all' : range.s.r}_to_${range.e.r}`;
               XLSX.writeFile(wb, `Absensi_Karyawan_${dateRange}.xlsx`);
             } catch (error) {
               console.error('Error exporting to Excel:', error);
@@ -155,6 +236,7 @@ export default function AbsensiKaryawanPage() {
           <thead>
             <tr className="bg-[#f6f7f9] text-[#1d2430]">
               <th className="text-left px-4 py-2 border-b">Tanggal</th>
+              <th className="text-left px-4 py-2 border-b">Outlet</th>
               <th className="text-left px-4 py-2 border-b">Nama</th>
               <th className="text-left px-4 py-2 border-b">Jam Masuk (24h)</th>
               <th className="text-left px-4 py-2 border-b">Jam Pulang (24h)</th>
@@ -166,15 +248,15 @@ export default function AbsensiKaryawanPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
+                <td colSpan={8} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
               </tr>
             ) : error ? (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-red-600">{error}</td>
+                <td colSpan={8} className="px-4 py-6 text-center text-red-600">{error}</td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-[#7a8190]">
+                <td colSpan={8} className="px-4 py-6 text-center text-[#7a8190]">
                   Tidak ada data
                 </td>
               </tr>
@@ -182,6 +264,7 @@ export default function AbsensiKaryawanPage() {
               filtered.map((row) => (
                 <tr key={row.id} className="hover:bg-[#fafcff]">
                   <td className="px-4 py-2 border-b">{row.tanggal}</td>
+                  <td className="px-4 py-2 border-b">{row.outletName || '-'}</td>
                   <td className="px-4 py-2 border-b">{row.nama}</td>
                   <td className="px-4 py-2 border-b">{row.jamMasuk || '-'}</td>
                   <td className="px-4 py-2 border-b">{row.jamPulang || '-'}</td>
@@ -228,6 +311,8 @@ export default function AbsensiKaryawanPage() {
           </tbody>
         </table>
       </div>
+
+    
       {photoModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
           <div className="bg-white rounded-lg shadow-lg max-w-3xl w-[90%] md:w-auto p-4 md:p-6">
