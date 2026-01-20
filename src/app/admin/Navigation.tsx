@@ -26,6 +26,8 @@ export default function Navigation() {
       return "Data Master > Reset History Petty Cash";
     if (pathname === "/admin/hapus-histori-transaksi-wh") return "Data Master > Reset History WH Transaction";
     if (pathname === "/admin/register-QRIS") return "Daftarkan QRIS";
+    if (pathname === "/admin/reset-kas-masuk-outlet") return "Data Master > Reset Kas Masuk Outlet";
+    if (pathname === "/admin/reset-kas-keluar-outlet") return "Data Master > Reset Kas Keluar Outlet";
     return "Admin";
   };
 
