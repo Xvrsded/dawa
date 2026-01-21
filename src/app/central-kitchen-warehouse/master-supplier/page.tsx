@@ -58,7 +58,6 @@ export default function KelolaSupplierPage() {
   const [phone, setPhone] = useState<string>("");
   const [email, setEmail] = useState<string>("");
   const [address, setAddress] = useState<string>("");
-  const fullEmail = `${email}@gmail.com`;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showBulkConfirm, setShowBulkConfirm] = useState(false);
 
@@ -121,16 +120,12 @@ export default function KelolaSupplierPage() {
   const handleEdit = (supplier: Supplier) => {
     const parsed = parsePhoneFromDB(supplier.phone);
 
-    let emailUsername = "";
-    if (supplier.email) {
-      emailUsername = supplier.email.replace(/@gmail\.com$/, "");
-    }
-
     setEditingSupplier(supplier);
     setName(supplier.name || "");
     setCountry(parsed.country);
     setPhone(parsed.number);
-    setEmail(emailUsername);
+    setEmail(supplier.email || "");
+
     setAddress(supplier.address || "");
     setFormError(null);
     setShowForm(true);
@@ -245,16 +240,6 @@ export default function KelolaSupplierPage() {
       return;
     }
 
-    if (email.includes("@")) {
-      setFormError("Email tidak boleh mengandung domain");
-      return;
-    }
-
-    if (email.includes(" ")) {
-      setFormError("Email tidak boleh mengandung spasi");
-      return;
-    }
-
     try {
       setFormSubmitting(true);
       setFormError(null);
@@ -262,7 +247,7 @@ export default function KelolaSupplierPage() {
       const payload = {
         name: name.trim(),
         phone: phone ? `${country.dialCode}${phone}` : null,
-        email: email.trim() ? `${email.trim()}@gmail.com` : null,
+        email: email.trim() ? email.trim() : null,
         address: address.trim() || null,
       };
 
@@ -567,9 +552,6 @@ export default function KelolaSupplierPage() {
                     placeholder="nama"
                     disabled={formSubmitting}
                   />
-                  <div className="border border-l-0 border-gray-300 bg-gray-100 text-gray-700 px-3 flex items-center text-sm rounded-r-md">
-                    @gmail.com
-                  </div>
                 </div>
               </div>
               <div className="space-y-1">

@@ -121,8 +121,32 @@ export async function POST(req: Request) {
 
     const statusCode = "D"; // awalnya draft/pending
 
-    const numericPart = (warehouseSaleId || "").replace(/\D/g, "");
-    const sequence = (numericPart.slice(-5) || "0").padStart(5, "0");
+    // Generate sequence 5 digit terakhir secara berurutan per outlet + tanggal (DDMMYY)
+    // Cari order_number terakhir untuk outlet & tanggal ini
+    const seqRes = await client.query(
+      `SELECT order_number
+         FROM warehouse_sale
+        WHERE outlet_id = $1
+          AND to_char(sale_date, 'DDMMYY') = $2
+          AND order_number IS NOT NULL
+          AND order_number <> ''
+        ORDER BY order_number DESC
+        LIMIT 1`,
+      [outlet_id, datePart]
+    );
+
+    let nextSeqNumber = 1;
+    const lastOrder: string | undefined = seqRes.rows[0]?.order_number;
+
+    if (lastOrder) {
+      const lastPart = (lastOrder as string).split("-").pop() || "0";
+      const parsed = parseInt(lastPart, 10);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        nextSeqNumber = parsed + 1;
+      }
+    }
+
+    const sequence = String(nextSeqNumber).padStart(5, "0");
 
     const orderNumber = `${statusCode}-WH-${outletCode}-${datePart}-${sequence}`;
 
@@ -206,41 +230,34 @@ export async function POST(req: Request) {
 
       const currentQty = Number(stockRes.rows[0]?.qty || 0);
 
-      // Jika belum ada stok sama sekali ATAU stok 0 / kurang dari qty yang diminta,
-      // batalkan seluruh transaksi.
-      if (stockRes.rows.length === 0 || currentQty <= 0 || qty > currentQty) {
+      // Jika belum ada stok sama sekali ATAU stok 0 -> anggap stok 0 (barang belum tersedia di gudang).
+      if (stockRes.rows.length === 0 || currentQty <= 0) {
         await client.query("ROLLBACK");
         return NextResponse.json(
           {
             success: false,
+            errorCode: "STOCK_ZERO",
             message:
-              "Stok barang gudang tidak mencukupi atau belum tersedia. Periksa Master Barang / stok gudang terlebih dahulu.",
+              "Ada barang yang mempunyai stok 0. Silakan lakukan stok masuk atau stock opname terlebih dahulu.",
           },
           { status: 400 }
         );
       }
 
-      const newQtyRaw = currentQty - qty;
-      const newQty = newQtyRaw < 0 ? 0 : newQtyRaw;
+      // Jika stok ada tetapi kurang dari qty yang diminta -> stok tidak mencukupi.
+      if (qty > currentQty) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          {
+            success: false,
+            errorCode: "STOCK_INSUFFICIENT",
+            message:
+              "Ada barang yang melebihi stok tersedia. Kurangi jumlah atau lakukan stok masuk / stock opname.",
+          },
+          { status: 400 }
+        );
+      }
 
-      await client.query(
-        `UPDATE warehouse_stock
-         SET qty = $1, updated_at = NOW()
-         WHERE id = $2`,
-        [newQty, stockRes.rows[0].id]
-      );
-
-      // Catat pergerakan stok di stock_audit (delta negatif = barang keluar)
-      await client.query(
-        `INSERT INTO stock_audit (
-           warehouse_id,
-           item_id,
-           outlet_id,
-           delta,
-           reason
-         ) VALUES ($1, $2, NULL, $3, $4)`,
-        [warehouseId, item.item_id, -qty, "warehouse_sale"]
-      );
     }
 
     await client.query("COMMIT");
