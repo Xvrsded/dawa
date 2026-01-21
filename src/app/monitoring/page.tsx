@@ -76,6 +76,7 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   const [isAuthorized, setIsAuthorized] = useState(embedded);
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
+  const [isVerifying, setIsVerifying] = useState(false);
 
   const [isLoading, setIsLoading] = useState(!embedded);
 
@@ -93,17 +94,35 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     }
   }, [embedded]);
 
-  const handlePinSubmit = (e: React.FormEvent) => {
+  const handlePinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Default PIN: 123456
-    if (pin === "123456") {
-      setIsAuthorized(true);
-      localStorage.setItem("monitoring_access_granted", "1");
-      document.cookie = "monitoring_access_granted=1; path=/; max-age=86400; SameSite=Lax";
-      setError("");
-    } else {
-      setError("PIN Salah!");
-      setPin("");
+    if (isVerifying) return;
+    
+    setError("");
+    setIsVerifying(true);
+    
+    try {
+      const res = await fetch("/api/management-key", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify", pin }),
+      });
+      
+      const json = await res.json().catch(() => ({}));
+      
+      if (res.ok && json.success) {
+        setIsAuthorized(true);
+        localStorage.setItem("monitoring_access_granted", "1");
+        document.cookie = "monitoring_access_granted=1; path=/; max-age=86400; SameSite=Lax";
+      } else {
+        setError(json.message || "PIN Salah!");
+        setPin("");
+      }
+    } catch (err) {
+      console.error("PIN verification error:", err);
+      setError("Gagal verifikasi PIN. Periksa koneksi Anda.");
+    } finally {
+      setIsVerifying(false);
     }
   };
 
@@ -529,10 +548,11 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
                 type="password"
                 value={pin}
                 onChange={(e) => handlePinChange(e.target.value)}
-                className="w-full bg-slate-950 border-2 border-slate-700 rounded-xl px-4 py-4 text-center text-3xl tracking-[1em] text-white focus:border-emerald-500 focus:outline-none transition-colors"
+                className="w-full bg-slate-950 border-2 border-slate-700 rounded-xl px-4 py-4 text-center text-3xl tracking-[1em] text-white focus:border-emerald-500 focus:outline-none transition-colors disabled:opacity-50"
                 placeholder="••••••"
                 maxLength={6}
                 autoFocus
+                disabled={isVerifying}
               />
             </div>
 
@@ -544,9 +564,17 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
 
             <button
               type="submit"
-              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-4 rounded-xl transition-all transform hover:scale-[1.02] shadow-lg"
+              disabled={isVerifying}
+              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-4 rounded-xl transition-all transform hover:scale-[1.02] shadow-lg disabled:bg-slate-700 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
-              Buka Dashboard
+              {isVerifying ? (
+                <>
+                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                  Memverifikasi...
+                </>
+              ) : (
+                "Buka Dashboard"
+              )}
             </button>
             
              <div className="text-center mt-4">
