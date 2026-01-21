@@ -85,6 +85,7 @@ export async function GET(req: Request) {
         ws.id AS warehouse_sale_id,
         ws.warehouse_id,
         ws.outlet_id,
+        ws.order_number,
         ws.sale_date,
         ws.total_amount,
         ws.note,
@@ -96,6 +97,7 @@ export async function GET(req: Request) {
 
         w.name AS warehouse_name,
         o.name AS outlet_name,
+        o.code AS outlet_code,
         COALESCE(ok.full_name, u_keeper.full_name, '') AS outlet_keeper_name,
 
         i.id AS item_id,
@@ -138,6 +140,8 @@ export async function GET(req: Request) {
           warehouse_name: row.warehouse_name,
           outlet_id: row.outlet_id,
           outlet_name: row.outlet_name,
+          order_number: row.order_number,
+          outlet_code: row.outlet_code,
           outlet_keeper_name: row.outlet_keeper_name,
           sale_date: row.sale_date,
           total_amount: row.total_amount,

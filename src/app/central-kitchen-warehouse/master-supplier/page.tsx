@@ -45,8 +45,6 @@ function formatPhoneForDisplay(phone: string | null) {
   return `${match.dialCode} ${number}`;
 }
 
-
-
 export default function KelolaSupplierPage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -61,6 +59,8 @@ export default function KelolaSupplierPage() {
   const [email, setEmail] = useState<string>("");
   const [address, setAddress] = useState<string>("");
   const fullEmail = `${email}@gmail.com`;
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [showBulkConfirm, setShowBulkConfirm] = useState(false);
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let value = e.target.value;
@@ -85,9 +85,7 @@ export default function KelolaSupplierPage() {
   const parsePhoneFromDB = (phone: string | null) => {
     if (!phone) return { country: COUNTRY_PHONES[0], number: "" };
 
-    const found = COUNTRY_PHONES.find((c) =>
-      phone.startsWith(c.dialCode)
-    );
+    const found = COUNTRY_PHONES.find((c) => phone.startsWith(c.dialCode));
 
     if (!found) return { country: COUNTRY_PHONES[0], number: "" };
 
@@ -155,10 +153,81 @@ export default function KelolaSupplierPage() {
       }
 
       setSuppliers((prev) => prev.filter((s) => s.id !== supplierId));
+      setSelectedIds((prev) => prev.filter((id) => id !== supplierId));
     } catch (err) {
       console.error("Gagal menghapus supplier", err);
       alert("Gagal menghapus supplier");
     }
+  };
+
+  const handleToggleSelect = (id: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      if (checked) {
+        if (prev.includes(id)) return prev;
+        return [...prev, id];
+      }
+      return prev.filter((x) => x !== id);
+    });
+  };
+
+  const handleBulkDelete = async () => {
+    if (!selectedIds.length) return;
+
+    if (!window.confirm("Yakin ingin menghapus semua supplier yang dipilih?")) {
+      return;
+    }
+
+    try {
+      const remaining: Supplier[] = [];
+
+      for (const supplier of suppliers) {
+        if (!selectedIds.includes(supplier.id)) {
+          remaining.push(supplier);
+          continue;
+        }
+
+        try {
+          const res = await fetch("/api/warehouse/supplier-manage", {
+            method: "DELETE",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ id: supplier.id }),
+          });
+
+          const json = await res.json().catch(() => null);
+          if (!res.ok || json?.success === false) {
+            console.error(
+              "Gagal menghapus supplier (bulk)",
+              json?.message || `HTTP ${res.status}`
+            );
+            remaining.push(supplier);
+          }
+        } catch (err) {
+          console.error("Error menghapus supplier (bulk)", err);
+          remaining.push(supplier);
+        }
+      }
+
+      setSuppliers(remaining);
+      setSelectedIds([]);
+    } catch (err) {
+      console.error("Error bulk delete supplier", err);
+      alert("Terjadi kesalahan saat menghapus banyak supplier");
+    }
+  };
+
+  const handleBulkButtonClick = () => {
+    // Klik 1x saat belum ada yang dipilih -> select all
+    if (selectedIds.length === 0) {
+      if (!suppliers.length) return;
+      const allIds = suppliers.map((s) => s.id);
+      setSelectedIds(allIds);
+      return;
+    }
+
+    // Klik lagi saat sudah ada yang dipilih -> tampilkan popup konfirmasi hapus
+    setShowBulkConfirm(true);
   };
 
   const resetForm = () => {
@@ -241,66 +310,87 @@ export default function KelolaSupplierPage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8">
-        <div className="px-4 py-3 border-gray-200 flex items-center justify-between">
-          <h1 className="text-base sm:text-lg font-semibold text-gray-800">
-          </h1>
+      <div className="px-4 py-3 border-gray-200 flex items-center justify-between">
+        <h1 className="text-base sm:text-lg font-semibold text-gray-800"></h1>
+        <div className="flex items-center gap-2">
           <button
-              type="button"
-              className="inline-flex items-center px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
-              onClick={() => {
-                resetForm();
-                setShowForm(true);
-              }}
-            >
-              + Supplier
-            </button>
+            type="button"
+            onClick={handleBulkButtonClick}
+            className={`inline-flex items-center px-3 py-1.5 rounded-md border text-xs sm:text-sm font-semibold transition-colors
+              ${selectedIds.length === 0
+                ? "bg-gray-100 text-gray-400 border-gray-200 cursor-pointer"
+                : "bg-red-50 text-red-600 border-red-200 hover:bg-red-100 cursor-pointer"
+              }
+            `}
+          >
+            Hapus Semua
+          </button>
+          <button
+            type="button"
+            className="inline-flex items-center px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
+            onClick={() => {
+              resetForm();
+              setShowForm(true);
+            }}
+          >
+            + Supplier
+          </button>
         </div>
-        <div className="max-w-full mx-auto bg-white rounded-lg shadow border border-gray-200">
-          <div className="p-3 sm:p-4">
-            {error && (
-              <div className="mb-3 text-sm text-red-600 bg-red-50 p-2 rounded">
-                {error}
-              </div>
-            )}
-            
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
-                <thead className="bg-gray-50">
+      </div>
+
+      <div className="max-w-full mx-auto bg-white rounded-lg shadow border border-gray-200">
+        <div className="p-3 sm:p-4">
+          {error && (
+            <div className="mb-3 text-sm text-red-600 bg-red-50 p-2 rounded">
+              {error}
+            </div>
+          )}
+
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Nama</th>
+                  <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">No. Telp</th>
+                  <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Email</th>
+                  <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Alamat</th>
+                  <th className="px-3 py-3 text-center font-semibold text-gray-700 uppercase tracking-wider">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {loading && (
                   <tr>
-                    <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Nama</th>
-                    <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">No. Telp</th>
-                    <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Email</th>
-                    <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Alamat</th>
-                    <th className="px-3 py-3 text-center font-semibold text-gray-700 uppercase tracking-wider">Aksi</th>
+                    <td
+                      colSpan={5}
+                      className="px-3 py-4 text-center text-gray-500 text-sm"
+                    >
+                      Memuat data supplier...
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {loading && (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        className="px-3 py-4 text-center text-gray-500 text-sm"
-                      >
-                        Memuat data supplier...
+                )}
+                {!loading &&
+                  suppliers.map((supplier) => (
+                    <tr key={supplier.id} className="hover:bg-gray-50">
+                      <td className="px-3 py-2 align-top text-black">
+                        {supplier.name}
                       </td>
-                    </tr>
-                  )}
-                  {!loading &&
-                    suppliers.map((supplier) => (
-                      <tr key={supplier.id} className="hover:bg-gray-50">
-                        <td className="px-3 py-2 align-top text-black">
-                          {supplier.name}
-                        </td>
-                        <td className="px-3 py-2 align-top text-black whitespace-nowrap">
-                          {formatPhoneForDisplay(supplier.phone) || "-"}
-                        </td>
-                        <td className="px-3 py-2 align-top text-black">
-                          {supplier.email || "-"}
-                        </td>
-                        <td className="px-3 py-2 align-top text-black">
-                          {supplier.address || "-"}
-                        </td>
-                        <td className="px-3 py-2 align-top text-center whitespace-nowrap">
+                      <td className="px-3 py-2 align-top text-black whitespace-nowrap">
+                        {formatPhoneForDisplay(supplier.phone) || "-"}
+                      </td>
+                      <td className="px-3 py-2 align-top text-black">
+                        {supplier.email || "-"}
+                      </td>
+                      <td className="px-3 py-2 align-top text-black">
+                        {supplier.address || "-"}
+                      </td>
+                      <td className="px-3 py-2 align-top text-center whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 text-blue-600 border-gray-300 rounded cursor-pointer"
+                            checked={selectedIds.includes(supplier.id)}
+                            onChange={(e) => handleToggleSelect(supplier.id, e.target.checked)}
+                          />
                           <button
                             type="button"
                             className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded  text-blue-600 hover:bg-blue-50 mr-2"
@@ -345,25 +435,57 @@ export default function KelolaSupplierPage() {
                               <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
                             </svg>
                           </button>
-                        </td>
-                      </tr>
-                    ))}
-                  {!loading && suppliers.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        className="px-3 py-6 text-center text-gray-500 text-sm"
-                      >
-                        Belum ada data supplier.
+                        </div>
                       </td>
                     </tr>
-                  )}
-                </tbody>
-              </table>
+                  ))}
+                {!loading && suppliers.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="px-3 py-6 text-center text-gray-500 text-sm"
+                    >
+                      Belum ada data supplier.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      {showBulkConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-lg shadow-lg w-full max-w-sm mx-4 p-5">
+            <h2 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 text-center">
+              Yakin ingin hapus?
+            </h2>
+            <div className="flex justify-between gap-3 mt-2">
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-md border border-gray-300 text-xs sm:text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                onClick={() => {
+                  setShowBulkConfirm(false);
+                  setSelectedIds([]);
+                }}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-semibold"
+                onClick={async () => {
+                  await handleBulkDelete();
+                  setShowBulkConfirm(false);
+                }}
+              >
+                Hapus
+              </button>
             </div>
           </div>
         </div>
-      
+      )}
+
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-lg shadow-lg w-full max-w-md mx-4">

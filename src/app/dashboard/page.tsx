@@ -37,6 +37,7 @@ import PermissionsPage from "./components/MaterDataPermissions";
 import TenantPage from "./components/MasterDataTenant";
 import TopupApprovalPage from "./components/TopupApprovalPage";
 import TopupHistoryPage from "./components/TopupHistoryPage";
+import BankAccountsPage from "./components/BankAccountsPage";
 import {
   HomeIcon,
   PackageIcon,
@@ -733,7 +734,7 @@ export default function DashboardPage() {
         key: "operasional",
         title: "Maintenance/Teknisi Ops",
         icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: ["Approval Petty Cash", "History Petty Cash"],
+        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank"],
       },
       {
         key: "data-master",
@@ -876,6 +877,8 @@ export default function DashboardPage() {
               ? "Maintenance/Teknisi Ops / Approval Petty Cash"
               : currentSubPage === "History Petty Cash"
               ? "Maintenance/Teknisi Ops / History Petty Cash"
+              : currentSubPage === "Rekening Bank"
+              ? "Maintenance/Teknisi Ops / Rekening Bank"
               : "Maintenance/Teknisi Ops")}
           {currentPage === "inventory" &&
             "Inventory Management"}
@@ -2101,6 +2104,8 @@ export default function DashboardPage() {
         {currentPage === "operasional" &&
           (currentSubPage === "Approval Petty Cash" ? (
             <TopupApprovalPage />
+          ) : currentSubPage === "Rekening Bank" ? (
+            <BankAccountsPage />
           ) : currentSubPage === "History Petty Cash" ? (
             <TopupHistoryPage />
           ) : (

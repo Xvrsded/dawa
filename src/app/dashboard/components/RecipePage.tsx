@@ -263,6 +263,41 @@ export default function RecipePage() {
   const [newTotalCost, setNewTotalCost] = useState("");
   const [newHeadCost, setNewHeadCost] = useState("");
 
+  // Auto-generate head cost (10% of total cost) when total cost changes
+  useEffect(() => {
+    if (newTotalCost && newTotalCost !== '') {
+      const totalCostNum = Number(newTotalCost);
+      if (!isNaN(totalCostNum) && totalCostNum > 0) {
+        const headCostValue = totalCostNum * 0.1; // 10% of total cost
+        setNewHeadCost(headCostValue.toString());
+      }
+    }
+  }, [newTotalCost]);
+
+  // Auto-generate modal + head = total_cost + head_cost when either changes
+  useEffect(() => {
+    if (newTotalCost && newHeadCost) {
+      const totalCostNum = Number(newTotalCost);
+      const headCostNum = Number(newHeadCost);
+      if (!isNaN(totalCostNum) && !isNaN(headCostNum)) {
+        const modalPlusHeadValue = totalCostNum + headCostNum;
+        setNewModalPlusHead(modalPlusHeadValue.toString());
+      }
+    }
+  }, [newTotalCost, newHeadCost]);
+
+  // Auto-generate HPP % = (modal_head_cost / selling_price) * 100 when either changes
+  useEffect(() => {
+    if (newModalPlusHead && newSellingPrice) {
+      const modalPlusHeadNum = Number(newModalPlusHead);
+      const sellingPriceNum = Number(newSellingPrice);
+      if (!isNaN(modalPlusHeadNum) && !isNaN(sellingPriceNum) && sellingPriceNum > 0) {
+        const hppPercentValue = (modalPlusHeadNum / sellingPriceNum) * 100;
+        setNewHppPercent(hppPercentValue.toFixed(2));
+      }
+    }
+  }, [newModalPlusHead, newSellingPrice]);
+
   const [menuCategories, setMenuCategories] = useState<MenuCategory[]>([]);
   
   // State for search filter
@@ -366,6 +401,13 @@ export default function RecipePage() {
   const [editUnitId, setEditUnitId] = useState("");
   const [estimationSourceRecipe, setEstimationSourceRecipe] = useState<Recipe | null>(null);
 
+  // Flags to track manual changes in edit mode
+  const [hasManualSellingPriceChange, setHasManualSellingPriceChange] = useState(false);
+  const [hasManualTotalCostChange, setHasManualTotalCostChange] = useState(false);
+  const [hasManualModalPlusHeadChange, setHasManualModalPlusHeadChange] = useState(false);
+  const [hasManualHeadCostChange, setHasManualHeadCostChange] = useState(false);
+  const [hasManualHppPercentChange, setHasManualHppPercentChange] = useState(false);
+
   const [itemCategories, setItemCategories] = useState<{id: string; name: string}[]>([]);
   const [recipeItemCategorySettings, setRecipeItemCategorySettings] = useState<Record<string, boolean>>({});
   const [originalCategorySettings, setOriginalCategorySettings] = useState<Record<string, boolean>>({});
@@ -380,6 +422,39 @@ export default function RecipePage() {
       }
     }
   }, [editMenuId, menuList, editingRecipe, editCategoryId]);
+
+  // Auto-generate head cost (10% of total cost) when total cost changes in edit mode
+  useEffect(() => {
+    if (editingRecipe && editingRecipe.total_cost && editingRecipe.total_cost > 0 && hasManualTotalCostChange) {
+      const headCostValue = editingRecipe.total_cost * 0.1; // 10% of total cost
+      setEditingRecipe(prev => prev ? {...prev, head_cost: headCostValue} : null);
+      setHasManualHeadCostChange(false); // Reset flag after auto-generation
+    }
+  }, [editingRecipe?.total_cost, hasManualTotalCostChange]);
+
+  // Auto-generate modal + head = total_cost + head_cost when either changes in edit mode
+  useEffect(() => {
+    if (editingRecipe && editingRecipe.total_cost && editingRecipe.head_cost && 
+        (hasManualTotalCostChange || hasManualHeadCostChange)) {
+      const modalPlusHeadValue = editingRecipe.total_cost + editingRecipe.head_cost;
+      setEditModalPlusHead(modalPlusHeadValue.toString());
+      setHasManualModalPlusHeadChange(false); // Reset flag after auto-generation
+    }
+  }, [editingRecipe?.total_cost, editingRecipe?.head_cost, hasManualTotalCostChange, hasManualHeadCostChange]);
+
+  // Auto-generate HPP % = (modal_head_cost / selling_price) * 100 when either changes in edit mode
+  useEffect(() => {
+    if (editModalPlusHead && editSellingPrice && 
+        (hasManualModalPlusHeadChange || hasManualSellingPriceChange)) {
+      const modalPlusHeadNum = Number(editModalPlusHead);
+      const sellingPriceNum = Number(editSellingPrice);
+      if (!isNaN(modalPlusHeadNum) && !isNaN(sellingPriceNum) && sellingPriceNum > 0) {
+        const hppPercentValue = (modalPlusHeadNum / sellingPriceNum) * 100;
+        setEditHppPercent(hppPercentValue.toFixed(2));
+        setHasManualHppPercentChange(false); // Reset flag after auto-generation
+      }
+    }
+  }, [editModalPlusHead, editSellingPrice, hasManualModalPlusHeadChange, hasManualSellingPriceChange]);
 
   // Check if category settings have changed
   const hasCategoryChanges = useMemo(() => {
@@ -1181,6 +1256,13 @@ export default function RecipePage() {
 
   const startEditRecipe = (recipe: Recipe) => {
     setEditingRecipe(recipe);
+    
+    // Reset manual change flags when starting edit
+    setHasManualSellingPriceChange(false);
+    setHasManualTotalCostChange(false);
+    setHasManualModalPlusHeadChange(false);
+    setHasManualHeadCostChange(false);
+    setHasManualHppPercentChange(false);
     
     // Get menu data to extract menu_category_id
     const selectedMenu = menuList.find((m) => m.id === recipe.menu_id);
@@ -2671,43 +2753,36 @@ export default function RecipePage() {
     setSubmitMessage('Menghapus Item Recipe...');
     
     try {
-      // Find the item being deleted to check if it has optional children
-      const itemToDelete = items.find(item => item.id === id);
+      // Find all child items that have parent_item_id = this item
+      const childItems = items.filter(item => 
+        item.parent_item_id === id && 
+        !item.archived
+      );
       
-      // If deleting a default item, also soft delete all its optional children
-      if (itemToDelete && !itemToDelete.is_optional) {
-        const optionalChildren = items.filter(item => 
-          item.parent_item_id === id && 
-          item.is_optional && 
-          !item.archived
-        );
+      // First, delete all child items (hard delete)
+      for (const child of childItems) {
+        const deleteRes = await fetch("/api/recipe-items", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: child.id }),
+        });
         
-        // Soft delete all optional children (set archived = true only)
-        for (const child of optionalChildren) {
-          await fetch("/api/recipe-items", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ 
-              id: child.id, 
-              archived: true 
-            }),
-          });
-        }
-        
-        // Update message to reflect cascade delete
-        if (optionalChildren.length > 0) {
-          setSubmitMessage(`Menghapus Item Recipe dan ${optionalChildren.length} item optional terkait...`);
+        if (!deleteRes.ok) {
+          const errorData = await deleteRes.json();
+          throw new Error(`Gagal menghapus child item: ${errorData?.error || 'Unknown error'}`);
         }
       }
       
-      // Soft delete the main item (set archived = true only)
+      // Update message to reflect cascade delete
+      if (childItems.length > 0) {
+        setSubmitMessage(`Menghapus Item Recipe dan ${childItems.length} item terkait...`);
+      }
+      
+      // Then delete the main item (hard delete)
       const res = await fetch("/api/recipe-items", {
-        method: "PUT",
+        method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          id: id, 
-          archived: true 
-        }),
+        body: JSON.stringify({ id: id }),
       });
       
       if (!res.ok) {
@@ -2717,12 +2792,9 @@ export default function RecipePage() {
       
       // Success feedback
       const deletedItem = items.find(item => item.id === id);
-      const childCount = deletedItem && !deletedItem.is_optional 
-        ? items.filter(item => item.parent_item_id === id && item.is_optional && !item.archived).length 
-        : 0;
       
-      if (childCount > 0) {
-        showFeedback('success', `Berhasil menghapus ${deletedItem?.item_name} dan ${childCount} item optional terkait`);
+      if (childItems.length > 0) {
+        showFeedback('success', `Berhasil menghapus ${deletedItem?.item_name} dan ${childItems.length} item terkait`);
       } else {
         showFeedback('success', 'Berhasil menghapus data');
       }
@@ -2732,14 +2804,25 @@ export default function RecipePage() {
         resetForm();
       }
       
-      // Clear pending delete
+      // Refresh items list
+      if (selected) {
+        fetchRecipeItems(selected.id);
+      }
+      
+      setSubmitStatus('success');
+      setSubmitMessage('Item Recipe berhasil dihapus');
       setPendingDeleteItemId(null);
       
-      // Refresh items list
-      if (selected?.id) fetchRecipeItems(selected.id);
+      // Reset status after delay
+      setTimeout(() => {
+        setSubmitStatus('idle');
+        setSubmitMessage('');
+      }, 2000);
       
-    } catch (e: any) {
-      showFeedback('error', e?.message || "Gagal Menghapus data");
+    } catch (error: any) {
+      console.error('Error deleting recipe item:', error);
+      setSubmitStatus('error');
+      setSubmitMessage(error?.message || 'Gagal menghapus item recipe');
     }
   };
 
@@ -2809,55 +2892,9 @@ export default function RecipePage() {
             )}
           </div>
 
-          {/* 4. Harga Modal */}
+          {/* 4. Total Harga */}
           <div>
-            <label className="block text-sm font-medium mb-1">Harga Modal</label>
-            <input
-              type="text"
-              value={newModalPlusHead ? formatCurrency(Number(newModalPlusHead)) : "Rp. 0"}
-              onChange={(e) => {
-                const value = e.target.value;
-                // Only allow numbers, dots, and comma
-                const cleanValue = value.replace(/[^0-9.,]/g, '');
-                // Remove "Rp. " and dots for storage, then convert to number
-                const numericValue = cleanValue.replace(/Rp\.\s*/g, '').replace(/\./g, '');
-                setNewModalPlusHead(numericValue);
-              }}
-              className={`w-full border rounded px-3 h-10 text-sm ${
-                !newModalPlusHead && newMenuId ? 'border-red-300 focus:border-red-500' : ''
-              }`}
-              placeholder={newMenuId ? "Masukkan harga modal" : "Rp. 0"}
-            />
-            {!newModalPlusHead && newMenuId && (
-              <div className="text-xs text-red-500 mt-1">{getNewRecipeFieldPlaceholder('newModalPlusHead')}</div>
-            )}
-          </div>
-
-          {/* 5. HPP % */}
-          <div>
-            <label className="block text-sm font-medium mb-1">HPP %</label>
-            <input
-              type="text"
-              value={newHppPercent}
-              onChange={(e) => {
-                const value = e.target.value;
-                // Only allow numbers, dots, and comma
-                const cleanValue = value.replace(/[^0-9.,]/g, '');
-                setNewHppPercent(cleanValue);
-              }}
-              className={`w-full border rounded px-3 h-10 text-sm ${
-                !newHppPercent && newMenuId ? 'border-red-300 focus:border-red-500' : ''
-              }`}
-              placeholder={newMenuId ? "Masukkan HPP %" : "0"}
-            />
-            {!newHppPercent && newMenuId && (
-              <div className="text-xs text-red-500 mt-1">{getNewRecipeFieldPlaceholder('newHppPercent')}</div>
-            )}
-          </div>
-
-          {/* 6. Total Harga */}
-          <div>
-            <label className="block text-sm font-medium mb-1">Total Harga</label>
+            <label className="block text-sm font-medium mb-1">Harga Total Takaran</label>
             <input
               type="text"
               value={newTotalCost ? formatCurrency(Number(newTotalCost)) : "Rp. 0"}
@@ -2879,21 +2916,54 @@ export default function RecipePage() {
             )}
           </div>
 
+          {/* 5. Harga Modal + Head */}
+          <div>
+            <label className="block text-sm font-medium mb-1">Modal + Head</label>
+            <input
+              type="text"
+              value={newModalPlusHead ? formatCurrency(Number(newModalPlusHead)) : "Rp. 0"}
+              readOnly
+              className={`w-full border rounded px-3 h-10 text-sm bg-gray-100 ${
+                !newModalPlusHead && newMenuId ? 'border-red-300 focus:border-red-500' : ''
+              }`}
+              placeholder={newMenuId ? "Masukkan harga modal" : "Rp. 0"}
+            />
+            {!newModalPlusHead && newMenuId && (
+              <div className="text-xs text-red-500 mt-1">{getNewRecipeFieldPlaceholder('newModalPlusHead')}</div>
+            )}
+            {newTotalCost && newHeadCost && (
+              <div className="text-xs text-gray-500 mt-1">Di Buat Otomatis</div>
+            )}
+          </div>
+
+          {/* 6. HPP % */}
+          <div>
+            <label className="block text-sm font-medium mb-1">HPP %</label>
+            <input
+              type="text"
+              value={newHppPercent || "0"}
+              readOnly
+              className={`w-full border rounded px-3 h-10 text-sm bg-gray-100 ${
+                !newHppPercent && newMenuId ? 'border-red-300 focus:border-red-500' : ''
+              }`}
+              placeholder={newMenuId ? "Masukkan HPP %" : "0"}
+            />
+            {!newHppPercent && newMenuId && (
+              <div className="text-xs text-red-500 mt-1">{getNewRecipeFieldPlaceholder('newHppPercent')}</div>
+            )}
+            {newModalPlusHead && newSellingPrice && (
+              <div className="text-xs text-gray-500 mt-1">Di Buat Otomatis</div>
+            )}
+          </div>
+
           {/* 7. Head Harga */}
           <div>
-            <label className="block text-sm font-medium mb-1">Head Harga</label>
+            <label className="block text-sm font-medium mb-1">Harga Head</label>
             <input
               type="text"
               value={newHeadCost ? formatCurrency(Number(newHeadCost)) : "Rp. 0"}
-              onChange={(e) => {
-                const value = e.target.value;
-                // Only allow numbers, dots, and comma
-                const cleanValue = value.replace(/[^0-9.,]/g, '');
-                // Remove "Rp. " and dots for storage, then convert to number
-                const numericValue = cleanValue.replace(/Rp\.\s*/g, '').replace(/\./g, '');
-                setNewHeadCost(numericValue);
-              }}
-              className={`w-full border rounded px-3 h-10 text-sm ${
+              readOnly
+              className={`w-full border rounded px-3 h-10 text-sm bg-gray-100 ${
                 !newHeadCost && newMenuId ? 'border-red-300 focus:border-red-500' : ''
               }`}
               placeholder={newMenuId ? "Masukkan head harga" : "Rp. 0"}
@@ -2901,28 +2971,27 @@ export default function RecipePage() {
             {!newHeadCost && newMenuId && (
               <div className="text-xs text-red-500 mt-1">{getNewRecipeFieldPlaceholder('newHeadCost')}</div>
             )}
+            {newTotalCost && (
+              <div className="text-xs text-gray-500 mt-1">Di Buat Otomatis</div>
+            )}
           </div>
 
           {/* 8. Kategori */}
           <div>
             <label className="block text-sm font-medium mb-1">Kategori</label>
-            <select
-              className={`w-full border rounded px-3 h-10 text-sm ${
+            <input
+              type="text"
+              readOnly
+              className={`w-full border rounded px-3 h-10 text-sm bg-gray-100 ${
                 !newCategoryId && newMenuId ? 'border-red-300 focus:border-red-500' : ''
               }`}
-              value={newCategoryId}
-              onChange={(e) => setNewCategoryId(e.target.value)}
-            >
-              <option value="">{newMenuId ? "Pilih kategori" : ""}</option>
-              {menuCategories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              value={newCategoryId ? menuCategories.find(c => c.id === newCategoryId)?.name || '' : ''}
+              placeholder="Kategori akan terisi otomatis"
+            />
             {!newCategoryId && newMenuId && (
               <div className="text-xs text-red-500 mt-1">{getNewRecipeFieldPlaceholder('newCategoryId')}</div>
             )}
+            <div className="text-xs text-gray-500 mt-1">Field ini hanya bisa di ubah di halaman Produk</div>
           </div>
         </div>
         
@@ -2992,8 +3061,8 @@ export default function RecipePage() {
                   <th className="text-center text-white font-semibold p-3 border-r border-[#e6eef7] w-[12%] min-w-[150px]">Produk</th>
                   <th className="text-center text-white font-semibold p-3 border-r border-[#e6eef7] w-[12%] min-w-[150px]">Nama Recipe</th>
                   <th className="text-center text-white font-semibold p-3 border-r border-[#e6eef7] w-[10%] min-w-[120px]">Harga Jual</th>
-                  <th className="text-center text-white font-semibold p-3 border-r border-[#e6eef7] w-[8%] min-w-[100px]">Modal</th>
-                  <th className="text-center text-white font-semibold p-3 border-r border-[#e6eef7] w-[10%] min-w-[120px]">Total Harga</th>
+                  <th className="text-center text-white font-semibold p-3 border-r border-[#e6eef7] w-[8%] min-w-[100px]">Total Harga</th>
+                  <th className="text-center text-white font-semibold p-3 border-r border-[#e6eef7] w-[10%] min-w-[120px]">Modal + Head</th>
                   <th className="text-center text-white font-semibold p-3 border-r border-[#e6eef7] w-[10%] min-w-[120px]">Head Harga</th>
                   <th className="text-center text-white font-semibold p-3 border-r border-[#e6eef7] w-[8%] min-w-[100px]">HPP %</th>
                   <th className="text-center text-white font-semibold p-3 border-r border-[#e6eef7] w-[12%] min-w-[150px]">Kategori</th>
@@ -3058,33 +3127,13 @@ export default function RecipePage() {
                           // Remove "Rp. " and dots for storage, then convert to number
                           const numericValue = cleanValue.replace(/Rp\.\s*/g, '').replace(/\./g, '');
                           setEditSellingPrice(numericValue);
+                          setHasManualSellingPriceChange(true); // Mark as manual change
                         }}
                         onClick={(e) => e.stopPropagation()}
                         placeholder="Rp. 0"
                       />
                     ) : (
                       formatCurrency(r.selling_price)
-                    )}
-                  </td>
-                  <td className="p-3 border-r border-[#e6eef7] text-center">
-                    {editingRecipe?.id === r.id ? (
-                      <input
-                        type="text"
-                        className="w-full border rounded px-2 h-8 text-sm"
-                        value={editModalPlusHead ? formatCurrency(Number(editModalPlusHead)) : "Rp. 0"}
-                        onChange={(e) => {
-                          const value = e.target.value;
-                          // Only allow numbers, dots, and comma
-                          const cleanValue = value.replace(/[^0-9.,]/g, '');
-                          // Remove "Rp. " and dots for storage, then convert to number
-                          const numericValue = cleanValue.replace(/Rp\.\s*/g, '').replace(/\./g, '');
-                          setEditModalPlusHead(numericValue);
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                        placeholder="Rp. 0"
-                      />
-                    ) : (
-                      formatCurrency(r.modal_plus_head)
                     )}
                   </td>
                   <td className="p-3 border-r border-[#e6eef7] text-center">
@@ -3100,6 +3149,7 @@ export default function RecipePage() {
                           // Remove "Rp. " and dots for storage, then convert to number
                           const numericValue = cleanValue.replace(/Rp\.\s*/g, '').replace(/\./g, '');
                           setEditingRecipe({...editingRecipe, total_cost: Number(numericValue) || null});
+                          setHasManualTotalCostChange(true); // Mark as manual change
                         }}
                         onClick={(e) => e.stopPropagation()}
                         placeholder="Rp. 0"
@@ -3112,16 +3162,23 @@ export default function RecipePage() {
                     {editingRecipe?.id === r.id ? (
                       <input
                         type="text"
-                        className="w-24 border rounded px-2 h-8 text-sm"
+                        readOnly
+                        className="w-full border rounded px-2 h-8 text-sm bg-gray-100"
+                        value={editModalPlusHead ? formatCurrency(Number(editModalPlusHead)) : "Rp. 0"}
+                        onClick={(e) => e.stopPropagation()}
+                        placeholder="Rp. 0"
+                      />
+                    ) : (
+                      formatCurrency(r.modal_plus_head)
+                    )}
+                  </td>
+                  <td className="p-3 border-r border-[#e6eef7] text-center">
+                    {editingRecipe?.id === r.id ? (
+                      <input
+                        type="text"
+                        readOnly
+                        className="w-24 border rounded px-2 h-8 text-sm bg-gray-100"
                         value={editingRecipe.head_cost ? formatCurrency(editingRecipe.head_cost) : "Rp. 0"}
-                        onChange={(e) => {
-                          const value = e.target.value;
-                          // Only allow numbers, dots, and comma
-                          const cleanValue = value.replace(/[^0-9.,]/g, '');
-                          // Remove "Rp. " and dots for storage, then convert to number
-                          const numericValue = cleanValue.replace(/Rp\.\s*/g, '').replace(/\./g, '');
-                          setEditingRecipe({...editingRecipe, head_cost: Number(numericValue) || null});
-                        }}
                         onClick={(e) => e.stopPropagation()}
                         placeholder="Rp. 0"
                       />
@@ -3133,14 +3190,9 @@ export default function RecipePage() {
                     {editingRecipe?.id === r.id ? (
                       <input
                         type="text"
-                        className="w-full border rounded px-2 h-8 text-sm"
+                        readOnly
+                        className="w-full border rounded px-2 h-8 text-sm bg-gray-100"
                         value={editHppPercent || ''}
-                        onChange={(e) => {
-                          const value = e.target.value;
-                          // Only allow numbers, dots, and comma
-                          const cleanValue = value.replace(/[^0-9.,]/g, '');
-                          setEditHppPercent(cleanValue);
-                        }}
                         onClick={(e) => e.stopPropagation()}
                         placeholder="0"
                       />
@@ -3150,19 +3202,14 @@ export default function RecipePage() {
                   </td>
                   <td className="p-3 border-r border-[#e6eef7] text-center">
                     {editingRecipe?.id === r.id ? (
-                      <select
-                        className="border rounded px-2 h-8 text-sm  w-full"
-                        value={editCategoryId}
-                        onChange={(e) => setEditCategoryId(e.target.value)}
+                      <input
+                        type="text"
+                        readOnly
+                        className="border rounded px-2 h-8 text-sm w-full bg-gray-100"
+                        value={editCategoryId ? menuCategories.find(c => c.id === editCategoryId)?.name || '' : ''}
+                        placeholder="Kategori akan terisi otomatis"
                         onClick={(e) => e.stopPropagation()}
-                      >
-                        <option value="">Pilih kategori</option>
-                        {menuCategories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     ) : (
                       r.category_name ?? "-"
                     )}
