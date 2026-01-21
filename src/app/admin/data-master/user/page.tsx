@@ -1048,6 +1048,19 @@ export default function UserPage() {
                         })}
                       </select>
                     </div>
+                    <div className="space-y-1">
+                      <label className="text-sm font-semibold text-gray-800">Status Aktif:</label>
+                      <div className="flex items-center gap-3 py-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsActive(!isActive)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isActive ? 'bg-green-500' : 'bg-gray-200'}`}
+                        >
+                          <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isActive ? 'translate-x-5' : 'translate-x-0'}`} />
+                        </button>
+                        <span className="text-sm text-gray-700">{isActive ? 'Aktif' : 'Nonaktif'}</span>
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   /* --- TAMPILAN 2: DRAG & DROP AREA --- */
@@ -1278,23 +1291,41 @@ export default function UserPage() {
                       </button>
                     </div>
                   </div>
-                  {/* <div className="space-y-1">
+                  <div className="space-y-1">
                     <label className="text-sm font-semibold text-gray-800">
                       Pilih Role:
                     </label>
                     <select
                       value={roleId}
                       onChange={(e) => setRoleId(e.target.value)}
-                      className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                      className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer"
                     >
                       <option value="">Pilih Role</option>
-                      {roles.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))}
+                      {roles.map((r) => {
+                        const isFull = r.max_users > 0 && Number(r.user_count) >= r.max_users && r.id !== originalEditData?.roleId;
+                        return (
+                          <option key={r.id} value={r.id} disabled={isFull} className={isFull ? "text-red-400 bg-gray-50" : ""}>
+                            {r.name.toUpperCase()} {r.max_users > 0 ? ` (${r.user_count}/${r.max_users})` : " (Unlimited)"}
+                          </option>
+                        );
+                      })}
                     </select>
-                  </div> */}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-sm font-semibold text-gray-800">
+                      Status Akun:
+                    </label>
+                    <div className="flex items-center gap-3 py-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsActive(!isActive)}
+                        className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isActive ? 'bg-green-500' : 'bg-gray-200'}`}
+                      >
+                        <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isActive ? 'translate-x-5' : 'translate-x-0'}`} />
+                      </button>
+                      <span className="text-sm text-gray-700">{isActive ? 'Aktif' : 'Nonaktif'}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div className="px-6 py-4 flex items-center justify-end gap-2 bg-gray-50 rounded-b-2xl">
@@ -1318,6 +1349,17 @@ export default function UserPage() {
                     if (!roleId) {
                       alert("Pilih role");
                       return;
+                    }
+
+                    // LOGIC GUARD: Cek Kuota Role (Jika Role Berubah)
+                    if (roleId !== originalEditData?.roleId) {
+                      const selectedRoleObj = roles.find((r) => r.id === roleId);
+                      if (selectedRoleObj && selectedRoleObj.max_users > 0) {
+                        if (Number(selectedRoleObj.user_count) >= selectedRoleObj.max_users) {
+                          alert(`Gagal: Kuota untuk role ${selectedRoleObj.name} sudah penuh (Maks: ${selectedRoleObj.max_users} user).`);
+                          return;
+                        }
+                      }
                     }
                     // cek apakah ada perubahan dibanding data awal
                     const changed =
