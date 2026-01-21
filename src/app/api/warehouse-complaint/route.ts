@@ -268,8 +268,6 @@ export async function POST(req: Request) {
       const saleDate = saleRes.rows[0].sale_date as Date;
 
       // Generate complaint_number: K-WH-CC-DDMMYY-XXXXX
-      const complaintId = uuidv4();
-
       const outletRes = await client.query(
         `SELECT code FROM outlet WHERE id = $1`,
         [outletId]
@@ -282,12 +280,35 @@ export async function POST(req: Request) {
       const yearShort = String(d.getFullYear()).slice(-2);
       const datePart = `${day}${month}${yearShort}`;
 
-      const numericPart = complaintId.replace(/\D/g, "");
-      const sequence = (numericPart.slice(-5) || "0").padStart(5, "0");
+      // Generate sequence 5 digit terakhir secara berurutan per outlet + tanggal (DDMMYY)
+      const seqRes = await client.query(
+        `SELECT complaint_number
+           FROM warehouse_sale_complaint
+          WHERE outlet_id = $1
+            AND to_char(sale_date, 'DDMMYY') = $2
+            AND complaint_number IS NOT NULL
+            AND complaint_number <> ''
+          ORDER BY complaint_number DESC
+          LIMIT 1`,
+        [outletId, datePart]
+      );
 
+      let nextSeqNumber = 1;
+      const lastComplaint: string | undefined = seqRes.rows[0]?.complaint_number;
+
+      if (lastComplaint) {
+        const lastPart = (lastComplaint as string).split("-").pop() || "0";
+        const parsed = parseInt(lastPart, 10);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          nextSeqNumber = parsed + 1;
+        }
+      }
+
+      const sequence = String(nextSeqNumber).padStart(5, "0");
       const complaintNumber = `K-WH-${outletCode}-${datePart}-${sequence}`;
 
       // Insert header complaint dengan status 'open'
+      const complaintId = uuidv4();
       await client.query(
         `INSERT INTO warehouse_sale_complaint (
            id, warehouse_sale_id, outlet_id, sale_date, outlet_keeper_id, status, complaint_number, created_at, updated_at, archived

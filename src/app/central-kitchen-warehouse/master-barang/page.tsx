@@ -288,6 +288,7 @@ export default function MasterBarangPage() {
         units: (unitModalList || []).map((u: any) => ({
           id: u.id ?? null,
           name: u.name ?? "",
+          code: (u.code ?? u.name ?? "") as string,
         })),
       };
 
@@ -2425,6 +2426,16 @@ export default function MasterBarangPage() {
 
       <div className="flex items-center justify-end mb-2">
         <div className="flex items-center gap-2 flex-wrap justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              setUnitModalList(unitList || []);
+              setIsUnitModalOpen(true);
+            }}
+            className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg bg-indigo-500 text-white text-xs sm:text-sm font-semibold hover:bg-indigo-600 cursor-pointer"
+          >
+            + Satuan
+          </button>
           <button
             type="button"
             onClick={handleOpenAddModal}

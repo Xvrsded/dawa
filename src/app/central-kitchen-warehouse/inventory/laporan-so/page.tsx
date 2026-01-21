@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import ModalBase from "../../components/ModalBase";
 
 type ItemOption = {
   warehouse_item_id: string;
@@ -22,6 +23,8 @@ export default function LaporanSOPage() {
   const [note, setNote] = useState("");
   const [period, setPeriod] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+
   const [allItems, setAllItems] = useState<ItemOption[]>([]);
   const [isLoadingItems, setIsLoadingItems] = useState(false);
   const [isAturBarangOpen, setIsAturBarangOpen] = useState(false);
@@ -408,8 +411,14 @@ export default function LaporanSOPage() {
                 type="button"
                 disabled={isSaving}
                 onClick={async () => {
-                  if (!period) { alert("Tanggal stock opname wajib diisi."); return; }
-                  if (rows.length === 0) { alert("Pilih minimal 1 barang."); return; }
+                  if (!period) { 
+                    alert("Tanggal stock opname wajib diisi."); 
+                    return; 
+                  }
+                  if (rows.length === 0) { 
+                    alert("Pilih minimal 1 barang."); 
+                    return; 
+                  }
                   
                   const itemsPayload = rows
                     .filter((r) => r.jumlah && r.jumlah > 0)
@@ -419,7 +428,10 @@ export default function LaporanSOPage() {
                       damaged: r.rusak || 0,
                     }));
 
-                  if (itemsPayload.length === 0) { alert("Isi jumlah (qty) minimal 1 barang."); return; }
+                  if (itemsPayload.length === 0) { 
+                    alert("Isi jumlah (qty) minimal 1 barang."); 
+                    return; 
+                  }
 
                   try {
                     setIsSaving(true);
@@ -433,8 +445,11 @@ export default function LaporanSOPage() {
                       alert(json?.error || "Gagal menyimpan.");
                       return;
                     }
-                    alert("Stock opname berhasil disimpan.");
-                    setRows([]); setNote(""); setPeriod(""); setSelectedIds([]);
+                    setRows([]);
+                    setNote("");
+                    setPeriod("");
+                    setSelectedIds([]);
+                    setShowSuccessModal(true);
                   } catch (err) {
                     alert("Terjadi kesalahan sistem.");
                   } finally {
@@ -465,6 +480,48 @@ export default function LaporanSOPage() {
         <div className="w-full md:w-auto flex items-end justify-start md:justify-end mt-2 md:mt-0">
         </div>
       </div>
+      {/* Success Modal */}
+      <ModalBase
+        show={showSuccessModal}
+        zIndex={80}
+        onBackdropClick={() => setShowSuccessModal(false)}
+      >
+        <div className="bg-white rounded-xl w-full p-6 shadow-2xl">
+          <div className="flex justify-center mb-4">
+            <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center">
+              <svg
+                className="w-8 h-8 text-emerald-600"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M5 13l4 4L19 7"
+                />
+              </svg>
+            </div>
+          </div>
+
+          <div className="text-center mb-5">
+            <h2 className="text-lg font-semibold text-gray-900 mb-1">
+              Stok Opname berhasil
+            </h2>
+          </div>
+
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => setShowSuccessModal(false)}
+              className="px-4 py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+      </ModalBase>
     </div>
   );
 }
