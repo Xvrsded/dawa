@@ -32,6 +32,7 @@ export default function Navigation() {
     if (pathname === "/admin/reset-stock-opname") return "Data Master > Reset Stock Opname";
     if (pathname === "/admin/reset-data-customer") return "Data Master > Reset Data Customer";
     if (pathname === "/admin/reset-warehouse-sale-complaint") return "Data Master > Reset WH Sale Complain";
+    if (pathname === "/admin/reset-produk") return "Data Master > Reset Data Produk";
     return "Admin";
   };
 
