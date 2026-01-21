@@ -93,6 +93,7 @@ export default function CashierSidebar() {
         { id: "rd-reset-stock-opname", name: "Reset Stock Opname", icon: "📦", route: "/admin/reset-stock-opname" },
         { id: "rd-reset-data-customer", name: "Reset Data Customer", icon: "🧑", route: "/admin/reset-data-customer" },
         { id: "rd-reset-warehouse-sale-complaint", name: "Reset WH Sale Complain", icon: "🧯", route: "/admin/reset-warehouse-sale-complaint" },
+        { id: "rd-reset-produk", name: "Reset Data Produk", icon: "📦", route: "/admin/reset-produk" },
       ],
     },
     {
