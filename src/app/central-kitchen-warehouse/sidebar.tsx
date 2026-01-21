@@ -5,10 +5,20 @@ import { useRouter, usePathname } from "next/navigation";
 import { useCashierState } from "./StateContext";
 import SidebarUser from "./SidebarUser";
 import ResetFitur from "../ResetFitur/ResetFitur";
+import { createPortal } from "react-dom";
+import { useAuth } from "../contexts/AuthContext";
+import { 
+  CheckCircleIcon, 
+  LockIcon, 
+  EyeIcon, 
+  EyeSlashIcon,
+  AlertTriangleIcon 
+} from "../components/Icons";
 
 type MenuItem = { name: string; icon: React.ReactNode };
 
 export default function CashierSidebar() {
+  const { user, reloadUser } = useAuth();
   const {
     sidebarOpen,
     setSidebarOpen,
@@ -34,6 +44,16 @@ export default function CashierSidebar() {
     setShowLogoutConfirm,
     setIsLogoutOpening,
   } = useCashierState();
+
+  // Password Change State
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordSubmitting, setPasswordSubmitting] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+  const [showPasswords, setShowPasswords] = useState(false);
+
   const router = useRouter();
   const pathname = usePathname();
 
@@ -104,6 +124,46 @@ export default function CashierSidebar() {
     };
     fetchTanggal();
   }, []);
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passwordSubmitting) return;
+
+    if (!newPassword || newPassword.length < 4) {
+      setPasswordError("Password baru minimal 4 karakter");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("Konfirmasi password tidak cocok");
+      return;
+    }
+
+    setPasswordSubmitting(true);
+    setPasswordError(null);
+
+    try {
+      const res = await fetch("/api/user/password", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newPassword }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        setPasswordSuccess("Password berhasil diubah");
+        setNewPassword("");
+        setConfirmPassword("");
+        await reloadUser();
+      } else {
+        setPasswordError(data.error || "Gagal mengubah password");
+      }
+    } catch (err) {
+      setPasswordError("Terjadi kesalahan sistem");
+    } finally {
+      setPasswordSubmitting(false);
+    }
+  };
 
   // Helper function to check if warning is acknowledged for current date
   const isAcknowledgedForCurrentDate = (type: "bahan" | "alat" | "besar") => {
@@ -276,6 +336,10 @@ export default function CashierSidebar() {
       // name: "Ganti Operator",
       // icon: "👤",
     // },
+    {
+      name: "Ubah Password",
+      icon: <LockIcon className="w-6 h-6" />,
+    },
   ];
 
   const monitoringOutletSubmenuItems: MenuItem[] = [
@@ -332,8 +396,10 @@ export default function CashierSidebar() {
         target = "/central-kitchen-warehouse/inventory";
       else if (menuName === "Info & Bantuan")
         target = "/central-kitchen-warehouse/info-bantuan";
-      // else if (menuName === "Ganti Operator")
-        // target = "/central-kitchen-warehouse/ganti-operator";
+      else if (menuName === "Ubah Password") {
+        setShowPasswordModal(true);
+        return;
+      }
       else if (menuName !== "Master Barang") target = `/central-kitchen-warehouse?section=${encodeURIComponent(menuName)}`;
       router.push(target);
     } catch {}
@@ -1238,6 +1304,170 @@ export default function CashierSidebar() {
 
         </div>
       </div>
+
+      {/* Change Password Modal */}
+      {showPasswordModal && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white rounded-[32px] shadow-2xl max-w-sm w-full overflow-hidden animate-fade-in-up border border-blue-50/50">
+            {/* Modal Header */}
+            <div className="h-20 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 flex items-center px-8 relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl" />
+              <div className="absolute bottom-0 left-0 w-24 h-24 bg-blue-400/20 rounded-full -ml-12 -mb-12 blur-xl" />
+              <div className="relative flex items-center gap-4">
+                <div className="w-10 h-10 bg-white/20 backdrop-blur-md rounded-xl flex items-center justify-center ring-1 ring-white/30 shadow-inner">
+                  <LockIcon className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-white font-bold text-lg leading-tight">Ubah Password</h3>
+                  <p className="text-blue-100/80 text-[11px] font-medium uppercase tracking-wider">Keamanan Akun</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-8">
+              {passwordSuccess ? (
+                <div className="text-center py-4 space-y-6">
+                  <div className="relative">
+                    <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto ring-8 ring-green-50 animate-pulse-slow">
+                      <CheckCircleIcon className="w-10 h-10 text-green-600 animate-bounce-short" />
+                    </div>
+                    <div className="absolute -top-1 -right-1 w-6 h-6 bg-white rounded-full flex items-center justify-center shadow-md animate-bounce-short delay-100">
+                      <div className="w-3 h-3 bg-green-500 rounded-full" />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <h4 className="text-2xl font-black text-gray-900 tracking-tight">Berhasil!</h4>
+                    <div className="bg-green-50/50 rounded-2xl p-4 border border-green-100/50">
+                      <p className="text-green-700 text-sm font-semibold leading-relaxed">
+                        {passwordSuccess}
+                      </p>
+                      <p className="text-green-600 text-[11px] mt-1 font-medium italic opacity-80">
+                        Sesi login Anda telah diperbarui secara otomatis.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setShowPasswordModal(false);
+                      setPasswordSuccess(null);
+                    }}
+                    className="w-full py-4 bg-gray-900 text-white rounded-2xl font-bold shadow-xl hover:bg-gray-800 transition-all active:scale-95 flex items-center justify-center gap-2 group"
+                  >
+                    <span>Selesai</span>
+                    <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                    </svg>
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handlePasswordSubmit} className="space-y-6">
+                  {/* Password Baru */}
+                  <div className="space-y-2 group">
+                    <div className="flex justify-between items-end px-1">
+                      <label className="text-[11px] font-black text-gray-400 uppercase tracking-[0.1em]">Password Baru</label>
+                      <span className="text-[10px] font-bold text-blue-500 bg-blue-50 px-2 py-0.5 rounded-full">Min. 4 Karakter</span>
+                    </div>
+                    <div className="relative">
+                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors">
+                        <LockIcon className="w-5 h-5 opacity-60" />
+                      </div>
+                      <input
+                        type={showPasswords ? "text" : "password"}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        className="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl pl-12 pr-12 py-4 text-sm font-bold text-gray-800 focus:border-blue-500 focus:bg-white focus:shadow-[0_0_20px_rgba(59,130,246,0.1)] outline-none transition-all placeholder:text-gray-300"
+                        placeholder="••••••••"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPasswords(!showPasswords)}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-blue-500 transition-colors"
+                      >
+                        {showPasswords ? <EyeSlashIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Konfirmasi Password */}
+                  <div className="space-y-2 group">
+                    <div className="px-1">
+                      <label className="text-[11px] font-black text-gray-400 uppercase tracking-[0.1em]">Konfirmasi Password</label>
+                    </div>
+                    <div className="relative">
+                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors">
+                        <CheckCircleIcon className="w-5 h-5 opacity-60" />
+                      </div>
+                      <input
+                        type={showPasswords ? "text" : "password"}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        className="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl pl-12 pr-4 py-4 text-sm font-bold text-gray-800 focus:border-blue-500 focus:bg-white focus:shadow-[0_0_20px_rgba(59,130,246,0.1)] outline-none transition-all placeholder:text-gray-300"
+                        placeholder="••••••••"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Default Password Button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewPassword("P@sswoD!");
+                      setConfirmPassword("P@sswoD!");
+                      setShowPasswords(true);
+                      setPasswordError(null);
+                    }}
+                    className="w-full py-3 px-4 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 rounded-2xl flex items-center justify-between group transition-all"
+                  >
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 bg-blue-100 rounded-lg flex items-center justify-center">
+                        <span className="text-[10px] font-bold text-blue-600">DF</span>
+                      </div>
+                      <span className="text-[11px] font-bold text-blue-700">Gunakan Password Default</span>
+                    </div>
+                    <span className="text-[10px] font-black text-blue-500 font-mono group-hover:scale-110 transition-transform tracking-tight">"P@sswoD!"</span>
+                  </button>
+
+                  {/* Error Message */}
+                  {passwordError && (
+                    <div className="p-4 bg-red-50 border border-red-100 rounded-2xl text-red-600 text-xs font-bold animate-shake flex items-start gap-3">
+                      <AlertTriangleIcon className="w-5 h-5 shrink-0 animate-pulse mt-0.5" />
+                      <p className="leading-relaxed">{passwordError}</p>
+                    </div>
+                  )}
+
+                  {/* Action Buttons */}
+                  <div className="flex gap-4 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPasswordModal(false);
+                        setPasswordError(null);
+                        setNewPassword("");
+                        setConfirmPassword("");
+                      }}
+                      className="flex-1 py-4 bg-gray-50 text-gray-500 rounded-2xl font-bold hover:bg-gray-100 hover:text-gray-700 transition-all active:scale-95"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={passwordSubmitting}
+                      className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-200 hover:bg-blue-700 hover:shadow-blue-300 transition-all active:scale-95 disabled:bg-blue-300 flex items-center justify-center"
+                    >
+                      {passwordSubmitting ? (
+                        <div className="w-6 h-6 border-[3px] border-white/30 border-t-white rounded-full animate-spin" />
+                      ) : (
+                        "Simpan Perubahan"
+                      )}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

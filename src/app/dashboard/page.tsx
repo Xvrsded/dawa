@@ -66,6 +66,7 @@ import {
   LockIcon,
   EyeIcon,
   EyeSlashIcon,
+  AlertTriangleIcon,
 } from "../components/Icons";
 import DatabaseConnectionPopup from "../components/DatabaseConnectionPopup";
 import ResetFitur from "../ResetFitur/ResetFitur";
@@ -128,6 +129,7 @@ export default function DashboardPage() {
   const [managementPinSubmitting, setManagementPinSubmitting] = useState(false);
   const [managementPinMessage, setManagementPinMessage] = useState<string | null>(null);
   const [managementPinError, setManagementPinError] = useState<string | null>(null);
+  const [showManagementPins, setShowManagementPins] = useState(false);
 
   const fullName = (user?.full_name as string) || user?.username || "";
   const initial = useMemo(() => getInitial(fullName || "?"), [fullName]);
@@ -1963,71 +1965,139 @@ export default function DashboardPage() {
         )}
         {currentPage === "pin-sprint-dashboard" &&
           currentSubPage === "Setting Pin Sprint Dashboard" && (
-            <div className="bg-white rounded-xl border border-[#e6eef7] p-4">
-              <h1 className="text-lg sm:text-xl font-semibold mb-2">
-                Setting Pin Sprint Dashboard
-              </h1>
+            <div className="bg-white rounded-3xl border border-[#e6eef7] shadow-xl overflow-hidden max-w-2xl mx-auto">
+              <div className="h-20 bg-gradient-to-r from-[#1283e3] to-[#0f6bb8] flex items-center px-8">
+                <SettingsIcon className="w-6 h-6 text-white mr-3" />
+                <h3 className="text-white text-xl font-bold">Setting Pin Sprint Dashboard</h3>
+              </div>
 
-              <div className="max-w-md">
-                <div className="text-sm text-[#6b7280] mb-4">
-                  Masukkan PIN baru dan konfirmasi, lalu klik Simpan.
-                </div>
-
-                <div className="space-y-3">
-                  <div>
-                    <div className="text-sm font-medium mb-1">PIN Baru</div>
-                    <input
-                      value={managementPinNew}
-                      onChange={(e) => {
-                        const onlyNumbers = e.target.value.replace(/\D/g, "");
-                        setManagementPinNew(onlyNumbers);
-                      }}
-                      type="password"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={6}
-                      className="w-full border border-[#e6eef7] rounded-lg px-3 py-2 text-sm outline-none focus:border-[#1283e3]"
-                      placeholder="Masukkan PIN baru"
-                    />
+              <div className="p-8">
+                {managementPinMessage ? (
+                  <div className="py-12 flex flex-col items-center justify-center animate-fade-in text-center">
+                    <div className="w-24 h-24 bg-green-100 rounded-full flex items-center justify-center mb-6 ring-8 ring-green-50">
+                      <CheckCircleIcon className="w-12 h-12 text-green-600 animate-bounce-short" />
+                    </div>
+                    <h4 className="text-2xl font-bold text-[#1d2430] mb-3">
+                      PIN Berhasil Diperbarui!
+                    </h4>
+                    <p className="text-[#7a8190] leading-relaxed max-w-sm">
+                      PIN baru Anda telah berhasil disimpan di database.<br />
+                      Sekarang Anda dapat masuk ke Sprint Dashboard menggunakan PIN ini.
+                    </p>
+                    <button
+                      onClick={() => setManagementPinMessage(null)}
+                      className="mt-8 px-8 py-3 bg-[#1283e3] text-white rounded-xl font-semibold hover:bg-[#0f6fbf] transition-all shadow-lg hover:shadow-[#1283e3]/30"
+                    >
+                      Selesai
+                    </button>
                   </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                    <div className="space-y-6">
+                      <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-5">
+                        <div className="flex items-start gap-3">
+                          <InfoIcon className="w-5 h-5 text-[#1283e3] mt-0.5" />
+                          <p className="text-sm text-[#5c6e8c] leading-relaxed">
+                            PIN ini digunakan untuk membatasi akses pada menu <span className="font-bold text-[#1283e3]">Sprint Dashboard (Monitoring)</span>. Pastikan PIN mudah diingat namun aman.
+                          </p>
+                        </div>
+                      </div>
 
-                  <div>
-                    <div className="text-sm font-medium mb-1">Konfirmasi PIN Baru</div>
-                    <input
-                      value={managementPinConfirm}
-                      onChange={(e) => {
-                        const onlyNumbers = e.target.value.replace(/\D/g, "");
-                        setManagementPinConfirm(onlyNumbers);
-                      }}
-                      type="password"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={6}
-                      className="w-full border border-[#e6eef7] rounded-lg px-3 py-2 text-sm outline-none focus:border-[#1283e3]"
-                      placeholder="Ulangi PIN baru"
-                    />
+                      <div className="space-y-4">
+                        <div className="space-y-1.5">
+                          <label className="text-sm font-semibold text-[#485367] ml-1">PIN Baru (6 Digit)</label>
+                          <div className="relative group">
+                            <input
+                              value={managementPinNew}
+                              onChange={(e) => {
+                                const onlyNumbers = e.target.value.replace(/\D/g, "");
+                                setManagementPinNew(onlyNumbers);
+                              }}
+                              type={showManagementPins ? "text" : "password"}
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength={6}
+                              className="w-full bg-[#f8fbff] border-2 border-[#eef2f7] rounded-xl px-4 py-3 text-lg font-mono tracking-widest outline-none focus:border-[#1283e3] focus:bg-white transition-all group-hover:border-[#d9e2f2]"
+                              placeholder="••••••"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowManagementPins(!showManagementPins)}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-[#8a94a6] hover:text-[#1283e3] transition-colors"
+                            >
+                              {showManagementPins ? (
+                                <EyeSlashIcon className="w-5 h-5" />
+                              ) : (
+                                <EyeIcon className="w-5 h-5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-sm font-semibold text-[#485367] ml-1">Konfirmasi PIN Baru</label>
+                          <div className="relative group">
+                            <input
+                              value={managementPinConfirm}
+                              onChange={(e) => {
+                                const onlyNumbers = e.target.value.replace(/\D/g, "");
+                                setManagementPinConfirm(onlyNumbers);
+                              }}
+                              type={showManagementPins ? "text" : "password"}
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength={6}
+                              className="w-full bg-[#f8fbff] border-2 border-[#eef2f7] rounded-xl px-4 py-3 text-lg font-mono tracking-widest outline-none focus:border-[#1283e3] focus:bg-white transition-all group-hover:border-[#d9e2f2]"
+                              placeholder="••••••"
+                            />
+                          </div>
+                        </div>
+
+                        {managementPinError && (
+                          <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-100 p-3 rounded-lg animate-shake">
+                            <AlertTriangleIcon className="w-4 h-4" />
+                            {managementPinError}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={handleSaveManagementPin}
+                          disabled={managementPinSubmitting}
+                          className={`w-full h-12 rounded-xl text-base font-bold text-white shadow-lg transition-all duration-200 flex items-center justify-center gap-3 ${
+                            managementPinSubmitting
+                              ? "bg-[#1283e3]/60 cursor-not-allowed"
+                              : "bg-[#1283e3] hover:bg-[#0f6fbf] active:scale-[0.98] hover:shadow-[#1283e3]/30"
+                          }`}
+                        >
+                          {managementPinSubmitting ? (
+                            <>
+                              <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                              Menyimpan...
+                            </>
+                          ) : (
+                            <>
+                              <CheckIcon className="w-5 h-5" />
+                              Simpan PIN Baru
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="hidden md:block">
+                      <div className="bg-[#f8fafc] border border-slate-200 rounded-2xl p-6 h-full flex flex-col items-center justify-center text-center">
+                        <div className="w-20 h-20 bg-white shadow-sm rounded-full flex items-center justify-center mb-4">
+                          <LockIcon className="w-10 h-10 text-[#1283e3]" />
+                        </div>
+                        <h4 className="text-slate-700 font-bold mb-2">Keamanan Akses</h4>
+                        <p className="text-sm text-slate-500">
+                          Gunakan PIN yang unik untuk mengamankan data monitoring cabang Anda. PIN ini berbeda dengan kata sandi login Anda.
+                        </p>
+                      </div>
+                    </div>
                   </div>
-
-                  {managementPinError && (
-                    <div className="text-sm text-red-600">{managementPinError}</div>
-                  )}
-                  {managementPinMessage && (
-                    <div className="text-sm text-green-700">{managementPinMessage}</div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={handleSaveManagementPin}
-                    disabled={managementPinSubmitting}
-                    className={`h-10 px-4 rounded-lg text-sm font-semibold text-white transition-all duration-200 ease-out ${
-                      managementPinSubmitting
-                        ? "bg-[#1283e3]/60 cursor-not-allowed"
-                        : "bg-[#1283e3] hover:bg-[#0f6fbf] active:scale-95"
-                    }`}
-                  >
-                    {managementPinSubmitting ? "Menyimpan..." : "Simpan"}
-                  </button>
-                </div>
+                )}
               </div>
             </div>
           )}
@@ -2299,11 +2369,11 @@ export default function DashboardPage() {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                       id: user.id,
-                      role_id: null,
-                      username: profileUsername,
-                      full_name: profileFullName || null,
-                      email: profileEmail || null,
-                      phone: profilePhone || null,
+                      role_id: null, // Backend will keep existing role if null
+                      username: profileUsername.trim(),
+                      full_name: profileFullName?.trim() || null,
+                      email: profileEmail?.trim() || null,
+                      phone: profilePhone?.trim() || null,
                       password: null,
                     }),
                   });

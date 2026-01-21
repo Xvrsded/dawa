@@ -212,12 +212,12 @@ export async function readAuthFromRequestPerUserAsync(
     return { error: res.error || "Invalid token" };
   const p = res.payload as any;
   const user: AuthUser = {
-    id: p.sub,
-    username: p.username,
+    id: dbUser.id,
+    username: dbUser.username,
     full_name: dbUser.full_name ?? null,
     email: dbUser.email ?? null,
     phone: dbUser.phone ?? null,
-    role: p.role as RoleName | null,
+    role: dbUser.role as RoleName | null,
     outlet_id: dbUser.outlet_id ?? null,
   };
   return { user };
