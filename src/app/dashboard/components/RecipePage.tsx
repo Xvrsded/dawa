@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import * as XLSX from "xlsx";
+import XLSX from "xlsx-js-style";
 
 // Helper function to format quantity without .0
 const formatQuantityForInput = (qty: number | null | undefined | string): string => {
@@ -304,7 +304,8 @@ export default function RecipePage() {
       const workbook = XLSX.read(arrayBuffer);
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
-      const jsonData = XLSX.utils.sheet_to_json(worksheet) as any[];
+      // Start reading from row 3 (index 2) because row 1 is Title and row 2 is Instruction
+      const jsonData = XLSX.utils.sheet_to_json(worksheet, { range: 2 }) as any[];
 
       if (jsonData.length === 0) {
         showFeedback('error', 'File Excel kosong atau format salah');
@@ -442,34 +443,122 @@ export default function RecipePage() {
 
   // Download Template function
   const handleDownloadTemplate = () => {
-    // Generate blank template with 10 empty rows for user to fill
-    const templateData = Array.from({ length: 10 }, (_, index) => ({
-      "No": index + 1,
-      "Produk": "",
-      "Nama Recipe": "",
-      "Harga Jual": "",
-      "Total Harga (Modal)": "",
-      "Harga Head": "",
-      "Keterangan": ""
-    }));
+    // 1. Prepare Data
+    const title = [["TEMPLATE IMPORT RESEP"]];
+    const instruction = [["PENTING: Kolom 'Keterangan' diisi 'Baru' untuk menambah resep, atau 'Update' untuk memperbarui resep yang sudah ada."]];
+    const headers = [["No", "Produk", "Nama Recipe", "Harga Jual", "Total Harga (Modal)", "Harga Head", "Keterangan"]];
 
-    // No need to check for empty data since we're generating fixed rows
+    // Generate 10 empty rows
+    const blankRows = Array.from({ length: 10 }, (_, index) => [
+      index + 1, "", "", "", "", "", ""
+    ]);
 
-    const worksheet = XLSX.utils.json_to_sheet(templateData);
+    // Combined Data (Array of Arrays)
+    const data = [...title, ...instruction, ...headers, ...blankRows];
 
-    // Auto-adjust column widths
-    const wscols = [
+    // 2. Create Sheet
+    const workbook = XLSX.utils.book_new();
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+
+    // 3. Define Styles
+    const titleStyle = {
+      font: { bold: true, sz: 14, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "4F81BD" } },
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    const instructionStyle = {
+      font: { italic: true, color: { rgb: "C00000" }, bold: true },
+      fill: { fgColor: { rgb: "FFFFCC" } },
+      alignment: { horizontal: "left", vertical: "center", wrapText: true },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const headerStyle = {
+      font: { bold: true, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "2F75B5" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const cellStyle = {
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      },
+      alignment: { vertical: "center" }
+    };
+
+    const centerStyle = {
+      ...cellStyle,
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    // 4. Apply Styles
+    const range = XLSX.utils.decode_range(worksheet['!ref'] as string);
+
+    for (let R = range.s.r; R <= range.e.r; ++R) {
+      for (let C = range.s.c; C <= range.e.c; ++C) {
+        const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
+        if (!worksheet[cellAddress]) continue;
+
+        if (R === 0) {
+          // Title Row
+          worksheet[cellAddress].s = titleStyle;
+        } else if (R === 1) {
+          // Instruction Row
+          worksheet[cellAddress].s = instructionStyle;
+        } else if (R === 2) {
+          // Header Row
+          worksheet[cellAddress].s = headerStyle;
+        } else {
+          // Data Rows
+          // Center "No" column (Column 0) and "Keterangan" (Column 6)
+          if (C === 0 || C === 6) {
+            worksheet[cellAddress].s = centerStyle;
+          } else {
+            worksheet[cellAddress].s = cellStyle;
+          }
+        }
+      }
+    }
+
+    // 5. Merge Cells
+    worksheet["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }, // Title
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } }, // Instruction
+    ];
+
+    // 6. Column Widths
+    worksheet['!cols'] = [
       { wch: 5 },  // No
       { wch: 30 }, // Produk
       { wch: 30 }, // Nama Recipe
       { wch: 15 }, // Harga Jual
       { wch: 20 }, // Total Harga
       { wch: 15 }, // Harga Head
-      { wch: 20 }, // Keterangan
+      { wch: 25 }, // Keterangan
     ];
-    worksheet['!cols'] = wscols;
 
-    const workbook = XLSX.utils.book_new();
+    // Row Heights
+    worksheet['!rows'] = [
+      { hpt: 30 }, // Title height
+      { hpt: 40 }, // Instruction height (wrap text)
+      { hpt: 25 }, // Header height
+    ];
+
     XLSX.utils.book_append_sheet(workbook, worksheet, "Template Resep");
 
     // Save file
@@ -488,33 +577,124 @@ export default function RecipePage() {
       return;
     }
 
-    // Format data for Excel to match Template structure
-    const excelData = dataToExport.map((r, index) => ({
-      'No': index + 1,
-      'Produk': r.menu_name || r.name,
-      'Nama Recipe': r.name,
-      'Harga Jual': r.selling_price,
-      'Total Harga (Modal)': r.total_cost,
-      'Harga Head': r.head_cost,
-      'Keterangan': "Update"
-    }));
+    // 1. Prepare Data
+    const title = [["DAFTAR IMPORT RESEP"]];
+    const instruction = [["PENTING: Kolom 'Keterangan' diisi 'Baru' untuk menambah resep, atau 'Update' untuk memperbarui resep yang sudah ada."]];
+    const headers = [["No", "Produk", "Nama Recipe", "Harga Jual", "Total Harga (Modal)", "Harga Head", "Keterangan"]];
 
-    // Create workbook and worksheet
-    const worksheet = XLSX.utils.json_to_sheet(excelData);
+    // Format real data
+    const dataRows = dataToExport.map((r, index) => [
+      index + 1,
+      r.menu_name || r.name,
+      r.name,
+      r.selling_price,
+      r.total_cost,
+      r.head_cost,
+      "Update"
+    ]);
 
-    // Auto-adjust column widths (Same as Template)
-    const wscols = [
+    // Combined Data
+    const data = [...title, ...instruction, ...headers, ...dataRows];
+
+    // 2. Create Sheet
+    const workbook = XLSX.utils.book_new();
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+
+    // 3. Define Styles (Reused from template)
+    const titleStyle = {
+      font: { bold: true, sz: 14, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "4F81BD" } },
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    const instructionStyle = {
+      font: { italic: true, color: { rgb: "C00000" }, bold: true },
+      fill: { fgColor: { rgb: "FFFFCC" } },
+      alignment: { horizontal: "left", vertical: "center", wrapText: true },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const headerStyle = {
+      font: { bold: true, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "2F75B5" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const cellStyle = {
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      },
+      alignment: { vertical: "center" }
+    };
+
+    const centerStyle = {
+      ...cellStyle,
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    // 4. Apply Styles
+    const range = XLSX.utils.decode_range(worksheet['!ref'] as string);
+
+    for (let R = range.s.r; R <= range.e.r; ++R) {
+      for (let C = range.s.c; C <= range.e.c; ++C) {
+        const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
+        if (!worksheet[cellAddress]) continue;
+
+        if (R === 0) {
+          worksheet[cellAddress].s = titleStyle;
+        } else if (R === 1) {
+          worksheet[cellAddress].s = instructionStyle;
+        } else if (R === 2) {
+          worksheet[cellAddress].s = headerStyle;
+        } else {
+          if (C === 0 || C === 6) {
+            worksheet[cellAddress].s = centerStyle;
+          } else {
+            worksheet[cellAddress].s = cellStyle;
+          }
+        }
+      }
+    }
+
+    // 5. Merge Cells
+    worksheet["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }, // Title
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } }, // Instruction
+    ];
+
+    // 6. Column Widths
+    worksheet['!cols'] = [
       { wch: 5 },  // No
       { wch: 30 }, // Produk
       { wch: 30 }, // Nama Recipe
       { wch: 15 }, // Harga Jual
       { wch: 20 }, // Total Harga
       { wch: 15 }, // Harga Head
-      { wch: 20 }, // Keterangan
+      { wch: 25 }, // Keterangan
     ];
-    worksheet['!cols'] = wscols;
 
-    const workbook = XLSX.utils.book_new();
+    // Row Heights
+    worksheet['!rows'] = [
+      { hpt: 30 }, // Title height
+      { hpt: 40 }, // Instruction height
+      { hpt: 25 }, // Header height
+    ];
+
+
     XLSX.utils.book_append_sheet(workbook, worksheet, "Daftar Resep");
 
     // Generate file name with timestamp
