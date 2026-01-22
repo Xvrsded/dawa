@@ -449,9 +449,6 @@ export default function RiwayatOutletPage() {
                       No Transaksi
                     </th>
                     <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
-                      Tanggal
-                    </th>
-                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
                       Nama Outlet
                     </th>
                     <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
@@ -463,6 +460,9 @@ export default function RiwayatOutletPage() {
                     <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
                       Status
                     </th>
+                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                      Tanggal
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 bg-white">
@@ -470,9 +470,6 @@ export default function RiwayatOutletPage() {
                     <tr key={tx.id} className="hover:bg-gray-50">
                       <td className="px-4 sm:px-6 py-2 align-top whitespace-nowrap text-gray-800 text-center">
                         {formatTransactionNumber(tx)}
-                      </td>
-                      <td className="px-4 sm:px-6 py-2 align-top whitespace-nowrap text-gray-800 text-center">
-                        {tx.waktu}
                       </td>
                       <td className="px-4 sm:px-6 py-2 align-top text-center whitespace-nowrap text-gray-800">
                         {tx.outletName}
@@ -506,6 +503,9 @@ export default function RiwayatOutletPage() {
                           {tx.status}
                         </span>
                       </td>
+                      <td className="px-4 sm:px-6 py-2 align-top whitespace-nowrap text-gray-800 text-center">
+                        {tx.waktu}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -521,10 +521,10 @@ export default function RiwayatOutletPage() {
               <div>No Transaksi</div>
               <div>No Komplain</div>
               <div>Outlet</div>
-              <div>Tanggal Transaksi</div>
               <div>Petugas</div>
               <div>Detail</div>
               <div>Status</div>
+              <div>Tanggal</div>
             </div>
 
             {complaintsLoading ? (
@@ -590,19 +590,16 @@ export default function RiwayatOutletPage() {
                     key={ws.id}
                     className="px-4 py-3 text-xs md:text-sm text-gray-800 flex flex-col md:grid md:grid-cols-7 md:gap-4 border-b border-gray-100 last:border-b-0"
                   >
-                    <div className="mb-1 md:mb-0 font-mono text-center md:text-left text-[11px] md:text-xs break-all">
+                    <div className="mb-1 md:mb-0 font-mono text-center text-[11px] md:text-xs break-all">
                       {noTransaksi}
                     </div>
-                    <div className="mb-1 md:mb-0 font-mono text-center md:text-left text-[11px] md:text-xs break-all">
+                    <div className="mb-1 md:mb-0 font-mono text-center text-[11px] md:text-xs break-all">
                       {noKomplain}
                     </div>
-                    <div className="mb-1 md:mb-0 font-medium text-center md:text-left">
+                    <div className="mb-1 md:mb-0 font-medium text-center">
                       {ws.outletName}
                     </div>
-                    <div className="mb-1 md:mb-0 text-center md:text-left text-[11px] md:text-xs">
-                      {saleDateText}
-                    </div>
-                    <div className="mb-1 md:mb-0 text-center md:text-left text-[11px] md:text-xs break-all">
+                    <div className="mb-1 md:mb-0 text-center text-[11px] md:text-xs break-all">
                       {ws.outletKeeperName || "-"}
                     </div>
                     <div className="mb-1 md:mb-0 flex items-center justify-center">
@@ -650,7 +647,8 @@ export default function RiwayatOutletPage() {
                         )}
                       </select>
                     </div>
-                    <div className="mb-1 md:mb-0 flex items-center justify-center text-xs md:text-sm text-gray-700">
+                    <div className="mb-1 md:mb-0 text-center text-[11px] md:text-xs">
+                      {saleDateText}
                     </div>
                   </div>
                 );
