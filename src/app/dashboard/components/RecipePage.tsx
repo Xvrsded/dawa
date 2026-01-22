@@ -383,6 +383,126 @@ export default function RecipePage() {
   // State untuk mobile responsive visibility
   const [showMobileForm, setShowMobileForm] = useState(true);
   const [showMobileTable, setShowMobileTable] = useState(true);
+  
+  // Resizable panel states
+  const [leftPanelWidth, setLeftPanelWidth] = useState(40); // percentage
+  const [isDragging, setIsDragging] = useState(false);
+  const [isMobileMode, setIsMobileMode] = useState(false);
+
+  // Detect mobile mode
+  useEffect(() => {
+    const checkMobileMode = () => {
+      const mobile = window.innerWidth < 1024;
+      setIsMobileMode(mobile);
+      if (mobile) {
+        // Reset to default when entering mobile mode
+        setLeftPanelWidth(40);
+      }
+      
+      // Force layout update
+      setTimeout(() => {
+        const container = document.getElementById('resizable-container');
+        if (container) {
+          container.style.display = 'none';
+          void container.offsetHeight; // Force reflow
+          container.style.display = '';
+        }
+      }, 0);
+    };
+
+    checkMobileMode();
+    window.addEventListener('resize', checkMobileMode);
+    return () => window.removeEventListener('resize', checkMobileMode);
+  }, []);
+
+  // Handle mouse down on divider
+  const handleMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  };
+
+  // Handle touch start on divider
+  const handleTouchStart = (e: React.TouchEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  };
+
+  // Handle mouse move for resizing
+  const handleMouseMove = (e: MouseEvent) => {
+    if (!isDragging) return;
+    
+    const container = document.getElementById('resizable-container');
+    if (!container) return;
+    
+    const containerRect = container.getBoundingClientRect();
+    const newLeftWidth = ((e.clientX - containerRect.left) / containerRect.width) * 100;
+    
+    // Constrain between 20% and 80%
+    const constrainedWidth = Math.max(20, Math.min(80, newLeftWidth));
+    setLeftPanelWidth(constrainedWidth);
+    
+    // Force immediate reflow for better synchronization
+    requestAnimationFrame(() => {
+      container.style.flexDirection = 'row';
+      void container.offsetHeight; // Force reflow
+    });
+  };
+
+  // Handle touch move for resizing
+  const handleTouchMove = (e: TouchEvent) => {
+    if (!isDragging) return;
+    
+    const container = document.getElementById('resizable-container');
+    if (!container) return;
+    
+    const touch = e.touches[0];
+    const containerRect = container.getBoundingClientRect();
+    const newLeftWidth = ((touch.clientX - containerRect.left) / containerRect.width) * 100;
+    
+    // Constrain between 20% and 80%
+    const constrainedWidth = Math.max(20, Math.min(80, newLeftWidth));
+    setLeftPanelWidth(constrainedWidth);
+    
+    // Force immediate reflow for better synchronization
+    requestAnimationFrame(() => {
+      container.style.flexDirection = 'row';
+      void container.offsetHeight; // Force reflow
+    });
+  };
+
+  // Handle mouse up to stop dragging
+  const handleMouseUp = () => {
+    setIsDragging(false);
+    document.body.style.cursor = 'default';
+    document.body.style.userSelect = 'auto';
+  };
+
+  // Handle touch end to stop dragging
+  const handleTouchEnd = () => {
+    setIsDragging(false);
+    document.body.style.cursor = 'default';
+    document.body.style.userSelect = 'auto';
+  };
+
+  // Add/remove event listeners
+  useEffect(() => {
+    if (isDragging) {
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+      document.addEventListener('touchmove', handleTouchMove);
+      document.addEventListener('touchend', handleTouchEnd);
+      return () => {
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+        document.removeEventListener('touchmove', handleTouchMove);
+        document.removeEventListener('touchend', handleTouchEnd);
+      };
+    }
+  }, [isDragging]);
 
   // Unit names for dynamic headers
   const [unitBasicName, setUnitBasicName] = useState("Unit");
@@ -2922,7 +3042,6 @@ export default function RecipePage() {
             <input
               type="text"
               value={newModalPlusHead ? formatCurrency(Number(newModalPlusHead)) : "Rp. 0"}
-              readOnly
               className={`w-full border rounded px-3 h-10 text-sm bg-gray-100 ${
                 !newModalPlusHead && newMenuId ? 'border-red-300 focus:border-red-500' : ''
               }`}
@@ -2942,7 +3061,6 @@ export default function RecipePage() {
             <input
               type="text"
               value={newHppPercent || "0"}
-              readOnly
               className={`w-full border rounded px-3 h-10 text-sm bg-gray-100 ${
                 !newHppPercent && newMenuId ? 'border-red-300 focus:border-red-500' : ''
               }`}
@@ -2962,7 +3080,6 @@ export default function RecipePage() {
             <input
               type="text"
               value={newHeadCost ? formatCurrency(Number(newHeadCost)) : "Rp. 0"}
-              readOnly
               className={`w-full border rounded px-3 h-10 text-sm bg-gray-100 ${
                 !newHeadCost && newMenuId ? 'border-red-300 focus:border-red-500' : ''
               }`}
@@ -3398,9 +3515,16 @@ export default function RecipePage() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-hidden flex flex-col lg:flex-row">
+            <div id="resizable-container" key={isMobileMode ? 'mobile' : 'desktop'} className={`flex-1 overflow-hidden relative ${isMobileMode ? 'flex flex-col' : 'flex flex-row'}`}>
               {/* Form Section */}
-              <div className="w-full lg:w-2/5 xl:w-1/3 p-4 sm:p-6 border-b lg:border-b-0 lg:border-r border-gray-200 overflow-y-auto overflow-x-auto">
+              <div 
+                className={`w-full p-4 sm:p-6 ${isMobileMode ? 'border-b' : 'lg:border-b-0'} overflow-y-auto overflow-x-auto transition-all duration-150 ease-out`}
+                style={{ 
+                  flex: isMobileMode ? '1 1 auto' : `0 0 ${leftPanelWidth}%`,
+                  minWidth: isMobileMode ? 'auto' : '20%',
+                  maxWidth: isMobileMode ? 'none' : '80%'
+                }}
+              >
                 <div className="space-y-4 min-w-[480px]">
                   <div className={`text-sm font-semibold text-gray-700 mb-3 pb-2 ${showMobileForm ? 'border-b border-gray-200 mb-3' : ''}`}>
                     <button 
@@ -3483,9 +3607,6 @@ export default function RecipePage() {
                                   >
                                     <div>
                                       <div className="font-medium">{bahan.nama_bahan}</div>
-                                      {bahan.sku && (
-                                        <div className="text-xs text-gray-500">SKU: {bahan.sku}</div>
-                                      )}
                                     </div>
                                     <div className="text-xs text-gray-400">
                                       {bahan.stn || "-"}
@@ -3896,8 +4017,27 @@ export default function RecipePage() {
                 </div>
               </div>
 
+              {/* Resizable Divider - Only show in desktop mode */}
+              <div
+                className={`absolute top-0 bottom-0 w-1 bg-gray-300 hover:bg-blue-400 cursor-col-resize z-10 transition-all duration-100 ${isDragging ? 'bg-blue-500' : ''} hidden lg:block`}
+                style={{ left: `${leftPanelWidth}%` }}
+                onMouseDown={handleMouseDown}
+                onTouchStart={handleTouchStart}
+              >
+                <div className={`absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-3 h-8 bg-blue-500 rounded-full transition-all duration-200 flex items-center justify-center ${isDragging ? 'opacity-100 scale-125' : 'opacity-0 hover:opacity-100'}`}>
+                  <div className="w-0.5 h-4 bg-white rounded-full"></div>
+                </div>
+              </div>
+
               {/* Table Section */}
-              <div className="w-full lg:w-3/5 xl:w-2/3 p-4 sm:p-6 overflow-y-auto max-h-[600px]">
+              <div 
+                className={`w-full p-4 sm:p-6 overflow-y-auto max-h-[600px] transition-all duration-150 ease-out`}
+                style={{ 
+                  flex: isMobileMode ? '1 1 auto' : `0 0 ${100 - leftPanelWidth}%`,
+                  minWidth: isMobileMode ? 'auto' : '20%',
+                  maxWidth: isMobileMode ? 'none' : '80%'
+                }}
+              >
                 <div className={`text-sm font-semibold text-gray-700 pb-2 ${showMobileTable ? 'border-b border-gray-200 mb-3' : ''}`}>
                   <button 
                     className="lg:hidden flex items-center gap-2 text-left w-full hover:bg-gray-50 p-2 rounded -m-2 transition-colors"

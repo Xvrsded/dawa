@@ -50,6 +50,7 @@ export async function GET(req: NextRequest) {
         `SELECT sow.id,
                 sow.warehouse_id,
                 sow.user_id,
+                sow.so_number,
                 sow.warehouse_admin_id,
                 sow.period,
                 sow.note,
@@ -97,6 +98,7 @@ export async function GET(req: NextRequest) {
       `SELECT sow.id,
               sow.warehouse_id,
               sow.user_id,
+              sow.so_number,
               sow.warehouse_admin_id,
               sow.period,
               sow.note,
@@ -188,14 +190,63 @@ export async function POST(req: NextRequest) {
     const resolvedWarehouseId = String(waRow.warehouse_id);
     const resolvedWarehouseAdminId = String(waRow.warehouse_admin_id);
 
+    // Tentukan kode gudang (BB) dalam format WH01, WH02, dst
+    const whIndexResult = await query(
+      `SELECT idx FROM (
+         SELECT id, ROW_NUMBER() OVER (ORDER BY created_at, id) AS idx
+         FROM warehouse
+       ) w
+       WHERE w.id = $1`,
+      [resolvedWarehouseId]
+    );
+    let warehouseCode = "WH01";
+    if (Array.isArray(whIndexResult) && whIndexResult.length > 0) {
+      const idx = Number((whIndexResult[0] as any).idx || 1) || 1;
+      warehouseCode = `WH${String(idx).padStart(2, "0")}`;
+    }
+
+    // DDMMYY dari period (tanggal SO)
+    const periodDate = new Date(String(period));
+    const day = String(periodDate.getDate()).padStart(2, "0");
+    const month = String(periodDate.getMonth() + 1).padStart(2, "0");
+    const yearShort = String(periodDate.getFullYear()).slice(-2);
+    const datePart = `${day}${month}${yearShort}`;
+
+    // Cari so_number terakhir untuk gudang & tanggal ini
+    const seqResult = await query(
+      `SELECT so_number
+         FROM stock_opname_warehouse
+        WHERE warehouse_id = $1
+          AND to_char(period, 'DDMMYY') = $2
+          AND so_number IS NOT NULL
+          AND so_number <> ''
+        ORDER BY so_number DESC
+        LIMIT 1`,
+      [resolvedWarehouseId, datePart]
+    );
+
+    let nextSeq = 1;
+    if (Array.isArray(seqResult) && seqResult.length > 0) {
+      const lastSo: string = String((seqResult[0] as any).so_number || "");
+      const lastPart = lastSo.split("-").pop() || "0";
+      const parsed = parseInt(lastPart, 10);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        nextSeq = parsed + 1;
+      }
+    }
+
+    const sequence = String(nextSeq).padStart(4, "0");
+    const soNumber = `SO-${warehouseCode}-${datePart}-${sequence}`;
+
     const headerResult = await query(
       `INSERT INTO stock_opname_warehouse
-         (warehouse_id, user_id, warehouse_admin_id, period, note, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+         (warehouse_id, user_id, so_number, warehouse_admin_id, period, note, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
        RETURNING id`,
       [
         resolvedWarehouseId,
         user.id,
+        soNumber,
         resolvedWarehouseAdminId,
         period,
         note || null,
@@ -220,6 +271,57 @@ export async function POST(req: NextRequest) {
          VALUES ($1, $2, $3, $4, NOW(), NOW())`,
         [sowId, item.warehouse_item_id, qtyNumber, damagedNumber]
       );
+    }
+
+    // Override total stok gudang di warehouse_stock **hanya untuk item yang ikut SO ini**.
+    // Rumus: qty_warehouse_stock(item) = SUM(qty - damaged) untuk item tsb (tidak boleh negatif).
+    // Item yang tidak ikut SO kali ini dibiarkan menggunakan stok lama.
+
+    // Agregasi hasil opname untuk sowId ini per (warehouse_id, item_id)
+    const aggResult = await query(
+      `SELECT
+         sow.warehouse_id AS warehouse_id,
+         wi.item_id       AS item_id,
+         GREATEST(SUM(sowi.qty - sowi.damaged), 0) AS qty
+       FROM stock_opname_warehouse_item sowi
+       JOIN stock_opname_warehouse sow
+         ON sow.id = sowi.stock_opname_warehouse_id
+       JOIN warehouse_item wi
+         ON wi.id = sowi.warehouse_item_id
+       WHERE sow.id = $1
+       GROUP BY sow.warehouse_id, wi.item_id`,
+      [sowId]
+    );
+
+    if (Array.isArray(aggResult) && aggResult.length > 0) {
+      for (const row of aggResult as any[]) {
+        const whId = row.warehouse_id as string;
+        const itemId = row.item_id as string;
+        const newQty = Number(row.qty) || 0;
+
+        // Cek apakah sudah ada record di warehouse_stock
+        const existing = await query(
+          `SELECT id FROM warehouse_stock WHERE warehouse_id = $1 AND item_id = $2 LIMIT 1`,
+          [whId, itemId]
+        );
+
+        if (Array.isArray(existing) && existing.length > 0) {
+          const wsId = (existing[0] as any).id as string;
+          await query(
+            `UPDATE warehouse_stock
+               SET qty = $1,
+                   updated_at = NOW()
+             WHERE id = $2`,
+            [newQty, wsId]
+          );
+        } else {
+          await query(
+            `INSERT INTO warehouse_stock (warehouse_id, item_id, qty, created_at, updated_at)
+             VALUES ($1, $2, $3, NOW(), NOW())`,
+            [whId, itemId, newQty]
+          );
+        }
+      }
     }
 
     return NextResponse.json({ success: true, data: { id: sowId } });

@@ -4,7 +4,8 @@ import React, { useEffect, useState } from "react";
 import * as XLSX from "xlsx";
 
 type RiwayatSO = {
-  id: string;
+  id: string; // internal UUID id
+  soNumber: string; // formatted SO number (SO-WHXX-DDMMYY-XXXX)
   period: string;
   note: string | null;
 };
@@ -39,6 +40,7 @@ export default function RiwayatPage() {
 
         const mapped: RiwayatSO[] = json.data.map((row: any) => ({
           id: String(row.id),
+          soNumber: String(row.so_number || "-"),
           period: String(row.period || ""),
           note: row.note ?? null,
         }));
@@ -488,20 +490,21 @@ export default function RiwayatPage() {
               ) : (
                 filteredData.map((row) => {
                   let dateOnly = "-";
-                    if (row.period) {
-                      const d = new Date(row.period);
-                      if (!isNaN(d.getTime())) {
-                        dateOnly = d.toLocaleDateString("id-ID", {
-                          timeZone: "Asia/Jakarta",
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        });
-                      }
+                  if (row.period) {
+                    const d = new Date(row.period);
+                    if (!isNaN(d.getTime())) {
+                      dateOnly = d.toLocaleDateString("id-ID", {
+                        timeZone: "Asia/Jakarta",
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      });
                     }
+                  }
                   return (
                     <tr key={row.id} className="border-t border-gray-100">
-                      <td className="px-3 py-2 text-center">{row.id}</td>
+                      <td className="px-3 py-2 text-center">{row.soNumber}</td>
+
                       <td className="px-3 py-2 text-center">{dateOnly}</td>
                       <td className="px-3 py-2 text-center">
                         <button
