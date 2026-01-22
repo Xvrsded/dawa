@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import * as XLSX from "xlsx";
 
 type RiwayatSO = {
   id: string; // internal UUID id
@@ -13,6 +14,7 @@ export default function RiwayatPage() {
   const [data, setData] = useState<RiwayatSO[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [detailItems, setDetailItems] = useState<
@@ -73,6 +75,195 @@ export default function RiwayatPage() {
     });
   }, [data, dateFilter]);
 
+  const formatDateId = (value: string) => {
+    if (!value) return "-";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return "-";
+    return d.toLocaleDateString("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
+  const buildExcelSheetName = (base: string, used: Set<string>) => {
+    const cleaned = String(base || "Sheet")
+      .replace(/[\\/:?*\[\]]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const maxLen = 31;
+    let name = cleaned.slice(0, maxLen) || "Sheet";
+    if (!used.has(name)) {
+      used.add(name);
+      return name;
+    }
+    for (let i = 2; i < 1000; i++) {
+      const suffix = ` (${i})`;
+      const candidate = (cleaned.slice(0, maxLen - suffix.length) || "Sheet") + suffix;
+      if (!used.has(candidate)) {
+        used.add(candidate);
+        return candidate;
+      }
+    }
+    const fallback = `Sheet ${used.size + 1}`.slice(0, maxLen);
+    used.add(fallback);
+    return fallback;
+  };
+
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(
+        now.getHours()
+      )}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const suffix = dateFilter === "all" ? "all" : `${dateFilter}hari`;
+      const fileName = `riwayat_so_${suffix}_${stamp}.xlsx`;
+
+      const metaFilter = dateFilter === "all" ? "Semua" : `${dateFilter} hari`;
+      const metaExportedAt = now.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" });
+
+      // Sheet 1: Riwayat
+      const summaryHeader = ["ID SO", "Tanggal", "Catatan"];
+      const summaryRows = filteredData.map((row) => {
+        const dateOnly = formatDateId(row.period);
+        return [row.id, dateOnly, row.note || "-"];
+      });
+      const summaryAoa: any[][] = [
+        ["Riwayat Stok Opname"],
+        [`Filter: ${metaFilter}`, `Exported at: ${metaExportedAt}`],
+        [],
+        summaryHeader,
+        ...summaryRows,
+      ];
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryAoa);
+      wsSummary["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 2 } }];
+      wsSummary["!cols"] = [{ wch: 40 }, { wch: 16 }, { wch: 40 }];
+      wsSummary["!autofilter"] = { ref: "A4:C4" };
+      (wsSummary as any)["!pane"] = {
+        ySplit: 4,
+        topLeftCell: "A5",
+        activePane: "bottomLeft",
+        state: "frozen",
+      };
+
+      const wb = XLSX.utils.book_new();
+      const usedSheetNames = new Set<string>();
+      XLSX.utils.book_append_sheet(
+        wb,
+        wsSummary,
+        buildExcelSheetName("Riwayat SO", usedSheetNames)
+      );
+
+      // Detail sheets: one sheet per SO
+      const detailHeader = ["Nama Barang", "Satuan", "Rusak", "Jumlah"];
+      for (const row of filteredData) {
+        const dateOnly = formatDateId(row.period);
+        const sheetTitle =
+          dateOnly === "-" ? "Detail Stok Opname" : `Detail Stok Opname - ${dateOnly}`;
+        const sheetNameBase = dateOnly === "-" ? "Detail SO" : `Detail SO ${dateOnly}`;
+
+        let detailBodyRows: any[][] = [];
+        let warehouseName = "-";
+        try {
+          const res = await fetch(`/api/warehouse/so-warehouse?id=${encodeURIComponent(row.id)}`);
+          const json = await res.json().catch(() => ({}));
+          const itemsRaw = Array.isArray(json?.data?.items) ? json.data.items : [];
+          warehouseName = String(json?.data?.header?.warehouse_name || "-");
+
+          if (!res.ok || !json?.success) {
+            detailBodyRows = [["(Gagal memuat detail)", "", "", ""]];
+          } else if (itemsRaw.length === 0) {
+            detailBodyRows = [["(Tidak ada item)", "", 0, 0]];
+          } else {
+            detailBodyRows = itemsRaw.map((it: any) => [
+              String(it?.item_name || ""),
+              String(it?.unit_name || ""),
+              Number(it?.damaged || 0),
+              Number(it?.qty || 0),
+            ]);
+          }
+        } catch {
+          detailBodyRows = [["(Gagal memuat detail)", "", "", ""]];
+        }
+
+        const detailAoa: any[][] = [
+          [sheetTitle],
+          [`Warehouse: ${warehouseName}`, "", "", `Exported at: ${metaExportedAt}`],
+          [],
+          detailHeader,
+          ...detailBodyRows,
+        ];
+
+        const ws = XLSX.utils.aoa_to_sheet(detailAoa);
+        ws["!merges"] = [
+          { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+          { s: { r: 1, c: 0 }, e: { r: 1, c: 2 } },
+        ];
+        ws["!cols"] = [{ wch: 42 }, { wch: 12 }, { wch: 10 }, { wch: 10 }];
+        ws["!autofilter"] = { ref: "A4:D4" };
+        (ws as any)["!pane"] = {
+          ySplit: 4,
+          topLeftCell: "A5",
+          activePane: "bottomLeft",
+          state: "frozen",
+        };
+
+        const thinBorder = {
+          top: { style: "thin", color: { rgb: "D1D5DB" } },
+          bottom: { style: "thin", color: { rgb: "D1D5DB" } },
+          left: { style: "thin", color: { rgb: "D1D5DB" } },
+          right: { style: "thin", color: { rgb: "D1D5DB" } },
+        };
+
+        const setCellStyle = (addr: string, style: any) => {
+          const cell = (ws as any)[addr];
+          if (!cell) return;
+          cell.s = { ...(cell.s || {}), ...style };
+        };
+
+        setCellStyle("A1", {
+          font: { bold: true, sz: 14 },
+          alignment: { horizontal: "left", vertical: "center" },
+        });
+        setCellStyle("A2", { alignment: { horizontal: "left", vertical: "center" } });
+        setCellStyle("D2", { alignment: { horizontal: "right", vertical: "center" } });
+
+        const lastRow = 4 + detailBodyRows.length;
+        for (let r = 4; r <= lastRow; r++) {
+          for (let c = 0; c <= 3; c++) {
+            const addr = XLSX.utils.encode_cell({ r: r - 1, c });
+            setCellStyle(addr, { border: thinBorder });
+            if (r === 4) {
+              setCellStyle(addr, {
+                font: { bold: true },
+                alignment: { horizontal: "center", vertical: "center" },
+              });
+            } else {
+              const isNumericCol = c === 2 || c === 3;
+              setCellStyle(addr, {
+                alignment: {
+                  horizontal: isNumericCol ? "right" : "justify",
+                  vertical: "center",
+                },
+              });
+            }
+          }
+        }
+
+        XLSX.utils.book_append_sheet(wb, ws, buildExcelSheetName(sheetNameBase, usedSheetNames));
+      }
+
+      XLSX.writeFile(wb, fileName);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+
   const openDetail = async (id: string) => {
     try {
       setIsDetailOpen(true);
@@ -113,6 +304,18 @@ export default function RiwayatPage() {
           Riwayat Stok Opname
         </h1>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={filteredData.length === 0 || isExporting}
+            className={`rounded-md px-3 py-1 text-xs md:text-sm font-semibold border transition-colors ${
+              filteredData.length === 0 || isExporting
+                ? "bg-gray-200 text-gray-500 border-gray-200 cursor-not-allowed"
+                : "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700"
+            }`}
+          >
+            {isExporting ? "Exporting..." : "Export Excel"}
+          </button>
           <select
             value={dateFilter}
             onChange={(e) =>
@@ -130,7 +333,7 @@ export default function RiwayatPage() {
 
       {isDetailOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           onClick={() => {
             setIsDetailOpen(false);
             setDetailId(null);
@@ -139,7 +342,7 @@ export default function RiwayatPage() {
           }}
         >
           <div
-            className="w-full max-w-lg bg-white rounded-lg shadow-lg p-4 md:p-5"
+            className="w-full max-w-lg bg-white rounded-lg shadow-lg p-4 md:p-5 max-h-[90vh] overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-3">
@@ -160,77 +363,81 @@ export default function RiwayatPage() {
               </button>
             </div>
 
-            {isDetailLoading ? (
-              <div className="px-3 py-4 text-center text-xs md:text-sm text-gray-500">
-                Memuat detail stock opname...
-              </div>
-            ) : detailError ? (
-              <div className="px-3 py-4 text-center text-xs md:text-sm text-red-500">
-                {detailError}
-              </div>
-            ) : detailItems.length === 0 ? (
-              <div className="px-3 py-4 text-center text-xs md:text-sm text-gray-500">
-                Tidak ada data barang untuk stock opname ini.
-              </div>
-            ) : (
-              <>
-                <div className="overflow-hidden border border-gray-200 rounded-xl shadow-sm">
-                  <table className="min-w-full divide-y divide-gray-200 text-sm">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th scope="col" className="px-6 py-4 text-left font-semibold text-gray-900 uppercase tracking-wider text-xs">
-                          Nama Barang
-                        </th>
-                        <th scope="col" className="px-6 py-4 text-left font-semibold text-gray-900 uppercase tracking-wider text-xs">
-                          Satuan
-                        </th>
-                        <th scope="col" className="px-6 py-4 text-right font-semibold text-gray-900 uppercase tracking-wider text-xs">
-                          Rusak
-                        </th>
-                        <th scope="col" className="px-6 py-4 text-right font-semibold text-gray-900 uppercase tracking-wider text-xs">
-                          Jumlah
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-white divide-y divide-gray-100">
-                      {detailItems.map((item) => (
-                        <tr key={item.id} className="transition-colors hover:bg-blue-50/50">
-                          <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-800">
-                            {item.nama}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-gray-600">
-                            <span className="px-2 py-1 bg-gray-100 rounded text-xs font-medium uppercase">
-                              {item.satuan}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-right text-red-600 font-medium">
-                            {item.rusak}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-right text-gray-900 font-semibold">
-                            {item.qty}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+            <div className="flex-1 overflow-y-auto">
 
-                <div className="mt-4 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsDetailOpen(false);
-                      setDetailId(null);
-                      setDetailItems([]);
-                      setDetailError(null);
-                    }}
-                    className="px-3 py-1.5 rounded-md border text-xs md:text-sm text-gray-700 hover:bg-gray-50"
-                  >
-                    Tutup
-                  </button>
+              {isDetailLoading ? (
+                <div className="px-3 py-4 text-center text-xs md:text-sm text-gray-500">
+                  Memuat detail stock opname...
                 </div>
-              </>
-            )}
+              ) : detailError ? (
+                <div className="px-3 py-4 text-center text-xs md:text-sm text-red-500">
+                  {detailError}
+                </div>
+              ) : detailItems.length === 0 ? (
+                <div className="px-3 py-4 text-center text-xs md:text-sm text-gray-500">
+                  Tidak ada data barang untuk stock opname ini.
+                </div>
+              ) : (
+                <>
+                  <div className="overflow-x-auto border border-gray-200 rounded-xl shadow-sm">
+                    <table className="min-w-full divide-y divide-gray-200 text-sm">
+                      <thead className="bg-gray-50">
+                        <tr>
+                          <th scope="col" className="px-6 py-4 text-left font-semibold text-gray-900 uppercase tracking-wider text-xs">
+                            Nama Barang
+                          </th>
+                          <th scope="col" className="px-6 py-4 text-left font-semibold text-gray-900 uppercase tracking-wider text-xs">
+                            Satuan
+                          </th>
+                          <th scope="col" className="px-6 py-4 text-right font-semibold text-gray-900 uppercase tracking-wider text-xs">
+                            Rusak
+                          </th>
+                          <th scope="col" className="px-6 py-4 text-right font-semibold text-gray-900 uppercase tracking-wider text-xs">
+                            Jumlah
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-100">
+                        {detailItems.map((item) => (
+                          <tr key={item.id} className="transition-colors hover:bg-blue-50/50">
+                            <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-800">
+                              {item.nama}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-gray-600">
+                              <span className="px-2 py-1 bg-gray-100 rounded text-xs font-medium uppercase">
+                                {item.satuan}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-right text-red-600 font-medium">
+                              {item.rusak}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-right text-gray-900 font-semibold">
+                              {item.qty}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="mt-4 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsDetailOpen(false);
+                        setDetailId(null);
+                        setDetailItems([]);
+                        setDetailError(null);
+                      }}
+                      className="px-3 py-1.5 rounded-md border text-xs md:text-sm text-gray-700 hover:bg-gray-50"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                </>
+              )}
+
+            </div>
           </div>
         </div>
       )}
