@@ -121,18 +121,17 @@ export async function POST(req: Request) {
 
     const statusCode = "D"; // awalnya draft/pending
 
-    // Generate sequence 5 digit terakhir secara berurutan per outlet + tanggal (DDMMYY)
-    // Cari order_number terakhir untuk outlet & tanggal ini
+    // Generate sequence 5 digit terakhir secara berurutan per outlet (tidak reset per hari)
+    // Cari order_number terakhir untuk outlet ini, urut berdasarkan angka suffix
     const seqRes = await client.query(
       `SELECT order_number
          FROM warehouse_sale
         WHERE outlet_id = $1
-          AND to_char(sale_date, 'DDMMYY') = $2
           AND order_number IS NOT NULL
           AND order_number <> ''
-        ORDER BY order_number DESC
+        ORDER BY split_part(order_number, '-', 6)::int DESC
         LIMIT 1`,
-      [outlet_id, datePart]
+      [outlet_id]
     );
 
     let nextSeqNumber = 1;

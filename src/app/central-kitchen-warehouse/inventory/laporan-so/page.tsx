@@ -25,6 +25,15 @@ export default function LaporanSOPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
+  // Batasi tanggal stock opname: hanya hari ini dan hari-hari sebelumnya yang boleh dipilih
+  const todayStr = useMemo(() => {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }, []);
+
   const [allItems, setAllItems] = useState<ItemOption[]>([]);
   const [isLoadingItems, setIsLoadingItems] = useState(false);
   const [isAturBarangOpen, setIsAturBarangOpen] = useState(false);
@@ -295,6 +304,7 @@ export default function LaporanSOPage() {
             type="date"
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
+            max={todayStr}
             className="h-9 px-2 rounded-md border border-gray-300 bg-white text-xs md:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           />
         </div>

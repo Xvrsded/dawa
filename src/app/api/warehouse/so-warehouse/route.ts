@@ -205,24 +205,23 @@ export async function POST(req: NextRequest) {
       warehouseCode = `WH${String(idx).padStart(2, "0")}`;
     }
 
-    // DDMMYY dari period (tanggal SO)
+    // DDMMYY dari period (tanggal SO) hanya untuk bagian tanggal di SO number
     const periodDate = new Date(String(period));
     const day = String(periodDate.getDate()).padStart(2, "0");
     const month = String(periodDate.getMonth() + 1).padStart(2, "0");
     const yearShort = String(periodDate.getFullYear()).slice(-2);
     const datePart = `${day}${month}${yearShort}`;
 
-    // Cari so_number terakhir untuk gudang & tanggal ini
+    // Cari so_number terakhir untuk gudang ini (4 digit terakhir tidak reset per hari)
     const seqResult = await query(
       `SELECT so_number
          FROM stock_opname_warehouse
         WHERE warehouse_id = $1
-          AND to_char(period, 'DDMMYY') = $2
           AND so_number IS NOT NULL
           AND so_number <> ''
-        ORDER BY so_number DESC
+        ORDER BY split_part(so_number, '-', 4)::int DESC
         LIMIT 1`,
-      [resolvedWarehouseId, datePart]
+      [resolvedWarehouseId]
     );
 
     let nextSeq = 1;
