@@ -34,36 +34,24 @@ const generateSuratJalanPdf = async (opts: {
 
   const doc = new jsPDF("p", "mm", "a4");
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
 
   // Logo kiri atas
+  let logoDataUrl: string | null = null;
   try {
     const res = await fetch("/images/dawa-logo-1.png");
     if (res.ok) {
       const blob = await res.blob();
-      const dataUrl = await new Promise<string>((resolve, reject) => {
+      logoDataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onloadend = () => resolve(reader.result as string);
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(blob);
       });
-
-      doc.addImage(dataUrl, "PNG", 15, 20, 40, 35);
     }
   } catch {
     // jika gagal load logo, abaikan saja
   }
-
-  // Header
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.text("SURAT JALAN", pageWidth / 2, 30, { align: "center" });
-
-  doc.setFontSize(12);
-  doc.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
-
-  doc.setFontSize(11);
-  // Nama outlet di tengah header
-  doc.text(outletName || "OUTLET", pageWidth / 2, 43, { align: "center" });
 
   const tanggal = saleDate
     ? new Date(saleDate).toLocaleDateString("id-ID", {
@@ -77,68 +65,117 @@ const generateSuratJalanPdf = async (opts: {
         year: "numeric",
       });
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.text(tanggal, pageWidth / 2, 48, { align: "center" });
+  const drawHeader = () => {
+    if (logoDataUrl) {
+      doc.addImage(logoDataUrl, "PNG", 15, 20, 40, 35);
+    }
 
-  // Tabel 20 baris
-  const maxRows = 20;
-  const body = Array.from({ length: maxRows }, (_, i) => {
-    const it = items[i];
-    return [
-      String(i + 1),
-      it?.sku || it?.code || "", // Kode Barang: prioritas SKU
-      it?.name || "",
-      it?.unit || "",
-      it?.qty != null ? String(it.qty) : "",
-      "",
-      "",
-    ];
-  });
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.text("SURAT JALAN", pageWidth / 2, 30, { align: "center" });
 
-  (autoTable as any)(doc, {
-    head: [["No", "Kode Barang", "Nama Barang", "Satuan", "QTY", "CEK", "CEK"]],
-    body,
-    startY: 54,
-    styles: {
-      fontSize: 8,
-      cellPadding: 1.5,
-      lineColor: [0, 0, 0],
-      lineWidth: 0.1,
-    },
-    headStyles: {
-      fillColor: [0, 112, 192],
-      textColor: 255,
-      halign: "center",
-    },
-    columnStyles: {
-      0: { halign: "center", cellWidth: 10 },
-      1: { halign: "left", cellWidth: 30 },
-      2: { halign: "left", cellWidth: 70 },
-      3: { halign: "center", cellWidth: 20 },
-      4: { halign: "center", cellWidth: 15 },
-      5: { halign: "center", cellWidth: 15 },
-      6: { halign: "center", cellWidth: 15 },
-    },
-  });
+    doc.setFontSize(12);
+    doc.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
+
+    doc.setFontSize(11);
+    doc.text(outletName || "OUTLET", pageWidth / 2, 43, { align: "center" });
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text(tanggal, pageWidth / 2, 48, { align: "center" });
+  };
+
+  const rowsPerPage = 20;
+  const totalItems = Array.isArray(items) ? items.length : 0;
+  const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
+
+  const renderTablePage = (pageIndex: number) => {
+    const start = pageIndex * rowsPerPage;
+    const chunk = items.slice(start, start + rowsPerPage);
+
+    drawHeader();
+
+    const body = Array.from({ length: rowsPerPage }, (_, i) => {
+      const it = chunk[i];
+      return [
+        String(start + i + 1),
+        it?.sku || it?.code || "",
+        it?.name || "",
+        it?.unit || "",
+        it?.qty != null ? String(it.qty) : "",
+        "",
+        "",
+      ];
+    });
+
+    (autoTable as any)(doc, {
+      head: [["No", "Kode Barang", "Nama Barang", "Satuan", "QTY", "CEK", "CEK"]],
+      body,
+      startY: 54,
+      styles: {
+        fontSize: 8,
+        cellPadding: 1.5,
+        lineColor: [0, 0, 0],
+        lineWidth: 0.1,
+      },
+      headStyles: {
+        fillColor: [0, 112, 192],
+        textColor: 255,
+        halign: "center",
+      },
+      columnStyles: {
+        0: { halign: "center", cellWidth: 10 },
+        1: { halign: "left", cellWidth: 30 },
+        2: { halign: "left", cellWidth: 70 },
+        3: { halign: "center", cellWidth: 20 },
+        4: { halign: "center", cellWidth: 15 },
+        5: { halign: "center", cellWidth: 15 },
+        6: { halign: "center", cellWidth: 15 },
+      },
+    });
+  };
+
+  for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
+    if (pageIndex > 0) doc.addPage();
+    renderTablePage(pageIndex);
+  }
 
   const lastY = (doc as any).lastAutoTable?.finalY || 54;
-  const footerY = lastY + 20;
   const colWidth = pageWidth / 3;
+  const signGap = 25;
+  const lineHalfWidth = 20;
+  const minBottomPadding = 15;
+
+  let footerY = lastY + 20;
+  if (footerY + signGap + minBottomPadding > pageHeight) {
+    doc.addPage();
+    footerY = 40;
+  }
 
   doc.setFontSize(9);
-  // Label tanda tangan
   doc.text("Penerima", colWidth * 0.5, footerY, { align: "center" });
   doc.text("Bagian Pengiriman", colWidth * 1.5, footerY, { align: "center" });
   doc.text("Petugas Gudang", colWidth * 2.5, footerY, { align: "center" });
 
-  // Garis tanda tangan
-  const signGap = 25;
   const lineOffsetY = footerY + signGap;
-  const lineHalfWidth = 20;
-  doc.line(colWidth * 0.5 - lineHalfWidth, lineOffsetY, colWidth * 0.5 + lineHalfWidth, lineOffsetY);
-  doc.line(colWidth * 1.5 - lineHalfWidth, lineOffsetY, colWidth * 1.5 + lineHalfWidth, lineOffsetY);
-  doc.line(colWidth * 2.5 - lineHalfWidth, lineOffsetY, colWidth * 2.5 + lineHalfWidth, lineOffsetY);
+  doc.line(
+    colWidth * 0.5 - lineHalfWidth,
+    lineOffsetY,
+    colWidth * 0.5 + lineHalfWidth,
+    lineOffsetY
+  );
+  doc.line(
+    colWidth * 1.5 - lineHalfWidth,
+    lineOffsetY,
+    colWidth * 1.5 + lineHalfWidth,
+    lineOffsetY
+  );
+  doc.line(
+    colWidth * 2.5 - lineHalfWidth,
+    lineOffsetY,
+    colWidth * 2.5 + lineHalfWidth,
+    lineOffsetY
+  );
 
   // Tentukan No Transaksi untuk nama file, pakai transactionNumber dari frontend
   // dan pastikan prefix-nya 'S'
