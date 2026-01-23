@@ -24,7 +24,15 @@ export default function Navigation() {
       return "Data Master > Reset Tiket Maintenance";
     if (pathname === "/admin/reset-db-history-saldo-teknisi")
       return "Data Master > Reset History Petty Cash";
+    if (pathname === "/admin/hapus-histori-transaksi-wh") return "Data Master > Reset History WH Transaction";
     if (pathname === "/admin/register-QRIS") return "Daftarkan QRIS";
+    if (pathname === "/admin/reset-kas-masuk-outlet") return "Data Master > Reset Kas Masuk Outlet";
+    if (pathname === "/admin/reset-kas-keluar-outlet") return "Data Master > Reset Kas Keluar Outlet";
+    if (pathname === "/admin/reset-data-absen") return "Data Master > Reset Data Absen";
+    if (pathname === "/admin/reset-stock-opname") return "Data Master > Reset Stock Opname";
+    if (pathname === "/admin/reset-data-customer") return "Data Master > Reset Data Customer";
+    if (pathname === "/admin/reset-warehouse-sale-complaint") return "Data Master > Reset WH Sale Complain";
+    if (pathname === "/admin/reset-produk") return "Data Master > Reset Data Produk";
     return "Admin";
   };
 

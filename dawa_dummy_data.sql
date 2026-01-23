@@ -21,7 +21,7 @@ VALUES
     ('a1e5d3b1-31f9-4b1a-bc60-0f2a9f3de001',
      (SELECT id FROM role WHERE name = 'management'),
      'management01', 'Adrian Nasution', 'adrian.management@example.com', '081200000001',
-     '$2a$12$ZxVbT3qS5h3v2OmtT2xkYeQ8b4H0tXh3g6Z8Q9hH2vFz3EJ8BvCna', NOW(), NOW()),
+     '$2b$12$Zfu/UdGjybh8Ekg1YgtlyuhhPVq1oeDljBDnyt2WlEQmgub7nfVToK', NOW(), NOW()),
 
      ('a08e4548-4394-4e66-9240-2f4b3ed99e94',
      (SELECT id FROM role WHERE name = 'management'),

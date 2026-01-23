@@ -5,7 +5,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const { units } = (body || {}) as {
-      units?: Array<{ id?: string | null; name?: string | null }>;
+      units?: Array<{ id?: string | null; name?: string | null; code?: string | null }>;
     };
 
     if (!Array.isArray(units)) {
@@ -19,13 +19,20 @@ export async function POST(req: NextRequest) {
       .map((u) => {
         const rawName = (u.name ?? "").toString().trim();
         if (!rawName) return null;
+
+        const rawCode = (u.code ?? rawName).toString().trim();
+
         return {
           id: u.id ? u.id.toString() : null,
           name: rawName,
+          code: rawCode,
           key: rawName.toLowerCase(),
         };
       })
-      .filter((u): u is { id: string | null; name: string; key: string } => !!u);
+      .filter(
+        (u): u is { id: string | null; name: string; code: string; key: string } =>
+          !!u
+      );
 
     if (normalizedIncoming.length === 0) {
       return NextResponse.json(
@@ -39,12 +46,19 @@ export async function POST(req: NextRequest) {
 
     try {
       const existingRes = await pool.query(
-        `SELECT id, name FROM unit ORDER BY created_at ASC`
+        `SELECT id, name, code FROM unit ORDER BY created_at ASC`
       );
-      const existingUnits: Array<{ id: string; name: string }> = existingRes.rows || [];
+      const existingUnits: Array<{ id: string; name: string; code: string | null }> =
+        existingRes.rows || [];
 
-      const existingById = new Map<string, { id: string; name: string }>();
-      const existingByKey = new Map<string, { id: string; name: string }>();
+      const existingById = new Map<
+        string,
+        { id: string; name: string; code: string | null }
+      >();
+      const existingByKey = new Map<
+        string,
+        { id: string; name: string; code: string | null }
+      >();
       for (const u of existingUnits) {
         existingById.set(String(u.id), u);
         existingByKey.set((u.name || "").toString().trim().toLowerCase(), u);
@@ -64,16 +78,16 @@ export async function POST(req: NextRequest) {
 
         if (targetId) {
           await pool.query(
-            `UPDATE unit SET name = $1, updated_at = NOW() WHERE id = $2`,
-            [u.name, targetId]
+            `UPDATE unit SET name = $1, code = $2, updated_at = NOW() WHERE id = $3`,
+            [u.name, u.code, targetId]
           );
           keptIds.add(targetId);
         } else {
           const ins = await pool.query(
             `INSERT INTO unit (code, name, description, created_at, updated_at)
-             VALUES (NULL, $1, NULL, NOW(), NOW())
+             VALUES ($1, $2, NULL, NOW(), NOW())
              RETURNING id`,
-            [u.name]
+            [u.code, u.name]
           );
           const newId = String(ins.rows[0].id);
           keptIds.add(newId);

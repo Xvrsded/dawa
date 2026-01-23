@@ -145,6 +145,8 @@ export default function MasterBarangPage() {
     "none"
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [showBulkConfirm, setShowBulkConfirm] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -191,7 +193,6 @@ export default function MasterBarangPage() {
     setEditingItemId(null);
   };
 
-  // Tambahkan ini di sekitar baris 213 (setelah handleImageDragOver)
   const handleImageDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
@@ -208,7 +209,6 @@ export default function MasterBarangPage() {
     setImportFile(file);
     setImportError(null);
 
-    // pakai logic yang sama seperti handleFileChange
     const fakeEvent = {
       target: { files: [file] },
     } as unknown as React.ChangeEvent<HTMLInputElement>;
@@ -288,6 +288,7 @@ export default function MasterBarangPage() {
         units: (unitModalList || []).map((u: any) => ({
           id: u.id ?? null,
           name: u.name ?? "",
+          code: (u.code ?? u.name ?? "") as string,
         })),
       };
 
@@ -362,14 +363,12 @@ export default function MasterBarangPage() {
       }
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
 
-      // Baca sebagai array 2D untuk bisa mendeteksi baris header di mana saja
       const rows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1 }) as any[][];
 
       if (!rows || rows.length === 0) {
         throw new Error('File Excel kosong');
       }
 
-      // Deteksi baris header di 10 baris pertama (atau sampai habis)
       let headerRowIndex = -1;
       for (let i = 0; i < Math.min(rows.length, 10); i++) {
         const row = rows[i] || [];
@@ -393,7 +392,6 @@ export default function MasterBarangPage() {
 
       const headerRow = rows[headerRowIndex] || [];
 
-      // Validasi: header harus mengikuti template resmi
       const expectedHeaderVariants = [
         [
           "Kode Barang",
@@ -443,7 +441,6 @@ export default function MasterBarangPage() {
         });
         return obj;
       }).filter((rowObj) => {
-        // Buang baris kosong sepenuhnya
         return Object.values(rowObj).some((v) => v !== undefined && v !== null && v !== '');
       });
 
@@ -2253,6 +2250,64 @@ export default function MasterBarangPage() {
     }
   };
 
+  const handleToggleSelect = (rowId: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      if (checked) {
+        if (prev.includes(rowId)) return prev;
+        return [...prev, rowId];
+      }
+      return prev.filter((id) => id !== rowId);
+    });
+  };
+
+  const handleBulkDelete = async () => {
+    if (!selectedIds.length) return;
+
+    try {
+      for (const id of selectedIds) {
+        if (!id) continue;
+        try {
+          const res = await fetch("/api/warehouse/delete-item", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ id }),
+          });
+
+          if (!res.ok) {
+            // Jika satu gagal, lanjutkan ke yang lain tapi log error-nya
+            const json = await res.json().catch(() => null);
+            const msg = json?.message || "Gagal menghapus salah satu barang";
+            console.error("Delete warehouse item (bulk) failed:", msg);
+          }
+        } catch (err) {
+          console.error("Error deleting warehouse item (bulk):", err);
+        }
+      }
+
+      setSelectedIds([]);
+      fetchItems();
+    } catch (err) {
+      console.error("Error bulk deleting warehouse items:", err);
+    }
+  };
+
+  const handleBulkButtonClick = () => {
+    // Klik 1x saat belum ada yang dipilih -> select all (berdasarkan sortedItems)
+    if (selectedIds.length === 0) {
+      if (!sortedItems.length) return;
+      const allIds = sortedItems.map((item, index) =>
+        String(item.item_id ?? item.id ?? item.sku ?? index)
+      );
+      setSelectedIds(allIds);
+      return;
+    }
+
+    // Klik lagi saat sudah ada yang dipilih -> tampilkan popup konfirmasi hapus
+    setShowBulkConfirm(true);
+  };
+
   const totalItemTypes = (() => {
     const ids = items
       .map((i) => i.item_id ?? i.id)
@@ -2265,12 +2320,14 @@ export default function MasterBarangPage() {
   const safeStockCount = items.filter((i) => {
     const qty = Number(i.qty ?? 0);
     const safe = Number(i.safety_stock ?? 0);
+    if (!Number.isFinite(safe) || safe <= 0) return false; // stok aman belum disetting
     return qty > safe;
   }).length;
 
   const unsafeStockCount = items.filter((i) => {
     const qty = Number(i.qty ?? 0);
     const safe = Number(i.safety_stock ?? 0);
+    if (!Number.isFinite(safe) || safe <= 0) return false; // stok aman belum disetting
     return qty <= safe;
   }).length;
 
@@ -2371,6 +2428,16 @@ export default function MasterBarangPage() {
         <div className="flex items-center gap-2 flex-wrap justify-end">
           <button
             type="button"
+            onClick={() => {
+              setUnitModalList(unitList || []);
+              setIsUnitModalOpen(true);
+            }}
+            className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg bg-indigo-500 text-white text-xs sm:text-sm font-semibold hover:bg-indigo-600 cursor-pointer"
+          >
+            + Satuan
+          </button>
+          <button
+            type="button"
             onClick={handleOpenAddModal}
             className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-semibold hover:bg-blue-700 cursor-pointer"
           >
@@ -2426,6 +2493,20 @@ export default function MasterBarangPage() {
                 className="peer h-full w-full outline-none text-xs sm:text-sm text-gray-700 pr-3"
               />
             </div>
+          </div>
+
+          <div className="flex items-center gap-2 justify-start sm:justify-end">
+            <button
+              type="button"
+              onClick={handleBulkButtonClick}
+              className={`px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold border transition-colors
+                ${selectedIds.length === 0
+                  ? "bg-gray-100 text-gray-400 border-gray-200 cursor-pointer"
+                  : "bg-red-50 text-red-600 border-red-200 hover:bg-red-100 cursor-pointer"}
+              `}
+            >
+              Hapus Semua
+            </button>
           </div>
 
         </div>
@@ -2569,7 +2650,10 @@ export default function MasterBarangPage() {
               <tbody className="divide-y divide-gray-100">
                 {sortedItems.map((item, index) => {
                   const rowId = String(item.item_id ?? item.id ?? item.sku ?? index);
-                  const isLowStock = Number(item.qty ?? 0) <= Number(item.safety_stock ?? 0);
+                  const qtyVal = Number(item.qty ?? 0);
+                  const safeVal = Number(item.safety_stock ?? 0);
+                  const hasSafeStock = Number.isFinite(safeVal) && safeVal > 0;
+                  const isLowStock = hasSafeStock ? qtyVal <= safeVal : false;
                   const createdOrUpdated = item.updated_at ?? item.created_at;
               
                   return (
@@ -2615,10 +2699,14 @@ export default function MasterBarangPage() {
                       {item.qty ?? 0}
                     </td>
                     <td className="px-3 py-2 text-xs sm:text-sm text-center hidden md:table-cell whitespace-nowrap text-gray-800">
-                      {Number(item.safety_stock ?? 0) || 0}
+                      {hasSafeStock ? safeVal : "-"}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap text-xs sm:text-sm text-center hidden md:table-cell text-gray-800">
-                      {Number(item.qty ?? 0) > Number(item.safety_stock ?? 0) ? "Aman" : "Tidak Aman"}
+                      {!hasSafeStock
+                        ? "Belum Disetting"
+                        : qtyVal > safeVal
+                        ? "Aman"
+                        : "Tidak Aman"}
                     </td>
                     <td className="px-3 py-2 text-gray-800 text-xs sm:text-sm text-center hidden md:table-cell">
                       {item.description || "-"}
@@ -2628,51 +2716,59 @@ export default function MasterBarangPage() {
                     </td>
 
                     <td className="px-3 py-2 whitespace-nowrap text-center text-xs sm:text-sm text-center">
-                      <div className="inline-flex items-center">
-                        <button
-                          type="button"
-                          onClick={() => handleEditItem(item)}
-                          className="text-white font-bold py-2 px-2 rounded hover:bg-green-100"
-                        >
-                        <svg aria-hidden="true"
-                          xmlns="http://www.w3.org/2000/svg"
-                            width="28"
-                            height="28"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="#000000"
-                            stroke-width="1"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
+                      <div className="inline-flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 text-blue-600 border-gray-300 rounded cursor-pointer"
+                          checked={selectedIds.includes(rowId)}
+                          onChange={(e) => handleToggleSelect(rowId, e.target.checked)}
+                        />
+                        <div className="inline-flex items-center">
+                          <button
+                            type="button"
+                            onClick={() => handleEditItem(item)}
+                            className="text-white font-bold py-2 px-2 rounded hover:bg-green-100"
                           >
-                            <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
-                            <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
-                            <path d="M16 5l3 3" />
-                          </svg>  
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRowDelete(item)}
-                          className="text-white font-bold py-2 px-2 rounded hover:bg-red-100"
-                        >
                           <svg aria-hidden="true"
                             xmlns="http://www.w3.org/2000/svg"
-                            width="28"
-                            height="28"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="#000000"
-                            stroke-width="1"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
+                              width="28"
+                              height="28"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="#000000"
+                              stroke-width="1"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                              <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+                              <path d="M16 5l3 3" />
+                            </svg>  
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRowDelete(item)}
+                            className="text-white font-bold py-2 px-2 rounded hover:bg-red-100"
                           >
-                            <path d="M4 7l16 0" />
-                            <path d="M10 11l0 6" />
-                            <path d="M14 11l0 6" />
-                            <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
-                            <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
-                          </svg>
-                        </button>
+                            <svg aria-hidden="true"
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="28"
+                              height="28"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="#000000"
+                              stroke-width="1"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M4 7l16 0" />
+                              <path d="M10 11l0 6" />
+                              <path d="M14 11l0 6" />
+                              <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                              <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+                            </svg>
+                          </button>
+                        </div>
                       </div>
                     </td>
                   </tr>
@@ -2682,6 +2778,38 @@ export default function MasterBarangPage() {
           </div>
         )}
       </div>
+
+      {showBulkConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-lg shadow-lg w-full max-w-sm mx-4 p-5">
+            <h2 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 text-center">
+              Hapus Semua Barang Terpilih?
+            </h2>
+            <div className="flex justify-between gap-3 mt-2">
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-md border border-gray-300 text-xs sm:text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                onClick={() => {
+                  setShowBulkConfirm(false);
+                  setSelectedIds([]);
+                }}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-semibold"
+                onClick={async () => {
+                  await handleBulkDelete();
+                  setShowBulkConfirm(false);
+                }}
+              >
+                Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {isUnitModalOpen && (
         <div

@@ -104,6 +104,59 @@ export async function POST(req: Request) {
       );
     }
 
+    // Generate dan set order_number untuk warehouse_sale yang baru dibuat
+    // Format awal mengikuti TICKET ID WH: A-WH-CC-DDMMYY-XXXXX
+    // Di sini status awal kita set sebagai Draft (D); bisa diubah ke S/C saat proses verifikasi nanti.
+    const outletRes = await client.query(
+      `SELECT code FROM outlet WHERE id = $1`,
+      [outlet_id]
+    );
+    const outletCode: string = (outletRes.rows[0]?.code || "").toString().trim();
+
+    const now = new Date();
+    const day = String(now.getDate()).padStart(2, "0");
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const yearShort = String(now.getFullYear()).slice(-2);
+    const datePart = `${day}${month}${yearShort}`;
+
+    const statusCode = "D"; // awalnya draft/pending
+
+    // Generate sequence 5 digit terakhir secara berurutan per outlet (tidak reset per hari)
+    // Cari order_number terakhir untuk outlet ini, urut berdasarkan angka suffix
+    const seqRes = await client.query(
+      `SELECT order_number
+         FROM warehouse_sale
+        WHERE outlet_id = $1
+          AND order_number IS NOT NULL
+          AND order_number <> ''
+        ORDER BY split_part(order_number, '-', 6)::int DESC
+        LIMIT 1`,
+      [outlet_id]
+    );
+
+    let nextSeqNumber = 1;
+    const lastOrder: string | undefined = seqRes.rows[0]?.order_number;
+
+    if (lastOrder) {
+      const lastPart = (lastOrder as string).split("-").pop() || "0";
+      const parsed = parseInt(lastPart, 10);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        nextSeqNumber = parsed + 1;
+      }
+    }
+
+    const sequence = String(nextSeqNumber).padStart(5, "0");
+
+    const orderNumber = `${statusCode}-WH-${outletCode}-${datePart}-${sequence}`;
+
+    await client.query(
+      `UPDATE warehouse_sale
+         SET order_number = $1,
+             updated_at = NOW()
+       WHERE id = $2`,
+      [orderNumber, warehouseSaleId]
+    );
+
     // Buat juga catatan goods_issue sebagai tracking internal perpindahan stok
     // (tidak dipakai langsung sebagai sumber tampilan untuk halaman transaksi outlet)
     const giInsert = await client.query(
@@ -175,45 +228,48 @@ export async function POST(req: Request) {
       );
 
       const currentQty = Number(stockRes.rows[0]?.qty || 0);
-      const newQtyRaw = currentQty - qty;
-      const newQty = newQtyRaw < 0 ? 0 : newQtyRaw;
 
-      if (stockRes.rows.length > 0) {
-        await client.query(
-          `UPDATE warehouse_stock
-           SET qty = $1, updated_at = NOW()
-           WHERE id = $2`,
-          [newQty, stockRes.rows[0].id]
-        );
-      } else {
-        await client.query(
-          `INSERT INTO warehouse_stock (
-             warehouse_id,
-             item_id,
-             qty
-           ) VALUES ($1, $2, $3)`,
-          [warehouseId, item.item_id, newQty]
+      // Jika belum ada stok sama sekali ATAU stok 0 -> anggap stok 0 (barang belum tersedia di gudang).
+      if (stockRes.rows.length === 0 || currentQty <= 0) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          {
+            success: false,
+            errorCode: "STOCK_ZERO",
+            message:
+              "Ada barang yang mempunyai stok 0. Silakan lakukan stok masuk atau stock opname terlebih dahulu.",
+          },
+          { status: 400 }
         );
       }
 
-      // Catat pergerakan stok di stock_audit (delta negatif = barang keluar)
-      await client.query(
-        `INSERT INTO stock_audit (
-           warehouse_id,
-           item_id,
-           outlet_id,
-           delta,
-           reason
-         ) VALUES ($1, $2, NULL, $3, $4)`,
-        [warehouseId, item.item_id, -qty, "warehouse_sale"]
-      );
+      // Jika stok ada tetapi kurang dari qty yang diminta -> stok tidak mencukupi.
+      if (qty > currentQty) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          {
+            success: false,
+            errorCode: "STOCK_INSUFFICIENT",
+            message:
+              "Ada barang yang melebihi stok tersedia. Kurangi jumlah atau lakukan stok masuk / stock opname.",
+          },
+          { status: 400 }
+        );
+      }
+
     }
 
     await client.query("COMMIT");
 
+    // Kembalikan juga order_number yang baru saja digenerate
     return NextResponse.json({
       success: true,
-      data: { id: warehouseSaleId, warehouse_id: warehouseId, outlet_id },
+      data: {
+        id: warehouseSaleId,
+        warehouse_id: warehouseId,
+        outlet_id,
+        order_number: orderNumber,
+      },
     });
   } catch (e: any) {
     await client.query("ROLLBACK");

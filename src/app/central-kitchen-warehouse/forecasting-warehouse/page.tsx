@@ -916,7 +916,7 @@ export default function ForecastPage() {
           _outletName: out.outletName,
           _isFirstForOutlet: true,
           _opnameDate: out.opnameDate,
-          item_name: "(Belum ada data bahan baku gudang untuk outlet ini)",
+          item_name: "(Belum ada data stock opname bahan baku minggu ini)",
           unit_name: "",
           _usage: 0,
           _sisaOpname: 0,

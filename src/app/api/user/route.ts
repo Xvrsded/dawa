@@ -35,7 +35,7 @@ export async function GET(request: Request) {
           u.password,
           u.is_active,
           u.created_at,
-          u.updated_at 
+          u.updated_at,
           r.name as role_name
         FROM "user" u
         LEFT JOIN role r ON u.role_id = r.id
@@ -65,7 +65,7 @@ export async function GET(request: Request) {
         u.password,
         u.is_active,
         u.created_at,
-        u.updated_at 
+        u.updated_at,
         r.name as role_name
       FROM "user" u
       LEFT JOIN role r ON u.role_id = r.id
@@ -145,7 +145,7 @@ export async function PUT(request: Request) {
 
     const pool = getPool();
     const result = await pool.query(
-      'UPDATE "user" SET role_id = $1, username = $2, full_name = $3, email = $4, phone = $5, password = COALESCE($6, password), updated_at = NOW() WHERE id = $7 RETURNING id, role_id, username, full_name, email, phone, password, is_active, created_at, updated_at',
+      'UPDATE "user" SET role_id = COALESCE($1, role_id), username = $2, full_name = $3, email = $4, phone = $5, password = COALESCE($6, password), updated_at = NOW() WHERE id = $7 RETURNING id, role_id, username, full_name, email, phone, password, is_active, created_at, updated_at',
       [
         role_id || null,
         username.trim(),
