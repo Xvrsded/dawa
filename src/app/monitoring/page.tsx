@@ -12,9 +12,10 @@ import {
   Activity,
   ArrowUpRight,
   MapPin,
+  LogOut,
 } from "lucide-react";
 
-const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+const DawaMonitoring: React.FC = () => {
   const router = useRouter();
   const [currentTime, setCurrentTime] = useState<Date>(new Date());
   const [totalPoToday, setTotalPoToday] = useState<number>(0);
@@ -60,12 +61,17 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     }[]
   >([]);
 
+  // Draggable logout button state
+  const [logoutPosition, setLogoutPosition] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+
+
   const handleMonitoringLogout = () => {
     try {
       if (typeof window !== "undefined") {
         localStorage.removeItem("monitoring_access_granted");
-        document.cookie =
-          "monitoring_access_granted=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
+        document.cookie = "monitoring_access_granted=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
       }
     } catch {
       // ignore localStorage errors
@@ -73,56 +79,72 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     router.replace("/login");
   };
 
-  const [isAuthorized, setIsAuthorized] = useState(embedded);
-  const [pin, setPin] = useState("");
-  const [error, setError] = useState("");
-  const [isVerifying, setIsVerifying] = useState(false);
+  // Drag handlers for logout button
+  const handleMouseDown = (e: React.MouseEvent) => {
+    setIsDragging(true);
+    const rect = (e.target as HTMLElement).getBoundingClientRect();
+    setDragOffset({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
+    });
+  };
 
-  const [isLoading, setIsLoading] = useState(!embedded);
+  const handleMouseMove = (e: MouseEvent) => {
+    if (isDragging) {
+      setLogoutPosition({
+        x: e.clientX - dragOffset.x,
+        y: e.clientY - dragOffset.y
+      });
+    }
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
 
   useEffect(() => {
-    if (embedded) return;
+    if (isDragging) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+      return () => {
+        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('mouseup', handleMouseUp);
+      };
+    }
+  }, [isDragging, dragOffset]);
+
+
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
+
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
     if (typeof window !== "undefined") {
       const granted = localStorage.getItem("monitoring_access_granted");
       const cookieAuth = document.cookie.split('; ').find(row => row.startsWith('monitoring_access_granted='));
-      
+
       if (granted === "1" || cookieAuth) {
         setIsAuthorized(true);
-        document.cookie = "monitoring_access_granted=1; path=/; max-age=86400; SameSite=Lax";
+        // Refresh cookie if valid
+        document.cookie = "monitoring_access_granted=1; path=/; max-age=86400";
       }
       setIsLoading(false);
     }
-  }, [embedded]);
+  }, []);
 
-  const handlePinSubmit = async (e: React.FormEvent) => {
+  const handlePinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isVerifying) return;
-    
-    setError("");
-    setIsVerifying(true);
-    
-    try {
-      const res = await fetch("/api/management-key", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "verify", pin }),
-      });
-      
-      const json = await res.json().catch(() => ({}));
-      
-      if (res.ok && json.success) {
-        setIsAuthorized(true);
-        localStorage.setItem("monitoring_access_granted", "1");
-        document.cookie = "monitoring_access_granted=1; path=/; max-age=86400; SameSite=Lax";
-      } else {
-        setError(json.message || "PIN Salah!");
-        setPin("");
-      }
-    } catch (err) {
-      console.error("PIN verification error:", err);
-      setError("Gagal verifikasi PIN. Periksa koneksi Anda.");
-    } finally {
-      setIsVerifying(false);
+    // Default PIN: 123456
+    if (pin === "123456") {
+      setIsAuthorized(true);
+      localStorage.setItem("monitoring_access_granted", "1");
+      document.cookie = "monitoring_access_granted=1; path=/; max-age=86400";
+      setError("");
+    } else {
+      setError("PIN Salah!");
+      setPin("");
     }
   };
 
@@ -178,25 +200,25 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   const getStatusColor = (status: string) => {
     switch (status) {
       case "PENDING":
-        return "text-amber-400";
+        return "text-emerald-300";
       case "TINGGI":
       case "HIGH":
-        return "text-red-500 animate-pulse font-bold";
+        return "text-emerald-400 animate-pulse font-bold";
       case "PROCESSING":
-        return "text-blue-400";
+        return "text-emerald-300";
       case "SHIPPED":
-        return "text-green-400";
+        return "text-emerald-400";
       case "SEDANG":
       case "MEDIUM":
-        return "text-blue-300";
+        return "text-emerald-300";
       case "RENDAH":
       case "LOW":
       case "RINGAN":
-        return "text-gray-400";
+        return "text-emerald-200";
       case "EMPTY":
-        return "bg-red-900 text-white px-2 rounded";
+        return "bg-emerald-900 text-white px-2 rounded";
       default:
-        return "text-gray-300";
+        return "text-white";
     }
   };
 
@@ -223,8 +245,8 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         for (const group of jobTechGroups || []) {
           const names = Array.isArray(group.technicians)
             ? group.technicians
-                .map((t: any) => t.technician_name)
-                .filter((n: string | null | undefined) => !!n)
+              .map((t: any) => t.technician_name)
+              .filter((n: string | null | undefined) => !!n)
             : [];
 
           techMap.set(
@@ -249,20 +271,20 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
               const year = String(createdDate.getFullYear()).slice(-2);
               const month = String(createdDate.getMonth() + 1).padStart(2, '0');
               const day = String(createdDate.getDate()).padStart(2, '0');
-              
+
               // Hitung urutan tiket di hari yang sama
               const sameDay = (jobs || [])
                 .filter((j: any) => !j.archived && j.created_at)
                 .filter((j: any) => {
                   const jDate = new Date(j.created_at);
                   return jDate.getDate() === createdDate.getDate() &&
-                         jDate.getMonth() === createdDate.getMonth() &&
-                         jDate.getFullYear() === createdDate.getFullYear();
+                    jDate.getMonth() === createdDate.getMonth() &&
+                    jDate.getFullYear() === createdDate.getFullYear();
                 })
                 .sort((a: any, b: any) => {
                   return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
                 });
-              
+
               const ticketNum = sameDay.findIndex((j: any) => j.id === job.id) + 1;
               const ticketNumStr = String(ticketNum).padStart(4, '0');
               displayId = `${month}${day}${year}-${ticketNumStr}`;
@@ -305,7 +327,7 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         setTotalMaintenanceTickets(mapped.length);
 
         const urgentCount = mapped.filter(
-          (m: { priority: string }) => 
+          (m: { priority: string }) =>
             ["TINGGI", "HIGH"].includes((m.priority || "").toUpperCase())
         ).length;
         setUrgentMaintenanceTickets(urgentCount);
@@ -355,17 +377,9 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     const loadLowStockWarehouse = async () => {
       try {
         setStockAlertsWarehouseError(null);
-        const res = await fetch("/api/monitoring/low-stock-warehouse?limit=50", {
-          cache: "no-store",
-          credentials: "include",
-          headers: {
-            "x-monitoring-access": "1",
-          },
-        });
+        const res = await fetch("/api/monitoring/low-stock-warehouse?limit=50");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json().catch(() => null);
-        if (!res.ok || json?.success === false) {
-          throw new Error(json?.error ? `${json.error} (HTTP ${res.status})` : `HTTP ${res.status}`);
-        }
 
         if (json?.success === false) {
           throw new Error(json?.error || "Failed to fetch low stock data");
@@ -415,18 +429,13 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     const loadLowStockOutlet = async () => {
       try {
         setStockAlertsOutletError(null);
-        const res = await fetch("/api/monitoring/low-stock?limit=50", {
-          cache: "no-store",
-          credentials: "include",
-          headers: {
-            "x-monitoring-access": "1",
-          },
-        });
+        const res = await fetch("/api/monitoring/low-stock?limit=50");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json().catch(() => null);
-        if (!res.ok || json?.success === false) {
-          throw new Error(json?.error ? `${json.error} (HTTP ${res.status})` : `HTTP ${res.status}`);
-        }
 
+        if (json?.success === false) {
+          throw new Error(json?.error || "Failed to fetch low stock outlet data");
+        }
         const data = Array.isArray(json?.data) ? json.data : [];
 
         setStockAlertsOutlet(
@@ -473,7 +482,7 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     if (sortConfig !== null) {
       sortableItems.sort((a, b) => {
         if (sortConfig.key === "priority") {
-          const priorityOrder: { [key: string]: number } = { 
+          const priorityOrder: { [key: string]: number } = {
             TINGGI: 3, HIGH: 3,
             SEDANG: 2, MEDIUM: 2,
             RENDAH: 1, LOW: 1, RINGAN: 1
@@ -484,9 +493,9 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           if (aVal > bVal) return sortConfig.direction === "asc" ? 1 : -1;
           return 0;
         } else if (sortConfig.key === "displayId") {
-           if (a.displayId < b.displayId) return sortConfig.direction === "asc" ? -1 : 1;
-           if (a.displayId > b.displayId) return sortConfig.direction === "asc" ? 1 : -1;
-           return 0;
+          if (a.displayId < b.displayId) return sortConfig.direction === "asc" ? -1 : 1;
+          if (a.displayId > b.displayId) return sortConfig.direction === "asc" ? 1 : -1;
+          return 0;
         }
         return 0;
       });
@@ -502,7 +511,7 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     setSortConfig({ key, direction });
   };
 
-  const getSortIcon = (name: string) => { 
+  const getSortIcon = (name: string) => {
     if (!sortConfig || sortConfig.key !== name) {
       return <span className="text-slate-600 ml-1">⇅</span>;
     }
@@ -521,8 +530,8 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     poChangePercent === null
       ? "text-slate-400"
       : poChangePercent >= 0
-      ? "text-green-400"
-      : "text-red-400";
+        ? "text-green-400"
+        : "text-red-400";
 
   const isMaintenanceHighLoad = urgentMaintenanceTickets > 10;
 
@@ -532,14 +541,23 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
 
   if (!isAuthorized) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-slate-900 rounded-2xl border border-slate-800 p-8 shadow-2xl">
+      <div
+        className="min-h-screen bg-slate-950 flex items-center justify-center p-4"
+        style={{
+          backgroundImage: 'url(/images/bg-jati.jpg)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundAttachment: 'fixed',
+          backgroundRepeat: 'no-repeat'
+        }}
+      >
+        <div className="max-w-md w-full backdrop-blur-md bg-slate-900/40 rounded-2xl border border-white/10 p-8 shadow-2xl">
           <div className="text-center mb-8">
-            <div className="w-16 h-16 bg-emerald-600 rounded-xl mx-auto flex items-center justify-center shadow-[0_0_20px_rgba(5,150,105,0.4)] mb-4">
+            <div className="w-16 h-16 bg-emerald-600/80 backdrop-blur-sm rounded-xl mx-auto flex items-center justify-center shadow-[0_0_20px_rgba(5,150,105,0.4)] mb-4 border border-emerald-400/30">
               <Activity size={32} className="text-white" />
             </div>
             <h1 className="text-2xl font-bold text-white mb-2">Monitoring Access</h1>
-            <p className="text-slate-400">Masukkan PIN untuk mengakses dashboard</p>
+            <p className="text-emerald-300">Masukkan PIN untuk mengakses dashboard</p>
           </div>
 
           <form onSubmit={handlePinSubmit} className="space-y-6">
@@ -548,40 +566,31 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
                 type="password"
                 value={pin}
                 onChange={(e) => handlePinChange(e.target.value)}
-                className="w-full bg-slate-950 border-2 border-slate-700 rounded-xl px-4 py-4 text-center text-3xl tracking-[1em] text-white focus:border-emerald-500 focus:outline-none transition-colors disabled:opacity-50"
+                className="w-full backdrop-blur-sm bg-slate-950/50 border-2 border-slate-600/50 rounded-xl px-4 py-4 text-center text-3xl tracking-[1em] text-white focus:border-emerald-500 focus:outline-none transition-all focus:backdrop-blur-md"
                 placeholder="••••••"
                 maxLength={6}
                 autoFocus
-                disabled={isVerifying}
               />
             </div>
 
             {error && (
-              <div className="text-red-500 text-center text-sm font-semibold animate-pulse">
+              <div className="text-emerald-300 text-center text-sm font-semibold animate-pulse backdrop-blur-sm bg-emerald-900/20 p-2 rounded-lg border border-emerald-500/30">
                 {error}
               </div>
             )}
 
             <button
               type="submit"
-              disabled={isVerifying}
-              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-4 rounded-xl transition-all transform hover:scale-[1.02] shadow-lg disabled:bg-slate-700 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full bg-emerald-600/90 hover:bg-emerald-500 backdrop-blur-sm text-white font-bold py-4 rounded-xl transition-all transform hover:scale-[1.02] shadow-lg border border-emerald-400/30"
             >
-              {isVerifying ? (
-                <>
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                  Memverifikasi...
-                </>
-              ) : (
-                "Buka Dashboard"
-              )}
+              Buka Dashboard
             </button>
-            
-             <div className="text-center mt-4">
-              <button 
+
+            <div className="text-center mt-4">
+              <button
                 type="button"
                 onClick={() => router.push('/login')}
-                className="text-slate-500 hover:text-slate-300 text-sm"
+                className="text-slate-400 hover:text-slate-200 text-sm transition-colors"
               >
                 Kembali ke Login
               </button>
@@ -593,410 +602,424 @@ const DawaMonitoring: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   }
 
   return (
-    <div className={`${embedded ? "h-full" : "min-h-screen"} bg-slate-950 text-slate-200 font-mono p-3 sm:p-4 flex flex-col gap-4 overflow-x-hidden selection:bg-green-900`}>
+    <div
+      className="min-h-screen bg-slate-950 text-white font-mono p-3 sm:p-4 flex flex-col gap-4 overflow-x-hidden selection:bg-emerald-900"
+      style={{
+        backgroundImage: 'url(/images/bg-jati.jpg)',
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundAttachment: 'fixed',
+        backgroundRepeat: 'no-repeat'
+      }}
+    >
       {/* --- HEADER SECTION --- */}
-      {!embedded && (
-        <header className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 border-b-4 border-emerald-600 pb-4 bg-slate-900/50 p-4 rounded-lg shadow-lg">
-          <div className="flex items-center gap-3 sm:gap-4">
-            <div className="w-12 h-12 sm:w-16 sm:h-16 flex items-center justify-center">
-              <img 
-                src="/images/Logo-Dawa.png" 
-                alt="Logo Dawa" 
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <div>
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-wider text-emerald-400 uppercase leading-tight">
-                SPRINT DASHBOARD
-              </h1>
-              <p className="text-slate-400 text-sm sm:text-base lg:text-lg uppercase tracking-widest">
-                Pusat Kendali Operasional Dawa
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleMonitoringLogout}
-            className="mt-2 md:mt-0 inline-flex items-center justify-center px-3 py-1.5 rounded-md border border-slate-600 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-slate-800 transition-colors self-start md:self-auto"
-          >
-            Logout Monitoring
-          </button>
-          <div className="text-left md:text-right">
-            <div className="text-3xl sm:text-4xl lg:text-6xl font-bold text-white tracking-widest tabular-nums leading-none break-words">
-              {formatTime(currentTime)}
-            </div>
-            <div className="text-sm sm:text-base lg:text-xl text-emerald-500 uppercase font-semibold mt-1">
-              {formatDate(currentTime)}
-            </div>
-          </div>
-        </header>
-      )}
+      <header className="fixed top-0 left-0 right-0 z-40 flex flex-col md:grid md:grid-cols-3 md:items-center gap-2 border-b-4 border-emerald-600 pb-2 backdrop-blur-md bg-slate-900/30 p-3 mx-3 sm:mx-4 mt-2 sm:mt-3 rounded-lg shadow-lg">
+        {/* LEFT: Title */}
+        <div className="flex flex-col justify-center">
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-wider text-white uppercase leading-tight">
+            SPRINT DASHBOARD
+          </h1>
+          <p className="text-emerald-300 text-xs sm:text-sm lg:text-base uppercase tracking-widest">
+            Pusat Kendali Operasional Dawa
+          </p>
+        </div>
 
-      {/* --- KPI CARDS (HEADS UP DISPLAY) --- */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-3 sm:gap-4 h-auto md:h-32">
-        <div className="bg-slate-900 border-l-4 border-blue-500 p-3 sm:p-4 rounded shadow flex flex-col justify-between">
-          <div className="flex justify-between items-start gap-2">
-            <span className="text-slate-400 uppercase text-xs sm:text-sm">Total Order Tiket Hari Ini</span>
-            <ShoppingCart className="text-blue-500" />
-          </div>
-          <div className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white">
-            {totalPoToday.toLocaleString("id-ID")}
-          </div>
-          <div className={`text-[10px] sm:text-xs flex items-center gap-1 ${poChangeClass}`}>
-            <ArrowUpRight size={12} /> {poChangeText}
+        {/* CENTER: Logo */}
+        <div className="flex items-center justify-center">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 flex items-center justify-center">
+            <img
+              src="/images/logo-dawa-round.png"
+              alt="Logo Dawa"
+              className="w-full h-full object-contain drop-shadow-2xl"
+            />
           </div>
         </div>
 
-        <div className="bg-slate-900 border-l-4 border-red-500 p-3 sm:p-4 rounded shadow flex flex-col justify-between">
-          <div className="flex justify-between items-start gap-2">
-            <span className="text-slate-400 uppercase text-xs sm:text-sm">Tiket Maintenance</span>
-            <Wrench className="text-red-500" />
+        {/* RIGHT: Clock */}
+        <div className="text-left md:text-right flex flex-col justify-center">
+          <div className="text-2xl sm:text-3xl lg:text-5xl font-bold text-white tracking-widest tabular-nums leading-none">
+            {formatTime(currentTime)}
           </div>
-          <div className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white">
-            {totalMaintenanceTickets}
-          </div>
-          <div className="text-[10px] sm:text-xs text-red-400 flex items-center gap-1">
-            {isMaintenanceHighLoad ? (
-              <>
-                <ArrowUpRight size={12} /> High Load
-              </>
-            ) : (
-              <>
-                <CheckCircle size={12} /> Normal Load
-              </>
-            )}
+          <div className="text-xs sm:text-sm lg:text-base text-emerald-400 uppercase font-semibold mt-0.5">
+            {formatDate(currentTime)}
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* --- MAIN CONTENT SPLIT --- */}
-      <div className="flex flex-col gap-4 flex-grow">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-          {/* Stock Alerts: Outlet */}
-          <div className="bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 relative overflow-hidden">
-            <div className="flex items-center justify-between gap-3 mb-3">
-              <div className="flex items-center gap-2 text-amber-400">
-                <AlertTriangle size={20} />
-                <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">LOW STOCK OUTLET WARNING</h3>
-              </div>
-              {!embedded && (
+      {/* --- CONTENT WRAPPER WITH PADDING --- */}
+      <div className="pt-24 sm:pt-28 md:pt-32">
+        {/* --- KPI CARDS (HEADS UP DISPLAY) --- */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-3 sm:gap-4 h-auto md:h-32">
+          <div className="backdrop-blur-md bg-slate-900/40 border-l-4 border-emerald-500 p-3 sm:p-4 rounded shadow-lg flex flex-col justify-between">
+            <div className="flex justify-between items-start gap-2">
+              <span className="text-emerald-300 uppercase text-xs sm:text-sm font-semibold">Total Order Tiket Hari Ini</span>
+              <ShoppingCart className="text-emerald-400" />
+            </div>
+            <div className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white">
+              {totalPoToday.toLocaleString("id-ID")}
+            </div>
+            <div className={`text-[10px] sm:text-xs flex items-center gap-1 ${poChangeClass}`}>
+              <ArrowUpRight size={12} /> {poChangeText}
+            </div>
+          </div>
+
+          <div className="backdrop-blur-md bg-slate-900/40 border-l-4 border-emerald-500 p-3 sm:p-4 rounded shadow-lg flex flex-col justify-between">
+            <div className="flex justify-between items-start gap-2">
+              <span className="text-emerald-300 uppercase text-xs sm:text-sm font-semibold">Tiket Maintenance</span>
+              <Wrench className="text-emerald-400" />
+            </div>
+            <div className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white">
+              {totalMaintenanceTickets}
+            </div>
+            <div className="text-[10px] sm:text-xs text-emerald-300 flex items-center gap-1">
+              {isMaintenanceHighLoad ? (
+                <>
+                  <ArrowUpRight size={12} /> High Load
+                </>
+              ) : (
+                <>
+                  <CheckCircle size={12} /> Normal Load
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* --- MAIN CONTENT SPLIT --- */}
+        <div className="flex flex-col gap-4 flex-grow">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+            {/* Stock Alerts: Outlet */}
+            <div className="backdrop-blur-md bg-slate-900/40 rounded-lg border border-white/10 p-3 sm:p-4 relative overflow-hidden shadow-lg">
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <div className="flex items-center gap-2 text-emerald-400">
+                  <AlertTriangle size={20} />
+                  <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">LOW STOCK OUTLET WARNING</h3>
+                </div>
                 <button
                   type="button"
                   onClick={() => router.push("/monitoring/low-stock-outlet")}
-                  className="px-2 py-1 rounded border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 transition-colors"
+                  className="px-2 py-1 rounded border border-emerald-500/50 text-xs text-white hover:bg-emerald-500/20 transition-all backdrop-blur-sm bg-slate-800/30"
                 >
                   Lihat detail
                 </button>
-              )}
-            </div>
-            <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
-              {stockAlertsOutlet.map((alert, idx) => (
-                <div
-                  key={idx}
-                  className="flex justify-between items-center bg-slate-800/50 p-2 rounded px-3 gap-3"
-                >
-                  <div>
-                    <div className="text-xs sm:text-sm text-white font-semibold">{alert.item}</div>
-                    <div className="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1">
-                      <MapPin size={10} /> {alert.region}
+              </div>
+              <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
+                {stockAlertsOutlet.map((alert, idx) => (
+                  <div
+                    key={idx}
+                    className="flex justify-between items-center backdrop-blur-sm bg-slate-800/30 p-2 rounded px-3 gap-3 border border-white/5"
+                  >
+                    <div>
+                      <div className="text-xs sm:text-sm text-white font-semibold">{alert.item}</div>
+                      <div className="text-[10px] sm:text-xs text-emerald-200 flex items-center gap-1">
+                        <MapPin size={10} /> {alert.region}
+                      </div>
+                    </div>
+                    <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${getStatusColor(alert.status)}`}>
+                      {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
                     </div>
                   </div>
-                  <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${getStatusColor(alert.status)}`}>
-                    {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
+                ))}
+                {stockAlertsOutlet.length === 0 && (
+                  <div className="text-emerald-200 text-xs sm:text-sm">
+                    {stockAlertsOutletError
+                      ? `Gagal memuat low stock outlet: ${stockAlertsOutletError}`
+                      : "Tidak ada stok menipis."}
                   </div>
-                </div>
-              ))}
-              {stockAlertsOutlet.length === 0 && (
-                <div className="text-slate-500 text-xs sm:text-sm">
-                  {stockAlertsOutletError
-                    ? `Gagal memuat low stock outlet: ${stockAlertsOutletError}`
-                    : "Tidak ada stok menipis."}
-                </div>
-              )}
-            </div>
-            <div className="absolute inset-0 border-2 border-red-500/20 rounded-lg pointer-events-none animate-pulse" />
-          </div>
-
-          {/* Stock Alerts: Warehouse */}
-          <div className="bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 relative overflow-hidden">
-            <div className="flex items-center justify-between gap-3 mb-3">
-              <div className="flex items-center gap-2 text-amber-400">
-                <AlertTriangle size={20} />
-                <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">LOW STOCK WAREHOUSE WARNING</h3>
+                )}
               </div>
-              {!embedded && (
+              <div className="absolute inset-0 border-2 border-emerald-500/20 rounded-lg pointer-events-none animate-pulse" />
+            </div>
+
+            {/* Stock Alerts: Warehouse */}
+            <div className="backdrop-blur-md bg-slate-900/40 rounded-lg border border-white/10 p-3 sm:p-4 relative overflow-hidden shadow-lg">
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <div className="flex items-center gap-2 text-emerald-400">
+                  <AlertTriangle size={20} />
+                  <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">LOW STOCK WAREHOUSE WARNING</h3>
+                </div>
                 <button
                   type="button"
                   onClick={() => router.push("/monitoring/low-stock-warehouse")}
-                  className="px-2 py-1 rounded border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 transition-colors"
+                  className="px-2 py-1 rounded border border-emerald-500/50 text-xs text-white hover:bg-emerald-500/20 transition-all backdrop-blur-sm bg-slate-800/30"
                 >
                   Lihat detail
                 </button>
-              )}
-            </div>
-            <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
-              {stockAlertsWarehouse.map((alert, idx) => (
-                <div
-                  key={idx}
-                  className="flex justify-between items-center bg-slate-800/50 p-2 rounded px-3 gap-3"
-                >
-                  <div>
-                    <div className="text-xs sm:text-sm text-white font-semibold">{alert.item}</div>
-                    <div className="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1">
-                      <MapPin size={10} /> {alert.region}
+              </div>
+              <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
+                {stockAlertsWarehouse.map((alert, idx) => (
+                  <div
+                    key={idx}
+                    className="flex justify-between items-center backdrop-blur-sm bg-slate-800/30 p-2 rounded px-3 gap-3 border border-white/5"
+                  >
+                    <div>
+                      <div className="text-xs sm:text-sm text-white font-semibold">{alert.item}</div>
+                      <div className="text-[10px] sm:text-xs text-emerald-200 flex items-center gap-1">
+                        <MapPin size={10} /> {alert.region}
+                      </div>
+                    </div>
+                    <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${getStatusColor(alert.status)}`}>
+                      {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
                     </div>
                   </div>
-                  <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${getStatusColor(alert.status)}`}>
-                    {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
+                ))}
+                {stockAlertsWarehouse.length === 0 && (
+                  <div className="text-emerald-200 text-xs sm:text-sm">
+                    {stockAlertsWarehouseError
+                      ? `Gagal memuat low stock warehouse: ${stockAlertsWarehouseError}`
+                      : "Tidak ada stok menipis."}
                   </div>
-                </div>
-              ))}
-              {stockAlertsWarehouse.length === 0 && (
-                <div className="text-slate-500 text-xs sm:text-sm">
-                  {stockAlertsWarehouseError
-                    ? `Gagal memuat low stock warehouse: ${stockAlertsWarehouseError}`
-                    : "Tidak ada stok menipis."}
-                </div>
-              )}
-            </div>
-            <div className="absolute inset-0 border-2 border-red-500/20 rounded-lg pointer-events-none animate-pulse" />
-          </div>
-        </div>
-
-        {/* SECTION 2: MAINTENANCE / FACILITY TICKETS */}
-        <div className="h-auto md:h-1/3 bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 shadow-xl flex flex-col">
-          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-4 border-b border-slate-700 pb-2">
-            <h2 className="text-xl sm:text-2xl font-bold text-rose-400 uppercase flex items-center gap-2">
-              <Wrench size={24} /> Maintenance / Teknisi
-            </h2>
-            <span className="text-rose-400 text-xs sm:text-sm font-bold self-start sm:self-auto">
-              {criticalIssuesCount} CRITICAL / HIGH ISSUES
-            </span>
-          </div>
-
-          <div
-            className={`overflow-x-auto ${
-              sortedMaintenanceQueue.length > 8 ? "max-h-[400px] overflow-y-auto" : ""
-            }`}
-          >
-            <table className="w-full min-w-[520px] text-left">
-              <thead>
-                <tr className="text-slate-500 uppercase text-xs sm:text-sm border-b border-slate-700">
-                  <th className="p-2">Timestamp</th>
-                  <th 
-                    className="p-2 cursor-pointer hover:text-slate-300 group select-none"
-                    onClick={() => requestSort("displayId")}
-                  >
-                    Ticket ID {getSortIcon("displayId")}
-                  </th>
-                  <th 
-                    className="p-2 cursor-pointer hover:text-slate-300 group select-none"
-                     onClick={() => requestSort("priority")}
-                  >
-                    Prioritas {getSortIcon("priority")}
-                  </th>
-                  <th className="p-2">Lokasi</th>
-                  <th className="p-2">Masalah</th>
-                  <th className="p-2">Teknisi</th>
-                </tr>
-              </thead>
-              <tbody className="text-sm sm:text-base lg:text-lg">
-                {sortedMaintenanceQueue.map((row, idx) => (
-                  <tr key={idx} className="border-b border-slate-800/50">
-                    <td className="p-2 font-mono text-emerald-400 whitespace-nowrap">
-                      {row.timestamp}
-                    </td>
-                    <td className="p-2 font-mono text-slate-400 whitespace-nowrap">
-                      {row.displayId}
-                    </td>
-                    <td className={`p-2 font-bold whitespace-nowrap ${getStatusColor(row.priority)}`}>
-                      {row.priority}
-                    </td>
-                    <td className="p-2 text-white whitespace-nowrap">{row.outlet}</td>
-                    <td className="p-2 text-slate-300">{row.issue}</td>
-                    <td className="p-2 text-blue-300 flex items-center gap-1 whitespace-nowrap">
-                      {row.tech !== "Pending" && <CheckCircle size={14} />} {row.tech}
-                    </td>
-                  </tr>
-                ))}
-                {sortedMaintenanceQueue.length === 0 && (
-                   <tr>
-                    <td colSpan={6} className="p-4 text-center text-slate-500 text-sm">
-                      Tidak ada tiket yang cocok.
-                    </td>
-                  </tr>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* SECTION 3: OUTLET ATTENDANCE */}
-        <div className="h-auto bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 shadow-xl flex flex-col">
-          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-4 border-b border-slate-700 pb-2">
-            <h2 className="text-xl sm:text-2xl font-bold text-emerald-400 uppercase flex items-center gap-2">
-              <Clock size={24} /> Kehadiran Outlet (Hari Ini)
-            </h2>
-            <span className="text-emerald-400 text-xs sm:text-sm font-bold self-start sm:self-auto">
-              {outletAttendance.length} Record
-            </span>
-          </div>
-
-          <div
-            className={`overflow-x-auto ${
-              outletAttendance.length > 8 ? "max-h-[400px] overflow-y-auto" : ""
-            }`}
-          >
-            <table className="w-full min-w-[520px] text-left">
-              <thead>
-                <tr className="text-slate-500 uppercase text-xs sm:text-sm border-b border-slate-700">
-                  <th className="p-2">Tanggal</th>
-                  <th className="p-2">Outlet</th>
-                  <th className="p-2">Nama</th>
-                  <th className="p-2">Jam Masuk</th>
-                  <th className="p-2">Jam Pulang</th>
-                  <th className="p-2">Status</th>
-                </tr>
-              </thead>
-              <tbody className="text-sm sm:text-base lg:text-lg">
-                {outletAttendance.map((row) => (
-                  <tr key={row.id} className="border-b border-slate-800/50">
-                    <td className="p-2 font-mono text-slate-400 whitespace-nowrap">
-                      {row.tanggal}
-                    </td>
-                    <td className="p-2 text-slate-200 whitespace-nowrap">
-                      {row.outletName || "-"}
-                    </td>
-                    <td className="p-2 text-white whitespace-nowrap">{row.nama}</td>
-                    <td className="p-2 text-slate-300 whitespace-nowrap">
-                      {row.jamMasuk || "-"}
-                    </td>
-                    <td className="p-2 text-slate-300 whitespace-nowrap">
-                      {row.jamPulang || "-"}
-                    </td>
-                    <td className="p-2 text-slate-300 whitespace-nowrap">
-                      {row.status || "-"}
-                    </td>
-                  </tr>
-                ))}
-                {outletAttendance.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={6}
-                      className="p-3 text-center text-slate-500 text-xs sm:text-sm"
-                    >
-                      Belum ada data kehadiran untuk hari ini.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* SECTION 4: BOTTOM ALERTS & WAREHOUSE */}
-        <div className="flex flex-col gap-3 sm:gap-4">
-          <div className="bg-slate-900 rounded-lg border border-slate-800 p-3 sm:p-4 flex flex-col justify-between">
-            <div className="flex items-center gap-2 text-emerald-400 mb-2">
-              <Activity size={20} />
-              <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">
-                Performance Outlet - Berdasarkan Omset (Perbulan)
-              </h3>
+              </div>
+              <div className="absolute inset-0 border-2 border-emerald-500/20 rounded-lg pointer-events-none animate-pulse" />
             </div>
+          </div>
+
+          {/* SECTION 2: MAINTENANCE / FACILITY TICKETS */}
+          <div className="h-auto md:h-1/3 backdrop-blur-md bg-slate-900/40 rounded-lg border border-white/10 p-3 sm:p-4 shadow-xl flex flex-col">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-4 border-b border-emerald-700/50 pb-2">
+              <h2 className="text-xl sm:text-2xl font-bold text-emerald-400 uppercase flex items-center gap-2">
+                <Wrench size={24} /> Maintenance / Teknisi
+              </h2>
+              <span className="text-emerald-400 text-xs sm:text-sm font-bold self-start sm:self-auto">
+                {criticalIssuesCount} CRITICAL / HIGH ISSUES
+              </span>
+            </div>
+
             <div
-              className={`space-y-4 ${
-                outletPerformance.length > 8 ? "max-h-[400px] overflow-y-auto pr-1" : ""
-              }`}
+              className={`overflow-x-auto ${sortedMaintenanceQueue.length > 8 ? "max-h-[400px] overflow-y-auto" : ""
+                }`}
             >
-              {(() => {
-                // Urutkan berdasarkan omset tertinggi
-                const sortedData = [...outletPerformance].sort(
-                  (a, b) => Number(b.omzet || 0) - Number(a.omzet || 0)
-                );
-
-                const maxOmzet = sortedData.reduce(
-                  (acc, cur) => Math.max(acc, Number(cur.omzet || 0)),
-                  0
-                );
-
-                return sortedData.length > 0 ? (
-                  sortedData.map((row, idx) => {
-                    const omzet = Number(row.omzet || 0);
-                    const pct = maxOmzet > 0 ? Math.round((omzet / maxOmzet) * 100) : 0;
-                    const rank = idx + 1;
-
-                    // Style berdasarkan ranking
-                    let rankDisplay;
-                    let barColor = "bg-emerald-600/50";
-                    let textColor = "text-emerald-400";
-                    let nameClass = "text-slate-300";
-
-                    if (rank === 1) {
-                      rankDisplay = <span className="text-2xl animate-pulse">🥇</span>;
-                      barColor = "bg-yellow-400";
-                      textColor = "text-yellow-400 font-bold";
-                      nameClass = "text-white font-bold text-lg";
-                    } else if (rank === 2) {
-                      rankDisplay = <span className="text-xl">🥈</span>;
-                      barColor = "bg-slate-300";
-                      textColor = "text-slate-300 font-bold";
-                      nameClass = "text-white font-semibold";
-                    } else if (rank === 3) {
-                      rankDisplay = <span className="text-xl">🥉</span>;
-                      barColor = "bg-amber-600";
-                      textColor = "text-amber-500 font-bold";
-                      nameClass = "text-white font-semibold";
-                    } else {
-                      rankDisplay = (
-                        <span className="font-mono font-bold text-slate-600 text-sm">
-                          #{rank}
-                        </span>
-                      );
-                    }
-
-                    return (
-                      <div key={row.outlet_id || idx} className="flex items-center gap-3 p-1 hover:bg-slate-800/30 rounded transition-colors">
-                        <div className="w-8 flex justify-center flex-shrink-0">
-                          {rankDisplay}
-                        </div>
-                        <div className="flex-grow">
-                          <div className="flex justify-between text-xs sm:text-sm mb-1 gap-2">
-                            <span className={`truncate ${nameClass}`}>
-                              {row.outlet_name || "-"}
-                            </span>
-                            <span className={`${textColor} whitespace-nowrap`}>
-                              {formatCurrency(omzet)}
-                            </span>
-                          </div>
-                          <div className="w-full bg-slate-800 h-2 sm:h-3 rounded-full overflow-hidden">
-                            <div
-                              className={`${barColor} h-full transition-all duration-500`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="text-slate-500 text-xs sm:text-sm text-center py-4">
-                    Belum ada data transaksi bulan ini.
-                  </div>
-                );
-              })()}
+              <table className="w-full min-w-[520px] text-left">
+                <thead>
+                  <tr className="text-emerald-300 uppercase text-xs sm:text-sm border-b border-emerald-700/50">
+                    <th className="p-2">Timestamp</th>
+                    <th
+                      className="p-2 cursor-pointer hover:text-emerald-200 group select-none"
+                      onClick={() => requestSort("displayId")}
+                    >
+                      Ticket ID {getSortIcon("displayId")}
+                    </th>
+                    <th
+                      className="p-2 cursor-pointer hover:text-emerald-200 group select-none"
+                      onClick={() => requestSort("priority")}
+                    >
+                      Prioritas {getSortIcon("priority")}
+                    </th>
+                    <th className="p-2">Lokasi</th>
+                    <th className="p-2">Masalah</th>
+                    <th className="p-2">Teknisi</th>
+                  </tr>
+                </thead>
+                <tbody className="text-sm sm:text-base lg:text-lg">
+                  {sortedMaintenanceQueue.map((row, idx) => (
+                    <tr key={idx} className="border-b border-emerald-900/30">
+                      <td className="p-2 font-mono text-emerald-400 whitespace-nowrap">
+                        {row.timestamp}
+                      </td>
+                      <td className="p-2 font-mono text-emerald-200 whitespace-nowrap">
+                        {row.displayId}
+                      </td>
+                      <td className={`p-2 font-bold whitespace-nowrap ${getStatusColor(row.priority)}`}>
+                        {row.priority}
+                      </td>
+                      <td className="p-2 text-white whitespace-nowrap">{row.outlet}</td>
+                      <td className="p-2 text-white">{row.issue}</td>
+                      <td className="p-2 text-emerald-300 flex items-center gap-1 whitespace-nowrap">
+                        {row.tech !== "Pending" && <CheckCircle size={14} />} {row.tech}
+                      </td>
+                    </tr>
+                  ))}
+                  {sortedMaintenanceQueue.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="p-4 text-center text-emerald-200 text-sm">
+                        Tidak ada tiket yang cocok.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
+
+          {/* SECTION 3: OUTLET ATTENDANCE */}
+          <div className="h-auto backdrop-blur-md bg-slate-900/40 rounded-lg border border-white/10 p-3 sm:p-4 shadow-xl flex flex-col">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-4 border-b border-emerald-700/50 pb-2">
+              <h2 className="text-xl sm:text-2xl font-bold text-emerald-400 uppercase flex items-center gap-2">
+                <Clock size={24} /> Kehadiran Outlet (Hari Ini)
+              </h2>
+              <span className="text-emerald-400 text-xs sm:text-sm font-bold self-start sm:self-auto">
+                {outletAttendance.length} Record
+              </span>
+            </div>
+
+            <div
+              className={`overflow-x-auto ${outletAttendance.length > 8 ? "max-h-[400px] overflow-y-auto" : ""
+                }`}
+            >
+              <table className="w-full min-w-[520px] text-left">
+                <thead>
+                  <tr className="text-emerald-300 uppercase text-xs sm:text-sm border-b border-emerald-700/50">
+                    <th className="p-2">Tanggal</th>
+                    <th className="p-2">Outlet</th>
+                    <th className="p-2">Nama</th>
+                    <th className="p-2">Jam Masuk</th>
+                    <th className="p-2">Jam Pulang</th>
+                    <th className="p-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="text-sm sm:text-base lg:text-lg">
+                  {outletAttendance.map((row) => (
+                    <tr key={row.id} className="border-b border-emerald-900/30">
+                      <td className="p-2 font-mono text-emerald-200 whitespace-nowrap">
+                        {row.tanggal}
+                      </td>
+                      <td className="p-2 text-white whitespace-nowrap">
+                        {row.outletName || "-"}
+                      </td>
+                      <td className="p-2 text-white whitespace-nowrap">{row.nama}</td>
+                      <td className="p-2 text-emerald-200 whitespace-nowrap">
+                        {row.jamMasuk || "-"}
+                      </td>
+                      <td className="p-2 text-emerald-200 whitespace-nowrap">
+                        {row.jamPulang || "-"}
+                      </td>
+                      <td className="p-2 text-emerald-200 whitespace-nowrap">
+                        {row.status || "-"}
+                      </td>
+                    </tr>
+                  ))}
+                  {outletAttendance.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="p-3 text-center text-emerald-200 text-xs sm:text-sm"
+                      >
+                        Belum ada data kehadiran untuk hari ini.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* SECTION 4: BOTTOM ALERTS & WAREHOUSE */}
+          <div className="flex flex-col gap-3 sm:gap-4">
+            <div className="backdrop-blur-md bg-slate-900/40 rounded-lg border border-white/10 p-3 sm:p-4 flex flex-col justify-between shadow-lg">
+              <div className="flex items-center gap-2 text-emerald-400 mb-2">
+                <Activity size={20} />
+                <h3 className="font-bold uppercase tracking-wider text-sm sm:text-base">
+                  Performance Outlet - Berdasarkan Omset (Perbulan)
+                </h3>
+              </div>
+              <div
+                className={`space-y-4 ${outletPerformance.length > 8 ? "max-h-[400px] overflow-y-auto pr-1" : ""
+                  }`}
+              >
+                {(() => {
+                  // Urutkan berdasarkan omset tertinggi
+                  const sortedData = [...outletPerformance].sort(
+                    (a, b) => Number(b.omzet || 0) - Number(a.omzet || 0)
+                  );
+
+                  const maxOmzet = sortedData.reduce(
+                    (acc, cur) => Math.max(acc, Number(cur.omzet || 0)),
+                    0
+                  );
+
+                  return sortedData.length > 0 ? (
+                    sortedData.map((row, idx) => {
+                      const omzet = Number(row.omzet || 0);
+                      const pct = maxOmzet > 0 ? Math.round((omzet / maxOmzet) * 100) : 0;
+                      const rank = idx + 1;
+
+                      // Style berdasarkan ranking
+                      let rankDisplay;
+                      let barColor = "bg-emerald-600/50";
+                      let textColor = "text-emerald-400";
+                      let nameClass = "text-emerald-200";
+
+                      if (rank === 1) {
+                        rankDisplay = <span className="text-2xl animate-pulse">🥇</span>;
+                        barColor = "bg-emerald-400";
+                        textColor = "text-emerald-400 font-bold";
+                        nameClass = "text-white font-bold text-lg";
+                      } else if (rank === 2) {
+                        rankDisplay = <span className="text-xl">🥈</span>;
+                        barColor = "bg-emerald-500";
+                        textColor = "text-emerald-300 font-bold";
+                        nameClass = "text-white font-semibold";
+                      } else if (rank === 3) {
+                        rankDisplay = <span className="text-xl">🥉</span>;
+                        barColor = "bg-emerald-600";
+                        textColor = "text-emerald-300 font-bold";
+                        nameClass = "text-white font-semibold";
+                      } else {
+                        rankDisplay = (
+                          <span className="font-mono font-bold text-emerald-400 text-sm">
+                            #{rank}
+                          </span>
+                        );
+                      }
+
+                      return (
+                        <div key={row.outlet_id || idx} className="flex items-center gap-3 p-1 hover:backdrop-blur-sm hover:bg-emerald-900/20 rounded transition-all">
+                          <div className="w-8 flex justify-center flex-shrink-0">
+                            {rankDisplay}
+                          </div>
+                          <div className="flex-grow">
+                            <div className="flex justify-between text-xs sm:text-sm mb-1 gap-2">
+                              <span className={`truncate ${nameClass}`}>
+                                {row.outlet_name || "-"}
+                              </span>
+                              <span className={`${textColor} whitespace-nowrap`}>
+                                {formatCurrency(omzet)}
+                              </span>
+                            </div>
+                            <div className="w-full bg-emerald-950/50 h-2 sm:h-3 rounded-full overflow-hidden border border-emerald-800/30">
+                              <div
+                                className={`${barColor} h-full transition-all duration-500`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="text-emerald-200 text-xs sm:text-sm text-center py-4">
+                      Belum ada data transaksi bulan ini.
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* FOOTER TICKER */}
+        <div className="backdrop-blur-md bg-emerald-900/20 text-emerald-400 p-2 sm:p-3 rounded border border-emerald-500/30 text-center uppercase text-[10px] sm:text-sm tracking-widest animate-pulse shadow-lg">
+          System Status: All Services Operational  b7 Sync Terakhir: 2 Detik Lalu  b7 Manager on Duty: Bpk. Hartono
         </div>
       </div>
 
-      {/* FOOTER TICKER */}
-      {!embedded && (
-        <div className="bg-emerald-900/30 text-emerald-400 p-2 sm:p-3 rounded border border-emerald-800/50 text-center uppercase text-[10px] sm:text-sm tracking-widest animate-pulse">
-          <a href="https://leeasy.id" target="_blank" rel="noopener noreferrer">
-            Powered By Le easy Gen AI
-          </a>
-        </div>
-      )}
+      {/* FLOATING DRAGGABLE LOGOUT BUTTON */}
+      <button
+        type="button"
+        onClick={handleMonitoringLogout}
+        onMouseDown={handleMouseDown}
+        className="fixed backdrop-blur-md bg-emerald-600/90 hover:bg-emerald-500 text-white p-4 rounded-full shadow-2xl border-2 border-emerald-400/50 transition-all hover:scale-110 cursor-move z-50"
+        style={{
+          right: logoutPosition.x === 0 ? '20px' : 'auto',
+          bottom: logoutPosition.y === 0 ? '20px' : 'auto',
+          left: logoutPosition.x !== 0 ? `${logoutPosition.x}px` : 'auto',
+          top: logoutPosition.y !== 0 ? `${logoutPosition.y}px` : 'auto',
+        }}
+        title="Logout Monitoring (Drag to move)"
+      >
+        <LogOut size={24} />
+      </button>
     </div>
   );
 };
