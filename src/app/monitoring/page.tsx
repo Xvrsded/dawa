@@ -200,23 +200,23 @@ const DawaMonitoring: React.FC = () => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case "PENDING":
-        return "text-emerald-300";
+        return "text-yellow-400";
       case "TINGGI":
       case "HIGH":
-        return "text-emerald-400 animate-pulse font-bold";
+        return "text-red-500 animate-pulse font-bold";
       case "PROCESSING":
-        return "text-emerald-300";
+        return "text-blue-400";
       case "SHIPPED":
-        return "text-emerald-400";
+        return "text-green-400";
       case "SEDANG":
       case "MEDIUM":
-        return "text-emerald-300";
+        return "text-yellow-400 font-semibold";
       case "RENDAH":
       case "LOW":
       case "RINGAN":
-        return "text-emerald-200";
+        return "text-green-400";
       case "EMPTY":
-        return "bg-emerald-900 text-white px-2 rounded";
+        return "bg-red-900 text-white px-2 rounded font-bold";
       default:
         return "text-white";
     }
@@ -368,7 +368,20 @@ const DawaMonitoring: React.FC = () => {
       }
     };
 
+    // Initial load
     loadMaintenanceData();
+
+    // Auto-refresh setiap 10 detik untuk real-time monitoring
+    const intervalId = setInterval(() => {
+      if (!document.hidden) {
+        loadMaintenanceData();
+      }
+    }, 10000); // 10 detik
+
+    // Cleanup interval saat component unmount
+    return () => {
+      clearInterval(intervalId);
+    };
   }, [isAuthorized]);
 
   useEffect(() => {
@@ -409,7 +422,7 @@ const DawaMonitoring: React.FC = () => {
     const intervalId = window.setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
       loadLowStockWarehouse();
-    }, 60000);
+    }, 15000); // 15 detik
 
     const onVisibilityChange = () => {
       if (document.hidden) return;
@@ -463,7 +476,7 @@ const DawaMonitoring: React.FC = () => {
     const intervalId = window.setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
       loadLowStockOutlet();
-    }, 60000);
+    }, 15000); // 15 detik
 
     const onVisibilityChange = () => {
       if (document.hidden) return;
@@ -626,12 +639,18 @@ const DawaMonitoring: React.FC = () => {
 
         {/* CENTER: Logo */}
         <div className="flex items-center justify-center">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 flex items-center justify-center">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 flex items-center justify-center relative group">
             <img
               src="/images/logo-dawa-round.png"
               alt="Logo Dawa"
-              className="w-full h-full object-contain drop-shadow-2xl"
+              className="w-full h-full object-contain drop-shadow-2xl relative z-10"
             />
+            {/* Glossy shine effect */}
+            <div className="absolute inset-0 rounded-full bg-gradient-to-br from-white/40 via-transparent to-transparent opacity-60 pointer-events-none z-20"></div>
+            {/* Animated shimmer effect */}
+            <div className="absolute inset-0 rounded-full overflow-hidden pointer-events-none z-30">
+              <div className="absolute -inset-full animate-[shimmer_4s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-white/30 to-transparent skew-x-12"></div>
+            </div>
           </div>
         </div>
 
@@ -647,7 +666,7 @@ const DawaMonitoring: React.FC = () => {
       </header>
 
       {/* --- CONTENT WRAPPER WITH PADDING --- */}
-      <div className="pt-24 sm:pt-28 md:pt-32">
+      <div className="pt-24 sm:pt-28 md:pt-32 mt-3 sm:mt-4">
         {/* --- KPI CARDS (HEADS UP DISPLAY) --- */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-3 sm:gap-4 h-auto md:h-32">
           <div className="backdrop-blur-md bg-slate-900/40 border-l-4 border-emerald-500 p-3 sm:p-4 rounded shadow-lg flex flex-col justify-between">
@@ -687,7 +706,7 @@ const DawaMonitoring: React.FC = () => {
 
         {/* --- MAIN CONTENT SPLIT --- */}
         <div className="flex flex-col gap-4 flex-grow">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 mt-4">
             {/* Stock Alerts: Outlet */}
             <div className="backdrop-blur-md bg-slate-900/40 rounded-lg border border-white/10 p-3 sm:p-4 relative overflow-hidden shadow-lg">
               <div className="flex items-center justify-between gap-3 mb-3">
@@ -715,7 +734,7 @@ const DawaMonitoring: React.FC = () => {
                         <MapPin size={10} /> {alert.region}
                       </div>
                     </div>
-                    <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${getStatusColor(alert.status)}`}>
+                    <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${alert.stock === 0 ? 'bg-red-900 text-white px-2 py-1 rounded animate-pulse' : getStatusColor(alert.status)}`}>
                       {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
                     </div>
                   </div>
@@ -758,7 +777,7 @@ const DawaMonitoring: React.FC = () => {
                         <MapPin size={10} /> {alert.region}
                       </div>
                     </div>
-                    <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${getStatusColor(alert.status)}`}>
+                    <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${alert.stock === 0 ? 'bg-red-900 text-white px-2 py-1 rounded animate-pulse' : getStatusColor(alert.status)}`}>
                       {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
                     </div>
                   </div>
@@ -999,8 +1018,8 @@ const DawaMonitoring: React.FC = () => {
         </div>
 
         {/* FOOTER TICKER */}
-        <div className="backdrop-blur-md bg-emerald-900/20 text-emerald-400 p-2 sm:p-3 rounded border border-emerald-500/30 text-center uppercase text-[10px] sm:text-sm tracking-widest animate-pulse shadow-lg">
-          System Status: All Services Operational  b7 Sync Terakhir: 2 Detik Lalu  b7 Manager on Duty: Bpk. Hartono
+        <div className="backdrop-blur-md bg-emerald-900/20 text-emerald-400 p-2 sm:p-3 rounded border border-emerald-500/30 text-center uppercase text-[10px] sm:text-sm tracking-widest animate-pulse shadow-lg mt-4">
+          System Status: All Services Operational · Auto-Refresh: 10s (Data) / 15s (Stock) · Real-Time Monitoring Active · Manager on Duty: Bpk. Hartono
         </div>
       </div>
 
