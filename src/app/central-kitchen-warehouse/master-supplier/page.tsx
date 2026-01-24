@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Supplier = {
   id: string;
@@ -58,9 +58,24 @@ export default function KelolaSupplierPage() {
   const [phone, setPhone] = useState<string>("");
   const [email, setEmail] = useState<string>("");
   const [address, setAddress] = useState<string>("");
-  const fullEmail = `${email}@gmail.com`;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showBulkConfirm, setShowBulkConfirm] = useState(false);
+  const [confirmIds, setConfirmIds] = useState<string[]>([]);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+
+  const allSelected = suppliers.length > 0 && selectedIds.length === suppliers.length;
+  const someSelected = selectedIds.length > 0 && selectedIds.length < suppliers.length;
+  const bulkButtonLabel =
+    selectedIds.length === 0
+      ? "Hapus Semua"
+      : allSelected
+      ? "Hapus Semua"
+      : "Hapus Data Terpilih";
+
+  useEffect(() => {
+    if (!selectAllRef.current) return;
+    selectAllRef.current.indeterminate = someSelected;
+  }, [someSelected]);
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let value = e.target.value;
@@ -121,67 +136,24 @@ export default function KelolaSupplierPage() {
   const handleEdit = (supplier: Supplier) => {
     const parsed = parsePhoneFromDB(supplier.phone);
 
-    let emailUsername = "";
-    if (supplier.email) {
-      emailUsername = supplier.email.replace(/@gmail\.com$/, "");
-    }
-
     setEditingSupplier(supplier);
     setName(supplier.name || "");
     setCountry(parsed.country);
     setPhone(parsed.number);
-    setEmail(emailUsername);
+    setEmail(supplier.email || "");
+
     setAddress(supplier.address || "");
     setFormError(null);
     setShowForm(true);
   };
 
-  const handleDelete = async (supplierId: string) => {
-    try {
-      const res = await fetch("/api/warehouse/supplier-manage", {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ id: supplierId }),
-      });
-
-      const json = await res.json().catch(() => null);
-
-      if (!res.ok || json?.success === false) {
-        throw new Error(json?.message || `HTTP ${res.status}`);
-      }
-
-      setSuppliers((prev) => prev.filter((s) => s.id !== supplierId));
-      setSelectedIds((prev) => prev.filter((id) => id !== supplierId));
-    } catch (err) {
-      console.error("Gagal menghapus supplier", err);
-      alert("Gagal menghapus supplier");
-    }
-  };
-
-  const handleToggleSelect = (id: string, checked: boolean) => {
-    setSelectedIds((prev) => {
-      if (checked) {
-        if (prev.includes(id)) return prev;
-        return [...prev, id];
-      }
-      return prev.filter((x) => x !== id);
-    });
-  };
-
-  const handleBulkDelete = async () => {
-    if (!selectedIds.length) return;
-
-    if (!window.confirm("Yakin ingin menghapus semua supplier yang dipilih?")) {
-      return;
-    }
-
+  const deleteSuppliersByIds = async (ids: string[]) => {
+    if (!ids.length) return;
     try {
       const remaining: Supplier[] = [];
 
       for (const supplier of suppliers) {
-        if (!selectedIds.includes(supplier.id)) {
+        if (!ids.includes(supplier.id)) {
           remaining.push(supplier);
           continue;
         }
@@ -198,35 +170,54 @@ export default function KelolaSupplierPage() {
           const json = await res.json().catch(() => null);
           if (!res.ok || json?.success === false) {
             console.error(
-              "Gagal menghapus supplier (bulk)",
+              "Gagal menghapus supplier",
               json?.message || `HTTP ${res.status}`
             );
             remaining.push(supplier);
           }
         } catch (err) {
-          console.error("Error menghapus supplier (bulk)", err);
+          console.error("Error menghapus supplier", err);
           remaining.push(supplier);
         }
       }
 
       setSuppliers(remaining);
-      setSelectedIds([]);
+      setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
     } catch (err) {
-      console.error("Error bulk delete supplier", err);
-      alert("Terjadi kesalahan saat menghapus banyak supplier");
+      console.error("Error delete supplier", err);
+      alert("Terjadi kesalahan saat menghapus data");
     }
   };
 
-  const handleBulkButtonClick = () => {
-    // Klik 1x saat belum ada yang dipilih -> select all
-    if (selectedIds.length === 0) {
-      if (!suppliers.length) return;
-      const allIds = suppliers.map((s) => s.id);
-      setSelectedIds(allIds);
-      return;
-    }
+  const handleToggleSelect = (id: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      if (checked) {
+        if (prev.includes(id)) return prev;
+        return [...prev, id];
+      }
+      return prev.filter((x) => x !== id);
+    });
+  };
 
-    // Klik lagi saat sudah ada yang dipilih -> tampilkan popup konfirmasi hapus
+  const handleToggleSelectAll = (checked: boolean) => {
+    if (!suppliers.length) return;
+    setSelectedIds(checked ? suppliers.map((s) => s.id) : []);
+  };
+
+  const handleBulkDelete = async () => {
+    if (!selectedIds.length) return;
+    await deleteSuppliersByIds(selectedIds);
+    setSelectedIds([]);
+  };
+
+  const handleBulkButtonClick = () => {
+    if (selectedIds.length === 0) return;
+    setConfirmIds(selectedIds);
+    setShowBulkConfirm(true);
+  };
+
+  const handleRowDeleteClick = (supplierId: string) => {
+    setConfirmIds([supplierId]);
     setShowBulkConfirm(true);
   };
 
@@ -245,16 +236,6 @@ export default function KelolaSupplierPage() {
       return;
     }
 
-    if (email.includes("@")) {
-      setFormError("Email tidak boleh mengandung domain");
-      return;
-    }
-
-    if (email.includes(" ")) {
-      setFormError("Email tidak boleh mengandung spasi");
-      return;
-    }
-
     try {
       setFormSubmitting(true);
       setFormError(null);
@@ -262,7 +243,7 @@ export default function KelolaSupplierPage() {
       const payload = {
         name: name.trim(),
         phone: phone ? `${country.dialCode}${phone}` : null,
-        email: email.trim() ? `${email.trim()}@gmail.com` : null,
+        email: email.trim() ? email.trim() : null,
         address: address.trim() || null,
       };
 
@@ -316,14 +297,15 @@ export default function KelolaSupplierPage() {
           <button
             type="button"
             onClick={handleBulkButtonClick}
+            disabled={selectedIds.length === 0}
             className={`inline-flex items-center px-3 py-1.5 rounded-md border text-xs sm:text-sm font-semibold transition-colors
               ${selectedIds.length === 0
-                ? "bg-gray-100 text-gray-400 border-gray-200 cursor-pointer"
+                ? "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
                 : "bg-red-50 text-red-600 border-red-200 hover:bg-red-100 cursor-pointer"
               }
             `}
           >
-            Hapus Semua
+            {bulkButtonLabel}
           </button>
           <button
             type="button"
@@ -350,6 +332,15 @@ export default function KelolaSupplierPage() {
             <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
               <thead className="bg-gray-50">
                 <tr>
+                  <th className="px-3 py-3 text-center font-semibold text-gray-700 uppercase tracking-wider">
+                    <input
+                      ref={selectAllRef}
+                      type="checkbox"
+                      className="h-4 w-4 text-blue-600 border-gray-300 rounded cursor-pointer"
+                      checked={allSelected}
+                      onChange={(e) => handleToggleSelectAll(e.target.checked)}
+                    />
+                  </th>
                   <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Nama</th>
                   <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">No. Telp</th>
                   <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Email</th>
@@ -361,7 +352,7 @@ export default function KelolaSupplierPage() {
                 {loading && (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={6}
                       className="px-3 py-4 text-center text-gray-500 text-sm"
                     >
                       Memuat data supplier...
@@ -371,6 +362,14 @@ export default function KelolaSupplierPage() {
                 {!loading &&
                   suppliers.map((supplier) => (
                     <tr key={supplier.id} className="hover:bg-gray-50">
+                      <td className="px-3 py-2 align-top text-center">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 text-blue-600 border-gray-300 rounded cursor-pointer"
+                          checked={selectedIds.includes(supplier.id)}
+                          onChange={(e) => handleToggleSelect(supplier.id, e.target.checked)}
+                        />
+                      </td>
                       <td className="px-3 py-2 align-top text-black">
                         {supplier.name}
                       </td>
@@ -385,12 +384,6 @@ export default function KelolaSupplierPage() {
                       </td>
                       <td className="px-3 py-2 align-top text-center whitespace-nowrap">
                         <div className="inline-flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            className="h-4 w-4 text-blue-600 border-gray-300 rounded cursor-pointer"
-                            checked={selectedIds.includes(supplier.id)}
-                            onChange={(e) => handleToggleSelect(supplier.id, e.target.checked)}
-                          />
                           <button
                             type="button"
                             className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded  text-blue-600 hover:bg-blue-50 mr-2"
@@ -415,7 +408,7 @@ export default function KelolaSupplierPage() {
                           <button
                             type="button"
                             className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded text-red-600 hover:bg-red-50"
-                            onClick={() => handleDelete(supplier.id)}
+                            onClick={() => handleRowDeleteClick(supplier.id)}
                           >
                             <svg aria-hidden="true"
                               xmlns="http://www.w3.org/2000/svg"
@@ -442,7 +435,7 @@ export default function KelolaSupplierPage() {
                 {!loading && suppliers.length === 0 && (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={6}
                       className="px-3 py-6 text-center text-gray-500 text-sm"
                     >
                       Belum ada data supplier.
@@ -458,7 +451,11 @@ export default function KelolaSupplierPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-lg shadow-lg w-full max-w-sm mx-4 p-5">
             <h2 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 text-center">
-              Yakin ingin hapus?
+              {confirmIds.length === suppliers.length
+                ? "Yakin ingin hapus semua data?"
+                : confirmIds.length === 1
+                ? "Yakin ingin hapus data ini?"
+                : `Yakin ingin hapus data terpilih (${confirmIds.length})?`}
             </h2>
             <div className="flex justify-between gap-3 mt-2">
               <button
@@ -466,7 +463,7 @@ export default function KelolaSupplierPage() {
                 className="px-3 py-1.5 rounded-md border border-gray-300 text-xs sm:text-sm font-semibold text-gray-700 hover:bg-gray-50"
                 onClick={() => {
                   setShowBulkConfirm(false);
-                  setSelectedIds([]);
+                  setConfirmIds([]);
                 }}
               >
                 Batal
@@ -475,7 +472,12 @@ export default function KelolaSupplierPage() {
                 type="button"
                 className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-semibold"
                 onClick={async () => {
-                  await handleBulkDelete();
+                  if (confirmIds.length === 0) return;
+                  await deleteSuppliersByIds(confirmIds);
+                  if (confirmIds.length === selectedIds.length) {
+                    setSelectedIds([]);
+                  }
+                  setConfirmIds([]);
                   setShowBulkConfirm(false);
                 }}
               >
@@ -567,9 +569,6 @@ export default function KelolaSupplierPage() {
                     placeholder="nama"
                     disabled={formSubmitting}
                   />
-                  <div className="border border-l-0 border-gray-300 bg-gray-100 text-gray-700 px-3 flex items-center text-sm rounded-r-md">
-                    @gmail.com
-                  </div>
                 </div>
               </div>
               <div className="space-y-1">

@@ -34,36 +34,24 @@ const generateSuratJalanPdf = async (opts: {
 
   const doc = new jsPDF("p", "mm", "a4");
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
 
   // Logo kiri atas
+  let logoDataUrl: string | null = null;
   try {
     const res = await fetch("/images/dawa-logo-1.png");
     if (res.ok) {
       const blob = await res.blob();
-      const dataUrl = await new Promise<string>((resolve, reject) => {
+      logoDataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onloadend = () => resolve(reader.result as string);
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(blob);
       });
-
-      doc.addImage(dataUrl, "PNG", 15, 20, 40, 35);
     }
   } catch {
     // jika gagal load logo, abaikan saja
   }
-
-  // Header
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.text("SURAT JALAN", pageWidth / 2, 30, { align: "center" });
-
-  doc.setFontSize(12);
-  doc.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
-
-  doc.setFontSize(11);
-  // Nama outlet di tengah header
-  doc.text(outletName || "OUTLET", pageWidth / 2, 43, { align: "center" });
 
   const tanggal = saleDate
     ? new Date(saleDate).toLocaleDateString("id-ID", {
@@ -77,68 +65,117 @@ const generateSuratJalanPdf = async (opts: {
         year: "numeric",
       });
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.text(tanggal, pageWidth / 2, 48, { align: "center" });
+  const drawHeader = () => {
+    if (logoDataUrl) {
+      doc.addImage(logoDataUrl, "PNG", 15, 20, 40, 35);
+    }
 
-  // Tabel 20 baris
-  const maxRows = 20;
-  const body = Array.from({ length: maxRows }, (_, i) => {
-    const it = items[i];
-    return [
-      String(i + 1),
-      it?.sku || it?.code || "", // Kode Barang: prioritas SKU
-      it?.name || "",
-      it?.unit || "",
-      it?.qty != null ? String(it.qty) : "",
-      "",
-      "",
-    ];
-  });
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.text("SURAT JALAN", pageWidth / 2, 30, { align: "center" });
 
-  (autoTable as any)(doc, {
-    head: [["No", "Kode Barang", "Nama Barang", "Satuan", "QTY", "CEK", "CEK"]],
-    body,
-    startY: 54,
-    styles: {
-      fontSize: 8,
-      cellPadding: 1.5,
-      lineColor: [0, 0, 0],
-      lineWidth: 0.1,
-    },
-    headStyles: {
-      fillColor: [0, 112, 192],
-      textColor: 255,
-      halign: "center",
-    },
-    columnStyles: {
-      0: { halign: "center", cellWidth: 10 },
-      1: { halign: "left", cellWidth: 30 },
-      2: { halign: "left", cellWidth: 70 },
-      3: { halign: "center", cellWidth: 20 },
-      4: { halign: "center", cellWidth: 15 },
-      5: { halign: "center", cellWidth: 15 },
-      6: { halign: "center", cellWidth: 15 },
-    },
-  });
+    doc.setFontSize(12);
+    doc.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
+
+    doc.setFontSize(11);
+    doc.text(outletName || "OUTLET", pageWidth / 2, 43, { align: "center" });
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text(tanggal, pageWidth / 2, 48, { align: "center" });
+  };
+
+  const rowsPerPage = 20;
+  const totalItems = Array.isArray(items) ? items.length : 0;
+  const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
+
+  const renderTablePage = (pageIndex: number) => {
+    const start = pageIndex * rowsPerPage;
+    const chunk = items.slice(start, start + rowsPerPage);
+
+    drawHeader();
+
+    const body = Array.from({ length: rowsPerPage }, (_, i) => {
+      const it = chunk[i];
+      return [
+        String(start + i + 1),
+        it?.sku || it?.code || "",
+        it?.name || "",
+        it?.unit || "",
+        it?.qty != null ? String(it.qty) : "",
+        "",
+        "",
+      ];
+    });
+
+    (autoTable as any)(doc, {
+      head: [["No", "Kode Barang", "Nama Barang", "Satuan", "QTY", "CEK", "CEK"]],
+      body,
+      startY: 54,
+      styles: {
+        fontSize: 8,
+        cellPadding: 1.5,
+        lineColor: [0, 0, 0],
+        lineWidth: 0.1,
+      },
+      headStyles: {
+        fillColor: [0, 112, 192],
+        textColor: 255,
+        halign: "center",
+      },
+      columnStyles: {
+        0: { halign: "center", cellWidth: 10 },
+        1: { halign: "left", cellWidth: 30 },
+        2: { halign: "left", cellWidth: 70 },
+        3: { halign: "center", cellWidth: 20 },
+        4: { halign: "center", cellWidth: 15 },
+        5: { halign: "center", cellWidth: 15 },
+        6: { halign: "center", cellWidth: 15 },
+      },
+    });
+  };
+
+  for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
+    if (pageIndex > 0) doc.addPage();
+    renderTablePage(pageIndex);
+  }
 
   const lastY = (doc as any).lastAutoTable?.finalY || 54;
-  const footerY = lastY + 20;
   const colWidth = pageWidth / 3;
+  const signGap = 25;
+  const lineHalfWidth = 20;
+  const minBottomPadding = 15;
+
+  let footerY = lastY + 20;
+  if (footerY + signGap + minBottomPadding > pageHeight) {
+    doc.addPage();
+    footerY = 40;
+  }
 
   doc.setFontSize(9);
-  // Label tanda tangan
   doc.text("Penerima", colWidth * 0.5, footerY, { align: "center" });
   doc.text("Bagian Pengiriman", colWidth * 1.5, footerY, { align: "center" });
   doc.text("Petugas Gudang", colWidth * 2.5, footerY, { align: "center" });
 
-  // Garis tanda tangan
-  const signGap = 25;
   const lineOffsetY = footerY + signGap;
-  const lineHalfWidth = 20;
-  doc.line(colWidth * 0.5 - lineHalfWidth, lineOffsetY, colWidth * 0.5 + lineHalfWidth, lineOffsetY);
-  doc.line(colWidth * 1.5 - lineHalfWidth, lineOffsetY, colWidth * 1.5 + lineHalfWidth, lineOffsetY);
-  doc.line(colWidth * 2.5 - lineHalfWidth, lineOffsetY, colWidth * 2.5 + lineHalfWidth, lineOffsetY);
+  doc.line(
+    colWidth * 0.5 - lineHalfWidth,
+    lineOffsetY,
+    colWidth * 0.5 + lineHalfWidth,
+    lineOffsetY
+  );
+  doc.line(
+    colWidth * 1.5 - lineHalfWidth,
+    lineOffsetY,
+    colWidth * 1.5 + lineHalfWidth,
+    lineOffsetY
+  );
+  doc.line(
+    colWidth * 2.5 - lineHalfWidth,
+    lineOffsetY,
+    colWidth * 2.5 + lineHalfWidth,
+    lineOffsetY
+  );
 
   // Tentukan No Transaksi untuk nama file, pakai transactionNumber dari frontend
   // dan pastikan prefix-nya 'S'
@@ -290,6 +327,11 @@ export default function POSPage() {
   const [lockMessage, setLockMessage] = useState<string | undefined>(undefined);
   const [lockPayload, setLockPayload] = useState<any>(null);
   const [isClient, setIsClient] = useState(false);
+
+  const [showStockErrorModal, setShowStockErrorModal] = useState(false);
+  const [stockErrorType, setStockErrorType] = useState<
+    "STOCK_ZERO" | "STOCK_INSUFFICIENT" | null
+  >(null);
 
   const handleImageSelect = (itemId: string, file: File | null) => {
     setCartItems((prev) =>
@@ -1760,6 +1802,23 @@ export default function POSPage() {
     } catch {}
 
     if (!saveRes.ok || !saveJson.success) {
+      const errorCode = (saveJson as any)?.errorCode as
+        | "STOCK_ZERO"
+        | "STOCK_INSUFFICIENT"
+        | undefined;
+
+      // Tangani khusus error stok untuk menampilkan popup navigasi stok
+      if (errorCode === "STOCK_ZERO" || errorCode === "STOCK_INSUFFICIENT") {
+        setShowSaveTxModal(false);
+        setSaveTxStatus("error");
+        setSaveTxError(undefined);
+        setStockErrorType(errorCode);
+        setShowStockErrorModal(true);
+        // Pastikan draft tetap terlihat agar user bisa lanjutkan nanti
+        makeDraftVisible();
+        return;
+      }
+
       const errMsg =
         saveJson.message || saveJson.error || "Gagal menyimpan transaksi";
       setSaveTxStatus("error");
@@ -1890,12 +1949,12 @@ export default function POSPage() {
         );
       });
     }
-    } catch (error) {
+  } catch (error) {
     console.error("Error processing payment:", error);
     setShowSaveTxModal(false);
     makeDraftVisible();
     await notifyWithVibration("error", "Gagal memproses pembayaran");
-    }
+  }
   };
 
   const handleNumberInput = (number: string) => {
@@ -1962,21 +2021,21 @@ export default function POSPage() {
     setShowCashPayment(false);
     setShowPaymentModal(false);
     setShowPrePaymentForm(false);
-    
+
     // Reset WhatsApp and payer input after successful payment
     setPayerWhatsapp("");
     setPayerName("");
     setWhatsappReceipt("");
     setEmailReceipt("");
-    
+
     // Reset validation errors
     setCancelNoteError("");
     setPayerNameError("");
     setPayerWhatsappError("");
-    
+
     // Clear active draft ID - start fresh
     setActiveDraftId(null);
-    
+
     // Update drafts state to show only visible drafts
     const existingDrafts = JSON.parse(
       localStorage.getItem("posDrafts") || "[]"
@@ -1985,7 +2044,7 @@ export default function POSPage() {
       (d: any) => d.isVisible !== false
     );
     setDrafts(visibleDrafts);
-    
+
     // Kembali ke halaman utama warehouse (tanpa halaman pesanan aktif)
     setShowCartPage(false);
 
@@ -3228,6 +3287,52 @@ export default function POSPage() {
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1283e3]"></div>
               <p className="text-gray-700 font-semibold">Memproses transaksi...</p>
               <p className="text-gray-500 text-sm">Mohon tunggu sebentar</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showStockErrorModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[80] p-4">
+          <div className="bg-white rounded-lg w-full max-w-md p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-base sm:text-lg font-semibold text-gray-900 text-center mb-3">
+              {stockErrorType === "STOCK_ZERO"
+                ? "Ada barang yang mempunyai stok 0"
+                : "Ada barang yang melebihi stok tersedia"}
+            </h2>
+            <p className="text-xs sm:text-sm text-gray-600 text-center mb-4">
+              Silakan lakukan penyesuaian stok terlebih dahulu melalui Stok Masuk atau Stok Opname.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2 justify-between mt-2">
+              <button
+                type="button"
+                className="flex-1 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50"
+                onClick={() => {
+                  setShowStockErrorModal(false);
+                  router.push("/central-kitchen-warehouse/inventory/stok-masuk");
+                }}
+              >
+                Pergi ke Stok Masuk
+              </button>
+              <button
+                type="button"
+                className="flex-1 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50"
+                onClick={() => {
+                  setShowStockErrorModal(false);
+                }}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="flex-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-medium hover:bg-blue-700"
+                onClick={() => {
+                  setShowStockErrorModal(false);
+                  router.push("/central-kitchen-warehouse/inventory/laporan-so");
+                }}
+              >
+                Pergi ke Stok Opname
+              </button>
             </div>
           </div>
         </div>

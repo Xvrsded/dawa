@@ -602,7 +602,7 @@ export default function CashierSidebar() {
 
         {/* Bluetooth Status Indicator */}
         <div
-          className={`px-2 lg:px-4 py-2 border-b border-gray-200 flex justify-center`}
+          className={`px-2 lg:px-4 py-2 border-b border-gray-200 flex justify-center transition-all duration-300 ease-in-out`}
         >
           <div
             className={`flex items-center ${
