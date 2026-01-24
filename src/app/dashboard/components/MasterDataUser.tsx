@@ -183,6 +183,28 @@ export default function UserPage() {
 
   const cancelClose = () => setShowCloseConfirm(false);
 
+  const handleSetDefaultPassword = () => {
+    if (!roleId) {
+      alert("Silakan pilih Role terlebih dahulu.");
+      return;
+    }
+
+    const selectedRole = roles.find((r) => r.id === roleId);
+    if (!selectedRole) {
+      alert("Role tidak ditemukan.");
+      return;
+    }
+
+    const roleName = String(selectedRole.name || "").toLowerCase().trim();
+    if (roleName === "teknisi") {
+      setPassword("P@ssword!");
+    } else if (roleName === "warehouse") {
+      setPassword("P@sswoD!");
+    } else {
+      alert(`Tidak ada password default untuk role: ${selectedRole.name}`);
+    }
+  };
+
   const normalizedCurrentRole = useMemo(() => {
     const raw = (user as any)?.role ? String((user as any).role) : "";
     return raw.toLowerCase().trim();
@@ -1150,6 +1172,13 @@ export default function UserPage() {
                           {showPassword ? "👁️" : "🙈"}
                         </button>
                       </div>
+                      <button
+                        type="button"
+                        onClick={handleSetDefaultPassword}
+                        className="mt-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 underline uppercase tracking-tight"
+                      >
+                        Gunakan Password Default
+                      </button>
                     </div>
                     <div className="space-y-1">
                       <label className="text-sm font-semibold text-gray-800">Pilih Role:</label>
@@ -1398,6 +1427,13 @@ export default function UserPage() {
                         )}
                       </button>
                     </div>
+                    <button
+                      type="button"
+                      onClick={handleSetDefaultPassword}
+                      className="mt-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 underline uppercase tracking-tight"
+                    >
+                      Gunakan Password Default
+                    </button>
                   </div>
                   <div className="space-y-1">
                     <label className="text-sm font-semibold text-gray-800">

@@ -30,7 +30,8 @@ export async function GET(req: NextRequest) {
       `
       WITH bounds AS (
         SELECT
-          DATE_TRUNC('week', (NOW() AT TIME ZONE 'Asia/Jakarta')) AS week_start
+          DATE_TRUNC('week', (NOW() AT TIME ZONE 'Asia/Jakarta')) AS week_start,
+          DATE_TRUNC('week', (NOW() AT TIME ZONE 'Asia/Jakarta')) + INTERVAL '7 days' AS week_end
       )
       SELECT
         ti.menu_id,
@@ -41,7 +42,7 @@ export async function GET(req: NextRequest) {
       WHERE t.outlet_id = $1
         AND t.status = 'success'
         AND (t.created_at AT TIME ZONE 'Asia/Jakarta') >= b.week_start
-        AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  b.week_start + INTERVAL '7 days'
+        AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  b.week_end
         AND ti.menu_id IS NOT NULL
       GROUP BY ti.menu_id
       ORDER BY ti.menu_id

@@ -138,6 +138,7 @@ export default function SidebarUser({ sidebarOpen }: { sidebarOpen: boolean }) {
       document.body
     );
 
+
   return (
     <div className="bg-gradient-to-br from-[#1283e3] to-[#0f6bb8] p-4 lg:p-6 relative overflow-visible flex-shrink-0">
       <div className="absolute inset-0 opacity-20">

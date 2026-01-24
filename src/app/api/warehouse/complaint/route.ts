@@ -40,6 +40,7 @@ export async function GET(req: NextRequest) {
     const result = await pool.query(
       `SELECT
          c.id AS complaint_id,
+         c.complaint_number,
          c.warehouse_sale_id,
          c.outlet_id,
          c.sale_date,
@@ -48,7 +49,10 @@ export async function GET(req: NextRequest) {
          c.created_at,
          c.updated_at,
          ws.verification_status,
+         w.name AS warehouse_name,
          o.name AS outlet_name,
+         o.code AS outlet_code,
+         COALESCE(ok.full_name, u_keeper.full_name, '') AS outlet_keeper_name,
 
          ci.id AS complaint_item_id,
          ci.item_id,
@@ -62,7 +66,10 @@ export async function GET(req: NextRequest) {
          ci.updated_at AS item_updated_at
        FROM warehouse_sale_complaint c
        LEFT JOIN warehouse_sale ws ON ws.id = c.warehouse_sale_id
+       LEFT JOIN warehouse w ON w.id = ws.warehouse_id
        LEFT JOIN outlet o ON o.id = c.outlet_id
+       LEFT JOIN outlet_keeper ok ON ok.id = c.outlet_keeper_id
+       LEFT JOIN "user" u_keeper ON u_keeper.id = ok.user_id
        LEFT JOIN warehouse_sale_complaint_item ci ON ci.complaint_id = c.id AND COALESCE(ci.archived, FALSE) = FALSE
        LEFT JOIN item i ON i.id = ci.item_id
        WHERE COALESCE(c.archived, FALSE) = FALSE
@@ -79,14 +86,18 @@ export async function GET(req: NextRequest) {
       if (!map[id]) {
         map[id] = {
           id,
+          complaint_number: row.complaint_number,
           warehouse_sale_id: row.warehouse_sale_id,
           outlet_id: row.outlet_id,
           sale_date: row.sale_date,
           outlet_keeper_id: row.outlet_keeper_id,
+          outlet_keeper_name: row.outlet_keeper_name,
           status: row.status,
           created_at: row.created_at,
           updated_at: row.updated_at,
           outlet_name: row.outlet_name,
+          outlet_code: row.outlet_code,
+          warehouse_name: row.warehouse_name,
           verification_status: row.verification_status,
           items: [] as any[],
         };
@@ -170,10 +181,8 @@ export async function PUT(req: NextRequest) {
         );
       }
 
-      // Jika status komplain menjadi resolve, update status item per jenis masalah:
-      // - damaged            -> menunggu_laporan
-      // - missing, wrong_item,
-      //   quantity_mismatch  -> dilaporkan
+      // Jika status komplain menjadi resolve, update status item per jenis masalah
+      // dan juga sinkronkan status transaksi + No Transaksi di warehouse_sale
       if (body.status === "resolve") {
         await client.query(
           `UPDATE warehouse_sale_complaint_item
@@ -183,6 +192,21 @@ export async function PUT(req: NextRequest) {
              END,
                  updated_at = NOW()
            WHERE complaint_id = $1 AND COALESCE(archived, FALSE) = FALSE`,
+          [body.id]
+        );
+
+        // Set transaksi kembali menjadi diverifikasi dan ubah prefix No Transaksi menjadi 'S'
+        await client.query(
+          `UPDATE warehouse_sale ws
+              SET verification_status = 'diverifikasi',
+                  order_number = CASE
+                    WHEN order_number IS NULL OR order_number = '' THEN order_number
+                    ELSE 'S' || SUBSTRING(order_number FROM 2)
+                  END,
+                  updated_at = NOW()
+             FROM warehouse_sale_complaint c
+            WHERE c.id = $1
+              AND c.warehouse_sale_id = ws.id`,
           [body.id]
         );
       }

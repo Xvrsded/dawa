@@ -4,7 +4,7 @@ import { query } from '@/lib/db';
 export async function GET() {
   try {
     const rows = await query(
-      `SELECT i.id, i.name, i.sku, i.unit_id, i.item_category_id, i.safety_stock, 
+      `SELECT i.id, i.name, i.sku, i.unit_id, i.item_category_id, 
               i.description, i.image, i.created_at, i.updated_at,
               u.name as unit_name, ic.name as category_name
        FROM item i

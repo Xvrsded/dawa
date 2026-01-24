@@ -435,14 +435,15 @@ export default function AddProductModal({ isOpen, onClose, onSave, initialData }
                         body: JSON.stringify({
                           recipe_id: newRecipe.id,
                           item_id: item.item_id,
-                          unit_id: item.unit_id,
+                          unit_basic_id: item.unit_basic_id,
                           item_type: item.item_type,
                           is_optional: false,
                           parent_item_id: null,
-                          qty: item.qty,
-                          qty_per_kg: item.qty_per_kg,
-                          unit_cost_per_kg: item.unit_cost_per_kg,
-                          cost_per_qty: item.cost_per_qty,
+                          qty_basic: item.qty_basic,
+                          cost_basic_per_qty: item.cost_basic_per_qty,
+                          unit_convert: item.unit_convert,
+                          qty_convert: item.qty_convert,
+                          cost_per_qty_convert: item.cost_per_qty_convert,
                           note: item.note
                         })
                       });
@@ -471,14 +472,15 @@ export default function AddProductModal({ isOpen, onClose, onSave, initialData }
                         body: JSON.stringify({
                           recipe_id: newRecipe.id,
                           item_id: item.item_id,
-                          unit_id: item.unit_id,
+                          unit_basic_id: item.unit_basic_id,
                           item_type: item.item_type,
                           is_optional: true,
                           parent_item_id: newParentId,
-                          qty: item.qty,
-                          qty_per_kg: item.qty_per_kg,
-                          unit_cost_per_kg: item.unit_cost_per_kg,
-                          cost_per_qty: item.cost_per_qty,
+                          qty_basic: item.qty_basic,
+                          cost_basic_per_qty: item.cost_basic_per_qty,
+                          unit_convert: item.unit_convert,
+                          qty_convert: item.qty_convert,
+                          cost_per_qty_convert: item.cost_per_qty_convert,
                           note: item.note
                         })
                       });

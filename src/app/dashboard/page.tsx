@@ -8,6 +8,7 @@ import ProductListPage from "./components/ProductListPage";
 import CategoryPage from "./components/CategoryPage";
 import PackagePage from "./components/PackagePage";
 import OthersPage from "./components/OthersPage";
+import DawaMonitoring from "../monitoring/page";
 import PinSignal from "../pin-signal/PinSignal";
 import VoucherDiscountPage from "./components/VoucherDiscountPage";
 import InventoryPage from "./components/InventoryPage";
@@ -36,6 +37,7 @@ import PermissionsPage from "./components/MaterDataPermissions";
 import TenantPage from "./components/MasterDataTenant";
 import TopupApprovalPage from "./components/TopupApprovalPage";
 import TopupHistoryPage from "./components/TopupHistoryPage";
+import BankAccountsPage from "./components/BankAccountsPage";
 import {
   HomeIcon,
   PackageIcon,
@@ -60,7 +62,11 @@ import {
   CalendarIcon,
   MenuIcon,
   CheckIcon,
+  CheckCircleIcon,
   LockIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  AlertTriangleIcon,
 } from "../components/Icons";
 import DatabaseConnectionPopup from "../components/DatabaseConnectionPopup";
 import ResetFitur from "../ResetFitur/ResetFitur";
@@ -109,11 +115,21 @@ export default function DashboardPage() {
   const [profileSubmitting, setProfileSubmitting] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
 
+  // Password Change State
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordSubmitting, setPasswordSubmitting] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+  const [showPasswords, setShowPasswords] = useState(false);
+
   const [managementPinNew, setManagementPinNew] = useState("");
   const [managementPinConfirm, setManagementPinConfirm] = useState("");
   const [managementPinSubmitting, setManagementPinSubmitting] = useState(false);
   const [managementPinMessage, setManagementPinMessage] = useState<string | null>(null);
   const [managementPinError, setManagementPinError] = useState<string | null>(null);
+  const [showManagementPins, setShowManagementPins] = useState(false);
 
   const fullName = (user?.full_name as string) || user?.username || "";
   const initial = useMemo(() => getInitial(fullName || "?"), [fullName]);
@@ -138,6 +154,10 @@ export default function DashboardPage() {
     start.setDate(end.getDate() - 6);
     return { start, end };
   });
+
+  const [ringkasanCabangRangeMode, setRingkasanCabangRangeMode] = useState<
+    "day" | "week" | "month" | "custom"
+  >("week");
 
   const [usageSummary, setUsageSummary] = useState<{
     x1: number;
@@ -195,16 +215,6 @@ export default function DashboardPage() {
   } | null>(null);
   const [dashboardMetricsLoading, setDashboardMetricsLoading] = useState(false);
   const [dashboardMetricsError, setDashboardMetricsError] = useState<string | null>(null);
-  const [lowStockWarehouseItems, setLowStockWarehouseItems] = useState<
-    { item_id: string; item_name: string; unit_name: string | null; qty: number; safety_stock: number }[]
-  >([]);
-  const [lowStockWarehouseLoading, setLowStockWarehouseLoading] = useState(false);
-  const [lowStockWarehouseError, setLowStockWarehouseError] = useState<string | null>(null);
-  const [lowStockOutletItems, setLowStockOutletItems] = useState<
-    { outlet_id: string; outlet_name: string; item_id: string; item_name: string; unit_name: string | null; qty: number; safety_stock: number }[]
-  >([]);
-  const [lowStockOutletLoading, setLowStockOutletLoading] = useState(false);
-  const [lowStockOutletError, setLowStockOutletError] = useState<string | null>(null);
   const [showOutletRankingModal, setShowOutletRankingModal] = useState(false);
   const [showMenuRankingModal, setShowMenuRankingModal] = useState(false);
 
@@ -245,6 +255,17 @@ export default function DashboardPage() {
       window.clearTimeout(hoverTimeoutRef.current);
       hoverTimeoutRef.current = null;
     }
+  };
+
+  const parseDateInput = (value: string) => {
+    const parts = value.split("-").map((v) => Number(v));
+    if (parts.length !== 3) return null;
+    const [y, m, d] = parts;
+    if (!y || !m || !d) return null;
+    const dt = new Date(y, m - 1, d);
+    if (Number.isNaN(dt.getTime())) return null;
+    dt.setHours(0, 0, 0, 0);
+    return dt;
   };
 
   // All useState hooks must be called before any conditional returns
@@ -385,8 +406,45 @@ export default function DashboardPage() {
   };
 
   // Helpers to format dates consistently
-  const fmtDate = (d: Date) => d.toISOString().split("T")[0];
+  const fmtDate = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  };
   const fmtHour = (d: Date) => `${d.getHours().toString().padStart(2, "0")}:00`;
+
+  useEffect(() => {
+    if (ringkasanCabangRangeMode === "custom") return;
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+
+    if (ringkasanCabangRangeMode === "day") {
+      setDashboardDateRange({ start: now, end: now });
+      return;
+    }
+
+    if (ringkasanCabangRangeMode === "week") {
+      const day = now.getDay();
+      const diffToMonday = (day + 6) % 7;
+      const start = new Date(now);
+      start.setDate(now.getDate() - diffToMonday);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      end.setHours(0, 0, 0, 0);
+      setDashboardDateRange({ start, end });
+      return;
+    }
+
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const start = new Date(y, m, 1);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(y, m + 1, 0);
+    end.setHours(0, 0, 0, 0);
+    setDashboardDateRange({ start, end });
+  }, [ringkasanCabangRangeMode]);
 
   const [usageYearStr, usageMonthStr] = usageMonth.split("-");
   const fallbackNow = new Date();
@@ -582,7 +640,10 @@ export default function DashboardPage() {
     setDashboardMetricsError(null);
     (async () => {
       try {
-        const res = await fetch('/api/dashboard/overview');
+        const params = new URLSearchParams();
+        params.set("start_date", fmtDate(dashboardDateRange.start));
+        params.set("end_date", fmtDate(dashboardDateRange.end));
+        const res = await fetch(`/api/dashboard/overview?${params.toString()}`);
         const json = await res.json().catch(() => ({}));
         if (!res.ok || json?.success === false) {
           throw new Error(json?.error || 'Gagal memuat ringkasan dashboard');
@@ -595,96 +656,7 @@ export default function DashboardPage() {
         setDashboardMetricsLoading(false);
       }
     })();
-  }, [currentPage]);
-
-  useEffect(() => {
-    if (currentPage !== "dashboard") return;
-
-    const loadLowStockWarehouse = async () => {
-      try {
-        setLowStockWarehouseLoading(true);
-        setLowStockWarehouseError(null);
-        const res = await fetch("/api/monitoring/low-stock-warehouse?limit=50", {
-          cache: "no-store",
-        });
-        const json = await res.json().catch(() => null);
-
-        if (!res.ok || json?.success === false) {
-          throw new Error(json?.error || `HTTP ${res.status}`);
-        }
-
-        const data = Array.isArray(json?.data) ? json.data : [];
-        setLowStockWarehouseItems(
-          data.map((row: any) => ({
-            item_id: String(row.item_id ?? ""),
-            item_name: row.item_name || "-",
-            unit_name: row.unit_name || null,
-            qty: Number(row.qty || 0),
-            safety_stock: Number(row.safety_stock || 0),
-          }))
-        );
-      } catch (e: any) {
-        setLowStockWarehouseError(e?.message || "Gagal memuat stok warehouse menipis");
-        setLowStockWarehouseItems([]);
-      } finally {
-        setLowStockWarehouseLoading(false);
-      }
-    };
-
-    const loadLowStockOutlet = async () => {
-      try {
-        setLowStockOutletLoading(true);
-        setLowStockOutletError(null);
-        const res = await fetch("/api/monitoring/low-stock?limit=50", {
-          cache: "no-store",
-        });
-        const json = await res.json().catch(() => null);
-
-        if (!res.ok || json?.success === false) {
-          throw new Error(json?.error || `HTTP ${res.status}`);
-        }
-
-        const data = Array.isArray(json?.data) ? json.data : [];
-        setLowStockOutletItems(
-          data.map((row: any) => ({
-            outlet_id: String(row.warehouse_id ?? ""),
-            outlet_name: row.warehouse_name || "-",
-            item_id: String(row.item_id ?? ""),
-            item_name: row.item_name || "-",
-            unit_name: row.unit_name || null,
-            qty: Number(row.qty || 0),
-            safety_stock: Number(row.safety_stock || 0),
-          }))
-        );
-      } catch (e: any) {
-        setLowStockOutletError(e?.message || "Gagal memuat stok outlet menipis");
-        setLowStockOutletItems([]);
-      } finally {
-        setLowStockOutletLoading(false);
-      }
-    };
-
-    loadLowStockWarehouse();
-    loadLowStockOutlet();
-
-    const intervalId = window.setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      loadLowStockWarehouse();
-      loadLowStockOutlet();
-    }, 60000);
-
-    const onVisibilityChange = () => {
-      if (document.hidden) return;
-      loadLowStockWarehouse();
-      loadLowStockOutlet();
-    };
-
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [currentPage]);
+  }, [currentPage, dashboardDateRange]);
   // Timeout for loading state
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -762,7 +734,7 @@ export default function DashboardPage() {
         key: "operasional",
         title: "Maintenance/Teknisi Ops",
         icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: ["Approval Petty Cash", "History Petty Cash"],
+        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank"],
       },
       {
         key: "data-master",
@@ -905,6 +877,8 @@ export default function DashboardPage() {
               ? "Maintenance/Teknisi Ops / Approval Petty Cash"
               : currentSubPage === "History Petty Cash"
               ? "Maintenance/Teknisi Ops / History Petty Cash"
+              : currentSubPage === "Rekening Bank"
+              ? "Maintenance/Teknisi Ops / Rekening Bank"
               : "Maintenance/Teknisi Ops")}
           {currentPage === "inventory" &&
             "Inventory Management"}
@@ -1020,6 +994,20 @@ export default function DashboardPage() {
                     >
                       <UserIcon className="w-4 h-4" />
                       <span>Profil</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setNewPassword("");
+                        setConfirmPassword("");
+                        setPasswordError(null);
+                        setPasswordSuccess(null);
+                        setShowPasswordModal(true);
+                        setProfileDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/20 transition-all duration-200 ease-in-out text-left"
+                    >
+                      <LockIcon className="w-4 h-4" />
+                      <span>Ubah Password</span>
                     </button>
                     <button
                       onClick={() => setShowLogoutConfirm(true)}
@@ -1313,6 +1301,20 @@ export default function DashboardPage() {
                           <span>Profil</span>
                         </li>
                         <li
+                          className="px-4 h-11 flex items-center gap-3 text-[15px] hover:bg-[#f2f7ff] cursor-pointer popover-item"
+                          onClick={() => {
+                            setNewPassword("");
+                            setConfirmPassword("");
+                            setPasswordError(null);
+                            setPasswordSuccess(null);
+                            setShowPasswordModal(true);
+                            setHoverSection(null);
+                          }}
+                        >
+                          <LockIcon className="w-4 h-4" />
+                          <span>Ubah Password</span>
+                        </li>
+                        <li
                           className="px-4 h-11 flex items-center gap-3 text-[15px] hover:bg-red-50 cursor-pointer popover-item text-red-600"
                           onClick={() => {
                             setHoverSection(null);
@@ -1377,12 +1379,93 @@ export default function DashboardPage() {
               <h2 className="text-lg sm:text-xl font-semibold">
                 Ringkasan Cabang
               </h2>
+              <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+                <div className="inline-flex rounded-lg border border-gray-200 bg-white overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setRingkasanCabangRangeMode("day")}
+                    className={`px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      ringkasanCabangRangeMode === "day"
+                        ? "bg-[#1283e3] text-white"
+                        : "text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    Day
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRingkasanCabangRangeMode("week")}
+                    className={`px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      ringkasanCabangRangeMode === "week"
+                        ? "bg-[#1283e3] text-white"
+                        : "text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    Week
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRingkasanCabangRangeMode("month")}
+                    className={`px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      ringkasanCabangRangeMode === "month"
+                        ? "bg-[#1283e3] text-white"
+                        : "text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    Bulan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRingkasanCabangRangeMode("custom")}
+                    className={`px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      ringkasanCabangRangeMode === "custom"
+                        ? "bg-[#1283e3] text-white"
+                        : "text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    Custom
+                  </button>
+                </div>
+
+                {ringkasanCabangRangeMode === "custom" && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-gray-600">Dari:</span>
+                    <input
+                      type="date"
+                      value={fmtDate(dashboardDateRange.start)}
+                      onChange={(e) => {
+                        const dt = parseDateInput(e.target.value);
+                        if (!dt) return;
+                        setDashboardDateRange((prev) => {
+                          const end = prev.end;
+                          return dt > end ? { start: dt, end: dt } : { start: dt, end };
+                        });
+                      }}
+                      className="px-2 py-1.5 border border-gray-200 rounded-md text-xs"
+                    />
+                    <span className="text-xs text-gray-600">Sampai:</span>
+                    <input
+                      type="date"
+                      value={fmtDate(dashboardDateRange.end)}
+                      onChange={(e) => {
+                        const dt = parseDateInput(e.target.value);
+                        if (!dt) return;
+                        setDashboardDateRange((prev) => {
+                          const start = prev.start;
+                          return dt < start ? { start: dt, end: dt } : { start, end: dt };
+                        });
+                      }}
+                      className="px-2 py-1.5 border border-gray-200 rounded-md text-xs"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Top metric cards (layout mirip wireframe kedua) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
               <div className="bg-white rounded-xl border border-[#e6eef7] p-4 flex flex-col gap-1">
-                <div className="text-xs text-[#6b7486] uppercase tracking-wide">Omzet Hari Ini</div>
+                <div className="text-xs text-[#6b7486] uppercase tracking-wide">Omzet</div>
                 <div className="text-2xl font-semibold text-[#111827]">
                   Rp {Number(dashboardMetrics?.omzetHariIni || 0).toLocaleString('id-ID')}
                 </div>
@@ -1451,78 +1534,24 @@ export default function DashboardPage() {
             {/* Middle row: Penting Diperhatikan & Transaksi Terbaru */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
               {/* Penting Diperhatikan */}
-              <div className="bg-white rounded-xl border border-[#e6eef7] p-4 flex flex-col gap-4">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-red-50 text-red-500 flex items-center justify-center text-lg">!</div>
-                  <div className="text-sm font-semibold text-[#111827]">Penting Diperhatikan</div>
-                </div>
-                <div className="space-y-3 text-sm">
+              <div className="bg-white rounded-xl border border-[#e6eef7] p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-semibold text-[#9ca3af] mb-1">STOK WAREHOUSE MENIPIS</div>
-                    {lowStockWarehouseLoading && (
-                      <div className="text-[#6b7280] text-xs">Memuat stok menipis...</div>
-                    )}
-                    {!lowStockWarehouseLoading && lowStockWarehouseError && (
-                      <div className="text-[#6b7280] text-xs">Gagal memuat stok menipis: {lowStockWarehouseError}</div>
-                    )}
-                    {!lowStockWarehouseLoading && !lowStockWarehouseError && lowStockWarehouseItems.length === 0 && (
-                      <div className="text-[#6b7280] text-xs">Tidak ada stok menipis.</div>
-                    )}
-                    {!lowStockWarehouseLoading && !lowStockWarehouseError && lowStockWarehouseItems.length > 0 && (
-                      <div className="space-y-2 max-h-[168px] overflow-y-auto pr-1">
-                        {lowStockWarehouseItems.map((row) => (
-                          <div
-                            key={`${row.item_id}-${row.item_name}`}
-                            className="flex items-center justify-between gap-3"
-                          >
-                            <div className="min-w-0">
-                              <div className="text-xs font-semibold text-[#111827] truncate">{row.item_name}</div>
-                              <div className="text-[11px] text-[#6b7280]">
-                                Safety stock: {Number(row.safety_stock || 0).toLocaleString("id-ID")}
-                              </div>
-                            </div>
-                            <div className="text-xs font-semibold text-red-600 whitespace-nowrap">
-                              {Number(row.qty || 0).toLocaleString("id-ID")} {row.unit_name || ""}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    <div className="text-sm font-semibold text-[#111827]">Sprint Dashboard</div>
+                    <div className="text-xs text-[#6b7280]">Preview Sprint Dashboard</div>
                   </div>
-                  <div>
-                    <div className="text-xs font-semibold text-[#9ca3af] mb-1">STOK OUTLET MENIPIS</div>
-                    {lowStockOutletLoading && (
-                      <div className="text-[#6b7280] text-xs">Memuat stok menipis...</div>
-                    )}
-                    {!lowStockOutletLoading && lowStockOutletError && (
-                      <div className="text-[#6b7280] text-xs">Gagal memuat stok menipis: {lowStockOutletError}</div>
-                    )}
-                    {!lowStockOutletLoading && !lowStockOutletError && lowStockOutletItems.length === 0 && (
-                      <div className="text-[#6b7280] text-xs">Tidak ada stok menipis.</div>
-                    )}
-                    {!lowStockOutletLoading && !lowStockOutletError && lowStockOutletItems.length > 0 && (
-                      <div className="space-y-2 max-h-[168px] overflow-y-auto pr-1">
-                        {lowStockOutletItems.map((row) => (
-                          <div
-                            key={`${row.outlet_id}-${row.item_id}-${row.item_name}`}
-                            className="flex items-center justify-between gap-3"
-                          >
-                            <div className="min-w-0">
-                              <div className="text-xs font-semibold text-[#111827] truncate">{row.item_name}</div>
-                              <div className="text-[11px] text-[#6b7280] truncate">
-                                Outlet: {row.outlet_name}
-                              </div>
-                              <div className="text-[11px] text-[#6b7280]">
-                                Safety stock: {Number(row.safety_stock || 0).toLocaleString("id-ID")}
-                              </div>
-                            </div>
-                            <div className="text-xs font-semibold text-red-600 whitespace-nowrap">
-                              {Number(row.qty || 0).toLocaleString("id-ID")} {row.unit_name || ""}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                  <button
+                    type="button"
+                    className="text-xs text-[#1283e3] hover:underline"
+                    onClick={() => router.push("/monitoring")}
+                  >
+                    Buka
+                  </button>
+                </div>
+
+                <div className="rounded-lg border border-slate-800 bg-slate-950 overflow-hidden h-[350px] relative">
+                  <div className="origin-top-left transform scale-[0.65] w-[153.85%] h-[153.85%] overflow-y-auto overflow-x-hidden">
+                    <DawaMonitoring embedded />
                   </div>
                 </div>
               </div>
@@ -1936,77 +1965,147 @@ export default function DashboardPage() {
         )}
         {currentPage === "pin-sprint-dashboard" &&
           currentSubPage === "Setting Pin Sprint Dashboard" && (
-            <div className="bg-white rounded-xl border border-[#e6eef7] p-4">
-              <h1 className="text-lg sm:text-xl font-semibold mb-2">
-                Setting Pin Sprint Dashboard
-              </h1>
+            <div className="bg-white rounded-3xl border border-[#e6eef7] shadow-xl overflow-hidden max-w-2xl mx-auto">
+              <div className="h-20 bg-gradient-to-r from-[#1283e3] to-[#0f6bb8] flex items-center px-8">
+                <SettingsIcon className="w-6 h-6 text-white mr-3" />
+                <h3 className="text-white text-xl font-bold">Setting Pin Sprint Dashboard</h3>
+              </div>
 
-              <div className="max-w-md">
-                <div className="text-sm text-[#6b7280] mb-4">
-                  Masukkan PIN baru dan konfirmasi, lalu klik Simpan.
-                </div>
-
-                <div className="space-y-3">
-                  <div>
-                    <div className="text-sm font-medium mb-1">PIN Baru</div>
-                    <input
-                      value={managementPinNew}
-                      onChange={(e) => {
-                        const onlyNumbers = e.target.value.replace(/\D/g, "");
-                        setManagementPinNew(onlyNumbers);
-                      }}
-                      type="password"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={6}
-                      className="w-full border border-[#e6eef7] rounded-lg px-3 py-2 text-sm outline-none focus:border-[#1283e3]"
-                      placeholder="Masukkan PIN baru"
-                    />
+              <div className="p-8">
+                {managementPinMessage ? (
+                  <div className="py-12 flex flex-col items-center justify-center animate-fade-in text-center">
+                    <div className="w-24 h-24 bg-green-100 rounded-full flex items-center justify-center mb-6 ring-8 ring-green-50">
+                      <CheckCircleIcon className="w-12 h-12 text-green-600 animate-bounce-short" />
+                    </div>
+                    <h4 className="text-2xl font-bold text-[#1d2430] mb-3">
+                      PIN Berhasil Diperbarui!
+                    </h4>
+                    <p className="text-[#7a8190] leading-relaxed max-w-sm">
+                      PIN baru Anda telah berhasil disimpan di database.<br />
+                      Sekarang Anda dapat masuk ke Sprint Dashboard menggunakan PIN ini.
+                    </p>
+                    <button
+                      onClick={() => setManagementPinMessage(null)}
+                      className="mt-8 px-8 py-3 bg-[#1283e3] text-white rounded-xl font-semibold hover:bg-[#0f6fbf] transition-all shadow-lg hover:shadow-[#1283e3]/30"
+                    >
+                      Selesai
+                    </button>
                   </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                    <div className="space-y-6">
+                      <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-5">
+                        <div className="flex items-start gap-3">
+                          <InfoIcon className="w-5 h-5 text-[#1283e3] mt-0.5" />
+                          <p className="text-sm text-[#5c6e8c] leading-relaxed">
+                            PIN ini digunakan untuk membatasi akses pada menu <span className="font-bold text-[#1283e3]">Sprint Dashboard (Monitoring)</span>. Pastikan PIN mudah diingat namun aman.
+                          </p>
+                        </div>
+                      </div>
 
-                  <div>
-                    <div className="text-sm font-medium mb-1">Konfirmasi PIN Baru</div>
-                    <input
-                      value={managementPinConfirm}
-                      onChange={(e) => {
-                        const onlyNumbers = e.target.value.replace(/\D/g, "");
-                        setManagementPinConfirm(onlyNumbers);
-                      }}
-                      type="password"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={6}
-                      className="w-full border border-[#e6eef7] rounded-lg px-3 py-2 text-sm outline-none focus:border-[#1283e3]"
-                      placeholder="Ulangi PIN baru"
-                    />
+                      <div className="space-y-4">
+                        <div className="space-y-1.5">
+                          <label className="text-sm font-semibold text-[#485367] ml-1">PIN Baru (6 Digit)</label>
+                          <div className="relative group">
+                            <input
+                              value={managementPinNew}
+                              onChange={(e) => {
+                                const onlyNumbers = e.target.value.replace(/\D/g, "");
+                                setManagementPinNew(onlyNumbers);
+                              }}
+                              type={showManagementPins ? "text" : "password"}
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength={6}
+                              className="w-full bg-[#f8fbff] border-2 border-[#eef2f7] rounded-xl px-4 py-3 text-lg font-mono tracking-widest outline-none focus:border-[#1283e3] focus:bg-white transition-all group-hover:border-[#d9e2f2]"
+                              placeholder="••••••"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowManagementPins(!showManagementPins)}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-[#8a94a6] hover:text-[#1283e3] transition-colors"
+                            >
+                              {showManagementPins ? (
+                                <EyeSlashIcon className="w-5 h-5" />
+                              ) : (
+                                <EyeIcon className="w-5 h-5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-sm font-semibold text-[#485367] ml-1">Konfirmasi PIN Baru</label>
+                          <div className="relative group">
+                            <input
+                              value={managementPinConfirm}
+                              onChange={(e) => {
+                                const onlyNumbers = e.target.value.replace(/\D/g, "");
+                                setManagementPinConfirm(onlyNumbers);
+                              }}
+                              type={showManagementPins ? "text" : "password"}
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength={6}
+                              className="w-full bg-[#f8fbff] border-2 border-[#eef2f7] rounded-xl px-4 py-3 text-lg font-mono tracking-widest outline-none focus:border-[#1283e3] focus:bg-white transition-all group-hover:border-[#d9e2f2]"
+                              placeholder="••••••"
+                            />
+                          </div>
+                        </div>
+
+                        {managementPinError && (
+                          <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-100 p-3 rounded-lg animate-shake">
+                            <AlertTriangleIcon className="w-4 h-4" />
+                            {managementPinError}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={handleSaveManagementPin}
+                          disabled={managementPinSubmitting}
+                          className={`w-full h-12 rounded-xl text-base font-bold text-white shadow-lg transition-all duration-200 flex items-center justify-center gap-3 ${
+                            managementPinSubmitting
+                              ? "bg-[#1283e3]/60 cursor-not-allowed"
+                              : "bg-[#1283e3] hover:bg-[#0f6fbf] active:scale-[0.98] hover:shadow-[#1283e3]/30"
+                          }`}
+                        >
+                          {managementPinSubmitting ? (
+                            <>
+                              <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                              Menyimpan...
+                            </>
+                          ) : (
+                            <>
+                              <CheckIcon className="w-5 h-5" />
+                              Simpan PIN Baru
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="hidden md:block">
+                      <div className="bg-[#f8fafc] border border-slate-200 rounded-2xl p-6 h-full flex flex-col items-center justify-center text-center">
+                        <div className="w-20 h-20 bg-white shadow-sm rounded-full flex items-center justify-center mb-4">
+                          <LockIcon className="w-10 h-10 text-[#1283e3]" />
+                        </div>
+                        <h4 className="text-slate-700 font-bold mb-2">Keamanan Akses</h4>
+                        <p className="text-sm text-slate-500">
+                          Gunakan PIN yang unik untuk mengamankan data monitoring cabang Anda. PIN ini berbeda dengan kata sandi login Anda.
+                        </p>
+                      </div>
+                    </div>
                   </div>
-
-                  {managementPinError && (
-                    <div className="text-sm text-red-600">{managementPinError}</div>
-                  )}
-                  {managementPinMessage && (
-                    <div className="text-sm text-green-700">{managementPinMessage}</div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={handleSaveManagementPin}
-                    disabled={managementPinSubmitting}
-                    className={`h-10 px-4 rounded-lg text-sm font-semibold text-white transition-all duration-200 ease-out ${
-                      managementPinSubmitting
-                        ? "bg-[#1283e3]/60 cursor-not-allowed"
-                        : "bg-[#1283e3] hover:bg-[#0f6fbf] active:scale-95"
-                    }`}
-                  >
-                    {managementPinSubmitting ? "Menyimpan..." : "Simpan"}
-                  </button>
-                </div>
+                )}
               </div>
             </div>
           )}
         {currentPage === "operasional" &&
           (currentSubPage === "Approval Petty Cash" ? (
             <TopupApprovalPage />
+          ) : currentSubPage === "Rekening Bank" ? (
+            <BankAccountsPage />
           ) : currentSubPage === "History Petty Cash" ? (
             <TopupHistoryPage />
           ) : (
@@ -2270,11 +2369,11 @@ export default function DashboardPage() {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                       id: user.id,
-                      role_id: null,
-                      username: profileUsername,
-                      full_name: profileFullName || null,
-                      email: profileEmail || null,
-                      phone: profilePhone || null,
+                      role_id: null, // Backend will keep existing role if null
+                      username: profileUsername.trim(),
+                      full_name: profileFullName?.trim() || null,
+                      email: profileEmail?.trim() || null,
+                      phone: profilePhone?.trim() || null,
                       password: null,
                     }),
                   });
@@ -2437,6 +2536,155 @@ export default function DashboardPage() {
                 </div>
               </div>
             </form>
+          </div>
+        </>
+      )}
+
+      {/* Change Password Modal */}
+      {showPasswordModal && (
+        <>
+          <div
+            className="fixed inset-0 z-50 bg-black/30"
+            onClick={() => {
+              if (!passwordSubmitting) {
+                setShowPasswordModal(false);
+              }
+            }}
+          />
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-sm w-[90%]">
+            <div className="bg-white rounded-3xl shadow-2xl border border-[#d9e2f2] overflow-hidden">
+              <div className="h-16 bg-gradient-to-r from-[#1283e3] to-[#0f6bb8] flex items-center px-6">
+                <LockIcon className="w-5 h-5 text-white mr-2" />
+                <h3 className="text-white font-semibold">Ubah Password</h3>
+              </div>
+              <div className="p-6 space-y-4">
+                {passwordSuccess ? (
+                  <div className="py-8 flex flex-col items-center justify-center animate-fade-in text-center">
+                    <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mb-4 ring-8 ring-green-50">
+                      <CheckCircleIcon className="w-10 h-10 text-green-600 animate-bounce-short" />
+                    </div>
+                    <h4 className="text-xl font-bold text-[#1d2430] mb-2">
+                      Password Diperbarui!
+                    </h4>
+                    <p className="text-sm text-[#7a8190] leading-relaxed">
+                      Password baru Anda telah berhasil disimpan.<br />
+                      Sesi login Anda tetap aktif.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex justify-start">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewPassword("P@sswoD!");
+                          setConfirmPassword("P@sswoD!");
+                          setPasswordError(null);
+                        }}
+                        className="text-[10px] uppercase tracking-wider font-bold px-2 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded-md hover:bg-amber-100 transition-colors"
+                      >
+                        Set Default: P@sswoD!
+                      </button>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-sm text-[#7a8190]">Password Baru</label>
+                      <div className="relative">
+                        <input
+                          type={showPasswords ? "text" : "password"}
+                          className="w-full px-3 py-2 rounded-lg border border-[#d0d7e6] focus:outline-none focus:ring-2 focus:ring-[#1283e3] text-[#1d2430] pr-10"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="Minimal 4 karakter"
+                          disabled={passwordSubmitting}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPasswords(!showPasswords)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7a8190] hover:text-[#1283e3] transition-colors"
+                        >
+                          {showPasswords ? <EyeSlashIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-sm text-[#7a8190]">Konfirmasi Password</label>
+                      <div className="relative">
+                        <input
+                          type={showPasswords ? "text" : "password"}
+                          className="w-full px-3 py-2 rounded-lg border border-[#d0d7e6] focus:outline-none focus:ring-2 focus:ring-[#1283e3] text-[#1d2430] pr-10"
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="Ulangi password baru"
+                          disabled={passwordSubmitting}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPasswords(!showPasswords)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7a8190] hover:text-[#1283e3] transition-colors"
+                        >
+                          {showPasswords ? <EyeSlashIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {passwordError && (
+                      <div className="text-xs text-red-600 bg-red-50 p-2 rounded border border-red-100 italic">
+                        {passwordError}
+                      </div>
+                    )}
+
+                    <div className="flex gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowPasswordModal(false)}
+                        className="flex-1 px-4 py-2.5 rounded-lg border border-[#d0d7e6] text-[#7a8190] hover:bg-gray-50 transition-colors text-sm font-semibold"
+                        disabled={passwordSubmitting}
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (newPassword !== confirmPassword) {
+                            setPasswordError("Konfirmasi password tidak cocok");
+                            return;
+                          }
+                          if (newPassword.length < 4) {
+                            setPasswordError("Password minimal 4 karakter");
+                            return;
+                          }
+
+                          setPasswordSubmitting(true);
+                          setPasswordError(null);
+                          try {
+                            const res = await fetch("/api/user/password", {
+                              method: "PUT",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ newPassword }),
+                            });
+                            const json = await res.json().catch(() => ({}));
+                            if (!res.ok) throw new Error(json.error || "Gagal mengubah password");
+                            
+                            setPasswordSuccess("Password berhasil diperbarui!");
+                            setTimeout(() => {
+                               setShowPasswordModal(false);
+                            }, 2000);
+                          } catch (err: any) {
+                            setPasswordError(err.message);
+                          } finally {
+                            setPasswordSubmitting(false);
+                          }
+                        }}
+                        className="flex-1 px-4 py-2.5 rounded-lg bg-[#1283e3] text-white hover:bg-[#0f6bb8] transition-colors text-sm font-semibold shadow-md active:scale-95 disabled:opacity-60"
+                        disabled={passwordSubmitting}
+                      >
+                        {passwordSubmitting ? "Menyimpan..." : "Simpan"}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
           </div>
         </>
       )}
