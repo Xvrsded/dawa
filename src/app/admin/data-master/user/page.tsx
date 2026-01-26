@@ -488,6 +488,7 @@ export default function UserPage() {
       "Email",
       "Role",
       "Status",
+      "Dibuat Pada",
     ];
 
     const rows = users.map((u, index) => [
@@ -497,6 +498,7 @@ export default function UserPage() {
       u.email || "-",
       u.role_name || "-",
       u.is_active !== false ? "Aktif" : "Nonaktif",
+      u.created_at ? new Date(u.created_at).toLocaleString('id-ID') : "-",
     ]);
 
     const csv = [headers, ...rows]
@@ -530,6 +532,7 @@ export default function UserPage() {
       "Email",
       "Role",
       "Status",
+      "Dibuat Pada",
     ];
 
     const data = [
@@ -541,6 +544,7 @@ export default function UserPage() {
         u.email || "-",
         u.role_name || "-",
         u.is_active !== false ? "Aktif" : "Nonaktif",
+        u.created_at ? new Date(u.created_at).toLocaleString('id-ID') : "-",
       ]),
     ];
 
@@ -554,6 +558,7 @@ export default function UserPage() {
       { wch: 28 },
       { wch: 16 },
       { wch: 12 },
+      { wch: 20 },
     ];
 
     XLSX.utils.book_append_sheet(wb, ws, "Data User");
@@ -573,6 +578,7 @@ export default function UserPage() {
       .map((u, index) => {
         const no = (page - 1) * entriesPerPage + index + 1;
         const status = u.is_active !== false ? "Aktif" : "Nonaktif";
+        const created = u.created_at ? new Date(u.created_at).toLocaleString('id-ID') : "-";
         return `
         <tr>
           <td style="padding:6px;border:1px solid #e6eef7">${no}</td>
@@ -585,6 +591,7 @@ export default function UserPage() {
           <td style="padding:6px;border:1px solid #e6eef7">${u.role_name || "-"
           }</td>
           <td style="padding:6px;border:1px solid #e6eef7">${status}</td>
+          <td style="padding:6px;border:1px solid #e6eef7">${created}</td>
         </tr>`;
       })
       .join("");
@@ -611,6 +618,7 @@ export default function UserPage() {
                 <th>Email</th>
                 <th>Role</th>
                 <th>Status</th>
+                <th>Dibuat Pada</th>
               </tr>
             </thead>
             <tbody>
@@ -796,6 +804,9 @@ export default function UserPage() {
                     <th className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 hover:bg-blue-600">
                       <div className="flex items-center gap-1">Status</div>
                     </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 hover:bg-blue-600">
+                      <div className="flex items-center gap-1">Dibuat Pada</div>
+                    </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 hover:bg-blue-600">
                       Aksi
                     </th>
@@ -850,6 +861,15 @@ export default function UserPage() {
                           >
                             {u.is_active !== false ? "Aktif" : "Nonaktif"}
                           </span>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                           {u.created_at ? new Date(u.created_at).toLocaleString('id-ID', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit'
+                           }) : "-"}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm">
                           <div className="flex items-center gap-2 justify-center">

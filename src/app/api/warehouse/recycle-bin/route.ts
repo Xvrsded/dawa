@@ -144,6 +144,10 @@ export async function DELETE(req: NextRequest) {
           [itemId]
         );
 
+        // clean up dependencies of warehouse_item
+        await client.query(`DELETE FROM stock_opname_warehouse_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id = $1)`, [itemId]);
+        await client.query(`DELETE FROM warehouse_transaction_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id = $1)`, [itemId]);
+
         // Delete warehouse_item
         await client.query(
           `DELETE FROM warehouse_item WHERE item_id = $1`,
@@ -180,11 +184,7 @@ export async function DELETE(req: NextRequest) {
           [itemId]
         );
         
-        // Delete outlet_purchase_item 
-         await client.query(
-          `DELETE FROM outlet_purchase_item WHERE item_id = $1`,
-          [itemId]
-        );
+        /* outlet_purchase_item uses item_name, not item_id, so we skip it to avoid error */
 
         // Finally delete item
         await client.query(
@@ -227,15 +227,18 @@ export async function DELETE(req: NextRequest) {
         const itemIds = items.rows.map(r => r.id);
         
         if (itemIds.length > 0) {
-            // Bulk delete related to items
             await client.query(`DELETE FROM recipe_item WHERE item_id = ANY($1)`, [itemIds]);
+            // Clean up warehouse_item dependencies first
+            await client.query(`DELETE FROM stock_opname_warehouse_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id = ANY($1))`, [itemIds]);
+            await client.query(`DELETE FROM warehouse_transaction_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id = ANY($1))`, [itemIds]);
+            
             await client.query(`DELETE FROM warehouse_item WHERE item_id = ANY($1)`, [itemIds]);
             await client.query(`DELETE FROM warehouse_stock WHERE item_id = ANY($1)`, [itemIds]);
             await client.query(`DELETE FROM item_warehouse_safety_stock WHERE item_id = ANY($1)`, [itemIds]);
             await client.query(`DELETE FROM item_outlet_safety_stock WHERE item_id = ANY($1)`, [itemIds]);
             await client.query(`DELETE FROM goods_receipt_item WHERE item_id = ANY($1)`, [itemIds]);
             await client.query(`DELETE FROM goods_issue_item WHERE item_id = ANY($1)`, [itemIds]);
-            await client.query(`DELETE FROM outlet_purchase_item WHERE item_id = ANY($1)`, [itemIds]);
+            /* outlet_purchase_item uses item_name, not item_id, so we skip it to avoid error */
             
             // Delete items
             await client.query(`DELETE FROM item WHERE item_category_id = $1`, [catId]);

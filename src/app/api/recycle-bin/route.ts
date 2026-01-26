@@ -236,8 +236,7 @@ export async function DELETE(req: NextRequest) {
         await client.query(`DELETE FROM goods_issue_item WHERE item_id = $1`, [itemId]);
         /* outlet_purchase_item uses item_name, not item_id, so we skip it to avoid error */
 
-        // 4. Promo Items
-       await client.query(`DELETE FROM menu_promo_item WHERE item_id = $1`, [itemId]);
+        /* menu_promo_item has menu_id, not item_id, so we skip to avoid error */
 
         // Finally delete item
         await client.query(`DELETE FROM item WHERE id = $1`, [itemId]);
@@ -269,7 +268,8 @@ export async function DELETE(req: NextRequest) {
         await client.query(`DELETE FROM stock_opname WHERE outlet_id = $1`, [outletId]);
         await client.query(`DELETE FROM stock_monthly_summary WHERE outlet_id = $1`, [outletId]);
         // Assuming table 'stock' or 'outlet_stock' exists with outlet_id
-        await client.query(`DELETE FROM stock WHERE outlet_id = $1`, [outletId]); 
+        await client.query(`DELETE FROM stock WHERE outlet_id = $1`, [outletId]);
+        await client.query(`DELETE FROM outlet_stock WHERE outlet_id = $1`, [outletId]); 
         await client.query(`DELETE FROM item_outlet_safety_stock WHERE outlet_id = $1`, [outletId]);
 
         // 6. Delete Operational Data
@@ -438,13 +438,9 @@ export async function DELETE(req: NextRequest) {
           `DELETE FROM goods_issue_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
           [catId]
         );
-       /* outlet_purchase_item uses item_name, so we skip it to avoid error */
+        /* outlet_purchase_item uses item_name, so we skip it to avoid error */
 
-        // Delete from Promo Items
-        await client.query(
-          `DELETE FROM menu_promo_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
-          [catId]
-        );
+        /* menu_promo_item has menu_id, not item_id, so we skip to avoid error */
 
         // 2. Delete Items
         await client.query(
