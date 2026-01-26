@@ -29,39 +29,50 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const rawCategory = searchParams.get("so_category") || searchParams.get("type");
 
-    // Normalisasi kategori dari client (boleh pakai label lain)
-    const categoryMap: Record<string, string> = {
-      bahan_baku: "bahan_baku",
-      "bahan-baku": "bahan_baku",
-      bahan: "bahan_baku",
-      peralatan: "peralatan",
-      alat: "peralatan",
-      besar_rutin: "besar_rutin",
-      "besar-rutin": "besar_rutin",
-      besar_khusus: "besar_khusus",
-      "besar-khusus": "besar_khusus",
-      besar: "besar_rutin",
-    };
-
-    const normalized = rawCategory ? categoryMap[rawCategory] : undefined;
-    const soCategory = normalized && ALLOWED_CATEGORIES.has(normalized) ? normalized : null;
-
     const pool = getPool();
 
     let result;
-    if (soCategory) {
+
+    if (rawCategory) {
+      // Filter berdasarkan code kategori (master_stock_opname_category.code), case-insensitive
+      const code = String(rawCategory).trim().toLowerCase();
       result = await pool.query(
-        `SELECT id, so_category, schedule_type, day_of_week, day_of_month, end_of_month_day, is_active, created_at, updated_at
-         FROM stock_opname_date
-         WHERE so_category = $1
-         ORDER BY created_at ASC`,
-        [soCategory]
+        `SELECT 
+           d.id,
+           d.so_category,
+           c.code       AS so_category_code,
+           c.name       AS so_category_name,
+           d.schedule_type,
+           d.day_of_week,
+           d.day_of_month,
+           d.end_of_month_day,
+           d.is_active,
+           d.created_at,
+           d.updated_at
+         FROM stock_opname_date d
+         JOIN master_stock_opname_category c ON d.so_category = c.id
+         WHERE LOWER(c.code) = $1
+         ORDER BY c.code ASC, d.created_at ASC`,
+        [code]
       );
     } else {
+      // Tanpa filter: ambil semua jadwal dengan informasi kategori lengkap
       result = await pool.query(
-        `SELECT id, so_category, schedule_type, day_of_week, day_of_month, end_of_month_day, is_active, created_at, updated_at
-         FROM stock_opname_date
-         ORDER BY so_category ASC, created_at ASC`
+        `SELECT 
+           d.id,
+           d.so_category,
+           c.code       AS so_category_code,
+           c.name       AS so_category_name,
+           d.schedule_type,
+           d.day_of_week,
+           d.day_of_month,
+           d.end_of_month_day,
+           d.is_active,
+           d.created_at,
+           d.updated_at
+         FROM stock_opname_date d
+         JOIN master_stock_opname_category c ON d.so_category = c.id
+         ORDER BY c.code ASC, d.created_at ASC`
       );
     }
 
