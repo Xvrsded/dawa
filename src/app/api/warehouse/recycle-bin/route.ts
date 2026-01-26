@@ -180,11 +180,7 @@ export async function DELETE(req: NextRequest) {
           [itemId]
         );
         
-        // Delete outlet_purchase_item 
-         await client.query(
-          `DELETE FROM outlet_purchase_item WHERE item_id = $1`,
-          [itemId]
-        );
+        /* outlet_purchase_item uses item_name, not item_id, so we skip it to avoid error */
 
         // Finally delete item
         await client.query(
@@ -235,7 +231,7 @@ export async function DELETE(req: NextRequest) {
             await client.query(`DELETE FROM item_outlet_safety_stock WHERE item_id = ANY($1)`, [itemIds]);
             await client.query(`DELETE FROM goods_receipt_item WHERE item_id = ANY($1)`, [itemIds]);
             await client.query(`DELETE FROM goods_issue_item WHERE item_id = ANY($1)`, [itemIds]);
-            await client.query(`DELETE FROM outlet_purchase_item WHERE item_id = ANY($1)`, [itemIds]);
+            /* outlet_purchase_item uses item_name, not item_id, so we skip it to avoid error */
             
             // Delete items
             await client.query(`DELETE FROM item WHERE item_category_id = $1`, [catId]);
