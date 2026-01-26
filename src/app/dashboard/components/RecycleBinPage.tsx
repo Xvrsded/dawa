@@ -271,7 +271,7 @@ export default function RecycleBinPage() {
       const result = await response.json();
 
       if (!result.success) {
-        throw new Error(result.message || 'Gagal menghapus');
+        throw new Error(result.error ? `${result.message}: ${result.error}` : (result.message || 'Gagal menghapus'));
       }
 
       setDeleteMessage(result.message);
