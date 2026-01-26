@@ -217,6 +217,7 @@ export async function DELETE(req: NextRequest) {
         // 2. Clean up Inventory/Stocks
         await client.query(`DELETE FROM stock WHERE item_id = $1`, [itemId]);
         await client.query(`DELETE FROM stock_opname WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM stock_monthly_summary WHERE item_id = $1`, [itemId]);
         await client.query(`DELETE FROM item_warehouse_safety_stock WHERE item_id = $1`, [itemId]);
         await client.query(`DELETE FROM item_outlet_safety_stock WHERE item_id = $1`, [itemId]);
 
@@ -224,7 +225,7 @@ export async function DELETE(req: NextRequest) {
         // Warning: This affects historical data of goods in/out
         await client.query(`DELETE FROM goods_receipt_item WHERE item_id = $1`, [itemId]);
         await client.query(`DELETE FROM goods_issue_item WHERE item_id = $1`, [itemId]);
-        await client.query(`DELETE FROM outlet_purchase_item WHERE item_id = $1`, [itemId]);
+        /* outlet_purchase_item uses item_name, not item_id, so we skip it to avoid error */
 
         // 4. Promo Items
        await client.query(`DELETE FROM menu_promo_item WHERE item_id = $1`, [itemId]);
@@ -257,12 +258,13 @@ export async function DELETE(req: NextRequest) {
 
         // 5. Delete Inventory / Stock Data
         await client.query(`DELETE FROM stock_opname WHERE outlet_id = $1`, [outletId]);
+        await client.query(`DELETE FROM stock_monthly_summary WHERE outlet_id = $1`, [outletId]);
         // Assuming table 'stock' or 'outlet_stock' exists with outlet_id
         await client.query(`DELETE FROM stock WHERE outlet_id = $1`, [outletId]); 
         await client.query(`DELETE FROM item_outlet_safety_stock WHERE outlet_id = $1`, [outletId]);
 
         // 6. Delete Operational Data
-        await client.query(`DELETE FROM attendance WHERE outlet_id = $1`, [outletId]);
+        await client.query(`DELETE FROM outlet_attendance WHERE outlet_id = $1`, [outletId]);
         await client.query(`DELETE FROM maintenance_job WHERE outlet_id = $1`, [outletId]);
         
         // 7. Delete Logistics (Goods Issue/Receipt)
@@ -387,6 +389,10 @@ export async function DELETE(req: NextRequest) {
           `DELETE FROM stock_opname WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
           [catId]
         );
+         await client.query(
+          `DELETE FROM stock_monthly_summary WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
+          [catId]
+        );
         await client.query(
           `DELETE FROM item_warehouse_safety_stock WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
           [catId]
@@ -405,10 +411,7 @@ export async function DELETE(req: NextRequest) {
           `DELETE FROM goods_issue_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
           [catId]
         );
-        await client.query(
-          `DELETE FROM outlet_purchase_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
-          [catId]
-        );
+       /* outlet_purchase_item uses item_name, so we skip it to avoid error */
 
         // Delete from Promo Items
         await client.query(
