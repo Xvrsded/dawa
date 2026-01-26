@@ -16,6 +16,8 @@ interface WarehouseTransactionPayload {
   items: WarehouseTransactionItemPayload[];
 }
 
+const AUTO_VERIFY_SETTING_KEY = "AUTO_VERIFIED_WAREHOUSE_SALE";
+
 // POST /api/warehouse-transaction
 // Body: { outlet_id, note?, items: [{ item_id, qty, unit_price, unit_id?, warehouse_item_id? }] }
 export async function POST(req: Request) {
@@ -82,16 +84,36 @@ export async function POST(req: Request) {
       totalAmount += qty * price;
     }
 
+    // Tentukan status verifikasi awal berdasarkan setting
+    // - true  => diverifikasi
+    // - false => pending (default)
+    let verificationStatus: "pending" | "diverifikasi" = "pending";
+    const settingRes = await client.query(
+      `SELECT "value"
+         FROM setting
+        WHERE "key" = $1
+          AND COALESCE(archived, FALSE) = FALSE
+        LIMIT 1`,
+      [AUTO_VERIFY_SETTING_KEY]
+    );
+    const settingValueRaw = String(settingRes.rows[0]?.value ?? "false")
+      .trim()
+      .toLowerCase();
+    if (settingValueRaw === "true") {
+      verificationStatus = "diverifikasi";
+    }
+
     // Insert ke warehouse_sale (sumber utama tampilan transaksi ke outlet)
     const saleInsert = await client.query(
       `INSERT INTO warehouse_sale (
         warehouse_id,
         outlet_id,
         total_amount,
-        note
-      ) VALUES ($1, $2, $3, $4)
+        note,
+        verification_status
+      ) VALUES ($1, $2, $3, $4, $5)
       RETURNING id`,
-      [warehouseId, outlet_id, totalAmount, note || null]
+      [warehouseId, outlet_id, totalAmount, note || null, verificationStatus]
     );
 
     const warehouseSaleId: string | undefined = saleInsert.rows[0]?.id;
