@@ -57,10 +57,14 @@ export default function RecycleBinPage() {
     name: string;
     item?: DeletedItem;
   } | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
   const [isRestoring, setIsRestoring] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
+
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Batch Selection State
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
@@ -102,10 +106,22 @@ export default function RecycleBinPage() {
     }
   };
 
-  const currentItems = useMemo(() => {
+  const allItems = useMemo(() => {
     if (!deletedData) return [];
     return deletedData[activeTab] || [];
   }, [deletedData, activeTab]);
+
+  const totalPages = Math.ceil(allItems.length / itemsPerPage);
+
+  const currentItems = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return allItems.slice(start, start + itemsPerPage);
+  }, [allItems, currentPage]);
+
+  // Reset pagination when changing tabs
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeTab]);
 
   // Reset selection when changing tabs
   useEffect(() => {
@@ -163,51 +179,61 @@ export default function RecycleBinPage() {
         ],
         deleteOrder: '1. Recipe Items → 2. Item',
       },
-      menu_category: {
-        type: 'Kategori Menu',
-        icon: '📂',
-        items: [
-          { label: 'Menus', count: item.menu_count || 0 },
-          { label: 'Recipes (dari menus)', count: item.recipe_count || 0 },
-          { label: 'Recipe Items', count: item.item_count || 0 },
-        ],
-        deleteOrder: '1. Recipe Items → 2. Recipes → 3. Menus → 4. Kategori Menu',
-      },
-      item_category: {
-        type: 'Kategori Barang',
-        icon: '📂',
-        items: [
-          { label: 'Items', count: item.menu_count || 0 },
-          { label: 'Recipe Items (menggunakan items)', count: item.recipe_count || 0 },
-        ],
-        deleteOrder: '1. Recipe Items → 2. Items → 3. Kategori Barang',
-      },
+
       outlet: {
         type: 'Outlet',
         icon: '🏪',
         items: [
           { label: 'Outlet Keepers', count: item.keeper_count || 0 },
           { label: 'Outlet Owners', count: item.owner_count || 0 },
+          { label: 'Transaksi Penjualan (SEMUA)', count: 999 }, // Estimasi / Warning
+          { label: 'Data Stok & Keuangan', count: 999 },
         ],
-        deleteOrder: '1. Keepers & Owners → 2. Outlet',
+        deleteOrder: '1. Keepers, Owners, Transaksi, Stok, Keuangan → 2. Outlet',
       },
       payment_method: {
         type: 'Metode Pembayaran',
         icon: '💳',
-        items: [],
-        deleteOrder: 'Tidak ada relasi - bisa langsung dihapus',
+        items: [
+           { label: 'Transaksi Penjualan Terkait', count: 999 }
+        ],
+        deleteOrder: '1. Transaksi Penjualan → 2. Metode Pembayaran',
       },
       customer: {
         type: 'Pelanggan',
         icon: '👥',
-        items: [],
-        deleteOrder: 'Tidak ada relasi - bisa langsung dihapus',
+        items: [
+            { label: 'Riwayat Transaksi Pelanggan', count: 999 }
+        ],
+        deleteOrder: '1. Riwayat Transaksi → 2. Pelanggan',
       },
       supplier: {
         type: 'Supplier',
         icon: '🚚',
-        items: [],
-        deleteOrder: 'Tidak ada relasi - bisa langsung dihapus',
+        items: [
+             { label: 'Riwayat Penerimaan Barang (Goods Receipt)', count: 999 }
+        ],
+        deleteOrder: '1. Goods Receipt → 2. Supplier',
+      },
+      menu_category: {
+        type: 'Kategori Menu',
+        icon: '📂',
+        items: [
+          { label: 'SEMUA MENU di kategori ini', count: item.menu_count || 0 },
+          { label: 'Resep & Bahan Baku Terkait', count: 999 },
+          { label: 'Transaksi Penjualan Terkait', count: 999 },
+        ],
+        deleteOrder: '1. Transaksi, Resep, Promo → 2. Menu → 3. Kategori Menu',
+      },
+      item_category: {
+        type: 'Kategori Barang',
+        icon: '📂',
+        items: [
+          { label: 'SEMUA BARANG di kategori ini', count: item.item_count || 0 },
+          { label: 'Stok & Opname Terkait', count: 999 },
+          { label: 'Logistik (Masuk/Keluar)', count: 999 },
+        ],
+        deleteOrder: '1. Stok, Logistik, Resep → 2. Barang → 3. Kategori Barang',
       },
     };
 
@@ -508,15 +534,16 @@ export default function RecycleBinPage() {
                 <tr>
                   <th className="px-4 md:px-6 py-3 md:py-4 w-10">
                      <input
-                        type="checkbox"
                         className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
-                        checked={currentItems.length > 0 && selectedForDelete.size === currentItems.length}
+                        checked={currentItems.length > 0 && currentItems.every(i => selectedForDelete.has(i.id))}
                         onChange={(e) => {
+                          const newSet = new Set(selectedForDelete);
                           if (e.target.checked) {
-                            setSelectedForDelete(new Set(currentItems.map(i => i.id)));
+                            currentItems.forEach(i => newSet.add(i.id));
                           } else {
-                            setSelectedForDelete(new Set());
+                            currentItems.forEach(i => newSet.delete(i.id));
                           }
+                          setSelectedForDelete(newSet);
                         }}
                       />
                   </th>
@@ -630,6 +657,53 @@ export default function RecycleBinPage() {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+        
+        {/* Pagination Controls */}
+        {allItems.length > itemsPerPage && (
+          <div className="px-4 md:px-8 py-4 border-t border-[#eef2f7] flex items-center justify-between bg-gray-50">
+            <div className="text-sm text-gray-600">
+               Menampilkan <span className="font-bold">{(currentPage - 1) * itemsPerPage + 1}</span> sampai <span className="font-bold">{Math.min(currentPage * itemsPerPage, allItems.length)}</span> dari <span className="font-bold">{allItems.length}</span> data
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-600 text-sm font-medium hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  // Logic simple untuk menampilkan page number, bisa diimprove
+                  let p = i + 1;
+                  if (totalPages > 5 && currentPage > 3) {
+                      p = currentPage - 2 + i;
+                  }
+                   if (p > totalPages) return null;
+
+                  return (
+                    <button
+                        key={p}
+                        onClick={() => setCurrentPage(p)}
+                        className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
+                        currentPage === p
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : 'bg-white border border-gray-300 text-gray-600 hover:bg-gray-50'
+                        }`}
+                    >
+                        {p}
+                    </button>
+                  )
+              })}
+              <button
+                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-600 text-sm font-medium hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
+            </div>
           </div>
         )}
       </div>
