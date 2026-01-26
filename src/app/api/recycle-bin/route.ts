@@ -221,6 +221,15 @@ export async function DELETE(req: NextRequest) {
         await client.query(`DELETE FROM item_warehouse_safety_stock WHERE item_id = $1`, [itemId]);
         await client.query(`DELETE FROM item_outlet_safety_stock WHERE item_id = $1`, [itemId]);
 
+        // Warehouse specific cleanups
+        // cleanup dependencies of warehouse_item
+        await client.query(`DELETE FROM stock_opname_warehouse_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id = $1)`, [itemId]);
+        await client.query(`DELETE FROM warehouse_transaction_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id = $1)`, [itemId]);
+        
+        await client.query(`DELETE FROM warehouse_stock WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM warehouse_item WHERE item_id = $1`, [itemId]);
+
+
         // 3. Clean up Logistics (In/Out)
         // Warning: This affects historical data of goods in/out
         await client.query(`DELETE FROM goods_receipt_item WHERE item_id = $1`, [itemId]);
@@ -400,6 +409,24 @@ export async function DELETE(req: NextRequest) {
         await client.query(
           `DELETE FROM item_outlet_safety_stock WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
           [catId]
+        );
+
+        // Warehouse cleaning
+        await client.query(
+          `DELETE FROM stock_opname_warehouse_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1))`,
+          [catId]
+        );
+         await client.query(
+          `DELETE FROM warehouse_transaction_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1))`,
+          [catId]
+        );
+        await client.query(
+          `DELETE FROM warehouse_stock WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
+           [catId]
+        );
+        await client.query(
+          `DELETE FROM warehouse_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
+           [catId]
         );
 
         // Delete Logistics
