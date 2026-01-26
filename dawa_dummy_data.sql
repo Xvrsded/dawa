@@ -21,7 +21,7 @@ VALUES
     ('a1e5d3b1-31f9-4b1a-bc60-0f2a9f3de001',
      (SELECT id FROM role WHERE name = 'management'),
      'management01', 'Adrian Nasution', 'adrian.management@example.com', '081200000001',
-     '$2b$12$Zfu/UdGjybh8Ekg1YgtlyuhhPVq1oeDljBDnyt2WlEQmgub7nfVToK', NOW(), NOW()),
+     '$2a$12$ZxVbT3qS5h3v2OmtT2xkYeQ8b4H0tXh3g6Z8Q9hH2vFz3EJ8BvCna', NOW(), NOW()),
 
      ('a08e4548-4394-4e66-9240-2f4b3ed99e94',
      (SELECT id FROM role WHERE name = 'management'),
@@ -72,85 +72,126 @@ VALUES
      'superadmin', 'Admin Utama', 'admin.super@example.com', '081200000007',
      '$2a$12$JBf1Z5ZIGqGIel1yIbZLE.BTdgWpZN8CGlni3pOCjYg2DXTlasV7e', NOW(), NOW());
 
-
-
+-- ======================================
 -- MANAGEMENT ADMIN
-INSERT INTO management_admin (id, user_id, full_name, wa_number, created_at, updated_at) VALUES
-('f64d74fc-24ff-4177-87c7-da969440ebe5', 'a1e5d3b1-31f9-4b1a-bc60-0f2a9f3de001', 'Adrian Nasution', '6285812345672', '2025-06-10', '2025-06-10');
-
-INSERT INTO management_admin (id, user_id, full_name, wa_number, created_at, updated_at) VALUES
+-- ======================================
+INSERT INTO management_admin (id, user_id, full_name, wa_number, created_at, updated_at)
+VALUES
+('f64d74fc-24ff-4177-87c7-da969440ebe5', 'a1e5d3b1-31f9-4b1a-bc60-0f2a9f3de001', 'Adrian Nasution', '6285812345672', '2025-06-10', '2025-06-10'),
 ('b98827d7-4abd-4dfa-99b7-479221f11e78', 'a08e4548-4394-4e66-9240-2f4b3ed99e94', 'Alan Suryajana', '6285812345672', '2025-06-10', '2025-06-10');
 
+-- ======================================
 -- WAREHOUSE
-INSERT INTO warehouse (id, name, address, created_at, updated_at) VALUES ('e21ee799-0c09-4db4-97d2-f986c76df89d', 'Gudang Pusat', 'Jl. Raya Industri No.1', NOW(), NOW());
-INSERT INTO warehouse (id, name, address, created_at, updated_at) VALUES ('c09babe7-94f9-4aea-819e-4709cafe4b1a', 'Gudang Surabaya', 'Jl. Gubernur Suryo Jl. Yos Sudarso No.15, Embong Kaliasin, Kec. Genteng, Surabaya, Jawa Timur 60271', NOW(), NOW());
+-- ======================================
+INSERT INTO warehouse (id, name, address, created_at, updated_at)
+VALUES
+('e21ee799-0c09-4db4-97d2-f986c76df89d', 'Gudang Pusat', 'Jl. Raya Industri No.1', NOW(), NOW()),
+('c09babe7-94f9-4aea-819e-4709cafe4b1a', 'Gudang Surabaya', 'Jl. Gubernur Suryo Jl. Yos Sudarso No.15, Embong Kaliasin, Kec. Genteng, Surabaya, Jawa Timur 60271', NOW(), NOW());
 
+-- ======================================
 -- WAREHOUSE ADMIN
-INSERT INTO warehouse_admin (id, user_id, warehouse_id, full_name, wa_number, created_at, updated_at) VALUES
-('e7f5928d-2cb5-460f-9e64-e129bdf60271', '07e3d9b7-4a6c-42e7-8e44-2df8b2d8e007','e21ee799-0c09-4db4-97d2-f986c76df89d','Agus Salim', '6285812345672', '2025-06-10', '2025-06-10');
+-- ======================================
+INSERT INTO warehouse_admin (id, user_id, warehouse_id, full_name, wa_number, created_at, updated_at)
+VALUES
+('e7f5928d-2cb5-460f-9e64-e129bdf60271', '07e3d9b7-4a6c-42e7-8e44-2df8b2d8e007', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'Agus Salim', '6285812345672', '2025-06-10', '2025-06-10'),
+('fd375656-cb89-4ea4-b1aa-c0f9edee7f48', '1a6397e9-2efb-4925-974e-6ceba2b17397', 'c09babe7-94f9-4aea-819e-4709cafe4b1a', 'Deni Agustian', '6285812345672', '2025-06-10', '2025-06-10');
 
-INSERT INTO warehouse_admin (id, user_id, warehouse_id, full_name, wa_number, created_at, updated_at) VALUES
-('fd375656-cb89-4ea4-b1aa-c0f9edee7f48', '1a6397e9-2efb-4925-974e-6ceba2b17397','c09babe7-94f9-4aea-819e-4709cafe4b1a','Deni Agustian', '6285812345672', '2025-06-10', '2025-06-10');
-
-
-
-
+-- ======================================
 -- OUTLETS
-INSERT INTO outlet (id, code, latitude, longitude, gps_tolerance_meters, schedule_in, schedule_out, name, address, phone, mess_adress, created_at, updated_at) VALUES ('28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'CB-002',-6.276487, 107.043290,50, '16:00:00','01:00:00', 'Cempaka 2', 'Address Cempaka 2', '08123210092', 'Mess Cempaka 2', NOW(), NOW());
-INSERT INTO outlet (id, code, latitude, longitude, gps_tolerance_meters, schedule_in, schedule_out, name, address, phone, mess_adress, created_at, updated_at) VALUES ('e9252466-02bc-4075-9588-7764acfcfec8', 'CB-003',-6.187210, 106.868728,50, '16:00:00','01:00:00', 'Rawasari', 'Address Rawasari', '08123620545', 'Mess Rawasari', NOW(), NOW());
-INSERT INTO outlet (id, code, latitude, longitude, gps_tolerance_meters, schedule_in, schedule_out, name, address, phone, mess_adress, created_at, updated_at) VALUES ('dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'CB-001',-6.187315, 106.869101,50, '16:00:00','01:00:00', 'Cempaka 1', 'Address Cempaka 1', '08123452937', 'Mess Cempaka 1', NOW(), NOW());
+-- ======================================
+INSERT INTO outlet (id, code, latitude, longitude, gps_tolerance_meters, schedule_in, schedule_out, name, address, phone, mess_adress, created_at, updated_at)
+VALUES
+('28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'CB-002', -6.276487, 107.043290, 50, '16:00:00', '01:00:00', 'Cempaka 2', 'Address Cempaka 2', '08123210092', 'Mess Cempaka 2', NOW(), NOW()),
+('e9252466-02bc-4075-9588-7764acfcfec8', 'CB-003', -6.187210, 106.868728, 50, '16:00:00', '01:00:00', 'Rawasari', 'Address Rawasari', '08123620545', 'Mess Rawasari', NOW(), NOW()),
+('dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'CB-001', -6.187315, 106.869101, 50, '16:00:00', '01:00:00', 'Cempaka 1', 'Address Cempaka 1', '08123452937', 'Mess Cempaka 1', NOW(), NOW());
 
+-- ======================================
 -- OUTLET OWNER
+-- ======================================
 INSERT INTO outlet_owner (id, outlet_id, owner_name, wa_number, created_at, updated_at) VALUES
 (uuid_generate_v4(), 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'Andi Saputra', '6281234567890', '2025-06-10', '2025-06-10'),
 (uuid_generate_v4(), '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'Rina Marlina', '6282234567891', '2025-06-10', '2025-06-10'),
 (uuid_generate_v4(), 'e9252466-02bc-4075-9588-7764acfcfec8', 'Budi Santoso', '6283234567892', '2025-06-10', '2025-06-10');
 
+-- ======================================
 -- OUTLET KEEPER
+-- ======================================
 INSERT INTO outlet_keeper (id, user_id, outlet_id, full_name, wa_number, created_at, updated_at) VALUES
 ('0d9c9a4d-b591-4158-b5aa-9d1f28cf2499', 'b2f8e4c2-12a7-4cbe-b0c3-91f64c7ee002', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'Danu Herman', '6285812345672', '2025-06-10', '2025-06-10'),
-
 ('28ca67cc-0a89-4764-88c6-625da6f321f7', 'c3a9f5d3-5b3e-48a1-9fbb-84ac7d2ae003', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'Maya Lestari', '6286012345674', '2025-06-10', '2025-06-10'),
-
 (uuid_generate_v4(), 'd4b0a6e4-7d4a-4cde-b4e1-1cb7f6a9e004', 'e9252466-02bc-4075-9588-7764acfcfec8', 'Dewi Anggraini', '6286212345676', '2025-06-10', '2025-06-10');
 
-
+-- ======================================
 -- SUPPLIERS
-INSERT INTO supplier (id, name, phone, email, address, created_at, updated_at) VALUES ('e9895506-161f-416d-9e93-58e43b185853', 'Supplier Hendra Garut', '081229805637', 'supplierhendragarut@example.com', 'Alamat Supplier Hendra Garut', NOW(), NOW());
-INSERT INTO supplier (id, name, phone, email, address, created_at, updated_at) VALUES ('6e91d4b3-cdc8-44a7-b889-9f66b032b1c3', 'Melayu Supplier', '081269214830', 'melayusupplier@example.com', 'Alamat Melayu Supplier', NOW(), NOW());
-INSERT INTO supplier (id, name, phone, email, address, created_at, updated_at) VALUES ('8f0d6ab2-5604-4aae-ac5a-22ce9b5cde3d', 'Toko Bahan Kue Mekar Jaya', '081247017478', 'tokobahankuemekarjaya@example.com', 'Alamat Toko Bahan Kue Mekar Jaya', NOW(), NOW());
+-- ======================================
+INSERT INTO supplier (id, name, phone, email, address, created_at, updated_at)
+VALUES
+('e9895506-161f-416d-9e93-58e43b185853', 'Supplier Hendra Garut', '081229805637', 'supplierhendragarut@example.com', 'Alamat Supplier Hendra Garut', NOW(), NOW()),
+('6e91d4b3-cdc8-44a7-b889-9f66b032b1c3', 'Melayu Supplier', '081269214830', 'melayusupplier@example.com', 'Alamat Melayu Supplier', NOW(), NOW()),
+('8f0d6ab2-5604-4aae-ac5a-22ce9b5cde3d', 'Toko Bahan Kue Mekar Jaya', '081247017478', 'tokobahankuemekarjaya@example.com', 'Alamat Toko Bahan Kue Mekar Jaya', NOW(), NOW());
 
+-- ======================================
 -- TECHNICIANS
-INSERT INTO technician (id, full_name, wa_number, is_active, created_at, updated_at) VALUES ('16a75b15-3504-4fcc-a3dd-98ec5bbd60a4', 'Asep Hidayat', '081360890998', TRUE, NOW(), NOW());
-INSERT INTO technician (id, full_name, wa_number, is_active, created_at, updated_at) VALUES ('2c90554a-2f9a-4993-bc7b-c5748c812da5', 'Rio Mahfud', '081393363974', TRUE, NOW(), NOW());
+-- ======================================
+INSERT INTO technician (id, full_name, wa_number, is_active, created_at, updated_at)
+VALUES
+('16a75b15-3504-4fcc-a3dd-98ec5bbd60a4', 'Asep Hidayat', '081360890998', TRUE, NOW(), NOW()),
+('2c90554a-2f9a-4993-bc7b-c5748c812da5', 'Rio Mahfud', '081393363974', TRUE, NOW(), NOW());
 
+-- ======================================
+-- FIELD TECHNICIAN
+-- ======================================
+INSERT INTO field_technician (id, full_name, wa_number, is_active, created_at, updated_at) VALUES
+('35621ed6-9458-4324-977e-7079630fd465', 'Fauzian', '0818917286323', TRUE, NOW(), NOW()),
+('e99da3fe-9805-4c4d-b76e-fb7f2a4df871', 'Alby', '0821878327923', TRUE, NOW(), NOW());
+
+-- ======================================
 -- MENU CATEGORY
-INSERT INTO menu_category (id, name, created_at, updated_at) VALUES ('b3b67306-d7e6-4054-8b69-75a3345bd127', 'Makanan', NOW(), NOW());
-INSERT INTO menu_category (id, name, created_at, updated_at) VALUES ('1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Minuman', NOW(), NOW());
+-- ======================================
+INSERT INTO menu_category (id, name, created_at, updated_at)
+VALUES
+('b3b67306-d7e6-4054-8b69-75a3345bd127', 'Makanan', NOW(), NOW()),
+('1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Minuman', NOW(), NOW());
 
+-- ======================================
 -- ITEM CATEGORY
-INSERT INTO item_category (id, name, created_at, updated_at) VALUES ('8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'Bahan Baku', NOW(), NOW());
-INSERT INTO item_category (id, name, created_at, updated_at) VALUES ('44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'Peralatan', NOW(), NOW());
+-- ======================================
+INSERT INTO item_category (id, name, created_at, updated_at)
+VALUES
+('8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'Bahan Baku', NOW(), NOW()),
+('44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'Peralatan', NOW(), NOW()),
+('43583078-91e9-4450-a932-c869bc76f0d7', 'Kemasan', NOW(), NOW());
 
+-- ======================================
 -- UNITS
-INSERT INTO unit (id, code, name, description, created_at, updated_at) VALUES ('cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', 'pcs', 'pcs', 'Satuan pcs', NOW(), NOW());
-INSERT INTO unit (id, code, name, description, created_at, updated_at) VALUES ('62ea29c4-b0fa-4a1d-b52f-323cdf141429', 'kg', 'kg', 'Satuan kg', NOW(), NOW());
-INSERT INTO unit (id, code, name, description, created_at, updated_at) VALUES ('abd5fba0-2a3d-4ffd-8fbb-65946755505e', 'gr', 'gr', 'Satuan gr', NOW(), NOW());
-INSERT INTO unit (id, code, name, description, created_at, updated_at) VALUES ('cdcab000-f95a-4347-9844-ee8e41c07776', 'ml', 'ml', 'Satuan ml', NOW(), NOW());
+-- ======================================
+INSERT INTO unit (id, code, name, description, created_at, updated_at)
+VALUES
+('cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', 'pcs', 'pcs', 'Satuan pcs', NOW(), NOW()),
+('62ea29c4-b0fa-4a1d-b52f-323cdf141429', 'kg', 'kg', 'Satuan kg', NOW(), NOW()),
+('abd5fba0-2a3d-4ffd-8fbb-65946755505e', 'gr', 'gr', 'Satuan gr', NOW(), NOW()),
+('cdcab000-f95a-4347-9844-ee8e41c07776', 'ml', 'ml', 'Satuan ml', NOW(), NOW());
 
+-- ======================================
 -- ITEMS
-INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-001', 'Susu Foyu 500gr', 'Deskripsi Susu Foyu 500gr', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('0eda542d-c8e3-4de4-bb71-02371f4aa4c2', '62ea29c4-b0fa-4a1d-b52f-323cdf141429', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-002', 'Madu Tava 1kg', 'Deskripsi Madu Tava 1kg', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('deed5909-7c2d-4fb2-8cc8-a5d229754910', '62ea29c4-b0fa-4a1d-b52f-323cdf141429', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-003', 'Jahe Merah', 'Deskripsi Jahe Merah', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('74e20747-4622-49d1-a3fe-68a8d01a47fd', '62ea29c4-b0fa-4a1d-b52f-323cdf141429', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-004', 'Gula Aren Cair', 'Deskripsi Gula Aren Cair', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('05407db2-541d-4b29-865d-47a166741d9d', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-005', 'Wedang Uwuh', 'Deskripsi Wedang Uwuh', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('f24f133f-b69f-453a-8107-df1601ce4183', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-006', 'Telur Bebek', 'Deskripsi Telur Bebek', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-007', 'Susu Bubuk Fullcream', 'Deskripsi Susu Bubuk Fullcream', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('a58c438d-5598-47b4-808d-404c838c8838', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-008', 'Kopi Bubuk Hitam', 'Deskripsi Kopi Bubuk Hitam', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('846a9532-e519-45e7-ae3b-0e3a9d666a23', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-009', 'Kayu Manis', 'Deskripsi Kayu Manis', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('32751aef-b2a5-458f-9092-80e65a5dd2ca', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-010', 'Cengkeh', 'Deskripsi Cengkeh', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('4960b212-c1a3-4141-ac88-58a232d96d59', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-011', 'Serai', 'Deskripsi Serai', NOW(), NOW());
-INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES ('f6c10e92-0489-4125-b39e-cd57ad9913b0', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-012', 'Kapulaga', 'Deskripsi Kapulaga', NOW(), NOW());
+-- ======================================
+
+-- BAHAN BAKU KATEGORI
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES
+('5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-001', 'Susu Foyu 500gr', 'Deskripsi Susu Foyu 500gr', NOW(), NOW()),
+('0eda542d-c8e3-4de4-bb71-02371f4aa4c2', '62ea29c4-b0fa-4a1d-b52f-323cdf141429', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-002', 'Madu Tava 1kg', 'Deskripsi Madu Tava 1kg', NOW(), NOW()),
+('deed5909-7c2d-4fb2-8cc8-a5d229754910', '62ea29c4-b0fa-4a1d-b52f-323cdf141429', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-003', 'Jahe Merah', 'Deskripsi Jahe Merah', NOW(), NOW()),
+('74e20747-4622-49d1-a3fe-68a8d01a47fd', '62ea29c4-b0fa-4a1d-b52f-323cdf141429', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-004', 'Gula Aren Cair', 'Deskripsi Gula Aren Cair', NOW(), NOW()),
+('05407db2-541d-4b29-865d-47a166741d9d', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-005', 'Wedang Uwuh', 'Deskripsi Wedang Uwuh', NOW(), NOW()),
+('f24f133f-b69f-453a-8107-df1601ce4183', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-006', 'Telur Bebek', 'Deskripsi Telur Bebek', NOW(), NOW()),
+('f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-007', 'Susu Bubuk Fullcream', 'Deskripsi Susu Bubuk Fullcream', NOW(), NOW()),
+('a58c438d-5598-47b4-808d-404c838c8838', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-008', 'Kopi Bubuk Hitam', 'Deskripsi Kopi Bubuk Hitam', NOW(), NOW()),
+('846a9532-e519-45e7-ae3b-0e3a9d666a23', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-009', 'Kayu Manis', 'Deskripsi Kayu Manis', NOW(), NOW()),
+('32751aef-b2a5-458f-9092-80e65a5dd2ca', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-010', 'Cengkeh', 'Deskripsi Cengkeh', NOW(), NOW()),
+('4960b212-c1a3-4141-ac88-58a232d96d59', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-011', 'Serai', 'Deskripsi Serai', NOW(), NOW()),
+('f6c10e92-0489-4125-b39e-cd57ad9913b0', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d', 'B-012', 'Kapulaga', 'Deskripsi Kapulaga', NOW(), NOW());
+
+-- PERALATAN KATEGORI
 INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES
 ('db995ff4-d971-4ba8-a16e-a8f63f6961a2', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-001', 'Pisau Kecil', 'Peralatan Pisau Kecil', NOW(), NOW()),
 ('0f501625-931d-4bd9-8669-f3eb263cdcdb', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-002', 'Tissue', 'Peralatan Tissue', NOW(), NOW()),
@@ -158,251 +199,546 @@ INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created
 ('2e503c4a-981b-4e31-a86b-481cd38b659c', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-004', 'Lap', 'Peralatan Lap', NOW(), NOW()),
 ('775e979c-9805-40b0-9baf-612dcbdd6ef5', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '44193fe3-66d3-4d1c-afc6-f1e4171276a3', 'A-005', 'Cup Plastik 14 oz', 'Peralatan Cup Plastik 14 oz', NOW(), NOW());
 
+-- KEMASAN KATEGORI
+INSERT INTO item (id, unit_id, item_category_id, sku, name, description, created_at, updated_at) VALUES
+('8f648e56-825e-4f3a-a982-6241147b6a88', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '43583078-91e9-4450-a932-c869bc76f0d7', 'K-001', 'Botol Plastik PET', 'Kemasan Botol Plastik PET', NOW(), NOW()),
+('087091da-3c88-4e04-b1f9-b8c5dbdcb3ba', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '43583078-91e9-4450-a932-c869bc76f0d7', 'K-002', 'Cup Plastik + Lid Sealer', 'Kemasan Cup Plastik + Lid Sealer', NOW(), NOW()),
+('c5f16d68-6354-4a67-97be-e5f2f56a9fbf', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '43583078-91e9-4450-a932-c869bc76f0d7', 'K-003', 'Cup Jumbo', 'Kemasan Cup Jumbo', NOW(), NOW()),
+('2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '43583078-91e9-4450-a932-c869bc76f0d7', 'K-004', 'Cup Large', 'Kemasan Cup Large', NOW(), NOW()),
+('f8a2ce3e-9aa7-428c-a396-5481e0a68658', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '43583078-91e9-4450-a932-c869bc76f0d7', 'K-005', 'Cup Small', 'Kemasan Cup Small', NOW(), NOW());
 
--- WAREHOUSE PRICING
-INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES ('8e6ced29-b4c9-427a-820e-b90941033532', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 12000, 13500, 12.5, NOW(), NOW());
-INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES ('92b69104-72bc-4816-a6df-676d50391fee', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 100000, 110000, 9, NOW(), NOW());
-INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES ('a2a232ac-6eb7-485e-8b71-9629cff66eef', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', 25000, 28000, 12, NOW(), NOW());
-INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES ('82334055-d8f4-4715-8672-4e1522f6be20', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '74e20747-4622-49d1-a3fe-68a8d01a47fd', 19000, 23000, 17, NOW(), NOW());
-INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES ('10196678-19ec-4309-ba18-2744a1bc1ca9', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '05407db2-541d-4b29-865d-47a166741d9d', 18000, 21000, 14, NOW(), NOW());
-INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES ('d554df39-7028-4db7-9bf4-42b3fbc0985d', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'f24f133f-b69f-453a-8107-df1601ce4183', 3200, 4000, 20, NOW(), NOW());
-INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES ('b70ba80e-488c-4077-8be6-d120d54b61c9', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 35000, 38000, 8.5, NOW(), NOW());
-INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES ('f9ab4a55-4349-44c0-a73a-d93c27ced208', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'a58c438d-5598-47b4-808d-404c838c8838', 25000, 29000, 13, NOW(), NOW());
-INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES ('0bcc0895-294e-4095-a9cf-75fbd96d0768', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '846a9532-e519-45e7-ae3b-0e3a9d666a23', 72000, 110000, 35, NOW(), NOW());
-INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES ('5eed019d-6351-4b9b-8b5a-407e75103412', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '32751aef-b2a5-458f-9092-80e65a5dd2ca', 120000, 156000, 23, NOW(), NOW());
-INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES ('ae2d4b7a-7869-4869-a2d5-c53bea53d986', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '4960b212-c1a3-4141-ac88-58a232d96d59', 2500, 5000, 50, NOW(), NOW());
-INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES ('549f267d-0991-48dd-8b06-c70793cbe6e2', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'f6c10e92-0489-4125-b39e-cd57ad9913b0', 100000, 145000, 31, NOW(), NOW());
+-- ======================================
+-- WAREHOUSE PRICING ITEM
+-- ======================================
 
+-- Bahan BAku WAREHOUSE PRICING
+INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES
+('8e6ced29-b4c9-427a-820e-b90941033532', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 12000, 13500, 12.5, NOW(), NOW()),
+('92b69104-72bc-4816-a6df-676d50391fee', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 100000, 110000, 9, NOW(), NOW()),
+('a2a232ac-6eb7-485e-8b71-9629cff66eef', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', 25000, 28000, 12, NOW(), NOW()),
+('82334055-d8f4-4715-8672-4e1522f6be20', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '74e20747-4622-49d1-a3fe-68a8d01a47fd', 19000, 23000, 17, NOW(), NOW()),
+('10196678-19ec-4309-ba18-2744a1bc1ca9', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '05407db2-541d-4b29-865d-47a166741d9d', 18000, 21000, 14, NOW(), NOW()),
+('d554df39-7028-4db7-9bf4-42b3fbc0985d', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'f24f133f-b69f-453a-8107-df1601ce4183', 3200, 4000, 20, NOW(), NOW()),
+('b70ba80e-488c-4077-8be6-d120d54b61c9', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 35000, 38000, 8.5, NOW(), NOW()),
+('f9ab4a55-4349-44c0-a73a-d93c27ced208', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'a58c438d-5598-47b4-808d-404c838c8838', 25000, 29000, 13, NOW(), NOW()),
+('0bcc0895-294e-4095-a9cf-75fbd96d0768', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '846a9532-e519-45e7-ae3b-0e3a9d666a23', 72000, 110000, 35, NOW(), NOW()),
+('5eed019d-6351-4b9b-8b5a-407e75103412', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '32751aef-b2a5-458f-9092-80e65a5dd2ca', 120000, 156000, 23, NOW(), NOW()),
+('ae2d4b7a-7869-4869-a2d5-c53bea53d986', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '4960b212-c1a3-4141-ac88-58a232d96d59', 2500, 5000, 50, NOW(), NOW()),
+('549f267d-0991-48dd-8b06-c70793cbe6e2', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'f6c10e92-0489-4125-b39e-cd57ad9913b0', 100000, 145000, 31, NOW(), NOW());
+
+-- PERALATAN WAREHOUSE PRICING
+INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES
+('a1b2c3d4-e5f6-4789-a0b1-c2d3e4f5a6b7', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'db995ff4-d971-4ba8-a16e-a8f63f6961a2', 15000, 18000, 20, NOW(), NOW()),
+('b2c3d4e5-f6a7-4890-b1c2-d3e4f5a6b7c8', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '0f501625-931d-4bd9-8669-f3eb263cdcdb', 8000, 10000, 25, NOW(), NOW()),
+('c3d4e5f6-a7b8-4901-c2d3-e4f5a6b7c8d9', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'b6c8d431-90a5-47c6-b5f2-dbbef78edddc', 25000, 30000, 20, NOW(), NOW()),
+('d4e5f6a7-b8c9-4902-d3e4-f5a6b7c8d9e0', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2e503c4a-981b-4e31-a86b-481cd38b659c', 12000, 15000, 25, NOW(), NOW()),
+('e5f6a7b8-c9d0-4903-e4f5-a6b7c8d9e0f1', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '775e979c-9805-40b0-9baf-612dcbdd6ef5', 2000, 2500, 25, NOW(), NOW());
+
+-- KEMASAN WAREHOUSE PRICING
+INSERT INTO warehouse_item (id, warehouse_id, item_id, base_cost, transfer_price, markup_percent, created_at, updated_at) VALUES
+('f6a7b8c9-d0e1-4904-f5a6-b7c8d9e0f1a2', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '8f648e56-825e-4f3a-a982-6241147b6a88', 3000, 3800, 26.7, NOW(), NOW()),
+('a7b8c9d0-e1f2-4905-a6b7-c8d9e0f1a2b3', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '087091da-3c88-4e04-b1f9-b8c5dbdcb3ba', 1500, 2000, 33.3, NOW(), NOW()),
+('b8c9d0e1-f2a3-4906-b7c8-d9e0f1a2b3c4', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'c5f16d68-6354-4a67-97be-e5f2f56a9fbf', 2500, 3200, 28, NOW(), NOW()),
+('c9d0e1f2-a3b4-4907-c8d9-e0f1a2b3c4d5', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e', 2000, 2600, 30, NOW(), NOW()),
+('d0e1f2a3-b4c5-4908-d9e0-f1a2b3c4d5e6', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'f8a2ce3e-9aa7-428c-a396-5481e0a68658', 1500, 1900, 26.7, NOW(), NOW());
+
+-- ======================================
 -- MENUS
-INSERT INTO menu (id, unit_id, menu_category_id, name, description, image, created_at, updated_at) VALUES ('e4fc1938-1d30-4bf5-b784-d8ac8095d2ca', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Rempah Original', 'Deskripsi Rempah Original', NULL, NOW(), NOW());
-INSERT INTO menu (id, unit_id, menu_category_id, name, description, image, created_at, updated_at) VALUES ('0e64932f-60d3-4896-afb4-709b0c3cd5d0', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'STMJ', 'Deskripsi STMJ', NULL, NOW(), NOW());
-INSERT INTO menu (id, unit_id, menu_category_id, name, description, image, created_at, updated_at) VALUES ('09409f7d-ad9b-4fd2-ae17-b1dd832f4a08', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Rempah Kencur Madu', 'Deskripsi Rempah Kencur Madu', NULL, NOW(), NOW());
-INSERT INTO menu (id, unit_id, menu_category_id, name, description, image, created_at, updated_at) VALUES ('d343328b-ba98-48c2-a036-69ed9e4a811a', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Kopi Jahe', 'Deskripsi Kopi Jahe', NULL, NOW(), NOW());
-INSERT INTO menu (id, unit_id, menu_category_id, name, description, image, created_at, updated_at) VALUES ('3398c66a-6b57-42d3-a60b-1fa17289d1cd', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Wedang Uwuh', 'Deskripsi Wedang Uwuh', NULL, NOW(), NOW());
-INSERT INTO menu (id, unit_id, menu_category_id, name, description, image, created_at, updated_at) VALUES ('61717787-cc9b-42a5-a598-eb5e1e9a8cde', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Jahe Susu', 'Deskripsi Jahe Susu', NULL, NOW(), NOW());
-INSERT INTO menu (id, unit_id, menu_category_id, name, description, image, created_at, updated_at) VALUES ('e9cd7adf-ee60-43fc-91ff-704bab9be75b', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Rempah Cengkeh', 'Deskripsi Rempah Cengkeh', NULL, NOW(), NOW());
-INSERT INTO menu (id, unit_id, menu_category_id, name, description, image, created_at, updated_at) VALUES ('d10d24bd-2a55-4a79-930d-a28428dccc95', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Kopi Susu Rempah', 'Deskripsi Kopi Susu Rempah', NULL, NOW(), NOW());
-INSERT INTO menu (id, unit_id, menu_category_id, name, description, image, created_at, updated_at) VALUES ('5f795197-f7fb-487d-a0ad-ce92e4f7b782', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Wedang Serai', 'Deskripsi Wedang Serai', NULL, NOW(), NOW());
-INSERT INTO menu (id, unit_id, menu_category_id, name, description, image, created_at, updated_at) VALUES ('4ff03b37-9c1f-4225-b280-8195427ac17e', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Rempah Kapulaga', 'Deskripsi Rempah Kapulaga', NULL, NOW(), NOW());
+-- ======================================
+INSERT INTO menu (id, unit_id, menu_category_id, name, description, image, created_at, updated_at) VALUES
+('e4fc1938-1d30-4bf5-b784-d8ac8095d2ca', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Rempah Original', 'Deskripsi Rempah Original', NULL, NOW(), NOW()),
+('0e64932f-60d3-4896-afb4-709b0c3cd5d0', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'STMJ', 'Deskripsi STMJ', NULL, NOW(), NOW()),
+('09409f7d-ad9b-4fd2-ae17-b1dd832f4a08', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Rempah Kencur Madu', 'Deskripsi Rempah Kencur Madu', NULL, NOW(), NOW()),
+('d343328b-ba98-48c2-a036-69ed9e4a811a', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Kopi Jahe', 'Deskripsi Kopi Jahe', NULL, NOW(), NOW()),
+('3398c66a-6b57-42d3-a60b-1fa17289d1cd', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Wedang Uwuh', 'Deskripsi Wedang Uwuh', NULL, NOW(), NOW()),
+('61717787-cc9b-42a5-a598-eb5e1e9a8cde', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Jahe Susu', 'Deskripsi Jahe Susu', NULL, NOW(), NOW()),
+('e9cd7adf-ee60-43fc-91ff-704bab9be75b', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Rempah Cengkeh', 'Deskripsi Rempah Cengkeh', NULL, NOW(), NOW()),
+('d10d24bd-2a55-4a79-930d-a28428dccc95', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Kopi Susu Rempah', 'Deskripsi Kopi Susu Rempah', NULL, NOW(), NOW()),
+('5f795197-f7fb-487d-a0ad-ce92e4f7b782', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Wedang Serai', 'Deskripsi Wedang Serai', NULL, NOW(), NOW()),
+('4ff03b37-9c1f-4225-b280-8195427ac17e', 'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa', '1b08e2ac-88f5-4802-85aa-0a15dffeaf99', 'Rempah Kapulaga', 'Deskripsi Rempah Kapulaga', NULL, NOW(), NOW());
 
--- MENU PROMO
--- INSERT INTO menu_promo (id, name, description, image, is_active, is_promo, promo_start_date, promo_end_date, created_at, updated_at)
--- VALUES
--- ('1d8d5cf9-f4e2-44b1-9d2c-6a7d74bb61df', 'Promo November', 'Promo selama bulan November', NULL, TRUE, TRUE, '2025-12-01', '2025-12-30', NOW(), NOW());
-
--- -- MENU PACKET ITEMS
--- -- Paket Hangat 1
--- INSERT INTO menu_promo_item (id, menu_promo_id, menu_id, qty, note, created_at, updated_at) VALUES
--- ('445af3c6-1eab-485f-bcf1-acfd32632b0d', '1d8d5cf9-f4e2-44b1-9d2c-6a7d74bb61df', 'e4fc1938-1d30-4bf5-b784-d8ac8095d2ca', 20, NULL, NOW(), NOW()), -- Rempah Original
--- ('e73adc4a-841f-4d66-89b3-c50cba9f0ae8', '1d8d5cf9-f4e2-44b1-9d2c-6a7d74bb61df', '3398c66a-6b57-42d3-a60b-1fa17289d1cd', 20, NULL, NOW(), NOW()); -- Wedang Uwuh
-
--- INSERT INTO menu_promo_item_outlet 
--- (id, menu_promo_item_id, outlet_id, qty, used_qty, created_at, updated_at) VALUES
--- (gen_random_uuid(), '445af3c6-1eab-485f-bcf1-acfd32632b0d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 20, 0, NOW(), NOW()),  -- Cempaka 2
--- (gen_random_uuid(), '445af3c6-1eab-485f-bcf1-acfd32632b0d', 'e9252466-02bc-4075-9588-7764acfcfec8', 20, 0, NOW(), NOW()),  -- Rawasari
--- (gen_random_uuid(), '445af3c6-1eab-485f-bcf1-acfd32632b0d', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 20, 0, NOW(), NOW()),  -- Cempaka 1
-
--- (gen_random_uuid(), 'e73adc4a-841f-4d66-89b3-c50cba9f0ae8', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 20, 0, NOW(), NOW()),  -- Cempaka 2
--- (gen_random_uuid(), 'e73adc4a-841f-4d66-89b3-c50cba9f0ae8', 'e9252466-02bc-4075-9588-7764acfcfec8', 20, 0, NOW(), NOW()),  -- Rawasari
--- (gen_random_uuid(), 'e73adc4a-841f-4d66-89b3-c50cba9f0ae8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 20, 0, NOW(), NOW());  -- Cempaka 1
-
-
-
-
-
-
+-- ======================================
 -- RECIPES
+-- ======================================
+
+-- 1. REMPAH ORIGINAL RECIPE:
 INSERT INTO recipe (id, menu_id, name, total_cost, selling_price, head_cost, modal_plus_head, hpp_percent, created_at, updated_at) VALUES ('008cda97-b9d0-4f01-9251-cd138e0d310f', 'e4fc1938-1d30-4bf5-b784-d8ac8095d2ca', 'Rempah Original', 7920, 15000, 792, 8712, 52.8, NOW(), NOW());
+
+-- RECIPE ITEMS REMPAH ORIGINAL
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('efe20b1a-146b-4cfb-af20-82d9fca5af1c','008cda97-b9d0-4f01-9251-cd138e0d310f','4960b212-c1a3-4141-ac88-58a232d96d59','abd5fba0-2a3d-4ffd-8fbb-65946755505e',45.0,75.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.045,75000.0,'takaran 45gr',NOW(),NOW()),
+('5dafbd07-6fb9-43ac-b265-8ef85dbafa58','008cda97-b9d0-4f01-9251-cd138e0d310f','f2f97846-dbc4-4ee5-b75d-a07a55e98b4d','abd5fba0-2a3d-4ffd-8fbb-65946755505e',32.0,88.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.032,88000.0,'takaran 32gr',NOW(),NOW()),
+('52800569-10f0-4b70-9cbf-94bfe096821f','008cda97-b9d0-4f01-9251-cd138e0d310f','05407db2-541d-4b29-865d-47a166741d9d','abd5fba0-2a3d-4ffd-8fbb-65946755505e',58.0,42.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.058,42000.0,'takaran 58gr',NOW(),NOW()),
+('17973c94-822a-4799-888d-cd2d588ca81f','008cda97-b9d0-4f01-9251-cd138e0d310f','846a9532-e519-45e7-ae3b-0e3a9d666a23','abd5fba0-2a3d-4ffd-8fbb-65946755505e',23.0,65.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.023,65000.0,'takaran 23gr',NOW(),NOW());
+
+-- PACKAGING FOR REMPAH ORIGINAL
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('550e8400-e29b-41d4-a716-446655440001','008cda97-b9d0-4f01-9251-cd138e0d310f','8f648e56-825e-4f3a-a982-6241147b6a88','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',FALSE,NULL,1,3500.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,3500.0,'Packaging 1',NOW(),NOW()),
+('ee15b3c7-0819-401d-a6ef-160525f80cba','008cda97-b9d0-4f01-9251-cd138e0d310f','087091da-3c88-4e04-b1f9-b8c5dbdcb3ba','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440001',1,7200.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,7200.0,'Packaging 2',NOW(),NOW()),
+('97b3f670-926b-46d0-9463-0247d91627e7','008cda97-b9d0-4f01-9251-cd138e0d310f','c5f16d68-6354-4a67-97be-e5f2f56a9fbf','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440001',1,4800.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,4800.0,'Packaging 3',NOW(),NOW()),
+('6b0400c2-df89-4a9b-b314-b7881c16b4ca','008cda97-b9d0-4f01-9251-cd138e0d310f','2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440001',1,9100.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,9100.0,'Packaging 4',NOW(),NOW());
+
+-- 2. STMJ RECIPE:
 INSERT INTO recipe (id, menu_id, name, total_cost, selling_price, head_cost, modal_plus_head, hpp_percent, created_at, updated_at) VALUES ('ae708eeb-733c-43de-99cf-1e7569438d23', '0e64932f-60d3-4896-afb4-709b0c3cd5d0', 'STMJ', 3303, 15000, 330, 3633, 22.02, NOW(), NOW());
+
+-- RECIPE ITEMS STMJ
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('21d5540c-4403-4a9d-a203-b2a6bb06f22b','ae708eeb-733c-43de-99cf-1e7569438d23','846a9532-e519-45e7-ae3b-0e3a9d666a23','abd5fba0-2a3d-4ffd-8fbb-65946755505e',37.0,91.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.037,91000.0,'takaran 37gr',NOW(),NOW()),
+('c77913be-0c41-4597-bcea-e46129f4a9ef','ae708eeb-733c-43de-99cf-1e7569438d23','a58c438d-5598-47b4-808d-404c838c8838','abd5fba0-2a3d-4ffd-8fbb-65946755505e',41.0,53.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.041,53000.0,'takaran 41gr',NOW(),NOW()),
+('37fbfa11-8102-4827-8148-69b1ef27543a','ae708eeb-733c-43de-99cf-1e7569438d23','f2f97846-dbc4-4ee5-b75d-a07a55e98b4d','abd5fba0-2a3d-4ffd-8fbb-65946755505e',29.0,77.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.029,77000.0,'takaran 29gr',NOW(),NOW()),
+('835ab825-19c8-4b2a-9fae-867842cdcdae','ae708eeb-733c-43de-99cf-1e7569438d23','0eda542d-c8e3-4de4-bb71-02371f4aa4c2','abd5fba0-2a3d-4ffd-8fbb-65946755505e',16.0,94.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.016,94000.0,'takaran 16gr',NOW(),NOW());
+
+-- PACKAGING FOR STMJ
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('13b753ae-5827-4514-baef-65d8d6c22570','ae708eeb-733c-43de-99cf-1e7569438d23','087091da-3c88-4e04-b1f9-b8c5dbdcb3ba','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',FALSE,NULL,1,6200.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,6200.0,'Packaging 1',NOW(),NOW()),
+('de505cfe-9b92-43ba-8cc9-d2ce4f8b6ab7','ae708eeb-733c-43de-99cf-1e7569438d23','c5f16d68-6354-4a67-97be-e5f2f56a9fbf','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'13b753ae-5827-4514-baef-65d8d6c22570',1,2800.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,2800.0,'Packaging 2',NOW(),NOW()),
+('465f1232-0549-46c4-9672-57d285093172','ae708eeb-733c-43de-99cf-1e7569438d23','2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'13b753ae-5827-4514-baef-65d8d6c22570',1,8500.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,8500.0,'Packaging 3',NOW(),NOW()),
+('851ec7a7-71c7-4658-b939-ec05d6b9fafc','ae708eeb-733c-43de-99cf-1e7569438d23','f8a2ce3e-9aa7-428c-a396-5481e0a68658','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'13b753ae-5827-4514-baef-65d8d6c22570',1,4300.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,4300.0,'Packaging 4',NOW(),NOW());
+
+-- 3. REMPAH KENCUR MADU RECIPE:
 INSERT INTO recipe (id, menu_id, name, total_cost, selling_price, head_cost, modal_plus_head, hpp_percent, created_at, updated_at) VALUES ('a775bf86-34a5-4ede-9e2e-76a34e65dce8', '09409f7d-ad9b-4fd2-ae17-b1dd832f4a08', 'Rempah Kencur Madu', 7876, 18000, 787, 8663, 43.76, NOW(), NOW());
+
+-- RECIPE ITEMS REMPAH KENCUR MADU
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('e0abf67f-b873-49fe-9538-41a74b4fcf78','a775bf86-34a5-4ede-9e2e-76a34e65dce8','846a9532-e519-45e7-ae3b-0e3a9d666a23','abd5fba0-2a3d-4ffd-8fbb-65946755505e',52.0,38.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.052,38000.0,'takaran 52gr',NOW(),NOW()),
+('401bd98e-3f1a-4482-be60-d1549b3f9dfa','a775bf86-34a5-4ede-9e2e-76a34e65dce8','4960b212-c1a3-4141-ac88-58a232d96d59','abd5fba0-2a3d-4ffd-8fbb-65946755505e',19.0,84.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.019,84000.0,'takaran 19gr',NOW(),NOW()),
+('342244de-684e-4b8d-9da0-1e2b6828ffdc','a775bf86-34a5-4ede-9e2e-76a34e65dce8','f24f133f-b69f-453a-8107-df1601ce4183','abd5fba0-2a3d-4ffd-8fbb-65946755505e',11.0,26.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.011,26000.0,'takaran 11gr',NOW(),NOW()),
+('04fa578e-cd07-48fe-a113-4fd10c52ffac','a775bf86-34a5-4ede-9e2e-76a34e65dce8','f2f97846-dbc4-4ee5-b75d-a07a55e98b4d','abd5fba0-2a3d-4ffd-8fbb-65946755505e',48.0,61.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.048,61000.0,'takaran 48gr',NOW(),NOW());
+
+-- PACKAGING FOR REMPAH KENCUR MADU
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('7fef9b22-0f47-4a85-95b1-86ebce73b650','a775bf86-34a5-4ede-9e2e-76a34e65dce8','c5f16d68-6354-4a67-97be-e5f2f56a9fbf','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',FALSE,NULL,1,7800.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,7800.0,'Packaging 1',NOW(),NOW()),
+('987ec83d-fce8-411d-ba2a-f8fb4599c1ca','a775bf86-34a5-4ede-9e2e-76a34e65dce8','2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'7fef9b22-0f47-4a85-95b1-86ebce73b650',1,5200.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,5200.0,'Packaging 2',NOW(),NOW()),
+('cbe4be7f-4c25-4615-82f7-7aab039091fa','a775bf86-34a5-4ede-9e2e-76a34e65dce8','f8a2ce3e-9aa7-428c-a396-5481e0a68658','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'7fef9b22-0f47-4a85-95b1-86ebce73b650',1,9600.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,9600.0,'Packaging 3',NOW(),NOW()),
+('2bc0508f-bee9-4913-8a28-7065068ef21e','a775bf86-34a5-4ede-9e2e-76a34e65dce8','8f648e56-825e-4f3a-a982-6241147b6a88','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'7fef9b22-0f47-4a85-95b1-86ebce73b650',1,3100.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,3100.0,'Packaging 4',NOW(),NOW());
+
+-- 4. KOPI JAHE RECIPE:
 INSERT INTO recipe (id, menu_id, name, total_cost, selling_price, head_cost, modal_plus_head, hpp_percent, created_at, updated_at) VALUES ('bc455233-f5d8-4d84-b366-88d2088a5100', 'd343328b-ba98-48c2-a036-69ed9e4a811a', 'Kopi Jahe', 7763, 15000, 776, 8539, 51.75, NOW(), NOW());
+
+-- RECIPE ITEMS KOPI JAHE
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('16b444b1-d8e7-4af8-89d6-025b54d00e52','bc455233-f5d8-4d84-b366-88d2088a5100','5e9514b8-6a2b-4c88-b868-942a9f07e6f6','abd5fba0-2a3d-4ffd-8fbb-65946755505e',33.0,12.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.033,12000.0,'takaran 33gr',NOW(),NOW()),
+('1196c55a-565b-437d-8779-775b36c75097','bc455233-f5d8-4d84-b366-88d2088a5100','846a9532-e519-45e7-ae3b-0e3a9d666a23','abd5fba0-2a3d-4ffd-8fbb-65946755505e',60.0,79.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.060,79000.0,'takaran 60gr',NOW(),NOW()),
+('13771087-aa92-46d6-b5b6-befc36d48708','bc455233-f5d8-4d84-b366-88d2088a5100','0eda542d-c8e3-4de4-bb71-02371f4aa4c2','abd5fba0-2a3d-4ffd-8fbb-65946755505e',25.0,36.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.025,36000.0,'takaran 25gr',NOW(),NOW()),
+('10cefb62-7ae9-4566-9de6-b0495115e334','bc455233-f5d8-4d84-b366-88d2088a5100','05407db2-541d-4b29-865d-47a166741d9d','abd5fba0-2a3d-4ffd-8fbb-65946755505e',54.0,17.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.054,17000.0,'takaran 54gr',NOW(),NOW());
+
+-- PACKAGING FOR KOPI JAHE
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('1e78f5d9-f45e-4bc3-84da-bb8b72a09c13','bc455233-f5d8-4d84-b366-88d2088a5100','2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',FALSE,NULL,1,4900.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,4900.0,'Packaging 1',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440014','bc455233-f5d8-4d84-b366-88d2088a5100','f8a2ce3e-9aa7-428c-a396-5481e0a68658','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'1e78f5d9-f45e-4bc3-84da-bb8b72a09c13',1,8200.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,8200.0,'Packaging 2',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440015','bc455233-f5d8-4d84-b366-88d2088a5100','8f648e56-825e-4f3a-a982-6241147b6a88','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'1e78f5d9-f45e-4bc3-84da-bb8b72a09c13',1,5600.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,5600.0,'Packaging 3',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440016','bc455233-f5d8-4d84-b366-88d2088a5100','087091da-3c88-4e04-b1f9-b8c5dbdcb3ba','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'1e78f5d9-f45e-4bc3-84da-bb8b72a09c13',1,7300.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,7300.0,'Packaging 4',NOW(),NOW());
+
+-- 5. WEDANG UWUH RECIPE:
 INSERT INTO recipe (id, menu_id, name, total_cost, selling_price, head_cost, modal_plus_head, hpp_percent, created_at, updated_at) VALUES ('e12f9e23-6760-413f-8e50-d2a397e59a34', '3398c66a-6b57-42d3-a60b-1fa17289d1cd', 'Wedang Uwuh', 4937, 17000, 493, 5430, 29.04, NOW(), NOW());
+
+-- RECIPE ITEMS WEDANG UWUH
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('74432bb2-bca6-44c1-ad73-eec160682dbb','e12f9e23-6760-413f-8e50-d2a397e59a34','a58c438d-5598-47b4-808d-404c838c8838','abd5fba0-2a3d-4ffd-8fbb-65946755505e',44.0,59.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.044,59000.0,'takaran 44gr',NOW(),NOW()),
+('d1d2c951-3821-4beb-8e00-476344209c50','e12f9e23-6760-413f-8e50-d2a397e59a34','05407db2-541d-4b29-865d-47a166741d9d','abd5fba0-2a3d-4ffd-8fbb-65946755505e',35.0,28.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.035,28000.0,'takaran 35gr',NOW(),NOW()),
+('112f456d-4f5c-47fb-903b-b7dfdd9db51d','e12f9e23-6760-413f-8e50-d2a397e59a34','74e20747-4622-49d1-a3fe-68a8d01a47fd','abd5fba0-2a3d-4ffd-8fbb-65946755505e',8.0,96.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.008,96000.0,'takaran 8gr',NOW(),NOW()),
+('dcd24654-2552-49e2-9c4c-13e1f90c10bc','e12f9e23-6760-413f-8e50-d2a397e59a34','f24f133f-b69f-453a-8107-df1601ce4183','abd5fba0-2a3d-4ffd-8fbb-65946755505e',3.0,99.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.003,99000.0,'takaran 3gr',NOW(),NOW());
+
+-- PACKAGING FOR WEDANG UWUH
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('550e8400-e29b-41d4-a716-446655440017','e12f9e23-6760-413f-8e50-d2a397e59a34','f8a2ce3e-9aa7-428c-a396-5481e0a68658','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',FALSE,NULL,1,6700.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,6700.0,'Packaging 1',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440018','e12f9e23-6760-413f-8e50-d2a397e59a34','8f648e56-825e-4f3a-a982-6241147b6a88','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440017',1,3900.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,3900.0,'Packaging 2',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440019','e12f9e23-6760-413f-8e50-d2a397e59a34','087091da-3c88-4e04-b1f9-b8c5dbdcb3ba','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440017',1,8800.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,8800.0,'Packaging 3',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440020','e12f9e23-6760-413f-8e50-d2a397e59a34','c5f16d68-6354-4a67-97be-e5f2f56a9fbf','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440017',1,2100.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,2100.0,'Packaging 4',NOW(),NOW());
+
+-- 6. JAHE SUSU RECIPE:
 INSERT INTO recipe (id, menu_id, name, total_cost, selling_price, head_cost, modal_plus_head, hpp_percent, created_at, updated_at) VALUES ('c6f4d235-74e0-4a8b-9e5d-213e0ce8a876', '61717787-cc9b-42a5-a598-eb5e1e9a8cde', 'Jahe Susu', 6417, 18000, 641, 7058, 35.65, NOW(), NOW());
+
+-- RECIPE ITEMS JAHE SUSU
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('931a1193-7546-4915-8316-2f1a0bc52af4','c6f4d235-74e0-4a8b-9e5d-213e0ce8a876','846a9532-e519-45e7-ae3b-0e3a9d666a23','abd5fba0-2a3d-4ffd-8fbb-65946755505e',47.0,31.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.047,31000.0,'takaran 47gr',NOW(),NOW()),
+('c7a7eb5b-53fa-4fdb-9d80-8c1f142bda30','c6f4d235-74e0-4a8b-9e5d-213e0ce8a876','4960b212-c1a3-4141-ac88-58a232d96d59','abd5fba0-2a3d-4ffd-8fbb-65946755505e',22.0,67.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.022,67000.0,'takaran 22gr',NOW(),NOW()),
+('bbd931b1-59ab-42d9-b682-853d4bee71b6','c6f4d235-74e0-4a8b-9e5d-213e0ce8a876','deed5909-7c2d-4fb2-8cc8-a5d229754910','abd5fba0-2a3d-4ffd-8fbb-65946755505e',56.0,49.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.056,49000.0,'takaran 56gr',NOW(),NOW()),
+('696d829e-f236-4c53-a379-1349ae095b2f','c6f4d235-74e0-4a8b-9e5d-213e0ce8a876','a58c438d-5598-47b4-808d-404c838c8838','abd5fba0-2a3d-4ffd-8fbb-65946755505e',18.0,85.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.018,85000.0,'takaran 18gr',NOW(),NOW());
+
+-- PACKAGING FOR JAHE SUSU
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('550e8400-e29b-41d4-a716-446655440021','c6f4d235-74e0-4a8b-9e5d-213e0ce8a876','c5f16d68-6354-4a67-97be-e5f2f56a9fbf','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',FALSE,NULL,1,5400.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,5400.0,'Packaging 1',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440022','c6f4d235-74e0-4a8b-9e5d-213e0ce8a876','2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440021',1,7900.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,7900.0,'Packaging 2',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440023','c6f4d235-74e0-4a8b-9e5d-213e0ce8a876','f8a2ce3e-9aa7-428c-a396-5481e0a68658','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440021',1,3200.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,3200.0,'Packaging 3',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440024','c6f4d235-74e0-4a8b-9e5d-213e0ce8a876','8f648e56-825e-4f3a-a982-6241147b6a88','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440021',1,8600.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,8600.0,'Packaging 4',NOW(),NOW());
+
+-- 7. REMPAH CENGKEH RECIPE:
 INSERT INTO recipe (id, menu_id, name, total_cost, selling_price, head_cost, modal_plus_head, hpp_percent, created_at, updated_at) VALUES ('37e843a7-5b1b-43cb-996e-629691e781db', 'e9cd7adf-ee60-43fc-91ff-704bab9be75b', 'Rempah Cengkeh', 5927, 17000, 592, 6519, 34.86, NOW(), NOW());
+
+-- RECIPE ITEMS REMPAH CENGKEH
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('938c5309-3ce2-4517-bf39-e5f9c077d73b','37e843a7-5b1b-43cb-996e-629691e781db','5e9514b8-6a2b-4c88-b868-942a9f07e6f6','abd5fba0-2a3d-4ffd-8fbb-65946755505e',39.0,73.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.039,73000.0,'takaran 39gr',NOW(),NOW()),
+('a3ef796a-b629-42ef-8109-33c20c25e54d','37e843a7-5b1b-43cb-996e-629691e781db','a58c438d-5598-47b4-808d-404c838c8838','abd5fba0-2a3d-4ffd-8fbb-65946755505e',50.0,24.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.050,24000.0,'takaran 50gr',NOW(),NOW()),
+('4d23cf99-5ebc-4a68-9b39-6ab7eb62eb55','37e843a7-5b1b-43cb-996e-629691e781db','05407db2-541d-4b29-865d-47a166741d9d','abd5fba0-2a3d-4ffd-8fbb-65946755505e',31.0,46.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.031,46000.0,'takaran 31gr',NOW(),NOW()),
+('f3239152-6694-4e2b-aedd-4e9c75f7a759','37e843a7-5b1b-43cb-996e-629691e781db','f24f133f-b69f-453a-8107-df1601ce4183','abd5fba0-2a3d-4ffd-8fbb-65946755505e',7.0,93.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.007,93000.0,'takaran 7gr',NOW(),NOW());
+
+-- PACKAGING FOR REMPAH CENGKEH
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('550e8400-e29b-41d4-a716-446655440025','37e843a7-5b1b-43cb-996e-629691e781db','2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',FALSE,NULL,1,4500.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,4500.0,'Packaging 1',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440026','37e843a7-5b1b-43cb-996e-629691e781db','f8a2ce3e-9aa7-428c-a396-5481e0a68658','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440025',1,6800.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,6800.0,'Packaging 2',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440027','37e843a7-5b1b-43cb-996e-629691e781db','8f648e56-825e-4f3a-a982-6241147b6a88','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440025',1,9200.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,9200.0,'Packaging 3',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440028','37e843a7-5b1b-43cb-996e-629691e781db','087091da-3c88-4e04-b1f9-b8c5dbdcb3ba','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440025',1,2300.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,2300.0,'Packaging 4',NOW(),NOW());
+
+-- 8. KOPI REMPAH SUSU RECIPE:
 INSERT INTO recipe (id, menu_id, name, total_cost, selling_price, head_cost, modal_plus_head, hpp_percent, created_at, updated_at) VALUES ('d5ffdca6-e2e7-40a6-be80-f3b269b29f68', 'd10d24bd-2a55-4a79-930d-a28428dccc95', 'Kopi Susu Rempah', 6765, 17000, 676, 7441, 39.79, NOW(), NOW());
+
+-- RECIPE ITEMS KOPI REMPAH SUSU
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('1cd0d290-41f8-4f3a-be8c-ff5e7178f4e8','d5ffdca6-e2e7-40a6-be80-f3b269b29f68','32751aef-b2a5-458f-9092-80e65a5dd2ca','abd5fba0-2a3d-4ffd-8fbb-65946755505e',13.0,87.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.013,87000.0,'takaran 13gr',NOW(),NOW()),
+('84f388e7-7511-4fb6-994c-71333955787c','d5ffdca6-e2e7-40a6-be80-f3b269b29f68','f2f97846-dbc4-4ee5-b75d-a07a55e98b4d','abd5fba0-2a3d-4ffd-8fbb-65946755505e',43.0,69.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.043,69000.0,'takaran 43gr',NOW(),NOW()),
+('57729a59-8cf6-4493-bae8-c7aafdc77be7','d5ffdca6-e2e7-40a6-be80-f3b269b29f68','deed5909-7c2d-4fb2-8cc8-a5d229754910','abd5fba0-2a3d-4ffd-8fbb-65946755505e',27.0,52.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.027,52000.0,'takaran 27gr',NOW(),NOW()),
+('f7d664c1-3434-4a3f-af2f-7d6ca7f34658','d5ffdca6-e2e7-40a6-be80-f3b269b29f68','05407db2-541d-4b29-865d-47a166741d9d','abd5fba0-2a3d-4ffd-8fbb-65946755505e',42.0,15.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.042,15000.0,'takaran 42gr',NOW(),NOW());
+
+-- PACKAGING FOR KOPI REMPAH SUSU
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('550e8400-e29b-41d4-a716-446655440029','d5ffdca6-e2e7-40a6-be80-f3b269b29f68','f8a2ce3e-9aa7-428c-a396-5481e0a68658','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',FALSE,NULL,1,5100.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,5100.0,'Packaging 1',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440030','d5ffdca6-e2e7-40a6-be80-f3b269b29f68','8f648e56-825e-4f3a-a982-6241147b6a88','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440029',1,7400.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,7400.0,'Packaging 2',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440031','d5ffdca6-e2e7-40a6-be80-f3b269b29f68','087091da-3c88-4e04-b1f9-b8c5dbdcb3ba','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440029',1,3800.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,3800.0,'Packaging 3',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440032','d5ffdca6-e2e7-40a6-be80-f3b269b29f68','c5f16d68-6354-4a67-97be-e5f2f56a9fbf','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440029',1,9700.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,9700.0,'Packaging 4',NOW(),NOW());
+
+-- 9. WEDANG SERAI RECIPE:
 INSERT INTO recipe (id, menu_id, name, total_cost, selling_price, head_cost, modal_plus_head, hpp_percent, created_at, updated_at) VALUES ('4808ca5e-2b20-4b55-b30b-5de4f71c389f', '5f795197-f7fb-487d-a0ad-ce92e4f7b782', 'Wedang Serai', 5647, 12000, 564, 6211, 47.06, NOW(), NOW());
+
+-- RECIPE ITEMS WEDANG SERAI
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('2012f075-3f53-4425-b74a-1a4a905f2201','4808ca5e-2b20-4b55-b30b-5de4f71c389f','0eda542d-c8e3-4de4-bb71-02371f4aa4c2','abd5fba0-2a3d-4ffd-8fbb-65946755505e',6.0,34.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.006,34000.0,'takaran 6gr',NOW(),NOW()),
+('501101b8-04e3-49f2-b917-f63be001f543','4808ca5e-2b20-4b55-b30b-5de4f71c389f','deed5909-7c2d-4fb2-8cc8-a5d229754910','abd5fba0-2a3d-4ffd-8fbb-65946755505e',53.0,81.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.053,81000.0,'takaran 53gr',NOW(),NOW()),
+('3f708b3b-b447-4cf9-a676-56a0de6a31ed','4808ca5e-2b20-4b55-b30b-5de4f71c389f','a58c438d-5598-47b4-808d-404c838c8838','abd5fba0-2a3d-4ffd-8fbb-65946755505e',30.0,76.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.030,76000.0,'takaran 30gr',NOW(),NOW()),
+('f81a1472-e5c4-4ffc-bfb1-adb61aa38ee0','4808ca5e-2b20-4b55-b30b-5de4f71c389f','32751aef-b2a5-458f-9092-80e65a5dd2ca','abd5fba0-2a3d-4ffd-8fbb-65946755505e',57.0,12.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.057,12000.0,'takaran 57gr',NOW(),NOW());
+
+-- PACKAGING FOR WEDANG SERAI
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('550e8400-e29b-41d4-a716-446655440033','4808ca5e-2b20-4b55-b30b-5de4f71c389f','c5f16d68-6354-4a67-97be-e5f2f56a9fbf','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',FALSE,NULL,1,6300.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,6300.0,'Packaging 1',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440034','4808ca5e-2b20-4b55-b30b-5de4f71c389f','2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440033',1,4100.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,4100.0,'Packaging 2',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440035','4808ca5e-2b20-4b55-b30b-5de4f71c389f','f8a2ce3e-9aa7-428c-a396-5481e0a68658','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440033',1,8900.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,8900.0,'Packaging 3',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440036','4808ca5e-2b20-4b55-b30b-5de4f71c389f','8f648e56-825e-4f3a-a982-6241147b6a88','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440033',1,2600.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,2600.0,'Packaging 4',NOW(),NOW());
+
+-- 10. REMPAH KAPULAGA RECIPE:
 INSERT INTO recipe (id, menu_id, name, total_cost, selling_price, head_cost, modal_plus_head, hpp_percent, created_at, updated_at) VALUES ('80d20b07-c0e5-41eb-8e28-65c8b69a90de', '4ff03b37-9c1f-4225-b280-8195427ac17e', 'Rempah Kapulaga', 5943, 10000, 594, 6537, 59.43, NOW(), NOW());
 
--- RECIPE ITEMS
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('efe20b1a-146b-4cfb-af20-82d9fca5af1c', '008cda97-b9d0-4f01-9251-cd138e0d310f', '4960b212-c1a3-4141-ac88-58a232d96d59', NULL, 0.06, 0.06, 2500, 150.0, 'takaran 0.06', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('5dafbd07-6fb9-43ac-b265-8ef85dbafa58', '008cda97-b9d0-4f01-9251-cd138e0d310f', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', NULL, 0.107, 0.107, 35000, 3745.0, 'takaran 0.107', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('52800569-10f0-4b70-9cbf-94bfe096821f', '008cda97-b9d0-4f01-9251-cd138e0d310f', '05407db2-541d-4b29-865d-47a166741d9d', NULL, 0.397, 0.397, 18000, 7146.0, 'takaran 0.397', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('17973c94-822a-4799-888d-cd2d588ca81f', '008cda97-b9d0-4f01-9251-cd138e0d310f', '846a9532-e519-45e7-ae3b-0e3a9d666a23', NULL, 0.917, 0.917, 72000, 66024.0, 'takaran 0.917', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('21d5540c-4403-4a9d-a203-b2a6bb06f22b', 'ae708eeb-733c-43de-99cf-1e7569438d23', '846a9532-e519-45e7-ae3b-0e3a9d666a23', NULL, 0.691, 0.691, 72000, 49752.0, 'takaran 0.691', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('c77913be-0c41-4597-bcea-e46129f4a9ef', 'ae708eeb-733c-43de-99cf-1e7569438d23', 'a58c438d-5598-47b4-808d-404c838c8838', NULL, 0.727, 0.727, 25000, 18175.0, 'takaran 0.727', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('37fbfa11-8102-4827-8148-69b1ef27543a', 'ae708eeb-733c-43de-99cf-1e7569438d23', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', NULL, 0.625, 0.625, 35000, 21875.0, 'takaran 0.625', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('835ab825-19c8-4b2a-9fae-867842cdcdae', 'ae708eeb-733c-43de-99cf-1e7569438d23', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', NULL, 0.601, 0.601, 100000, 60100.0, 'takaran 0.601', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('e0abf67f-b873-49fe-9538-41a74b4fcf78', 'a775bf86-34a5-4ede-9e2e-76a34e65dce8', '846a9532-e519-45e7-ae3b-0e3a9d666a23', NULL, 0.476, 0.476, 72000, 34272.0, 'takaran 0.476', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('401bd98e-3f1a-4482-be60-d1549b3f9dfa', 'a775bf86-34a5-4ede-9e2e-76a34e65dce8', '4960b212-c1a3-4141-ac88-58a232d96d59', NULL, 0.535, 0.535, 2500, 1337.5, 'takaran 0.535', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('342244de-684e-4b8d-9da0-1e2b6828ffdc', 'a775bf86-34a5-4ede-9e2e-76a34e65dce8', 'f24f133f-b69f-453a-8107-df1601ce4183', NULL, 0.568, 0.568, 3200, 1817.6, 'takaran 0.568', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('04fa578e-cd07-48fe-a113-4fd10c52ffac', 'a775bf86-34a5-4ede-9e2e-76a34e65dce8', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', NULL, 0.169, 0.169, 35000, 5915.0, 'takaran 0.169', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('16b444b1-d8e7-4af8-89d6-025b54d00e52', 'bc455233-f5d8-4d84-b366-88d2088a5100', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', NULL, 0.036, 0.036, 12000, 432.0, 'takaran 0.036', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('1196c55a-565b-437d-8779-775b36c75097', 'bc455233-f5d8-4d84-b366-88d2088a5100', '846a9532-e519-45e7-ae3b-0e3a9d666a23', NULL, 0.611, 0.611, 72000, 43992.0, 'takaran 0.611', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('13771087-aa92-46d6-b5b6-befc36d48708', 'bc455233-f5d8-4d84-b366-88d2088a5100', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', NULL, 0.378, 0.378, 100000, 37800.0, 'takaran 0.378', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('10cefb62-7ae9-4566-9de6-b0495115e334', 'bc455233-f5d8-4d84-b366-88d2088a5100', '05407db2-541d-4b29-865d-47a166741d9d', NULL, 0.441, 0.441, 18000, 7938.0, 'takaran 0.441', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('74432bb2-bca6-44c1-ad73-eec160682dbb', 'e12f9e23-6760-413f-8e50-d2a397e59a34', 'a58c438d-5598-47b4-808d-404c838c8838', NULL, 0.219, 0.219, 25000, 5475.0, 'takaran 0.219', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('d1d2c951-3821-4beb-8e00-476344209c50', 'e12f9e23-6760-413f-8e50-d2a397e59a34', '05407db2-541d-4b29-865d-47a166741d9d', NULL, 0.28, 0.28, 18000, 5040.0, 'takaran 0.28', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('112f456d-4f5c-47fb-903b-b7dfdd9db51d', 'e12f9e23-6760-413f-8e50-d2a397e59a34', '74e20747-4622-49d1-a3fe-68a8d01a47fd', NULL, 0.919, 0.919, 19000, 17461.0, 'takaran 0.919', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('dcd24654-2552-49e2-9c4c-13e1f90c10bc', 'e12f9e23-6760-413f-8e50-d2a397e59a34', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', NULL, 0.016, 0.016, 35000, 560.0, 'takaran 0.016', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('931a1193-7546-4915-8316-2f1a0bc52af4', 'c6f4d235-74e0-4a8b-9e5d-213e0ce8a876', '846a9532-e519-45e7-ae3b-0e3a9d666a23', NULL, 0.552, 0.552, 72000, 39744.0, 'takaran 0.552', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('c7a7eb5b-53fa-4fdb-9d80-8c1f142bda30', 'c6f4d235-74e0-4a8b-9e5d-213e0ce8a876', '4960b212-c1a3-4141-ac88-58a232d96d59', NULL, 0.463, 0.463, 2500, 1157.5, 'takaran 0.463', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('bbd931b1-59ab-42d9-b682-853d4bee71b6', 'c6f4d235-74e0-4a8b-9e5d-213e0ce8a876', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', NULL, 0.536, 0.536, 25000, 13400.0, 'takaran 0.536', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('696d829e-f236-4c53-a379-1349ae095b2f', 'c6f4d235-74e0-4a8b-9e5d-213e0ce8a876', 'a58c438d-5598-47b4-808d-404c838c8838', NULL, 0.323, 0.323, 25000, 8075.0, 'takaran 0.323', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('938c5309-3ce2-4517-bf39-e5f9c077d73b', '37e843a7-5b1b-43cb-996e-629691e781db', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', NULL, 0.764, 0.764, 12000, 9168.0, 'takaran 0.764', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('a3ef796a-b629-42ef-8109-33c20c25e54d', '37e843a7-5b1b-43cb-996e-629691e781db', 'a58c438d-5598-47b4-808d-404c838c8838', NULL, 0.676, 0.676, 25000, 16900.0, 'takaran 0.676', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('4d23cf99-5ebc-4a68-9b39-6ab7eb62eb55', '37e843a7-5b1b-43cb-996e-629691e781db', '05407db2-541d-4b29-865d-47a166741d9d', NULL, 0.433, 0.433, 18000, 7794.0, 'takaran 0.433', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('f3239152-6694-4e2b-aedd-4e9c75f7a759', '37e843a7-5b1b-43cb-996e-629691e781db', 'f24f133f-b69f-453a-8107-df1601ce4183', NULL, 0.74, 0.74, 3200, 2368.0, 'takaran 0.74', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('1cd0d290-41f8-4f3a-be8c-ff5e7178f4e8', 'd5ffdca6-e2e7-40a6-be80-f3b269b29f68', '32751aef-b2a5-458f-9092-80e65a5dd2ca', NULL, 0.189, 0.189, 120000, 22680.0, 'takaran 0.189', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('84f388e7-7511-4fb6-994c-71333955787c', 'd5ffdca6-e2e7-40a6-be80-f3b269b29f68', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', NULL, 0.224, 0.224, 35000, 7840.0, 'takaran 0.224', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('57729a59-8cf6-4493-bae8-c7aafdc77be7', 'd5ffdca6-e2e7-40a6-be80-f3b269b29f68', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', NULL, 0.468, 0.468, 25000, 11700.0, 'takaran 0.468', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('f7d664c1-3434-4a3f-af2f-7d6ca7f34658', 'd5ffdca6-e2e7-40a6-be80-f3b269b29f68', '05407db2-541d-4b29-865d-47a166741d9d', NULL, 0.347, 0.347, 18000, 6246.0, 'takaran 0.347', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('2012f075-3f53-4425-b74a-1a4a905f2201', '4808ca5e-2b20-4b55-b30b-5de4f71c389f', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', NULL, 0.025, 0.025, 100000, 2500.0, 'takaran 0.025', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('501101b8-04e3-49f2-b917-f63be001f543', '4808ca5e-2b20-4b55-b30b-5de4f71c389f', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', NULL, 0.699, 0.699, 25000, 17475.0, 'takaran 0.699', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('3f708b3b-b447-4cf9-a676-56a0de6a31ed', '4808ca5e-2b20-4b55-b30b-5de4f71c389f', 'a58c438d-5598-47b4-808d-404c838c8838', NULL, 0.637, 0.637, 25000, 15925.0, 'takaran 0.637', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('f81a1472-e5c4-4ffc-bfb1-adb61aa38ee0', '4808ca5e-2b20-4b55-b30b-5de4f71c389f', '32751aef-b2a5-458f-9092-80e65a5dd2ca', NULL, 0.983, 0.983, 120000, 117960.0, 'takaran 0.983', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('a739db4b-4c01-497c-82c8-2b5993764fb4', '80d20b07-c0e5-41eb-8e28-65c8b69a90de', '05407db2-541d-4b29-865d-47a166741d9d', NULL, 0.475, 0.475, 18000, 8550.0, 'takaran 0.475', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('21b827b4-42a6-4695-af58-8a2b22857858', '80d20b07-c0e5-41eb-8e28-65c8b69a90de', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', NULL, 0.388, 0.388, 12000, 4656.0, 'takaran 0.388', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('f24122ca-ef3b-4914-b9c3-eb51a0367db1', '80d20b07-c0e5-41eb-8e28-65c8b69a90de', '74e20747-4622-49d1-a3fe-68a8d01a47fd', NULL, 0.232, 0.232, 19000, 4408.0, 'takaran 0.232', NOW(), NOW());
-INSERT INTO recipe_item (id, recipe_id, item_id, unit_id, qty, qty_per_kg, unit_cost_per_kg, cost_per_qty, note, created_at, updated_at) VALUES ('822a359d-db16-4442-a22a-3997c7156dcb', '80d20b07-c0e5-41eb-8e28-65c8b69a90de', 'f24f133f-b69f-453a-8107-df1601ce4183', NULL, 0.4, 0.4, 3200, 1280.0, 'takaran 0.4', NOW(), NOW());
+-- RECIPE ITEMS REMPAH KAPULAGA
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('a739db4b-4c01-497c-82c8-2b5993764fb4','80d20b07-c0e5-41eb-8e28-65c8b69a90de','05407db2-541d-4b29-865d-47a166741d9d','abd5fba0-2a3d-4ffd-8fbb-65946755505e',36.0,58.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.036,58000.0,'takaran 36gr',NOW(),NOW()),
+('21b827b4-42a6-4695-af58-8a2b22857858','80d20b07-c0e5-41eb-8e28-65c8b69a90de','5e9514b8-6a2b-4c88-b868-942a9f07e6f6','abd5fba0-2a3d-4ffd-8fbb-65946755505e',26.0,45.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.026,45000.0,'takaran 26gr',NOW(),NOW()),
+('f24122ca-ef3b-4914-b9c3-eb51a0367db1','80d20b07-c0e5-41eb-8e28-65c8b69a90de','74e20747-4622-49d1-a3fe-68a8d01a47fd','abd5fba0-2a3d-4ffd-8fbb-65946755505e',21.0,64.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.021,64000.0,'takaran 21gr',NOW(),NOW()),
+('822a359d-db16-4442-a22a-3997c7156dcb','80d20b07-c0e5-41eb-8e28-65c8b69a90de','f24f133f-b69f-453a-8107-df1601ce4183','abd5fba0-2a3d-4ffd-8fbb-65946755505e',14.0,82.0,'62ea29c4-b0fa-4a1d-b52f-323cdf141429',0.014,82000.0,'takaran 14gr',NOW(),NOW());
 
+-- PACKAGING FOR REMPAH KAPULAGA
+INSERT INTO recipe_item (id, recipe_id, item_id, unit_basic_id, item_type, is_optional, parent_item_id, qty_basic, cost_basic_per_qty, unit_convert, qty_convert, cost_per_qty_convert, note, created_at, updated_at) VALUES
+('550e8400-e29b-41d4-a716-446655440037','80d20b07-c0e5-41eb-8e28-65c8b69a90de','087091da-3c88-4e04-b1f9-b8c5dbdcb3ba','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',FALSE,NULL,1,5800.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,5800.0,'Packaging 1',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440038','80d20b07-c0e5-41eb-8e28-65c8b69a90de','c5f16d68-6354-4a67-97be-e5f2f56a9fbf','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440037',1,7200.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,7200.0,'Packaging 2',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440039','80d20b07-c0e5-41eb-8e28-65c8b69a90de','2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440037',1,9400.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,9400.0,'Packaging 3',NOW(),NOW()),
+('550e8400-e29b-41d4-a716-446655440040','80d20b07-c0e5-41eb-8e28-65c8b69a90de','f8a2ce3e-9aa7-428c-a396-5481e0a68658','cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa','PACKAGING',TRUE,'550e8400-e29b-41d4-a716-446655440037',1,3300.0,'cf9ceee0-85f9-48f6-9bea-ac82afb9ebfa',1,3300.0,'Packaging 4',NOW(),NOW());
+
+-- ======================================
 -- CASH LEDGER CATEGORY (in & out)
-INSERT INTO cash_ledger_category (id, name, type, created_at, updated_at) VALUES ('744a31b1-c411-4b96-8cd4-25eb3f005644', 'Penjualan', 'in', NOW(), NOW());
-INSERT INTO cash_ledger_category (id, name, type, created_at, updated_at) VALUES ('08e63daa-0450-43a5-81e3-9976eac83dca', 'Modal Awal', 'in', NOW(), NOW());
-INSERT INTO cash_ledger_category (id, name, type, created_at, updated_at) VALUES ('41264bf5-6293-485e-bd9e-3c0554a9e9a9', 'Lainnya', 'in', NOW(), NOW());
-INSERT INTO cash_ledger_category (id, name, type, created_at, updated_at) VALUES ('a32c0bb0-6e30-4ccb-b1c2-6e9897472f29', 'Gas', 'out', NOW(), NOW());
-INSERT INTO cash_ledger_category (id, name, type, created_at, updated_at) VALUES ('b406e736-3972-4fc0-86b7-8df0bda35314', 'Air Galon Mineral', 'out', NOW(), NOW());
+-- ======================================
+INSERT INTO cash_ledger_category (id, name, type, created_at, updated_at) VALUES
+('744a31b1-c411-4b96-8cd4-25eb3f005644', 'Penjualan', 'in', NOW(), NOW()),
+('08e63daa-0450-43a5-81e3-9976eac83dca', 'Modal Awal', 'in', NOW(), NOW()),
+('41264bf5-6293-485e-bd9e-3c0554a9e9a9', 'Lainnya', 'in', NOW(), NOW()),
+('a32c0bb0-6e30-4ccb-b1c2-6e9897472f29', 'Gas', 'out', NOW(), NOW()),
+('b406e736-3972-4fc0-86b7-8df0bda35314', 'Air Galon Mineral', 'out', NOW(), NOW());
 
--- EXPENSES & PAYROLL (sample)
-INSERT INTO expense (id, description, amount, incurred_at, created_at, updated_at) VALUES ('ea544af3-5c0c-4164-a255-ef86f0c2076a', 'Promosi 1', 1648021, '2025-03-03', NOW(), NOW());
-INSERT INTO expense (id, description, amount, incurred_at, created_at, updated_at) VALUES ('0d201ce0-49b4-4a85-b603-cd5c1d7d4ccf', 'Maintenance 2', 3832934, '2025-08-12', NOW(), NOW());
-INSERT INTO expense (id, description, amount, incurred_at, created_at, updated_at) VALUES ('482ecda1-b42f-4c83-9f26-e48f7c400321', 'Listrik 3', 4282040, '2025-01-09', NOW(), NOW());
-INSERT INTO expense (id, description, amount, incurred_at, created_at, updated_at) VALUES ('d18fda2e-5f7e-49a3-a65b-e327d8cb2100', 'Listrik 4', 4010445, '2025-05-27', NOW(), NOW());
-INSERT INTO expense (id, description, amount, incurred_at, created_at, updated_at) VALUES ('fe027640-108a-4eea-999f-e4865c19b4c1', 'Listrik 5', 1348070, '2025-08-04', NOW(), NOW());
-INSERT INTO expense (id, description, amount, incurred_at, created_at, updated_at) VALUES ('bd51f8de-13cd-42c6-8e53-9f47d1328e7b', 'Gas 6', 4226696, '2025-03-18', NOW(), NOW());
-INSERT INTO expense (id, description, amount, incurred_at, created_at, updated_at) VALUES ('c3d85f01-920b-4662-b059-a731b828c259', 'Sewa 7', 3136966, '2025-01-23', NOW(), NOW());
-INSERT INTO expense (id, description, amount, incurred_at, created_at, updated_at) VALUES ('6b3d4996-350c-4b32-ab4f-90da70cc0757', 'Maintenance 8', 2986883, '2025-04-16', NOW(), NOW());
-INSERT INTO expense (id, description, amount, incurred_at, created_at, updated_at) VALUES ('20baf39d-371e-4bd0-8021-89b29bb3298b', 'Listrik 9', 2811521, '2025-01-26', NOW(), NOW());
-INSERT INTO expense (id, description, amount, incurred_at, created_at, updated_at) VALUES ('9ef2bdd7-d60a-4eff-a766-f7e7dae3d085', 'Gas 10', 2187458, '2025-03-21', NOW(), NOW());
-INSERT INTO expense (id, description, amount, incurred_at, created_at, updated_at) VALUES ('265fc76c-ea2d-4051-841c-fe9e7ca48ea1', 'Gas 11', 3149878, '2025-05-02', NOW(), NOW());
-INSERT INTO expense (id, description, amount, incurred_at, created_at, updated_at) VALUES ('1ca6535d-661e-4f2e-9363-d942709275f8', 'Maintenance 12', 609823, '2025-03-26', NOW(), NOW());
+-- ======================================
+-- EXPENSES & PAYROLL
+-- ======================================
+INSERT INTO expense (id, description, amount, incurred_at, created_at, updated_at) VALUES
+('ea544af3-5c0c-4164-a255-ef86f0c2076a', 'Promosi 1', 1648021, '2025-03-03', NOW(), NOW()),
+('0d201ce0-49b4-4a85-b603-cd5c1d7d4ccf', 'Maintenance 2', 3832934, '2025-08-12', NOW(), NOW()),
+('482ecda1-b42f-4c83-9f26-e48f7c400321', 'Listrik 3', 4282040, '2025-01-09', NOW(), NOW()),
+('d18fda2e-5f7e-49a3-a65b-e327d8cb2100', 'Listrik 4', 4010445, '2025-05-27', NOW(), NOW()),
+('fe027640-108a-4eea-999f-e4865c19b4c1', 'Listrik 5', 1348070, '2025-08-04', NOW(), NOW()),
+('bd51f8de-13cd-42c6-8e53-9f47d1328e7b', 'Gas 6', 4226696, '2025-03-18', NOW(), NOW()),
+('c3d85f01-920b-4662-b059-a731b828c259', 'Sewa 7', 3136966, '2025-01-23', NOW(), NOW()),
+('6b3d4996-350c-4b32-ab4f-90da70cc0757', 'Maintenance 8', 2986883, '2025-04-16', NOW(), NOW()),
+('20baf39d-371e-4bd0-8021-89b29bb3298b', 'Listrik 9', 2811521, '2025-01-26', NOW(), NOW()),
+('9ef2bdd7-d60a-4eff-a766-f7e7dae3d085', 'Gas 10', 2187458, '2025-03-21', NOW(), NOW()),
+('265fc76c-ea2d-4051-841c-fe9e7ca48ea1', 'Gas 11', 3149878, '2025-05-02', NOW(), NOW()),
+('1ca6535d-661e-4f2e-9363-d942709275f8', 'Maintenance 12', 609823, '2025-03-26', NOW(), NOW());
 
--- OUTLET PURCHASE & ITEMS
-INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at) VALUES ('8d81722b-45e4-4801-ad18-59ae3fc1dc7e', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-02-23', 2701716, 'Pembelian 1', NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('e854c3e7-943e-497c-a925-b4bc389c774b', '8d81722b-45e4-4801-ad18-59ae3fc1dc7e', NULL, 'Kapulaga', 46.307, 100000, 4630700.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('332f689b-7e95-43ec-b76c-0c80be24b342', '8d81722b-45e4-4801-ad18-59ae3fc1dc7e', NULL, 'Kopi Bubuk Hitam', 44.92, 25000, 1123000.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('ece160bb-2fe6-4fb0-bea0-72c64d5a50ae', '8d81722b-45e4-4801-ad18-59ae3fc1dc7e', NULL, 'Telur Bebek', 31.892, 3200, 102054.4, NOW(), NOW());
-INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at) VALUES ('96654b4b-75b4-421b-8a6c-c9c1786eac93', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-21', 1761022, 'Pembelian 2', NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('0ae7f47e-85ed-4481-829e-124f470ca237', '96654b4b-75b4-421b-8a6c-c9c1786eac93', NULL, 'Kopi Bubuk Hitam', 27.233, 25000, 680825.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('12a13469-33e9-486a-aa2a-4605456f79ca', '96654b4b-75b4-421b-8a6c-c9c1786eac93', NULL, 'Wedang Uwuh', 7.662, 18000, 137916.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('0c7bc7ae-7c17-44f6-b0f9-05f879f0aade', '96654b4b-75b4-421b-8a6c-c9c1786eac93', NULL, 'Kayu Manis', 7.129, 72000, 513288.0, NOW(), NOW());
-INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at) VALUES ('950fdebc-ff21-4457-b6d0-3b83a1b17119', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-02-24', 1024169, 'Pembelian 3', NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('5f0affa4-ccb9-4eef-9cb1-abf99f162729', '950fdebc-ff21-4457-b6d0-3b83a1b17119', NULL, 'Kopi Bubuk Hitam', 24.138, 25000, 603450.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('a42b80b0-3eaa-426c-a183-e195a07689b0', '950fdebc-ff21-4457-b6d0-3b83a1b17119', NULL, 'Wedang Uwuh', 30.671, 18000, 552078.0, NOW(), NOW());
-INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at) VALUES ('bd42ce08-3610-4418-8b52-93cd68e020e0', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-07-22', 2168594, 'Pembelian 4', NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('724eab5c-1b6c-4b7a-9f8d-e9dc50716918', 'bd42ce08-3610-4418-8b52-93cd68e020e0', NULL, 'Serai', 30.552, 2500, 76380.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('143aedc2-8f9f-4561-b227-9e48433f3919', 'bd42ce08-3610-4418-8b52-93cd68e020e0', NULL, 'Gula Aren Cair', 39.674, 19000, 753806.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('ae57e559-bdb0-43fa-ad2e-eb29393accbf', 'bd42ce08-3610-4418-8b52-93cd68e020e0', NULL, 'Kopi Bubuk Hitam', 4.051, 25000, 101275.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('816eb717-0806-41cc-93e4-d604e6e7f2d9', 'bd42ce08-3610-4418-8b52-93cd68e020e0', NULL, 'Gula Aren Cair', 18.342, 19000, 348498.0, NOW(), NOW());
-INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at) VALUES ('bab0c3ef-4a7a-4043-b6bd-680242e12431', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-24', 2177558, 'Pembelian 5', NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('672c83d5-c749-4217-a870-1811776a8468', 'bab0c3ef-4a7a-4043-b6bd-680242e12431', NULL, 'Telur Bebek', 42.535, 3200, 136112.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('dcccc2d7-3fb9-463b-abd2-735415f02e28', 'bab0c3ef-4a7a-4043-b6bd-680242e12431', NULL, 'Kapulaga', 18.571, 100000, 1857100.0, NOW(), NOW());
-INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at) VALUES ('22cba67c-405c-42ad-b25b-03e559422458', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-02-19', 2468242, 'Pembelian 6', NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('88cb7ba2-6324-4109-80b6-f449cc489c53', '22cba67c-405c-42ad-b25b-03e559422458', NULL, 'Susu Bubuk Fullcream', 48.373, 35000, 1693055.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('082643ce-e9ae-4709-8d73-554abb6e9389', '22cba67c-405c-42ad-b25b-03e559422458', NULL, 'Madu Tava 1kg', 22.644, 100000, 2264400.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('d585ead8-8996-400a-9df8-6daaf7a8609e', '22cba67c-405c-42ad-b25b-03e559422458', NULL, 'Cengkeh', 48.498, 120000, 5819760.0, NOW(), NOW());
-INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at) VALUES ('b1f7864f-a28f-4dd2-b9e5-b6ae8ee83764', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-06-11', 2970750, 'Pembelian 7', NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('28d40850-0614-407f-a48a-95cb32939628', 'b1f7864f-a28f-4dd2-b9e5-b6ae8ee83764', NULL, 'Susu Foyu 500gr', 48.555, 12000, 582660.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('628ae0d9-6180-4223-8b9f-8facb972f3d7', 'b1f7864f-a28f-4dd2-b9e5-b6ae8ee83764', NULL, 'Kayu Manis', 12.744, 72000, 917568.0, NOW(), NOW());
-INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at) VALUES ('dcf89923-ee29-4574-8a6e-711fd3603fe8', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-03-25', 913999, 'Pembelian 8', NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('0dfdc64d-65e7-4fc0-893f-f1b641719b60', 'dcf89923-ee29-4574-8a6e-711fd3603fe8', NULL, 'Cengkeh', 2.185, 120000, 262200.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('770fe972-394b-4e4a-bcb4-d17dc327aab0', 'dcf89923-ee29-4574-8a6e-711fd3603fe8', NULL, 'Kapulaga', 7.553, 100000, 755300.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('1df4ad56-c661-4221-a587-572ca47e9ed9', 'dcf89923-ee29-4574-8a6e-711fd3603fe8', NULL, 'Gula Aren Cair', 11.902, 19000, 226138.0, NOW(), NOW());
-INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at) VALUES ('82d6e269-3497-447c-b23d-75a3b4b5ca9c', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-02-03', 1395426, 'Pembelian 9', NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('5ef7c94c-da4e-4f8c-ae0c-dad5f5bb34ed', '82d6e269-3497-447c-b23d-75a3b4b5ca9c', NULL, 'Kayu Manis', 45.126, 72000, 3249072.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('f945d954-bbb4-480d-8106-39965be36117', '82d6e269-3497-447c-b23d-75a3b4b5ca9c', NULL, 'Serai', 27.171, 2500, 67927.5, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('d84a9e66-bb89-4fa3-a1cf-7bde4624da2e', '82d6e269-3497-447c-b23d-75a3b4b5ca9c', NULL, 'Madu Tava 1kg', 42.541, 100000, 4254100.0, NOW(), NOW());
-INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES ('c6e46d94-5a08-47b2-bb01-33587a4ed5df', '82d6e269-3497-447c-b23d-75a3b4b5ca9c', NULL, 'Kopi Bubuk Hitam', 36.915, 25000, 922875.0, NOW(), NOW());
+-- ======================================
+-- OUTLET PURCHASE & OUTLET PURCHASE ITEM
+-- ======================================
 
--- STOCK (initial stock per outlet and warehouse)
+-- OUTLET_PURCHASE - CEMPAKA 1 (CB-001)
 
--- stock outlet
+-- OUTLET_PURCHASE 1
+INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at)
+VALUES ('96654b4b-75b4-421b-8a6c-c9c1786eac93', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-21', 1761022, 'Pembelian 2', NOW(), NOW());
+
+-- OUTLET_PURCHASE_ITEM 1
+INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES
+('0ae7f47e-85ed-4481-829e-124f470ca237', '96654b4b-75b4-421b-8a6c-c9c1786eac93', NULL, 'Kopi Bubuk Hitam', 27.233, 25000, 680825.0, NOW(), NOW()),
+('12a13469-33e9-486a-aa2a-4605456f79ca', '96654b4b-75b4-421b-8a6c-c9c1786eac93', NULL, 'Wedang Uwuh', 7.662, 18000, 137916.0, NOW(), NOW()),
+('0c7bc7ae-7c17-44f6-b0f9-05f879f0aade', '96654b4b-75b4-421b-8a6c-c9c1786eac93', NULL, 'Kayu Manis', 7.129, 72000, 513288.0, NOW(), NOW());
+
+-- OUTLET_PURCHASE 2
+INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at)
+VALUES ('bab0c3ef-4a7a-4043-b6bd-680242e12431', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-24', 2177558, 'Pembelian 5', NOW(), NOW());
+
+-- OUTLET_PURCHASE_ITEM 2
+INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES
+('672c83d5-c749-4217-a870-1811776a8468', 'bab0c3ef-4a7a-4043-b6bd-680242e12431', NULL, 'Telur Bebek', 42.535, 3200, 136112.0, NOW(), NOW()),
+('dcccc2d7-3fb9-463b-abd2-735415f02e28', 'bab0c3ef-4a7a-4043-b6bd-680242e12431', NULL, 'Kapulaga', 18.571, 100000, 1857100.0, NOW(), NOW());
+
+-- OUTLET_PURCHASE 3
+INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at)
+VALUES ('b1f7864f-a28f-4dd2-b9e5-b6ae8ee83764', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-06-11', 2970750, 'Pembelian 7', NOW(), NOW());
+
+-- OUTLET_PURCHASE_ITEM 3
+INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES
+('28d40850-0614-407f-a48a-95cb32939628', 'b1f7864f-a28f-4dd2-b9e5-b6ae8ee83764', NULL, 'Susu Foyu 500gr', 48.555, 12000, 582660.0, NOW(), NOW()),
+('628ae0d9-6180-4223-8b9f-8facb972f3d7', 'b1f7864f-a28f-4dd2-b9e5-b6ae8ee83764', NULL, 'Kayu Manis', 12.744, 72000, 917568.0, NOW(), NOW());
+
+-- OUTLET PURCHASE - CEMPAKA 2 (CB-002)
+
+-- OUTLET_PURCHASE 1
+INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at)
+VALUES ('82d6e269-3497-447c-b23d-75a3b4b5ca9c', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-02-03', 1395426, 'Pembelian 9', NOW(), NOW());
+
+-- OUTLET_PURCHASE_ITEM 1
+INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES
+('5ef7c94c-da4e-4f8c-ae0c-dad5f5bb34ed', '82d6e269-3497-447c-b23d-75a3b4b5ca9c', NULL, 'Kayu Manis', 45.126, 72000, 3249072.0, NOW(), NOW()),
+('f945d954-bbb4-480d-8106-39965be36117', '82d6e269-3497-447c-b23d-75a3b4b5ca9c', NULL, 'Serai', 27.171, 2500, 67927.5, NOW(), NOW()),
+('d84a9e66-bb89-4fa3-a1cf-7bde4624da2e', '82d6e269-3497-447c-b23d-75a3b4b5ca9c', NULL, 'Madu Tava 1kg', 42.541, 100000, 4254100.0, NOW(), NOW()),
+('c6e46d94-5a08-47b2-bb01-33587a4ed5df', '82d6e269-3497-447c-b23d-75a3b4b5ca9c', NULL, 'Kopi Bubuk Hitam', 36.915, 25000, 922875.0, NOW(), NOW());
+
+-- OUTLET PURCHASE - RAWASARI (CB-003)
+
+-- OUTLET_PURCHASE 1
+INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at)
+VALUES ('8d81722b-45e4-4801-ad18-59ae3fc1dc7e', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-02-23', 2701716, 'Pembelian 1', NOW(), NOW());
+
+-- OUTLET_PURCHASE_ITEM 1
+INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES
+('e854c3e7-943e-497c-a925-b4bc389c774b', '8d81722b-45e4-4801-ad18-59ae3fc1dc7e', NULL, 'Kapulaga', 46.307, 100000, 4630700.0, NOW(), NOW()),
+('332f689b-7e95-43ec-b76c-0c80be24b342', '8d81722b-45e4-4801-ad18-59ae3fc1dc7e', NULL, 'Kopi Bubuk Hitam', 44.92, 25000, 1123000.0, NOW(), NOW()),
+('ece160bb-2fe6-4fb0-bea0-72c64d5a50ae', '8d81722b-45e4-4801-ad18-59ae3fc1dc7e', NULL, 'Telur Bebek', 31.892, 3200, 102054.4, NOW(), NOW());
+
+-- OUTLET_PURCHASE 2
+INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at)
+VALUES ('950fdebc-ff21-4457-b6d0-3b83a1b17119', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-02-24', 1024169, 'Pembelian 3', NOW(), NOW());
+
+-- OUTLET_PURCHASE_ITEM 2
+INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES
+('5f0affa4-ccb9-4eef-9cb1-abf99f162729', '950fdebc-ff21-4457-b6d0-3b83a1b17119', NULL, 'Kopi Bubuk Hitam', 24.138, 25000, 603450.0, NOW(), NOW()),
+('a42b80b0-3eaa-426c-a183-e195a07689b0', '950fdebc-ff21-4457-b6d0-3b83a1b17119', NULL, 'Wedang Uwuh', 30.671, 18000, 552078.0, NOW(), NOW());
+
+-- OUTLET_PURCHASE 3
+INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at)
+VALUES ('bd42ce08-3610-4418-8b52-93cd68e020e0', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-07-22', 2168594, 'Pembelian 4', NOW(), NOW());
+
+-- OUTLET_PURCHASE_ITEM 3
+INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES
+('724eab5c-1b6c-4b7a-9f8d-e9dc50716918', 'bd42ce08-3610-4418-8b52-93cd68e020e0', NULL, 'Serai', 30.552, 2500, 76380.0, NOW(), NOW()),
+('143aedc2-8f9f-4561-b227-9e48433f3919', 'bd42ce08-3610-4418-8b52-93cd68e020e0', NULL, 'Gula Aren Cair', 39.674, 19000, 753806.0, NOW(), NOW()),
+('ae57e559-bdb0-43fa-ad2e-eb29393accbf', 'bd42ce08-3610-4418-8b52-93cd68e020e0', NULL, 'Kopi Bubuk Hitam', 4.051, 25000, 101275.0, NOW(), NOW()),
+('816eb717-0806-41cc-93e4-d604e6e7f2d9', 'bd42ce08-3610-4418-8b52-93cd68e020e0', NULL, 'Gula Aren Cair', 18.342, 19000, 348498.0, NOW(), NOW());
+
+-- OUTLET_PURCHASE 4
+INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at)
+VALUES ('22cba67c-405c-42ad-b25b-03e559422458', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-02-19', 2468242, 'Pembelian 6', NOW(), NOW());
+
+-- OUTLET_PURCHASE_ITEM 4
+INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES
+('88cb7ba2-6324-4109-80b6-f449cc489c53', '22cba67c-405c-42ad-b25b-03e559422458', NULL, 'Susu Bubuk Fullcream', 48.373, 35000, 1693055.0, NOW(), NOW()),
+('082643ce-e9ae-4709-8d73-554abb6e9389', '22cba67c-405c-42ad-b25b-03e559422458', NULL, 'Madu Tava 1kg', 22.644, 100000, 2264400.0, NOW(), NOW()),
+('d585ead8-8996-400a-9df8-6daaf7a8609e', '22cba67c-405c-42ad-b25b-03e559422458', NULL, 'Cengkeh', 48.498, 120000, 5819760.0, NOW(), NOW());
+
+-- OUTLET_PURCHASE 5
+INSERT INTO outlet_purchase (id, outlet_id, purchase_date, total_amount, note, created_at, updated_at)
+VALUES ('dcf89923-ee29-4574-8a6e-711fd3603fe8', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-03-25', 913999, 'Pembelian 8', NOW(), NOW());
+
+-- OUTLET_PURCHASE_ITEM 5
+INSERT INTO outlet_purchase_item (id, outlet_purchase_id, unit_id, item_name, qty, unit_price, total_price, created_at, updated_at) VALUES
+('0dfdc64d-65e7-4fc0-893f-f1b641719b60', 'dcf89923-ee29-4574-8a6e-711fd3603fe8', NULL, 'Cengkeh', 2.185, 120000, 262200.0, NOW(), NOW()),
+('770fe972-394b-4e4a-bcb4-d17dc327aab0', 'dcf89923-ee29-4574-8a6e-711fd3603fe8', NULL, 'Kapulaga', 7.553, 100000, 755300.0, NOW(), NOW()),
+('1df4ad56-c661-4221-a587-572ca47e9ed9', 'dcf89923-ee29-4574-8a6e-711fd3603fe8', NULL, 'Gula Aren Cair', 11.902, 19000, 226138.0, NOW(), NOW());
+
+-- ======================================
+-- OUTLET STOCK
+-- ======================================
+
+-- stock outlet (STOCK SAAT STABIL)
+
+-- Outlet ID: dd979ad6-fa79-4df4-83bc-ac37de5f7d57
 INSERT INTO outlet_stock (id, outlet_id, item_id, qty, created_at, updated_at) VALUES 
-('89ffe1e8-17f0-4b7c-a756-65ef24990497','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 92,  NOW(), NOW()),
-('2d35f0cc-930d-4cd0-9806-01480e64b33e','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 59,  NOW(), NOW()),
-('7c1ed4bf-d9b3-4878-a9ce-0ae810521646','e9252466-02bc-4075-9588-7764acfcfec8', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 15, NOW(), NOW()),
+('89ffe1e8-17f0-4b7c-a756-65ef24990497','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 5842,  NOW(), NOW()),
+('1a2de635-35d5-49ef-b5f8-d0a449e9b9ea','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 3256,  NOW(), NOW()),
+('35aa118a-bd9f-4628-9c3f-e41ddc8d57e9','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', 4789,  NOW(), NOW()),
+('0f756de3-1ce2-4482-bc12-e18624491299','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '74e20747-4622-49d1-a3fe-68a8d01a47fd', 6234,  NOW(), NOW()),
+('8b9a4c07-4f46-44de-9d06-aabab8082a71','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '05407db2-541d-4b29-865d-47a166741d9d', 2987,  NOW(), NOW()),
+('c4ebc5f1-29d9-42a0-984d-19747cb96363','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'f24f133f-b69f-453a-8107-df1601ce4183', 5123,  NOW(), NOW()),
+('f94b1651-058f-4b8f-bdc2-9549eefad4be','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 6456,  NOW(), NOW()),
+('efdd9bbf-6785-43e6-b3a3-a7e690d1946b','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'a58c438d-5598-47b4-808d-404c838c8838', 3876,  NOW(), NOW()),
+('83c9980c-ed6f-4dcf-b4a8-ada6fba9edc5','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '846a9532-e519-45e7-ae3b-0e3a9d666a23', 4532,  NOW(), NOW()),
+('d308fb45-0664-46fa-a3a6-6d88f1d089c7','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '32751aef-b2a5-458f-9092-80e65a5dd2ca', 5234,  NOW(), NOW()),
+('69d211a0-f6cd-4a1a-9afd-01bb7bda6a61','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '4960b212-c1a3-4141-ac88-58a232d96d59', 3678,  NOW(), NOW()),
+('7f543d75-daed-4104-82f5-efffdc056967','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'f6c10e92-0489-4125-b39e-cd57ad9913b0', 4123,  NOW(), NOW());
 
-('1a2de635-35d5-49ef-b5f8-d0a449e9b9ea','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 52,  NOW(), NOW()),
-('aafd1350-bff1-4362-be99-6e4da7605b04','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 33, NOW(), NOW()),
-('d57ab03b-6fde-4f8d-904b-d2514730ccab','e9252466-02bc-4075-9588-7764acfcfec8', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 71,  NOW(), NOW()),
+-- Packaging Items for Outlet dd979ad6-fa79-4df4-83bc-ac37de5f7d57
+INSERT INTO outlet_stock (id, outlet_id, item_id, qty, created_at, updated_at) VALUES 
+('550e8409-e29b-41d4-a716-446655440101','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '8f648e56-825e-4f3a-a982-6241147b6a88', 58,  NOW(), NOW()),
+('550e8409-e29b-41d4-a716-446655440102','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '087091da-3c88-4e04-b1f9-b8c5dbdcb3ba', 62,  NOW(), NOW()),
+('550e8409-e29b-41d4-a716-446655440103','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'c5f16d68-6354-4a67-97be-e5f2f56a9fbf', 45,  NOW(), NOW()),
+('550e8409-e29b-41d4-a716-446655440104','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e', 51,  NOW(), NOW()),
+('550e8409-e29b-41d4-a716-446655440105','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'f8a2ce3e-9aa7-428c-a396-5481e0a68658', 67,  NOW(), NOW());
 
-('35aa118a-bd9f-4628-9c3f-e41ddc8d57e9','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', 61,  NOW(), NOW()),
-('478f29c1-95c3-4d50-8b8a-564ed9590a20','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', 31, NOW(), NOW()),
-('ae1785b3-bbe9-4e1d-bc7a-8709b54e10fc','e9252466-02bc-4075-9588-7764acfcfec8', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', 53,  NOW(), NOW()),
+-- Outlet ID: 28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c
+INSERT INTO outlet_stock (id, outlet_id, item_id, qty, created_at, updated_at) VALUES 
+('2d35f0cc-930d-4cd0-9806-01480e64b33e','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 4123,  NOW(), NOW()),
+('aafd1350-bff1-4362-be99-6e4da7605b04','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 5789,  NOW(), NOW()),
+('478f29c1-95c3-4d50-8b8a-564ed9590a20','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', 3456,  NOW(), NOW()),
+('35fecf8b-b13d-4e62-bd36-c52dfd7a0d9b','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '74e20747-4622-49d1-a3fe-68a8d01a47fd', 2876,  NOW(), NOW()),
+('5a9654e0-fbf1-456d-bcff-f079c52b12ec','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '05407db2-541d-4b29-865d-47a166741d9d', 6234,  NOW(), NOW()),
+('79ed0557-34e2-4c7d-a9c0-dbe2d70163c6','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'f24f133f-b69f-453a-8107-df1601ce4183', 4987,  NOW(), NOW()),
+('975a35a5-2944-4f30-8a53-e19e8aaa6dff','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 3567,  NOW(), NOW()),
+('da4fe6ae-cf97-47ae-a69a-f279a1f012c8','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'a58c438d-5598-47b4-808d-404c838c8838', 5234,  NOW(), NOW()),
+('3e14a13c-a4e0-4a94-bfa5-ad5a5a4effa1','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '846a9532-e519-45e7-ae3b-0e3a9d666a23', 4123,  NOW(), NOW()),
+('7dc5f782-58a1-4fa2-a4d8-109692f80e5c','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '32751aef-b2a5-458f-9092-80e65a5dd2ca', 6456,  NOW(), NOW()),
+('727ac572-525e-45c9-adc9-b4df2a3f2bd9','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '4960b212-c1a3-4141-ac88-58a232d96d59', 2987,  NOW(), NOW()),
+('8d4cab58-9271-4d21-bef7-08999ebb80da','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'f6c10e92-0489-4125-b39e-cd57ad9913b0', 5345,  NOW(), NOW());
 
-('0f756de3-1ce2-4482-bc12-e18624491299','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '74e20747-4622-49d1-a3fe-68a8d01a47fd', 65,  NOW(), NOW()),
-('35fecf8b-b13d-4e62-bd36-c52dfd7a0d9b','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '74e20747-4622-49d1-a3fe-68a8d01a47fd', 79,  NOW(), NOW()),
-('3602536b-4e14-4769-af62-aafaaab5ed0b','e9252466-02bc-4075-9588-7764acfcfec8', '74e20747-4622-49d1-a3fe-68a8d01a47fd', 99,  NOW(), NOW()),
-('8b9a4c07-4f46-44de-9d06-aabab8082a71','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '05407db2-541d-4b29-865d-47a166741d9d', 95,  NOW(), NOW()),
-('5a9654e0-fbf1-456d-bcff-f079c52b12ec','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '05407db2-541d-4b29-865d-47a166741d9d', 94,  NOW(), NOW()),
-('32002fda-226e-4b36-907a-31860db0bc57','e9252466-02bc-4075-9588-7764acfcfec8', '05407db2-541d-4b29-865d-47a166741d9d', 30, NOW(), NOW()),
+-- Packaging Items for Outlet 28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c
+INSERT INTO outlet_stock (id, outlet_id, item_id, qty, created_at, updated_at) VALUES 
+('550e8400-e29b-41d4-a716-446655480201','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '8f648e56-825e-4f3a-a982-6241147b6a88', 43,  NOW(), NOW()),
+('550e8400-e29b-41d4-a716-446655480802','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '087091da-3c88-4e04-b1f9-b8c5dbdcb3ba', 56,  NOW(), NOW()),
+('550e8400-e29b-41d4-a716-446655480203','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'c5f16d68-6354-4a67-97be-e5f2f56a9fbf', 69,  NOW(), NOW()),
+('550e8400-e29b-41d4-a716-446655480204','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e', 48,  NOW(), NOW()),
+('550e8400-e29b-41d4-a716-446655480205','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'f8a2ce3e-9aa7-428c-a396-5481e0a68658', 52,  NOW(), NOW());
 
-('c4ebc5f1-29d9-42a0-984d-19747cb96363','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'f24f133f-b69f-453a-8107-df1601ce4183', 96,  NOW(), NOW()),
-('79ed0557-34e2-4c7d-a9c0-dbe2d70163c6','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'f24f133f-b69f-453a-8107-df1601ce4183', 51,  NOW(), NOW()),
-('cc8164e3-a4aa-4180-bc03-6287ddfd32c4','e9252466-02bc-4075-9588-7764acfcfec8', 'f24f133f-b69f-453a-8107-df1601ce4183', 69,  NOW(), NOW()),
+-- Outlet ID: e9252466-02bc-4075-9588-7764acfcfec8
+INSERT INTO outlet_stock (id, outlet_id, item_id, qty, created_at, updated_at) VALUES 
+('7c1ed4bf-d9b3-4878-a9ce-0ae810521646','e9252466-02bc-4075-9588-7764acfcfec8', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 3456,  NOW(), NOW()),
+('d57ab03b-6fde-4f8d-904b-d2514730ccab','e9252466-02bc-4075-9588-7764acfcfec8', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 6234,  NOW(), NOW()),
+('ae1785b3-bbe9-4e1d-bc7a-8709b54e10fc','e9252466-02bc-4075-9588-7764acfcfec8', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', 4567,  NOW(), NOW()),
+('3602536b-4e14-4769-af62-aafaaab5ed0b','e9252466-02bc-4075-9588-7764acfcfec8', '74e20747-4622-49d1-a3fe-68a8d01a47fd', 5234,  NOW(), NOW()),
+('32002fda-226e-4b36-907a-31860db0bc57','e9252466-02bc-4075-9588-7764acfcfec8', '05407db2-541d-4b29-865d-47a166741d9d', 2876,  NOW(), NOW()),
+('cc8164e3-a4aa-4180-bc03-6287ddfd32c4','e9252466-02bc-4075-9588-7764acfcfec8', 'f24f133f-b69f-453a-8107-df1601ce4183', 3678,  NOW(), NOW()),
+('8794cdad-9183-4ccf-b887-9e4a423d96ca','e9252466-02bc-4075-9588-7764acfcfec8', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 4987,  NOW(), NOW()),
+('8c6062c9-2465-4774-817c-bee9205c16f2','e9252466-02bc-4075-9588-7764acfcfec8', 'a58c438d-5598-47b4-808d-404c838c8838', 5345,  NOW(), NOW()),
+('9616db20-8e72-4cb4-ae05-1f796d7928ed','e9252466-02bc-4075-9588-7764acfcfec8', '846a9532-e519-45e7-ae3b-0e3a9d666a23', 4123,  NOW(), NOW()),
+('4ee0ebcd-e0cb-448c-bbf9-98f4e8affc61','e9252466-02bc-4075-9588-7764acfcfec8', '32751aef-b2a5-458f-9092-80e65a5dd2ca', 6456,  NOW(), NOW()),
+('2942730e-4261-47f6-86e9-e29e60d6a70a','e9252466-02bc-4075-9588-7764acfcfec8', '4960b212-c1a3-4141-ac88-58a232d96d59', 3567,  NOW(), NOW()),
+('2a04bd74-e35a-48a7-a544-a12dbcb8ed1d','e9252466-02bc-4075-9588-7764acfcfec8', 'f6c10e92-0489-4125-b39e-cd57ad9913b0', 5234,  NOW(), NOW());
 
-('f94b1651-058f-4b8f-bdc2-9549eefad4be','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 98,  NOW(), NOW()),
-('975a35a5-2944-4f30-8a53-e19e8aaa6dff','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 28, NOW(), NOW()),
-('8794cdad-9183-4ccf-b887-9e4a423d96ca','e9252466-02bc-4075-9588-7764acfcfec8', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 42, NOW(), NOW()),
+-- Packaging Items for Outlet e9252466-02bc-4075-9588-7764acfcfec8
+INSERT INTO outlet_stock (id, outlet_id, item_id, qty, created_at, updated_at) VALUES 
+('550e8400-e29b-41d4-a716-446655440311','e9252466-02bc-4075-9588-7764acfcfec8', '8f648e56-825e-4f3a-a982-6241147b6a88', 61,  NOW(), NOW()),
+('550e8400-e29b-41d4-a716-446655440322','e9252466-02bc-4075-9588-7764acfcfec8', '087091da-3c88-4e04-b1f9-b8c5dbdcb3ba', 47,  NOW(), NOW()),
+('550e8400-e29b-41d4-a716-446655440333','e9252466-02bc-4075-9588-7764acfcfec8', 'c5f16d68-6354-4a67-97be-e5f2f56a9fbf', 54,  NOW(), NOW()),
+('550e8400-e29b-41d4-a716-446655440344','e9252466-02bc-4075-9588-7764acfcfec8', '2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e', 58,  NOW(), NOW()),
+('550e8400-e29b-41d4-a716-446655440355','e9252466-02bc-4075-9588-7764acfcfec8', 'f8a2ce3e-9aa7-428c-a396-5481e0a68658', 42,  NOW(), NOW());
 
-('efdd9bbf-6785-43e6-b3a3-a7e690d1946b','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'a58c438d-5598-47b4-808d-404c838c8838', 52,  NOW(), NOW()),
-('da4fe6ae-cf97-47ae-a69a-f279a1f012c8','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'a58c438d-5598-47b4-808d-404c838c8838', 28, NOW(), NOW()),
-('8c6062c9-2465-4774-817c-bee9205c16f2','e9252466-02bc-4075-9588-7764acfcfec8', 'a58c438d-5598-47b4-808d-404c838c8838', 93,  NOW(), NOW()),
-
-('83c9980c-ed6f-4dcf-b4a8-ada6fba9edc5','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '846a9532-e519-45e7-ae3b-0e3a9d666a23', 20, NOW(), NOW()),
-('3e14a13c-a4e0-4a94-bfa5-ad5a5a4effa1','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '846a9532-e519-45e7-ae3b-0e3a9d666a23', 55,  NOW(), NOW()),
-('9616db20-8e72-4cb4-ae05-1f796d7928ed','e9252466-02bc-4075-9588-7764acfcfec8', '846a9532-e519-45e7-ae3b-0e3a9d666a23', 21, NOW(), NOW()),
-
-('d308fb45-0664-46fa-a3a6-6d88f1d089c7','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '32751aef-b2a5-458f-9092-80e65a5dd2ca', 92,  NOW(), NOW()),
-('7dc5f782-58a1-4fa2-a4d8-109692f80e5c','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '32751aef-b2a5-458f-9092-80e65a5dd2ca', 27, NOW(), NOW()),
-('4ee0ebcd-e0cb-448c-bbf9-98f4e8affc61','e9252466-02bc-4075-9588-7764acfcfec8', '32751aef-b2a5-458f-9092-80e65a5dd2ca', 15, NOW(), NOW()),
-
-('69d211a0-f6cd-4a1a-9afd-01bb7bda6a61','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '4960b212-c1a3-4141-ac88-58a232d96d59', 76,  NOW(), NOW()),
-('727ac572-525e-45c9-adc9-b4df2a3f2bd9','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '4960b212-c1a3-4141-ac88-58a232d96d59', 19, NOW(), NOW()),
-('2942730e-4261-47f6-86e9-e29e60d6a70a','e9252466-02bc-4075-9588-7764acfcfec8', '4960b212-c1a3-4141-ac88-58a232d96d59', 38, NOW(), NOW()),
-
-('7f543d75-daed-4104-82f5-efffdc056967','dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 'f6c10e92-0489-4125-b39e-cd57ad9913b0', 74,  NOW(), NOW()),
-('8d4cab58-9271-4d21-bef7-08999ebb80da','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'f6c10e92-0489-4125-b39e-cd57ad9913b0', 58,  NOW(), NOW()),
-('2a04bd74-e35a-48a7-a544-a12dbcb8ed1d','e9252466-02bc-4075-9588-7764acfcfec8', 'f6c10e92-0489-4125-b39e-cd57ad9913b0', 58, NOW(), NOW());
+-- ======================================
+-- ITEM OUTLET SAFETY STOCK
+-- ======================================
 
 INSERT INTO item_outlet_safety_stock (item_id, outlet_id, safety_stock) VALUES
+-- Outlet ID: dd979ad6-fa79-4df4-83bc-ac37de5f7d57
 -- SUSU FOYU
-('5e9514b8-6a2b-4c88-b868-942a9f07e6f6','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',20),
-('5e9514b8-6a2b-4c88-b868-942a9f07e6f6','e9252466-02bc-4075-9588-7764acfcfec8',15),
-('5e9514b8-6a2b-4c88-b868-942a9f07e6f6','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',25),
-
+('5e9514b8-6a2b-4c88-b868-942a9f07e6f6','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',750),
 -- MADU TAVA
-('0eda542d-c8e3-4de4-bb71-02371f4aa4c2','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',10),
-('0eda542d-c8e3-4de4-bb71-02371f4aa4c2','e9252466-02bc-4075-9588-7764acfcfec8',8),
-('0eda542d-c8e3-4de4-bb71-02371f4aa4c2','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',12),
-
+('0eda542d-c8e3-4de4-bb71-02371f4aa4c2','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',500),
 -- JAHE MERAH
-('deed5909-7c2d-4fb2-8cc8-a5d229754910','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',5),
-('deed5909-7c2d-4fb2-8cc8-a5d229754910','e9252466-02bc-4075-9588-7764acfcfec8',6),
-('deed5909-7c2d-4fb2-8cc8-a5d229754910','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',7),
-
+('deed5909-7c2d-4fb2-8cc8-a5d229754910','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',600),
+-- GULA AREN CAIR
+('74e20747-4622-49d1-a3fe-68a8d01a47fd','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',800),
 -- WEDANG UWUH
-('05407db2-541d-4b29-865d-47a166741d9d','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',10),
-('05407db2-541d-4b29-865d-47a166741d9d','e9252466-02bc-4075-9588-7764acfcfec8',12),
-('05407db2-541d-4b29-865d-47a166741d9d','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',15),
+('05407db2-541d-4b29-865d-47a166741d9d','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',400),
+-- TELUR BEBEK
+('f24f133f-b69f-453a-8107-df1601ce4183','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',900),
+-- SUSU BUBUK FULLCREAM
+('f2f97846-dbc4-4ee5-b75d-a07a55e98b4d','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',700),
+-- KOPI BUBUK HITAM
+('a58c438d-5598-47b4-808d-404c838c8838','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',550),
+-- KAYU MANIS
+('846a9532-e519-45e7-ae3b-0e3a9d666a23','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',350),
+-- CENGKEH
+('32751aef-b2a5-458f-9092-80e65a5dd2ca','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',450),
+-- SERAI
+('4960b212-c1a3-4141-ac88-58a232d96d59','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',300),
+-- KAPULAGA
+('f6c10e92-0489-4125-b39e-cd57ad9913b0','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',250),
 
--- CUP PLASTIK
-('775e979c-9805-40b0-9baf-612dcbdd6ef5','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',50),
-('775e979c-9805-40b0-9baf-612dcbdd6ef5','e9252466-02bc-4075-9588-7764acfcfec8',40),
-('775e979c-9805-40b0-9baf-612dcbdd6ef5','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',60);
+-- Packaging Items for Outlet dd979ad6-fa79-4df4-83bc-ac37de5f7d57
+('8f648e56-825e-4f3a-a982-6241147b6a88','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',15),
+('087091da-3c88-4e04-b1f9-b8c5dbdcb3ba','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',20),
+('c5f16d68-6354-4a67-97be-e5f2f56a9fbf','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',12),
+('2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',18),
+('f8a2ce3e-9aa7-428c-a396-5481e0a68658','dd979ad6-fa79-4df4-83bc-ac37de5f7d57',25),
 
+-- Outlet ID: 28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c
+-- SUSU FOYU
+('5e9514b8-6a2b-4c88-b868-942a9f07e6f6','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',650),
+-- MADU TAVA
+('0eda542d-c8e3-4de4-bb71-02371f4aa4c2','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',850),
+-- JAHE MERAH
+('deed5909-7c2d-4fb2-8cc8-a5d229754910','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',500),
+-- GULA AREN CAIR
+('74e20747-4622-49d1-a3fe-68a8d01a47fd','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',400),
+-- WEDANG UWUH
+('05407db2-541d-4b29-865d-47a166741d9d','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',950),
+-- TELUR BEBEK
+('f24f133f-b69f-453a-8107-df1601ce4183','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',750),
+-- SUSU BUBUK FULLCREAM
+('f2f97846-dbc4-4ee5-b75d-a07a55e98b4d','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',550),
+-- KOPI BUBUK HITAM
+('a58c438d-5598-47b4-808d-404c838c8838','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',800),
+-- KAYU MANIS
+('846a9532-e519-45e7-ae3b-0e3a9d666a23','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',650),
+-- CENGKEH
+('32751aef-b2a5-458f-9092-80e65a5dd2ca','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',300),
+-- SERAI
+('4960b212-c1a3-4141-ac88-58a232d96d59','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',450),
+-- KAPULAGA
+('f6c10e92-0489-4125-b39e-cd57ad9913b0','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',850),
 
+-- Packaging Items for Outlet 28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c
+('8f648e56-825e-4f3a-a982-6241147b6a88','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',22),
+('087091da-3c88-4e04-b1f9-b8c5dbdcb3ba','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',18),
+('c5f16d68-6354-4a67-97be-e5f2f56a9fbf','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',25),
+('2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',15),
+('f8a2ce3e-9aa7-428c-a396-5481e0a68658','28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',20),
 
--- stock warehouse
+-- Outlet ID: e9252466-02bc-4075-9588-7764acfcfec8
+-- SUSU FOYU
+('5e9514b8-6a2b-4c88-b868-942a9f07e6f6','e9252466-02bc-4075-9588-7764acfcfec8',550),
+-- MADU TAVA
+('0eda542d-c8e3-4de4-bb71-02371f4aa4c2','e9252466-02bc-4075-9588-7764acfcfec8',900),
+-- JAHE MERAH
+('deed5909-7c2d-4fb2-8cc8-a5d229754910','e9252466-02bc-4075-9588-7764acfcfec8',700),
+-- GULA AREN CAIR
+('74e20747-4622-49d1-a3fe-68a8d01a47fd','e9252466-02bc-4075-9588-7764acfcfec8',800),
+-- WEDANG UWUH
+('05407db2-541d-4b29-865d-47a166741d9d','e9252466-02bc-4075-9588-7764acfcfec8',450),
+-- TELUR BEBEK
+('f24f133f-b69f-453a-8107-df1601ce4183','e9252466-02bc-4075-9588-7764acfcfec8',600),
+-- SUSU BUBUK FULLCREAM
+('f2f97846-dbc4-4ee5-b75d-a07a55e98b4d','e9252466-02bc-4075-9588-7764acfcfec8',750),
+-- KOPI BUBUK HITAM
+('a58c438d-5598-47b4-808d-404c838c8838','e9252466-02bc-4075-9588-7764acfcfec8',850),
+-- KAYU MANIS
+('846a9532-e519-45e7-ae3b-0e3a9d666a23','e9252466-02bc-4075-9588-7764acfcfec8',650),
+-- CENGKEH
+('32751aef-b2a5-458f-9092-80e65a5dd2ca','e9252466-02bc-4075-9588-7764acfcfec8',750),
+-- SERAI
+('4960b212-c1a3-4141-ac88-58a232d96d59','e9252466-02bc-4075-9588-7764acfcfec8',550),
+-- KAPULAGA
+('f6c10e92-0489-4125-b39e-cd57ad9913b0','e9252466-02bc-4075-9588-7764acfcfec8',800),
+
+-- Packaging Items for Outlet e9252466-02bc-4075-9588-7764acfcfec8
+('8f648e56-825e-4f3a-a982-6241147b6a88','e9252466-02bc-4075-9588-7764acfcfec8',28),
+('087091da-3c88-4e04-b1f9-b8c5dbdcb3ba','e9252466-02bc-4075-9588-7764acfcfec8',16),
+('c5f16d68-6354-4a67-97be-e5f2f56a9fbf','e9252466-02bc-4075-9588-7764acfcfec8',24),
+('2af8d8f2-09c6-48d4-a9e4-bde75b17ee3e','e9252466-02bc-4075-9588-7764acfcfec8',19),
+('f8a2ce3e-9aa7-428c-a396-5481e0a68658','e9252466-02bc-4075-9588-7764acfcfec8',21);
+
+-- ======================================
+-- WAREHOUSE STOCK
+-- ======================================
 INSERT INTO warehouse_stock (id, warehouse_id, item_id, qty, created_at, updated_at) VALUES
 (gen_random_uuid(), 'e21ee799-0c09-4db4-97d2-f986c76df89d', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 100, NOW(), NOW()),
 (gen_random_uuid(), 'e21ee799-0c09-4db4-97d2-f986c76df89d', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 100, NOW(), NOW()),
@@ -422,57 +758,68 @@ INSERT INTO warehouse_stock (id, warehouse_id, item_id, qty, created_at, updated
 (gen_random_uuid(), 'e21ee799-0c09-4db4-97d2-f986c76df89d', (SELECT id FROM item WHERE sku='A-004'), 100, NOW(), NOW()),
 (gen_random_uuid(), 'e21ee799-0c09-4db4-97d2-f986c76df89d', (SELECT id FROM item WHERE sku='A-005'), 100, NOW(), NOW());
 
+-- ======================================
+-- ITEM WAREHOUSE SAFETY STOCK
+-- ======================================
 INSERT INTO item_warehouse_safety_stock (item_id, warehouse_id, safety_stock) VALUES
+-- Warehouse ID: e21ee799-0c09-4db4-97d2-f986c76df89d
 -- SUSU FOYU
 ('5e9514b8-6a2b-4c88-b868-942a9f07e6f6','e21ee799-0c09-4db4-97d2-f986c76df89d',300),
-('5e9514b8-6a2b-4c88-b868-942a9f07e6f6','c09babe7-94f9-4aea-819e-4709cafe4b1a',150),
-
 -- MADU TAVA
 ('0eda542d-c8e3-4de4-bb71-02371f4aa4c2','e21ee799-0c09-4db4-97d2-f986c76df89d',200),
-('0eda542d-c8e3-4de4-bb71-02371f4aa4c2','c09babe7-94f9-4aea-819e-4709cafe4b1a',100),
-
 -- JAHE MERAH
 ('deed5909-7c2d-4fb2-8cc8-a5d229754910','e21ee799-0c09-4db4-97d2-f986c76df89d',150),
-('deed5909-7c2d-4fb2-8cc8-a5d229754910','c09babe7-94f9-4aea-819e-4709cafe4b1a',80),
+-- GULA AREN CAIR
+('74e20747-4622-49d1-a3fe-68a8d01a47fd','e21ee799-0c09-4db4-97d2-f986c76df89d',250),
+-- WEDANG UWUH
+('05407db2-541d-4b29-865d-47a166741d9d','e21ee799-0c09-4db4-97d2-f986c76df89d',180),
+-- TELUR BEBEK
+('f24f133f-b69f-453a-8107-df1601ce4183','e21ee799-0c09-4db4-97d2-f986c76df89d',350),
+-- SUSU BUBUK FULLCREAM
+('f2f97846-dbc4-4ee5-b75d-a07a55e98b4d','e21ee799-0c09-4db4-97d2-f986c76df89d',280),
+-- KOPI BUBUK HITAM
+('a58c438d-5598-47b4-808d-404c838c8838','e21ee799-0c09-4db4-97d2-f986c76df89d',320),
+-- KAYU MANIS
+('846a9532-e519-45e7-ae3b-0e3a9d666a23','e21ee799-0c09-4db4-97d2-f986c76df89d',120),
+-- CENGKEH
+('32751aef-b2a5-458f-9092-80e65a5dd2ca','e21ee799-0c09-4db4-97d2-f986c76df89d',160),
+-- SERAI
+('4960b212-c1a3-4141-ac88-58a232d96d59','e21ee799-0c09-4db4-97d2-f986c76df89d',90),
+-- KAPULAGA
+('f6c10e92-0489-4125-b39e-cd57ad9913b0','e21ee799-0c09-4db4-97d2-f986c76df89d',140),
+-- PISAU KECIL (A-001)
+((SELECT id FROM item WHERE sku='A-001'),'e21ee799-0c09-4db4-97d2-f986c76df89d',75),
+-- TISSUE (A-002)
+((SELECT id FROM item WHERE sku='A-002'),'e21ee799-0c09-4db4-97d2-f986c76df89d',85),
+-- SIM CARD (A-003)
+((SELECT id FROM item WHERE sku='A-003'),'e21ee799-0c09-4db4-97d2-f986c76df89d',60),
+-- LAP (A-004)
+((SELECT id FROM item WHERE sku='A-004'),'e21ee799-0c09-4db4-97d2-f986c76df89d',95),
+-- CUP PLASTIK 14 OZ (A-005)
+((SELECT id FROM item WHERE sku='A-005'),'e21ee799-0c09-4db4-97d2-f986c76df89d',1000);
 
--- CUP PLASTIK
-('775e979c-9805-40b0-9baf-612dcbdd6ef5','e21ee799-0c09-4db4-97d2-f986c76df89d',1000),
-('775e979c-9805-40b0-9baf-612dcbdd6ef5','c09babe7-94f9-4aea-819e-4709cafe4b1a',500);
-
-
-
+-- ======================================
 -- STOCK BATCHS (sample)
+-- ======================================
+INSERT INTO stock_batch (id, warehouse_id, item_id, batch_number, received_at, qty_remaining, unit_cost, created_at, updated_at) VALUES
+('a1a62be5-6a32-4284-9b5d-13e62d278f93','e21ee799-0c09-4db4-97d2-f986c76df89d','5e9514b8-6a2b-4c88-b868-942a9f07e6f6','BATCH-6818','2025-05-28',178,15283,NOW(),NOW()),
+('43946dc2-0eaf-4735-81a8-3ad634e9ad5d','e21ee799-0c09-4db4-97d2-f986c76df89d','0eda542d-c8e3-4de4-bb71-02371f4aa4c2','BATCH-3610','2025-09-07',50,46971,NOW(),NOW()),
+('a396ae64-eaf8-4cdf-bdc8-54b9950e53a9','e21ee799-0c09-4db4-97d2-f986c76df89d','deed5909-7c2d-4fb2-8cc8-a5d229754910','BATCH-1619','2025-10-13',179,48462,NOW(),NOW()),
+('3d23f3f1-87ca-4f66-9338-426df53748a7','e21ee799-0c09-4db4-97d2-f986c76df89d','74e20747-4622-49d1-a3fe-68a8d01a47fd','BATCH-8167','2025-08-07',187,27012,NOW(),NOW()),
+('e81502dc-5c17-434f-8c43-88dd32742403','e21ee799-0c09-4db4-97d2-f986c76df89d','05407db2-541d-4b29-865d-47a166741d9d','BATCH-7916','2025-05-09',145,7911,NOW(),NOW()),
+('28ef6997-f736-4386-a4ee-18fb52705594','e21ee799-0c09-4db4-97d2-f986c76df89d','f24f133f-b69f-453a-8107-df1601ce4183','BATCH-9131','2025-07-10',98,14021,NOW(),NOW()),
+('beb77432-a969-42f2-9200-c73f457c5c2a','e21ee799-0c09-4db4-97d2-f986c76df89d','f2f97846-dbc4-4ee5-b75d-a07a55e98b4d','BATCH-3338','2025-02-19',24,1680,NOW(),NOW()),
+('bb3c1b11-b778-4614-9292-a05ab570315a','e21ee799-0c09-4db4-97d2-f986c76df89d','a58c438d-5598-47b4-808d-404c838c8838','BATCH-4064','2025-07-22',34,14939,NOW(),NOW()),
+('569d3787-d916-4f7f-b7c1-6f35648662ad','e21ee799-0c09-4db4-97d2-f986c76df89d','846a9532-e519-45e7-ae3b-0e3a9d666a23','BATCH-2610','2025-10-05',168,9253,NOW(),NOW()),
+('bee023a7-7dda-4008-9018-2a0c8a0464d5','e21ee799-0c09-4db4-97d2-f986c76df89d','32751aef-b2a5-458f-9092-80e65a5dd2ca','BATCH-2125','2025-04-29',60,14725,NOW(),NOW()),
+('e8b96bec-2d5b-4946-972c-beb85d9d398e','e21ee799-0c09-4db4-97d2-f986c76df89d','4960b212-c1a3-4141-ac88-58a232d96d59','BATCH-2886','2025-09-29',88,39248,NOW(),NOW()),
+('2d84fb27-ba13-4b96-8703-faf3b56e7df5','e21ee799-0c09-4db4-97d2-f986c76df89d','f6c10e92-0489-4125-b39e-cd57ad9913b0','BATCH-2227','2025-09-27',67,1111,NOW(),NOW());
 
-INSERT INTO stock_batch (id, warehouse_id, item_id, batch_number, received_at, qty_remaining, unit_cost, created_at, updated_at) VALUES ('a1a62be5-6a32-4284-9b5d-13e62d278f93', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 'BATCH-6818', '2025-05-28', 178, 15283, NOW(), NOW());
-INSERT INTO stock_batch (id, warehouse_id, item_id, batch_number, received_at, qty_remaining, unit_cost, created_at, updated_at) VALUES ('43946dc2-0eaf-4735-81a8-3ad634e9ad5d', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 'BATCH-3610', '2025-09-07', 50, 46971, NOW(), NOW());
-INSERT INTO stock_batch (id, warehouse_id, item_id, batch_number, received_at, qty_remaining, unit_cost, created_at, updated_at) VALUES ('a396ae64-eaf8-4cdf-bdc8-54b9950e53a9', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', 'BATCH-1619', '2025-10-13', 179, 48462, NOW(), NOW());
-INSERT INTO stock_batch (id, warehouse_id, item_id, batch_number, received_at, qty_remaining, unit_cost, created_at, updated_at) VALUES ('3d23f3f1-87ca-4f66-9338-426df53748a7', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '74e20747-4622-49d1-a3fe-68a8d01a47fd', 'BATCH-8167', '2025-08-07', 187, 27012, NOW(), NOW());
-INSERT INTO stock_batch (id, warehouse_id, item_id, batch_number, received_at, qty_remaining, unit_cost, created_at, updated_at) VALUES ('e81502dc-5c17-434f-8c43-88dd32742403', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '05407db2-541d-4b29-865d-47a166741d9d', 'BATCH-7916', '2025-05-09', 145, 7911, NOW(), NOW());
-INSERT INTO stock_batch (id, warehouse_id, item_id, batch_number, received_at, qty_remaining, unit_cost, created_at, updated_at) VALUES ('28ef6997-f736-4386-a4ee-18fb52705594', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'f24f133f-b69f-453a-8107-df1601ce4183', 'BATCH-9131', '2025-07-10', 98, 14021, NOW(), NOW());
-INSERT INTO stock_batch (id, warehouse_id, item_id, batch_number, received_at, qty_remaining, unit_cost, created_at, updated_at) VALUES ('beb77432-a969-42f2-9200-c73f457c5c2a', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 'BATCH-3338', '2025-02-19', 24, 1680, NOW(), NOW());
-INSERT INTO stock_batch (id, warehouse_id, item_id, batch_number, received_at, qty_remaining, unit_cost, created_at, updated_at) VALUES ('bb3c1b11-b778-4614-9292-a05ab570315a', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'a58c438d-5598-47b4-808d-404c838c8838', 'BATCH-4064', '2025-07-22', 34, 14939, NOW(), NOW());
-INSERT INTO stock_batch (id, warehouse_id, item_id, batch_number, received_at, qty_remaining, unit_cost, created_at, updated_at) VALUES ('569d3787-d916-4f7f-b7c1-6f35648662ad', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '846a9532-e519-45e7-ae3b-0e3a9d666a23', 'BATCH-2610', '2025-10-05', 168, 9253, NOW(), NOW());
-INSERT INTO stock_batch (id, warehouse_id, item_id, batch_number, received_at, qty_remaining, unit_cost, created_at, updated_at) VALUES ('bee023a7-7dda-4008-9018-2a0c8a0464d5', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '32751aef-b2a5-458f-9092-80e65a5dd2ca', 'BATCH-2125', '2025-04-29', 60, 14725, NOW(), NOW());
-INSERT INTO stock_batch (id, warehouse_id, item_id, batch_number, received_at, qty_remaining, unit_cost, created_at, updated_at) VALUES ('e8b96bec-2d5b-4946-972c-beb85d9d398e', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '4960b212-c1a3-4141-ac88-58a232d96d59', 'BATCH-2886', '2025-09-29', 88, 39248, NOW(), NOW());
-INSERT INTO stock_batch (id, warehouse_id, item_id, batch_number, received_at, qty_remaining, unit_cost, created_at, updated_at) VALUES ('2d84fb27-ba13-4b96-8703-faf3b56e7df5', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'f6c10e92-0489-4125-b39e-cd57ad9913b0', 'BATCH-2227', '2025-09-27', 67, 1111, NOW(), NOW());
-
+-- ======================================
 -- STOCK SUMMARY
-INSERT INTO stock_summary (
-    item_id,
-    warehouse_id,
-    start_date,
-    end_date,
-    opening_stock,
-    goods_in,
-    goods_out,
-    closing_stock,
-    safety_stock,
-    reorder,
-    created_at,
-    updated_at
-)
-VALUES
-('5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2025-10-01', '2025-10-31', 120, 810,50, 100, 100, FALSE, NOW(), NOW()),
+-- ======================================
+INSERT INTO stock_summary (item_id, warehouse_id, start_date, end_date, opening_stock, goods_in, goods_out, closing_stock, safety_stock, reorder, created_at, updated_at) VALUES
+('5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2025-10-01', '2025-10-31', 120, 80, 100, 100, 50, FALSE, NOW(), NOW()),
 ('0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2025-10-01', '2025-10-31', 50, 30, 60, 20, 25, TRUE, NOW(), NOW()),
 ('deed5909-7c2d-4fb2-8cc8-a5d229754910', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2025-10-01', '2025-10-31', 200, 100, 150, 150, 70, FALSE, NOW(), NOW()),
 ('74e20747-4622-49d1-a3fe-68a8d01a47fd', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2025-10-01', '2025-10-31', 80, 40, 100, 20, 30, TRUE, NOW(), NOW()),
@@ -485,8 +832,9 @@ VALUES
 ('4960b212-c1a3-4141-ac88-58a232d96d59', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2025-10-01', '2025-10-31', 200, 100, 180, 120, 60, FALSE, NOW(), NOW()),
 ('f6c10e92-0489-4125-b39e-cd57ad9913b0', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '2025-10-01', '2025-10-31', 100, 20, 40, 80, 30, FALSE, NOW(), NOW());
 
-
+-- ======================================
 -- GOODS RECEIPT & ITEMS
+-- ======================================
 INSERT INTO goods_receipt (id, warehouse_id, supplier_id, invoice_number, received_at, status, note, created_at, updated_at) VALUES ('aed0ae0b-ff8b-4145-85e4-ed527337b918', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '8f0d6ab2-5604-4aae-ac5a-22ce9b5cde3d', 'INV-40923', '2025-06-02', 'received', 'GR sample', NOW(), NOW());
 INSERT INTO goods_receipt_item (id, goods_receipt_id, item_id, qty, unit_cost, batch_number, created_at, updated_at) VALUES ('27806974-57dc-4a75-8189-8c2a3c3526c4', 'aed0ae0b-ff8b-4145-85e4-ed527337b918', '05407db2-541d-4b29-865d-47a166741d9d', 130.239, 18000, 'BATCH-2536', NOW(), NOW());
 INSERT INTO goods_receipt_item (id, goods_receipt_id, item_id, qty, unit_cost, batch_number, created_at, updated_at) VALUES ('5ed2da6c-6896-45ca-8854-be2f52113e25', 'aed0ae0b-ff8b-4145-85e4-ed527337b918', '32751aef-b2a5-458f-9092-80e65a5dd2ca', 146.201, 120000, 'BATCH-2642', NOW(), NOW());
@@ -537,7 +885,9 @@ INSERT INTO goods_receipt_item (id, goods_receipt_id, item_id, qty, unit_cost, b
 INSERT INTO goods_receipt (id, warehouse_id, supplier_id, invoice_number, received_at, status, note, created_at, updated_at) VALUES ('12ddd441-b9b9-4968-aad9-b7aa82885ac2', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '6e91d4b3-cdc8-44a7-b889-9f66b032b1c3', 'INV-85846', '2025-10-04', 'received', 'GR sample', NOW(), NOW());
 INSERT INTO goods_receipt_item (id, goods_receipt_id, item_id, qty, unit_cost, batch_number, created_at, updated_at) VALUES ('c228271c-5c20-4988-9ff1-35fcb921d6a5', '12ddd441-b9b9-4968-aad9-b7aa82885ac2', 'f24f133f-b69f-453a-8107-df1601ce4183', 36.277, 3200, 'BATCH-2133', NOW(), NOW());
 
+-- ======================================
 -- GOODS ISSUE & ITEMS (to outlets)
+-- ======================================
 INSERT INTO goods_issue (id, warehouse_id, outlet_id, status, note, issued_at, created_at, updated_at) VALUES ('1363e306-a0c4-4757-a343-39f9c2c3dca0', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'issued', 'GI sample', '2025-02-05', NOW(), NOW());
 INSERT INTO goods_issue_item (id, goods_issue_id, item_id, qty_issued, unit_cost, batch_number, created_at, updated_at) VALUES ('e842f3e1-c0e5-461d-afa9-6933f2f3f1cb', '1363e306-a0c4-4757-a343-39f9c2c3dca0', '846a9532-e519-45e7-ae3b-0e3a9d666a23', 15.792, 72000, 'BATCH-7417', NOW(), NOW());
 INSERT INTO goods_issue_item (id, goods_issue_id, item_id, qty_issued, unit_cost, batch_number, created_at, updated_at) VALUES ('37870355-6cf0-40d9-830f-0576ff635b7d', '1363e306-a0c4-4757-a343-39f9c2c3dca0', 'a58c438d-5598-47b4-808d-404c838c8838', 24.148, 25000, 'BATCH-2650', NOW(), NOW());
@@ -566,369 +916,498 @@ INSERT INTO goods_issue (id, warehouse_id, outlet_id, status, note, issued_at, c
 INSERT INTO goods_issue_item (id, goods_issue_id, item_id, qty_issued, unit_cost, batch_number, created_at, updated_at) VALUES ('89cfb913-d8e0-46f4-812f-3f6c0122e149', '5d134d4f-311e-4cfc-871a-1117f785c8c2', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 45.133, 12000, 'BATCH-5133', NOW(), NOW());
 INSERT INTO goods_issue_item (id, goods_issue_id, item_id, qty_issued, unit_cost, batch_number, created_at, updated_at) VALUES ('cee609eb-d78b-47ff-acfc-b701f5cf6397', '5d134d4f-311e-4cfc-871a-1117f785c8c2', '05407db2-541d-4b29-865d-47a166741d9d', 13.083, 18000, 'BATCH-6412', NOW(), NOW());
 
+-- ======================================
+-- STOCK OPNAME CATEGORY SETTING 
+-- ======================================
+INSERT INTO master_stock_opname_category (code, name, default_frequency, is_active) VALUES
+('bahan_baku_harian', 'Bahan Baku Harian', 'daily', TRUE),
+('bahan_baku_mingguan', 'Bahan Baku Harian', 'weekly', TRUE),
+('peralatan', 'Peralatan Mingguan', 'monthly', TRUE),
+('besar_rutin', 'Stock Opname Besar Rutin', 'monthly', TRUE),
+('besar_khusus', 'Stock Opname Besar Khusus', 'daily', TRUE);
+
+-- ======================================
 -- STOCK OPNAME SCHEDULE SETTING 
-INSERT INTO stock_opname_schedule_setting (so_category, active_schedule_type)
-VALUES 
-('bahan_baku','harian'),
-('peralatan','harian'),
-('besar_rutin','tanggal'),
-('besar_khusus','tanggal');
+-- ======================================
+INSERT INTO stock_opname_schedule_setting (so_category, active_schedule_type) 
+SELECT 
+    c.id,
+    s.schedule_type
+FROM master_stock_opname_category c
+INNER JOIN (VALUES
+    ('bahan_baku_harian', 'tanggal'),
+    ('bahan_baku_mingguan', 'harian'),
+    ('peralatan', 'akhir_bulan'),
+    ('besar_rutin', 'akhir_bulan'),
+    ('besar_khusus', 'tanggal')
+) AS s(code, schedule_type) ON c.code = s.code;
 
--- BAHAN BAKU — HARIAN
+-- ======================================
+-- STOCK OPNAME DATE
+-- ======================================
+
+-- CATEGORY BAHAN BAKU Harian — SO DATE: TANGGAL (1-31)
+INSERT INTO stock_opname_date (id, so_category, schedule_type, day_of_month, is_active, created_at, updated_at)
+SELECT 
+    gen_random_uuid(),
+    (SELECT id FROM master_stock_opname_category WHERE code = 'bahan_baku_harian'),
+    'tanggal',
+    generate_series,
+    TRUE,
+    NOW(),
+    NOW()
+FROM generate_series(1, 31);
+
+-- CATEGORY BAHAN BAKU MINGGUAN — SO DATE: HARIAN
 INSERT INTO stock_opname_date (id, so_category, schedule_type, day_of_week, is_active, created_at, updated_at)
-VALUES
-(gen_random_uuid(), 'bahan_baku', 'harian', 'Senin', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'harian', 'Selasa', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'harian', 'Rabu', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'harian', 'Kamis', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'harian', 'Jumat', TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'harian', 'Sabtu', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'harian', 'Minggu', FALSE, NOW(), NOW());
+SELECT 
+    gen_random_uuid(),
+    (SELECT id FROM master_stock_opname_category WHERE code = 'bahan_baku_mingguan'),
+    'harian',
+    d.day_name,
+    d.is_active,
+    NOW(),
+    NOW()
+FROM (VALUES
+    ('Senin', FALSE),
+    ('Selasa', FALSE),
+    ('Rabu', FALSE),
+    ('Kamis', FALSE),
+    ('Jumat', TRUE),
+    ('Sabtu', FALSE),
+    ('Minggu', FALSE)
+) AS d(day_name, is_active);
 
--- BAHAN BAKU — Akhir Bulan
-INSERT INTO stock_opname_date (
-    id, so_category, schedule_type, end_of_month_day, is_active, created_at, updated_at
-) VALUES
-(gen_random_uuid(), 'bahan_baku', 'akhir_bulan', 28, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'akhir_bulan', 29, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'akhir_bulan', 30, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'akhir_bulan', 31, TRUE, NOW(), NOW());
-
--- BAHAN BAKU
+-- CATEGORY BAHAN BAKU MINGGUAN — SO DATE: TANGGAL
 INSERT INTO stock_opname_date (id, so_category, schedule_type, day_of_month, is_active, created_at, updated_at)
-VALUES
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 1, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 2, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 3, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 4, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 5, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 6, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 7, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 8, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 9, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 10, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 11, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 12, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 13, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 14, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 15, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 16, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 17, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 18, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 19, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 20, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 21, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 22, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 23, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 24, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 25, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 26, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 27, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 28, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 29, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 30, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'bahan_baku', 'tanggal', 31, FALSE, NOW(), NOW());
+SELECT 
+    gen_random_uuid(),
+    (SELECT id FROM master_stock_opname_category WHERE code = 'bahan_baku_mingguan'),
+    'tanggal',
+    d.day_num,
+    d.is_active,
+    NOW(),
+    NOW()
+FROM (VALUES
+    (1, FALSE),
+    (2, FALSE),
+    (3, FALSE),
+    (4, FALSE),
+    (5, FALSE),
+    (6, FALSE),
+    (7, FALSE),
+    (8, FALSE),
+    (9, FALSE),
+    (10, TRUE),
+    (11, FALSE),
+    (12, FALSE),
+    (13, FALSE),
+    (14, FALSE),
+    (15, FALSE),
+    (16, FALSE),
+    (17, FALSE),
+    (18, FALSE),
+    (19, FALSE),
+    (20, TRUE),
+    (21, FALSE),
+    (22, FALSE),
+    (23, FALSE),
+    (24, FALSE),
+    (25, FALSE),
+    (26, FALSE),
+    (27, FALSE),
+    (28, FALSE),
+    (29, FALSE),
+    (30, TRUE),
+    (31, FALSE)
+) AS d(day_num, is_active);
 
+-- CATEGORY BAHAN BAKU MINGGUAN — SO DATE: AKHIR BULAN
+INSERT INTO stock_opname_date (id, so_category, schedule_type, end_of_month_day, is_active, created_at, updated_at)
+SELECT 
+    gen_random_uuid(),
+    (SELECT id FROM master_stock_opname_category WHERE code = 'bahan_baku_mingguan'),
+    'akhir_bulan',
+    d.end_day,
+    TRUE,
+    NOW(),
+    NOW()
+FROM (VALUES
+    (28),
+    (29),
+    (30),
+    (31)
+) AS d(end_day);
 
--- PERALATAN — HARIAN
+-- CATEGORY PERALATAN — SO DATE: HARIAN
 INSERT INTO stock_opname_date (id, so_category, schedule_type, day_of_week, is_active, created_at, updated_at)
-VALUES
-(gen_random_uuid(), 'peralatan', 'harian', 'Senin', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'harian', 'Selasa', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'harian', 'Rabu', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'harian', 'Kamis', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'harian', 'Jumat', TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'harian', 'Sabtu', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'harian', 'Minggu', FALSE, NOW(), NOW());
+SELECT 
+    gen_random_uuid(),
+    (SELECT id FROM master_stock_opname_category WHERE code = 'peralatan'),
+    'harian',
+    d.day_name,
+    d.is_active,
+    NOW(),
+    NOW()
+FROM (VALUES
+    ('Senin', FALSE),
+    ('Selasa', FALSE),
+    ('Rabu', FALSE),
+    ('Kamis', FALSE),
+    ('Jumat', TRUE),
+    ('Sabtu', FALSE),
+    ('Minggu', FALSE)
+) AS d(day_name, is_active);
 
--- PERALATAN — TANGGAL
+-- CATEGORY PERALATAN — SO DATE: TANGGAL
 INSERT INTO stock_opname_date (id, so_category, schedule_type, day_of_month, is_active, created_at, updated_at)
-VALUES
-(gen_random_uuid(), 'peralatan', 'tanggal', 1, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 2, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 3, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 4, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 5, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 6, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 7, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 8, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 9, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 10, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 11, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 12, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 13, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 14, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 15, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 16, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 17, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 18, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 19, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 20, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 21, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 22, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 23, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 24, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 25, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 26, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 27, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 28, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 29, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 30, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'tanggal', 31, FALSE, NOW(), NOW());
+SELECT 
+    gen_random_uuid(),
+    (SELECT id FROM master_stock_opname_category WHERE code = 'peralatan'),
+    'tanggal',
+    d.day_num,
+    d.is_active,
+    NOW(),
+    NOW()
+FROM (VALUES
+    (1, FALSE),
+    (2, FALSE),
+    (3, FALSE),
+    (4, FALSE),
+    (5, FALSE),
+    (6, FALSE),
+    (7, FALSE),
+    (8, FALSE),
+    (9, FALSE),
+    (10, TRUE),
+    (11, FALSE),
+    (12, FALSE),
+    (13, FALSE),
+    (14, FALSE),
+    (15, FALSE),
+    (16, FALSE),
+    (17, FALSE),
+    (18, FALSE),
+    (19, FALSE),
+    (20, TRUE),
+    (21, FALSE),
+    (22, FALSE),
+    (23, FALSE),
+    (24, FALSE),
+    (25, FALSE),
+    (26, FALSE),
+    (27, FALSE),
+    (28, FALSE),
+    (29, FALSE),
+    (30, TRUE),
+    (31, FALSE)
+) AS d(day_num, is_active);
 
--- PERALATAN — Akhir Bulan
-INSERT INTO stock_opname_date (
-    id, so_category, schedule_type, end_of_month_day, is_active, created_at, updated_at
-) VALUES
-(gen_random_uuid(), 'peralatan', 'akhir_bulan', 28, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'akhir_bulan', 29, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'akhir_bulan', 30, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'peralatan', 'akhir_bulan', 31, TRUE, NOW(), NOW());
+-- CATEGORY PERALATAN — SO DATE: AKHIR BULAN
+INSERT INTO stock_opname_date (id, so_category, schedule_type, end_of_month_day, is_active, created_at, updated_at)
+SELECT 
+    gen_random_uuid(),
+    (SELECT id FROM master_stock_opname_category WHERE code = 'peralatan'),
+    'akhir_bulan',
+    d.end_day,
+    TRUE,
+    NOW(),
+    NOW()
+FROM (VALUES
+    (28),
+    (29),
+    (30),
+    (31)
+) AS d(end_day);
 
--- BESAR_RUTIN — HARIAN
+-- CATEGORY BESAR RUTIN — SO DATE: HARIAN
 INSERT INTO stock_opname_date (id, so_category, schedule_type, day_of_week, is_active, created_at, updated_at)
-VALUES
-(gen_random_uuid(), 'besar_rutin', 'harian', 'Senin', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'harian', 'Selasa', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'harian', 'Rabu', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'harian', 'Kamis', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'harian', 'Jumat', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'harian', 'Sabtu', FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'harian', 'Minggu', FALSE, NOW(), NOW());
+SELECT 
+    gen_random_uuid(),
+    (SELECT id FROM master_stock_opname_category WHERE code = 'besar_rutin'),
+    'harian',
+    d.day_name,
+    FALSE,
+    NOW(),
+    NOW()
+FROM (VALUES
+    ('Senin'),
+    ('Selasa'),
+    ('Rabu'),
+    ('Kamis'),
+    ('Jumat'),
+    ('Sabtu'),
+    ('Minggu')
+) AS d(day_name);
 
-
--- BESAR_RUTIN — TANGGAL
+-- CATEGORY BESAR RUTIN — SO DATE: TANGGAL
 INSERT INTO stock_opname_date (id, so_category, schedule_type, day_of_month, is_active, created_at, updated_at)
-VALUES
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 1, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 2, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 3, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 4, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 5, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 6, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 7, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 8, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 9, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 10, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 11, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 12, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 13, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 14, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 15, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 16, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 17, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 18, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 19, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 20, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 21, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 22, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 23, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 24, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 25, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 26, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 27, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 28, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 29, FALSE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 30, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'tanggal', 31, TRUE, NOW(), NOW());
+SELECT 
+    gen_random_uuid(),
+    (SELECT id FROM master_stock_opname_category WHERE code = 'besar_rutin'),
+    'tanggal',
+    d.day_num,
+    d.is_active,
+    NOW(),
+    NOW()
+FROM (VALUES
+    (1, FALSE),
+    (2, FALSE),
+    (3, FALSE),
+    (4, FALSE),
+    (5, FALSE),
+    (6, FALSE),
+    (7, FALSE),
+    (8, FALSE),
+    (9, FALSE),
+    (10, FALSE),
+    (11, FALSE),
+    (12, FALSE),
+    (13, FALSE),
+    (14, FALSE),
+    (15, FALSE),
+    (16, FALSE),
+    (17, FALSE),
+    (18, FALSE),
+    (19, FALSE),
+    (20, FALSE),
+    (21, FALSE),
+    (22, FALSE),
+    (23, FALSE),
+    (24, FALSE),
+    (25, FALSE),
+    (26, FALSE),
+    (27, FALSE),
+    (28, TRUE),
+    (29, FALSE),
+    (30, TRUE),
+    (31, TRUE)
+) AS d(day_num, is_active);
 
--- Besar rutin — Akhir Bulan
-INSERT INTO stock_opname_date (
-    id, so_category, schedule_type, end_of_month_day, is_active, created_at, updated_at
-) VALUES
-(gen_random_uuid(), 'besar_rutin', 'akhir_bulan', 28, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'akhir_bulan', 29, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'akhir_bulan', 30, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_rutin', 'akhir_bulan', 31, TRUE, NOW(), NOW());
+-- CATEGORY BESAR RUTIN — SO DATE: AKHIR BULAN
+INSERT INTO stock_opname_date (id, so_category, schedule_type, end_of_month_day, is_active, created_at, updated_at)
+SELECT 
+    gen_random_uuid(),
+    (SELECT id FROM master_stock_opname_category WHERE code = 'besar_rutin'),
+    'akhir_bulan',
+    d.end_day,
+    TRUE,
+    NOW(),
+    NOW()
+FROM (VALUES
+    (28),
+    (29),
+    (30),
+    (31)
+) AS d(end_day);
 
--- BESAR_KHUSUS — TANGGAL
+-- CATEGORY BESAR KHUSUS — SO DATE: TANGGAL
 INSERT INTO stock_opname_date (id, so_category, schedule_type, day_of_month, is_active, created_at, updated_at)
-VALUES
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 1, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 2, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 3, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 4, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 5, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 6, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 7, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 8, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 9, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 10, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 11, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 12, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 13, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 14, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 15, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 16, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 17, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 18, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 19, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 20, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 21, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 22, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 23, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 24, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 25, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 26, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 27, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 28, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 29, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 30, TRUE, NOW(), NOW()),
-(gen_random_uuid(), 'besar_khusus', 'tanggal', 31, TRUE, NOW(), NOW());
+SELECT 
+    gen_random_uuid(),
+    (SELECT id FROM master_stock_opname_category WHERE code = 'besar_khusus'),
+    'tanggal',
+    generate_series,
+    TRUE,
+    NOW(),
+    NOW()
+FROM generate_series(1, 31);
 
-INSERT INTO item_required_so (id, item_id, so_category) VALUES
-(uuid_generate_v4(), '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 'bahan_baku'),
-(uuid_generate_v4(), '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 'bahan_baku'),
-(uuid_generate_v4(), 'deed5909-7c2d-4fb2-8cc8-a5d229754910', 'bahan_baku');
+-- ======================================
+-- ITEM REQUIRED TO STOCK OPNAME
+-- ======================================
 
-INSERT INTO item_required_so (id, item_id, so_category) VALUES
-(uuid_generate_v4(), 'db995ff4-d971-4ba8-a16e-a8f63f6961a2', 'peralatan'),
-(uuid_generate_v4(), '0f501625-931d-4bd9-8669-f3eb263cdcdb', 'peralatan'),
-(uuid_generate_v4(), 'b6c8d431-90a5-47c6-b5f2-dbbef78edddc', 'peralatan');
+-- CATEGORY: BAHAN BAKU HARIAN
+INSERT INTO item_required_so (id, item_id, so_category, item_category_id)
+SELECT 
+    uuid_generate_v4(),
+    i.item_id,
+    (SELECT id FROM master_stock_opname_category WHERE code = 'bahan_baku_harian'),
+    i.item_category_id
+FROM (VALUES
+    ('5e9514b8-6a2b-4c88-b868-942a9f07e6f6'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('0eda542d-c8e3-4de4-bb71-02371f4aa4c2'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('deed5909-7c2d-4fb2-8cc8-a5d229754910'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid)
+) AS i(item_id, item_category_id);
 
-INSERT INTO item_required_so (id, item_id, so_category) VALUES
-(uuid_generate_v4(), '74e20747-4622-49d1-a3fe-68a8d01a47fd', 'besar_rutin_bahan_baku'),
-(uuid_generate_v4(), '05407db2-541d-4b29-865d-47a166741d9d', 'besar_rutin_bahan_baku'),
-(uuid_generate_v4(), 'f24f133f-b69f-453a-8107-df1601ce4183', 'besar_rutin_bahan_baku'),
-(uuid_generate_v4(), 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', 'besar_rutin_bahan_baku'),
-(uuid_generate_v4(), 'a58c438d-5598-47b4-808d-404c838c8838', 'besar_rutin_bahan_baku');
-INSERT INTO item_required_so (id, item_id, so_category) VALUES
-(uuid_generate_v4(), '2e503c4a-981b-4e31-a86b-481cd38b659c', 'besar_rutin_peralatan'),
-(uuid_generate_v4(), '775e979c-9805-40b0-9baf-612dcbdd6ef5', 'besar_rutin_peralatan'),
-(uuid_generate_v4(), '0f501625-931d-4bd9-8669-f3eb263cdcdb', 'besar_rutin_peralatan'),
-(uuid_generate_v4(), 'b6c8d431-90a5-47c6-b5f2-dbbef78edddc', 'besar_rutin_peralatan'),
-(uuid_generate_v4(), 'db995ff4-d971-4ba8-a16e-a8f63f6961a2', 'besar_rutin_peralatan');
+-- CATEGORY: BAHAN BAKU MINGGUAN
+INSERT INTO item_required_so (id, item_id, so_category, item_category_id)
+SELECT 
+    uuid_generate_v4(),
+    i.item_id,
+    (SELECT id FROM master_stock_opname_category WHERE code = 'bahan_baku_mingguan'),
+    i.item_category_id
+FROM (VALUES
+    ('5e9514b8-6a2b-4c88-b868-942a9f07e6f6'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('0eda542d-c8e3-4de4-bb71-02371f4aa4c2'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('deed5909-7c2d-4fb2-8cc8-a5d229754910'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('74e20747-4622-49d1-a3fe-68a8d01a47fd'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('05407db2-541d-4b29-865d-47a166741d9d'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('f24f133f-b69f-453a-8107-df1601ce4183'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid)
+) AS i(item_id, item_category_id);
 
-INSERT INTO item_required_so (id, item_id, so_category) VALUES
-(uuid_generate_v4(), '846a9532-e519-45e7-ae3b-0e3a9d666a23', 'besar_khusus_bahan_baku'),
-(uuid_generate_v4(), '32751aef-b2a5-458f-9092-80e65a5dd2ca', 'besar_khusus_bahan_baku'),
-(uuid_generate_v4(), '4960b212-c1a3-4141-ac88-58a232d96d59', 'besar_khusus_bahan_baku'),
-(uuid_generate_v4(), 'f6c10e92-0489-4125-b39e-cd57ad9913b0', 'besar_khusus_bahan_baku'),
-(uuid_generate_v4(), '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 'besar_khusus_bahan_baku');
-INSERT INTO item_required_so (id, item_id, so_category) VALUES
-(uuid_generate_v4(), '0f501625-931d-4bd9-8669-f3eb263cdcdb', 'besar_khusus_peralatan'),
-(uuid_generate_v4(), 'b6c8d431-90a5-47c6-b5f2-dbbef78edddc', 'besar_khusus_peralatan'),
-(uuid_generate_v4(), '2e503c4a-981b-4e31-a86b-481cd38b659c', 'besar_khusus_peralatan'),
-(uuid_generate_v4(), '775e979c-9805-40b0-9baf-612dcbdd6ef5', 'besar_khusus_peralatan'),
-(uuid_generate_v4(), 'db995ff4-d971-4ba8-a16e-a8f63f6961a2', 'besar_khusus_peralatan');
+-- CATEGORY: PERALATAN
+INSERT INTO item_required_so (id, item_id, so_category, item_category_id)
+SELECT 
+    uuid_generate_v4(),
+    i.item_id,
+    (SELECT id FROM master_stock_opname_category WHERE code = 'peralatan'),
+    i.item_category_id
+FROM (VALUES
+    ('db995ff4-d971-4ba8-a16e-a8f63f6961a2'::uuid, '44193fe3-66d3-4d1c-afc6-f1e4171276a3'::uuid),
+    ('0f501625-931d-4bd9-8669-f3eb263cdcdb'::uuid, '44193fe3-66d3-4d1c-afc6-f1e4171276a3'::uuid),
+    ('b6c8d431-90a5-47c6-b5f2-dbbef78edddc'::uuid, '44193fe3-66d3-4d1c-afc6-f1e4171276a3'::uuid)
+) AS i(item_id, item_category_id);
 
+-- CATEGORY: BESAR RUTIN - Bahan Baku
+INSERT INTO item_required_so (id, item_id, so_category, item_category_id)
+SELECT 
+    uuid_generate_v4(),
+    i.item_id,
+    (SELECT id FROM master_stock_opname_category WHERE code = 'besar_rutin'),
+    i.item_category_id
+FROM (VALUES
+    ('74e20747-4622-49d1-a3fe-68a8d01a47fd'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('05407db2-541d-4b29-865d-47a166741d9d'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('f24f133f-b69f-453a-8107-df1601ce4183'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('f2f97846-dbc4-4ee5-b75d-a07a55e98b4d'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('a58c438d-5598-47b4-808d-404c838c8838'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid)
+) AS i(item_id, item_category_id);
+
+-- CATEGORY: BESAR RUTIN - Peralatan
+INSERT INTO item_required_so (id, item_id, so_category, item_category_id)
+SELECT 
+    uuid_generate_v4(),
+    i.item_id,
+    (SELECT id FROM master_stock_opname_category WHERE code = 'besar_rutin'),
+    i.item_category_id
+FROM (VALUES
+    ('2e503c4a-981b-4e31-a86b-481cd38b659c'::uuid, '44193fe3-66d3-4d1c-afc6-f1e4171276a3'::uuid),
+    ('775e979c-9805-40b0-9baf-612dcbdd6ef5'::uuid, '44193fe3-66d3-4d1c-afc6-f1e4171276a3'::uuid),
+    ('0f501625-931d-4bd9-8669-f3eb263cdcdb'::uuid, '44193fe3-66d3-4d1c-afc6-f1e4171276a3'::uuid),
+    ('b6c8d431-90a5-47c6-b5f2-dbbef78edddc'::uuid, '44193fe3-66d3-4d1c-afc6-f1e4171276a3'::uuid),
+    ('db995ff4-d971-4ba8-a16e-a8f63f6961a2'::uuid, '44193fe3-66d3-4d1c-afc6-f1e4171276a3'::uuid)
+) AS i(item_id, item_category_id);
+
+-- CATEGORY: BESAR KHUSUS - Bahan Baku
+INSERT INTO item_required_so (id, item_id, so_category, item_category_id)
+SELECT 
+    uuid_generate_v4(),
+    i.item_id,
+    (SELECT id FROM master_stock_opname_category WHERE code = 'besar_khusus'),
+    i.item_category_id
+FROM (VALUES
+    ('846a9532-e519-45e7-ae3b-0e3a9d666a23'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('32751aef-b2a5-458f-9092-80e65a5dd2ca'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('4960b212-c1a3-4141-ac88-58a232d96d59'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('f6c10e92-0489-4125-b39e-cd57ad9913b0'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid),
+    ('5e9514b8-6a2b-4c88-b868-942a9f07e6f6'::uuid, '8d5f469e-77a3-4ea6-bab2-15aa1f3feb6d'::uuid)
+) AS i(item_id, item_category_id);
+
+-- CATEGORY: BESAR KHUSUS - Peralatan
+INSERT INTO item_required_so (id, item_id, so_category, item_category_id)
+SELECT 
+    uuid_generate_v4(),
+    i.item_id,
+    (SELECT id FROM master_stock_opname_category WHERE code = 'besar_khusus'),
+    i.item_category_id
+FROM (VALUES
+    ('0f501625-931d-4bd9-8669-f3eb263cdcdb'::uuid, '44193fe3-66d3-4d1c-afc6-f1e4171276a3'::uuid),
+    ('b6c8d431-90a5-47c6-b5f2-dbbef78edddc'::uuid, '44193fe3-66d3-4d1c-afc6-f1e4171276a3'::uuid),
+    ('2e503c4a-981b-4e31-a86b-481cd38b659c'::uuid, '44193fe3-66d3-4d1c-afc6-f1e4171276a3'::uuid),
+    ('775e979c-9805-40b0-9baf-612dcbdd6ef5'::uuid, '44193fe3-66d3-4d1c-afc6-f1e4171276a3'::uuid),
+    ('db995ff4-d971-4ba8-a16e-a8f63f6961a2'::uuid, '44193fe3-66d3-4d1c-afc6-f1e4171276a3'::uuid)
+) AS i(item_id, item_category_id);
+
+-- ======================================
 -- KATEGORI STOCK OPNAME SPESIAL
-INSERT INTO stock_opname_special_category (id, name, description, is_active, created_at, updated_at)
+-- ======================================
+INSERT INTO stock_opname_special_category (id, code, name, description, is_active, created_at, updated_at)
 VALUES
-    (gen_random_uuid(), 'Karyawan Masuk', 'Kategori untuk karyawan yang baru bergabung', TRUE, NOW(), NOW()),
-    (gen_random_uuid(), 'Karyawan Resign', 'Kategori untuk karyawan yang mengundurkan diri', TRUE, NOW(), NOW());
+(gen_random_uuid(), 'karyawan_sign_in', 'Karyawan Masuk', 'Kategori untuk karyawan yang baru bergabung', TRUE, NOW(), NOW()),
+(gen_random_uuid(), 'karyawan_resign', 'Karyawan Resign', 'Kategori untuk karyawan yang mengundurkan diri', TRUE, NOW(), NOW()),
+(gen_random_uuid(), 'first_stock_opname', 'Laporan Stock Opname Pertama', 'Kategori untuk Laporan Stock Opname Pertama', TRUE, NOW(), NOW()),
+(gen_random_uuid(), 'error_stock_opname', 'Terjadi Masalah pada Fitur Stock POS', 'Kategori untuk Kondisi Ktika Terjadi Masalah pada Fitur Stock pada POS', TRUE, NOW(), NOW());
 
+-- ======================================
+-- STOCK OPNAME SETTING TOLERANCE
+-- ======================================
+INSERT INTO stock_opname_tolerance_setting (id, tolerance_days, note, created_at, updated_at) VALUES (gen_random_uuid(), 1, '1 HARI', NOW(), NOW());
 
--- STOCK OPNAME & ITEMS (sample dates)
--- opname warehouse
--- INSERT INTO stock_opname (id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, opname_type, note, created_at, updated_at) VALUES ('c6e6b241-727a-443d-b189-76b2aae07303', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '07e3d9b7-4a6c-42e7-8e44-2df8b2d8e007', NULL, 'e7f5928d-2cb5-460f-9e64-e129bdf60271', 'c8685d8c-7128-469d-b3d9-e59712fcb43d', 'bahan baku', 'Opname sample 5',   NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('f01026a0-4f18-441b-ab62-33bb46f790a0', 'c6e6b241-727a-443d-b189-76b2aae07303', '846a9532-e519-45e7-ae3b-0e3a9d666a23', NULL, 48, 2, 1, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('715d1dccaf-4157-b78a-63ea98d3cbd2', 'c6e6b241-727a-443d-b189-76b2aae07303', 'f24f133f-b69f-453a-8107-df1601ce4183', NULL, 32, 1, 1, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('c5f5ad82c6-48f9-8160-9c463e6c42fa', 'c6e6b241-727a-443d-b189-76b2aae07303', 'a58c438d-5598-47b4-808d-404c838c8838', NULL, 7, 1, 1, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('5e7487afcc-4f45-9e27-8b6f08ae06f4', 'c6e6b241-727a-443d-b189-76b2aae07303', '05407db2-541d-4b29-865d-47a166741d9d', NULL, 76, 2, 0, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('74ab88f14f-4477-84a4-b7ee679628a9', 'c6e6b241-727a-443d-b189-76b2aae07303', '74e20747-4622-49d1-a3fe-68a8d01a47fd', NULL, 28, 2, 1, 'check', NOW(), NOW());
--- INSERT INTO stock_opname (id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, opname_type, note, created_at, upda_at) VALUES ('0f901c74-dbdb-4b8a-a047-366201445c3e', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '07e3d9b7-4a6c-42e7-8e44-2df8b2d8e007', NULL, 'e7f5928d-2cb5-460f-9e64-e129bdf60271', '01768704-7581-4fbc-a12a-11128e83ee65', 'bahan baku', 'Opname sample 11',   NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('cada8d07-af60-4cc4-bd7e-d2316c1bf801', '0f901c74-dbdb-4b8a-a047-366201445c3e', '05407db2-541d-4b29-865d-47a166741d9d', NULL, 78, 0, 0, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('853e56372f-4bdf-8351-1475ee7b23d5', '0f901c74-dbdb-4b8a-a047-366201445c3e', '74e20747-4622-49d1-a3fe-68a8d01a47fd', NULL, 36, 1, 0, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('f2b4a62cf4-4993-a4a5-be6e6b2cd2a3', '0f901c74-dbdb-4b8a-a047-366201445c3e', '4960b212-c1a3-4141-ac88-58a232d96d59', NULL, 32, 0, 0, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('11fd11feb2-4a82-aed3-47204babc7de', '0f901c74-dbdb-4b8a-a047-366201445c3e', 'a58c438d-5598-47b4-808d-404c838c8838', NULL, 92, 0, 1, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('dc859bc37c-4c37-bdb2-0b7f4b55c5e6', '0f901c74-dbdb-4b8a-a047-366201445c3e', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', NULL, 45, 1, 0, 'check', NOW(), NOW());
--- INSERT INTO stock_opname (id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, opname_type, note, created_at, upda_at) VALUES ('a58484a9-4d79-4ba8-876e-985dc8c42dda', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '07e3d9b7-4a6c-42e7-8e44-2df8b2d8e007', NULL, 'e7f5928d-2cb5-460f-9e64-e129bdf60271', '0693e070-b54d-490c-a0e5-2b8d1a7d2f4c', 'bahan baku', 'Opname sample 17',  NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('aa5518bf-3c1a-40df-bcb9-daca1d157bc8', 'a58484a9-4d79-4ba8-876e-985dc8c42dda', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', NULL, 22, 0, 0, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('1aff3e1da6-43a3-ac1a-2c21d4f8f7cf', 'a58484a9-4d79-4ba8-876e-985dc8c42dda', '74e20747-4622-49d1-a3fe-68a8d01a47fd', NULL, 85, 2, 0, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('d1e24d258d-4721-bf29-3e1d8c99b744', 'a58484a9-4d79-4ba8-876e-985dc8c42dda', '05407db2-541d-4b29-865d-47a166741d9d', NULL, 60, 1, 1, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('0de0d01f78-418b-b002-4121b6e6756a', 'a58484a9-4d79-4ba8-876e-985dc8c42dda', '4960b212-c1a3-4141-ac88-58a232d96d59', NULL, 64, 2, 1, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('b00e496bf6-433c-9798-985cb47fc2e2', 'a58484a9-4d79-4ba8-876e-985dc8c42dda', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', NULL, 98, 1, 1, 'check', NOW(), NOW());
--- INSERT INTO stock_opname (id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, opname_type, note, created_at, upda_at) VALUES ('82143652-cd8a-4548-9f1b-54f2fc52a537', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '07e3d9b7-4a6c-42e7-8e44-2df8b2d8e007', NULL, 'e7f5928d-2cb5-460f-9e64-e129bdf60271', 'ff786e0e-eed2-4004-9310-7eca00bd0fe6', 'bahan baku', 'Opname sample 23',   NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('4fd90eea-50d1-43d9-bc31-781823fa0a36', '82143652-cd8a-4548-9f1b-54f2fc52a537', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', NULL, 37, 1, 0, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('40a3e0fba3-4a8e-aa9b-7ca51a9a81a3', '82143652-cd8a-4548-9f1b-54f2fc52a537', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', NULL, 56, 0, 0, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('3bc373b1b6-4ed7-85a7-ca348a3dc5e3', '82143652-cd8a-4548-9f1b-54f2fc52a537', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', NULL, 40, 2, 1, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('a3fe8fb2f1-4c5b-9cf1-5612ff25ac31', '82143652-cd8a-4548-9f1b-54f2fc52a537', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', NULL, 13, 2, 1, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('30db7454a7-4967-82db-76b27cfbdfdf', '82143652-cd8a-4548-9f1b-54f2fc52a537', '32751aef-b2a5-458f-9092-80e65a5dd2ca', NULL, 39, 2, 1, 'check', NOW(), NOW());
--- INSERT INTO stock_opname (id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, opname_type, note, created_at, upda_at) VALUES ('4959c7f4-7d53-4bd5-b5eb-bfc3bc5bbc5a', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '07e3d9b7-4a6c-42e7-8e44-2df8b2d8e007', NULL, 'e7f5928d-2cb5-460f-9e64-e129bdf60271', '0693e070-b54d-490c-a0e5-2b8d1a7d2f4c', 'bahan baku', 'Opname sample 30',   NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('c4be5193-18f9-4b5a-a3b4-8d1cc8196772', '4959c7f4-7d53-4bd5-b5eb-bfc3bc5bbc5a', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', NULL, 44, 2, 1, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('36deb6493a-4786-b402-7487412faaac', '4959c7f4-7d53-4bd5-b5eb-bfc3bc5bbc5a', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', NULL, 33, 2, 0, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('43cbf9769a-40ce-b06e-85c461567808', '4959c7f4-7d53-4bd5-b5eb-bfc3bc5bbc5a', '74e20747-4622-49d1-a3fe-68a8d01a47fd', NULL, 10, 0, 0, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('2c7255a213-4104-be6a-b8d4858adc1c', '4959c7f4-7d53-4bd5-b5eb-bfc3bc5bbc5a', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', NULL, 8, 2, 0, 'check', NOW(), NOW());
--- INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at) VALUES ('c701a88540-4e23-aa4c-f63b404a6ee2', '4959c7f4-7d53-4bd5-b5eb-bfc3bc5bbc5a', 'f6c10e92-0489-4125-b39e-cd57ad9913b0', NULL, 15, 0, 1, 'check', NOW(), NOW());
-
+-- ======================================
+-- STOCK OPNAME & ITEMS
+-- ======================================
 
 -- BULAN INI
+
 -- ================================================================
--- STOCK OPNAME SESSION (peralatan)
+-- SAVE STOCK OPNAME (peralatan)
 -- ===================================================================
+-- STOCK OPNAME SESSION
 INSERT INTO stock_opname_session (id, opname_date, so_category, note, created_at, updated_at)
-VALUES ('a0fa5e1c-58d9-40a4-abed-bfb87cb3fa25', '2025-11-07', 'peralatan', 'Auto generated', NOW(), NOW());
+SELECT 'a0fa5e1c-58d9-40a4-abed-bfb87cb3fa25', '2025-11-07', (SELECT id FROM master_stock_opname_category WHERE code = 'peralatan'), 'Auto generated', NOW(), NOW();
 
 -- STOCK OPNAME (peralatan)
-INSERT INTO stock_opname (id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, opname_type, note, created_at, updated_at)
-VALUES ('52b46891-43c6-4980-9a20-bb5a175cd6dd', NULL, '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'c3a9f5d3-5b3e-48a1-9fbb-84ac7d2ae003', '28ca67cc-0a89-4764-88c6-625da6f321f7', NULL, 'peralatan', 'Auto generated opname', NOW(), NOW());
+INSERT INTO stock_opname (id, stock_opname_session_id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, so_category, status, note, created_at, updated_at)
+SELECT '52b46891-43c6-4980-9a20-bb5a175cd6dd', 'a0fa5e1c-58d9-40a4-abed-bfb87cb3fa25', NULL, '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'c3a9f5d3-5b3e-48a1-9fbb-84ac7d2ae003', '28ca67cc-0a89-4764-88c6-625da6f321f7', NULL, (SELECT id FROM master_stock_opname_category WHERE code = 'peralatan'), 'success', 'Auto generated opname', NOW(), NOW();
+
 -- STOCK OPNAME ITEMS (peralatan)
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('2cb338b9-018f-4488-880f-e4fd956158c0', '52b46891-43c6-4980-9a20-bb5a175cd6dd', 'db995ff4-d971-4ba8-a16e-a8f63f6961a2', NULL, 36, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('3b0e8c16-3bdc-4856-8e9e-c9ee4c3df044', '52b46891-43c6-4980-9a20-bb5a175cd6dd', '0f501625-931d-4bd9-8669-f3eb263cdcdb', NULL, 48, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('1662f7b5-d731-4751-9aa3-6bf503d2e5cc', '52b46891-43c6-4980-9a20-bb5a175cd6dd', 'b6c8d431-90a5-47c6-b5f2-dbbef78edddc', NULL, 49, 0, 'Auto-generated', NOW(), NOW());
 
 -- ===================================================================
--- STOCK OPNAME SESSION (bahan_baku)
+-- SAVE STOCK OPNAME (bahan_baku)
 -- ===================================================================
+-- STOCK OPNAME SESSION
 INSERT INTO stock_opname_session (id, opname_date, so_category, note, created_at, updated_at)
-VALUES ('0b505b66-1c26-49f0-9c62-97b09726a7e6', '2025-11-15', 'bahan_baku', 'Auto generated', NOW(), NOW());
+SELECT '0b505b66-1c26-49f0-9c62-97b09726a7e6', '2025-11-15', (SELECT id FROM master_stock_opname_category WHERE code = 'bahan_baku_mingguan'), 'Auto generated', NOW(), NOW();
 
--- STOCK OPNAME (bahan_baku)
-INSERT INTO stock_opname (id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, opname_type, note, created_at, updated_at)
-VALUES ('80c29605-c38e-4392-84b2-7441436dcea5', NULL, '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'c3a9f5d3-5b3e-48a1-9fbb-84ac7d2ae003', '28ca67cc-0a89-4764-88c6-625da6f321f7', NULL, 'bahan_baku', 'Auto generated opname', NOW(), NOW());
+-- STOCK OPNAME (bahan_baku_mingguan)
+INSERT INTO stock_opname (id, stock_opname_session_id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, so_category, status, note, created_at, updated_at)
+SELECT '80c29605-c38e-4392-84b2-7441436dcea5', '0b505b66-1c26-49f0-9c62-97b09726a7e6', NULL, '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'c3a9f5d3-5b3e-48a1-9fbb-84ac7d2ae003', '28ca67cc-0a89-4764-88c6-625da6f321f7', NULL, (SELECT id FROM master_stock_opname_category WHERE code = 'bahan_baku_mingguan'), 'success', 'Auto generated Stock Opname Bahan Baku', NOW(), NOW();
+
 -- STOCK OPNAME ITEMS (bahan_baku)
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('618d8bb0-35cb-4a37-a94e-2b3943e99f49', '80c29605-c38e-4392-84b2-7441436dcea5', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', NULL, 48, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('0da91d97-11ca-4323-bc55-deb0df7bc592', '80c29605-c38e-4392-84b2-7441436dcea5', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', NULL, 40, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('e38e5114-0f17-4a9a-91f4-ec33e015d416', '80c29605-c38e-4392-84b2-7441436dcea5', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', NULL, 36, 1, 'Auto-generated', NOW(), NOW());
 
 -- ===================================================================
--- STOCK OPNAME SESSION (besar_rutin)
+-- SAVE STOCK OPNAME (besar_rutin)
 -- ===================================================================
+-- STOCK OPNAME SESSION
 INSERT INTO stock_opname_session (id, opname_date, so_category, note, created_at, updated_at)
-VALUES ('cbc55d8a-e2c0-4792-a5f1-813fcd36d3a2', '2025-11-30', 'besar_rutin', 'Auto generated', NOW(), NOW());
+SELECT 'cbc55d8a-e2c0-4792-a5f1-813fcd36d3a2', '2025-11-30', (SELECT id FROM master_stock_opname_category WHERE code = 'besar_rutin'), 'Auto generated', NOW(), NOW();
 
 -- STOCK OPNAME (besar_rutin)
-INSERT INTO stock_opname (id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, opname_type, note, created_at, updated_at)
-VALUES ('59d117d0-b1d0-4841-9fde-30ced4126a2a', NULL, '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'c3a9f5d3-5b3e-48a1-9fbb-84ac7d2ae003', '28ca67cc-0a89-4764-88c6-625da6f321f7', NULL, 'besar_rutin', 'Auto generated opname', NOW(), NOW());
+INSERT INTO stock_opname (id, stock_opname_session_id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, so_category, status, note, created_at, updated_at)
+SELECT '59d117d0-b1d0-4841-9fde-30ced4126a2a', 'cbc55d8a-e2c0-4792-a5f1-813fcd36d3a2', NULL, '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'c3a9f5d3-5b3e-48a1-9fbb-84ac7d2ae003', '28ca67cc-0a89-4764-88c6-625da6f321f7', NULL, (SELECT id FROM master_stock_opname_category WHERE code = 'besar_rutin'), 'success', 'Auto generated opname', NOW(), NOW();
+
 -- STOCK OPNAME ITEMS (besar_rutin)
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('0614079a-e477-4cbe-8dbd-9b7439e64a2c', '59d117d0-b1d0-4841-9fde-30ced4126a2a', '74e20747-4622-49d1-a3fe-68a8d01a47fd', NULL, 18, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('4b67a0e8-0dcb-4e58-a6e5-d74e65fcb551', '59d117d0-b1d0-4841-9fde-30ced4126a2a', '05407db2-541d-4b29-865d-47a166741d9d', NULL, 1, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('6c317ffc-f756-40ad-a24e-ced3755b8fcf', '59d117d0-b1d0-4841-9fde-30ced4126a2a', 'f24f133f-b69f-453a-8107-df1601ce4183', NULL, 31, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('80e69e9c-4231-4f67-82d5-3f8212e2d0e5', '59d117d0-b1d0-4841-9fde-30ced4126a2a', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', NULL, 4, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('3b46eb57-c364-4877-ae7e-8bb75ff6cc63', '59d117d0-b1d0-4841-9fde-30ced4126a2a', 'a58c438d-5598-47b4-808d-404c838c8838', NULL, 45, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('0ee4f781-bbe0-4ec2-8acb-0e9e7c47a30e', '59d117d0-b1d0-4841-9fde-30ced4126a2a', '2e503c4a-981b-4e31-a86b-481cd38b659c', NULL, 8, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('8ad9de5b-a7be-4e4d-b9fd-925da9d6ee76', '59d117d0-b1d0-4841-9fde-30ced4126a2a', '775e979c-9805-40b0-9baf-612dcbdd6ef5', NULL, 36, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('948f09ee-c685-4f23-a904-f285292a607f', '59d117d0-b1d0-4841-9fde-30ced4126a2a', '0f501625-931d-4bd9-8669-f3eb263cdcdb', NULL, 24, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('36a055e6-380b-4515-b1d1-3e356f430dc0', '59d117d0-b1d0-4841-9fde-30ced4126a2a', 'b6c8d431-90a5-47c6-b5f2-dbbef78edddc', NULL, 47, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('4f316c5b-2de1-4e2b-84b0-ca4363c75fd8', '59d117d0-b1d0-4841-9fde-30ced4126a2a', 'db995ff4-d971-4ba8-a16e-a8f63f6961a2', NULL, 36, 0, 'Auto-generated', NOW(), NOW());
 
@@ -936,7 +1415,6 @@ VALUES ('4f316c5b-2de1-4e2b-84b0-ca4363c75fd8', '59d117d0-b1d0-4841-9fde-30ced41
 -- ============================================
 -- MONTHLY SUMMARY (DIBUAT PALING AKHIR)
 -- ============================================
-
 
 INSERT INTO stock_monthly_summary (id, outlet_id, item_id, year, month, opening_stock, goods_in, goods_out, closing_stock, note, created_at, updated_at)
 VALUES ('3cec4c40-69f1-4e7c-b63c-5f0f8e0ab1a1', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'db995ff4-d971-4ba8-a16e-a8f63f6961a2', 2025, 11, 235.09, 38.94, 238.03, 36, 'Auto summary', NOW(), NOW()),
@@ -953,93 +1431,82 @@ VALUES ('3cec4c40-69f1-4e7c-b63c-5f0f8e0ab1a1', '28bcb9ba-dca4-4f38-88e9-7bbbfbf
 ('51c16d52-da18-42ca-a7e9-64e135627050', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2e503c4a-981b-4e31-a86b-481cd38b659c', 2025, 11, 117.99, 10.07, 120.06, 8, 'Auto summary', NOW(), NOW()),
 ('caef2d34-09da-47ae-b717-a7ff0c96d0f4', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '775e979c-9805-40b0-9baf-612dcbdd6ef5', 2025, 11, 87.87, 50.16, 102.03, 36, 'Auto summary', NOW(), NOW());
 
-
-
 -- BULAN LALU
 
 -- ===================================================================
--- STOCK OPNAME SESSION (peralatan)
+-- SAVE STOCK OPNAME (peralatan)
 -- ===================================================================
+-- STOCK OPNAME SESSION
 INSERT INTO stock_opname_session (id, opname_date, so_category, note, created_at, updated_at)
-VALUES ('d66b582f-5897-4e1d-83ca-0ad334141d4f', '2025-10-07', 'peralatan', 'Auto generated', NOW(), NOW());
+SELECT 'd66b582f-5897-4e1d-83ca-0ad334141d4f', '2025-10-07', (SELECT id FROM master_stock_opname_category WHERE code = 'peralatan'), 'Auto generated', NOW(), NOW();
 
 -- STOCK OPNAME (peralatan)
-INSERT INTO stock_opname (id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, opname_type, note, created_at, updated_at)
-VALUES ('55fa0c28-3d85-469d-adcc-6dc9ec7ab914', NULL, '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'c3a9f5d3-5b3e-48a1-9fbb-84ac7d2ae003', '28ca67cc-0a89-4764-88c6-625da6f321f7', NULL, 'peralatan', 'Auto generated opname', NOW(), NOW());
+INSERT INTO stock_opname (id, stock_opname_session_id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, so_category, status, note, created_at, updated_at)
+SELECT '55fa0c28-3d85-469d-adcc-6dc9ec7ab914', 'd66b582f-5897-4e1d-83ca-0ad334141d4f', NULL, '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'c3a9f5d3-5b3e-48a1-9fbb-84ac7d2ae003', '28ca67cc-0a89-4764-88c6-625da6f321f7', NULL, (SELECT id FROM master_stock_opname_category WHERE code = 'peralatan'), 'success', 'Auto generated opname', NOW(), NOW();
+
 -- STOCK OPNAME ITEMS (peralatan)
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('7d226c28-15e0-4ee1-ae41-39ee95b5da36', '55fa0c28-3d85-469d-adcc-6dc9ec7ab914', 'db995ff4-d971-4ba8-a16e-a8f63f6961a2', NULL, 32, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('77a013c5-f71e-4529-ba6b-facf51e78e36', '55fa0c28-3d85-469d-adcc-6dc9ec7ab914', '0f501625-931d-4bd9-8669-f3eb263cdcdb', NULL, 50, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('c4cc83b5-a11e-48a7-92b9-049b2315f05f', '55fa0c28-3d85-469d-adcc-6dc9ec7ab914', 'b6c8d431-90a5-47c6-b5f2-dbbef78edddc', NULL, 3, 0, 'Auto-generated', NOW(), NOW());
 
 -- ===================================================================
--- STOCK OPNAME SESSION (bahan_baku)
+-- SAVE STOCK OPNAME (bahan_baku)
 -- ===================================================================
+-- STOCK OPNAME SESSION
 INSERT INTO stock_opname_session (id, opname_date, so_category, note, created_at, updated_at)
-VALUES ('99d4fd11-6644-4f02-ba72-94fe48073d9d', '2025-10-15', 'bahan_baku', 'Auto generated', NOW(), NOW());
+SELECT '99d4fd11-6644-4f02-ba72-94fe48073d9d', '2025-10-15', (SELECT id FROM master_stock_opname_category WHERE code = 'bahan_baku_mingguan'), 'Auto generated', NOW(), NOW();
 
--- STOCK OPNAME (bahan_baku)
-INSERT INTO stock_opname (id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, opname_type, note, created_at, updated_at)
-VALUES ('e6acaf63-6c99-4496-af1c-eba638e300b2', NULL, '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'c3a9f5d3-5b3e-48a1-9fbb-84ac7d2ae003', '28ca67cc-0a89-4764-88c6-625da6f321f7', NULL, 'bahan_baku', 'Auto generated opname', NOW(), NOW());
+-- STOCK OPNAME (bahan_baku_mingguan)
+INSERT INTO stock_opname (id, stock_opname_session_id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, so_category, status, note, created_at, updated_at)
+SELECT 'e6acaf63-6c99-4496-af1c-eba638e300b2', '99d4fd11-6644-4f02-ba72-94fe48073d9d', NULL, '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'c3a9f5d3-5b3e-48a1-9fbb-84ac7d2ae003', '28ca67cc-0a89-4764-88c6-625da6f321f7', NULL, (SELECT id FROM master_stock_opname_category WHERE code = 'bahan_baku_mingguan'), 'success', 'Auto generated opname', NOW(), NOW();
+
 -- STOCK OPNAME ITEMS (bahan_baku)
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('023176a4-0c21-4df3-9bd3-8ec18c374fa7', 'e6acaf63-6c99-4496-af1c-eba638e300b2', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', NULL, 30, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('61db064a-29ce-4df6-b727-99394e6ada0a', 'e6acaf63-6c99-4496-af1c-eba638e300b2', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', NULL, 33, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('2f5a5448-7666-4313-9e86-73eeafb7b92e', 'e6acaf63-6c99-4496-af1c-eba638e300b2', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', NULL, 33, 0, 'Auto-generated', NOW(), NOW());
 
 -- ===================================================================
--- STOCK OPNAME SESSION (besar_rutin)
+-- SAVE STOCK OPNAME (besar_rutin)
 -- ===================================================================
+-- STOCK OPNAME SESSION
 INSERT INTO stock_opname_session (id, opname_date, so_category, note, created_at, updated_at)
-VALUES ('cdbe7331-b588-47da-8445-b6deede92fa1', '2025-10-30', 'besar_rutin', 'Auto generated', NOW(), NOW());
+SELECT 'cdbe7331-b588-47da-8445-b6deede92fa1', '2025-10-30', (SELECT id FROM master_stock_opname_category WHERE code = 'besar_rutin'), 'Auto generated', NOW(), NOW();
 
 -- STOCK OPNAME (besar_rutin)
-INSERT INTO stock_opname (id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, opname_type, note, created_at, updated_at)
-VALUES ('8035bc8e-bd9e-44f1-847f-f2b3a1f26b23', NULL, '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'c3a9f5d3-5b3e-48a1-9fbb-84ac7d2ae003', '28ca67cc-0a89-4764-88c6-625da6f321f7', NULL, 'besar_rutin', 'Auto generated opname', NOW(), NOW());
+INSERT INTO stock_opname (id, stock_opname_session_id, warehouse_id, outlet_id, user_id, outlet_keeper_id, warehouse_admin_id, so_category, status, note, created_at, updated_at)
+SELECT '8035bc8e-bd9e-44f1-847f-f2b3a1f26b23', 'cdbe7331-b588-47da-8445-b6deede92fa1', NULL, '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'c3a9f5d3-5b3e-48a1-9fbb-84ac7d2ae003', '28ca67cc-0a89-4764-88c6-625da6f321f7', NULL, (SELECT id FROM master_stock_opname_category WHERE code = 'besar_rutin'), 'success', 'Auto generated opname', NOW(), NOW();
+
 -- STOCK OPNAME ITEMS (besar_rutin)
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('50088029-0282-437f-be74-bf6fd5a05168', '8035bc8e-bd9e-44f1-847f-f2b3a1f26b23', '74e20747-4622-49d1-a3fe-68a8d01a47fd', NULL, 48, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('c5f45085-117e-4e6d-a1e7-6745a734dcb6', '8035bc8e-bd9e-44f1-847f-f2b3a1f26b23', '05407db2-541d-4b29-865d-47a166741d9d', NULL, 12, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('1b91014a-d30c-41a6-8463-f53da570487d', '8035bc8e-bd9e-44f1-847f-f2b3a1f26b23', 'f24f133f-b69f-453a-8107-df1601ce4183', NULL, 47, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('f1339ebb-9f59-4b32-adc8-a02f9aae5af9', '8035bc8e-bd9e-44f1-847f-f2b3a1f26b23', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', NULL, 18, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('dede3ffa-e87f-4a93-a05e-f2c9c847d7bb', '8035bc8e-bd9e-44f1-847f-f2b3a1f26b23', 'a58c438d-5598-47b4-808d-404c838c8838', NULL, 50, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('220d23a3-71c3-4027-b1d0-d0e394bc6dc9', '8035bc8e-bd9e-44f1-847f-f2b3a1f26b23', '2e503c4a-981b-4e31-a86b-481cd38b659c', NULL, 2, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('f3c81b52-dbf4-421f-ac59-7cb3ac5fb925', '8035bc8e-bd9e-44f1-847f-f2b3a1f26b23', '775e979c-9805-40b0-9baf-612dcbdd6ef5', NULL, 36, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('ecd1f2f6-0339-4048-a834-283385a020c8', '8035bc8e-bd9e-44f1-847f-f2b3a1f26b23', '0f501625-931d-4bd9-8669-f3eb263cdcdb', NULL, 7, 1, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('09f61ebb-9907-4f22-90e2-57b3d75bf101', '8035bc8e-bd9e-44f1-847f-f2b3a1f26b23', 'b6c8d431-90a5-47c6-b5f2-dbbef78edddc', NULL, 21, 0, 'Auto-generated', NOW(), NOW());
-
 INSERT INTO stock_opname_item (id, stock_opname_id, item_id, unit_id, qty, damaged, description, created_at, updated_at)
 VALUES ('967e9839-f3a0-4624-b3e7-74b2202b473a', '8035bc8e-bd9e-44f1-847f-f2b3a1f26b23', 'db995ff4-d971-4ba8-a16e-a8f63f6961a2', NULL, 42, 0, 'Auto-generated', NOW(), NOW());
-
 
 -- ============================================
 -- MONTHLY SUMMARY (DIBUAT PALING AKHIR)
 -- ============================================
-
 
 INSERT INTO stock_monthly_summary (id, outlet_id, item_id, year, month, opening_stock, goods_in, goods_out, closing_stock, note, created_at, updated_at)
 VALUES ('0472cc82-8e81-463a-8205-cab2e36ec5f4', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 'db995ff4-d971-4ba8-a16e-a8f63f6961a2', 2025, 10, 141.17, 30.69, 139.86, 32, 'Auto summary', NOW(), NOW()),
@@ -1056,12 +1523,9 @@ VALUES ('0472cc82-8e81-463a-8205-cab2e36ec5f4', '28bcb9ba-dca4-4f38-88e9-7bbbfbf
 ('27b211e7-a5fa-4670-9412-cadfae849142', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2e503c4a-981b-4e31-a86b-481cd38b659c', 2025, 10, 130.31, 59.66, 187.97, 2, 'Auto summary', NOW(), NOW()),
 ('b77a49f0-cf12-46cf-8c69-60b15b41b572', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '775e979c-9805-40b0-9baf-612dcbdd6ef5', 2025, 10, 233.71, 38.94, 236.65, 36, 'Auto summary', NOW(), NOW());
 
-
-
-
-
-
+-- ============================================
 -- STOCK AUDIT (sample)
+-- ============================================
 INSERT INTO stock_audit (id, warehouse_id, item_id, outlet_id, delta, reason, created_at, updated_at) VALUES ('866565d9-da78-43ec-99ef-1a4a03ba7c1b', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 5, 'Selisih sample', NOW(), NOW());
 INSERT INTO stock_audit (id, warehouse_id, item_id, outlet_id, delta, reason, created_at, updated_at) VALUES ('aef05df7-aadb-49f4-aaee-944b663c80ee', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', -5, 'Selisih sample', NOW(), NOW());
 INSERT INTO stock_audit (id, warehouse_id, item_id, outlet_id, delta, reason, created_at, updated_at) VALUES ('11465599-f8c9-4076-b772-29a1fd1b6741', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'f2f97846-dbc4-4ee5-b75d-a07a55e98b4d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', 4, 'Selisih sample', NOW(), NOW());
@@ -1071,7 +1535,9 @@ INSERT INTO stock_audit (id, warehouse_id, item_id, outlet_id, delta, reason, cr
 INSERT INTO stock_audit (id, warehouse_id, item_id, outlet_id, delta, reason, created_at, updated_at) VALUES ('b2cdc31a-5889-4b94-b0a0-b945a12d324d', 'e21ee799-0c09-4db4-97d2-f986c76df89d', 'f24f133f-b69f-453a-8107-df1601ce4183', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 5, 'Selisih sample', NOW(), NOW());
 INSERT INTO stock_audit (id, warehouse_id, item_id, outlet_id, delta, reason, created_at, updated_at) VALUES ('c482c3ad-6162-4fcb-906c-c1c82ba81764', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 'e9252466-02bc-4075-9588-7764acfcfec8', 4, 'Selisih sample', NOW(), NOW());
 
+-- ============================================
 -- TRANSFER REQUEST & ITEMS
+-- ============================================
 INSERT INTO transfer_request (id, from_warehouse_id, to_outlet_id, created_by, status, note, created_at, updated_at) VALUES ('bdc1f19b-63f8-4eb8-ac8a-d61f006a6759', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'requested', 'Transfer sample', NOW(), NOW());
 INSERT INTO transfer_request_item (id, transfer_request_id, item_id, qty, created_at, updated_at) VALUES ('64f63ace-e97b-4fda-b2a8-c9fe1e2c251f', 'bdc1f19b-63f8-4eb8-ac8a-d61f006a6759', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', 40, NOW(), NOW());
 INSERT INTO transfer_request_item (id, transfer_request_id, item_id, qty, created_at, updated_at) VALUES ('b6a051d9-5987-497b-822c-bca88a5bb164', 'bdc1f19b-63f8-4eb8-ac8a-d61f006a6759', '846a9532-e519-45e7-ae3b-0e3a9d666a23', 18, NOW(), NOW());
@@ -1103,7 +1569,9 @@ INSERT INTO transfer_request_item (id, transfer_request_id, item_id, qty, create
 INSERT INTO transfer_request_item (id, transfer_request_id, item_id, qty, created_at, updated_at) VALUES ('8d7bc918-c53c-4ac9-999e-e3d1f19d00cf', '53af6ac0-c77d-4baa-aff0-3c173ff63521', '846a9532-e519-45e7-ae3b-0e3a9d666a23', 14, NOW(), NOW());
 INSERT INTO transfer_request_item (id, transfer_request_id, item_id, qty, created_at, updated_at) VALUES ('f04aa382-f3f6-46f1-8c8c-23cdc57efd77', '53af6ac0-c77d-4baa-aff0-3c173ff63521', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', 45, NOW(), NOW());
 
--- -- MAINTENANCE JOBS
+-- ============================================
+-- MAINTENANCE JOBS
+-- ============================================
 -- INSERT INTO maintenance_job (id, outlet_id, requested_at, transport_cost,maintenance_item_cost,total_cost, title, description, priority, status, assigned_at, completed_at, resolution_note, created_at, updated_at) VALUES ('66f61d97-1e3e-4104-857b-8caf9b4a280d', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-03-28', 168480, 1000,169480, 'Perbaikan AC', 'AC bocor, butuh service', 'high', 'open', NULL, NULL, NULL,  NOW(), NOW());
 -- INSERT INTO maintenance_job_item (id,name,qty,total_cost, maintenance_job_id, description, cost, created_at, updated_at) VALUES ('e868a817-e2a0-4da0-b9fe-8871396a2565','lakban',1, 168480, '66f61d97-1e3e-4104-857b-8caf9b4a280d', 'Sparepart/biaya material', 168480, NOW(), NOW());
 -- INSERT INTO maintenance_job_technician (id, maintenance_job_id, technician_id, created_at, updated_at) VALUES ('c7cf2b74-4239-4588-8ec6-528bf46140e0', '66f61d97-1e3e-4104-857b-8caf9b4a280d', '2c90554a-2f9a-4993-bc7b-c5748c812da5', NOW(), NOW());
@@ -1114,7 +1582,9 @@ INSERT INTO transfer_request_item (id, transfer_request_id, item_id, qty, create
 -- INSERT INTO maintenance_job_item (id,name,qty,total_cost, maintenance_job_id, description, cost, created_at, updated_at) VALUES ('5bb02fd2-58f6-493a-a2f7-e3668581ef27','lem',1, 214127, '34f662d1-d4ce-4efb-ad1b-2322658fd41a', 'Sparepart/biaya material', 214127, NOW(), NOW());
 -- INSERT INTO maintenance_job_technician (id, maintenance_job_id, technician_id, created_at, updated_at) VALUES ('a93abde7-c054-4568-a3e6-f637a37d6b57', '34f662d1-d4ce-4efb-ad1b-2322658fd41a', '16a75b15-3504-4fcc-a3dd-98ec5bbd60a4', NOW(), NOW());
 
+-- ============================================
 -- PROFIT LOSS REPORT & VARIABLES (sample per outlet monthly)
+-- ============================================
 INSERT INTO profit_loss_report (id, outlet_id, report_month, report_year, total_revenue, total_expense, gross_profit, net_profit, generated_excel_url, created_at, updated_at) VALUES ('8efd61b3-2b29-4d1c-88c9-0de4fe4b2630', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', 9, 2025, 9264405, 3946749, 5317656, 4857395, NULL, NOW(), NOW());
 INSERT INTO profit_loss_variable (id, profit_loss_report_id, variable_name, variable_type, amount, created_at, updated_at) VALUES ('7bdf1a54-01be-4f78-9daf-b6e4368d333b', '8efd61b3-2b29-4d1c-88c9-0de4fe4b2630', 'Gaji', 'fixed', 695119, NOW(), NOW());
 INSERT INTO profit_loss_variable (id, profit_loss_report_id, variable_name, variable_type, amount, created_at, updated_at) VALUES ('d3248a91-c733-4828-8698-dd345430b219', '8efd61b3-2b29-4d1c-88c9-0de4fe4b2630', 'Sewa', 'fixed', 532519, NOW(), NOW());
@@ -1134,8 +1604,9 @@ INSERT INTO profit_loss_report (id, outlet_id, report_month, report_year, total_
 INSERT INTO profit_loss_variable (id, profit_loss_report_id, variable_name, variable_type, amount, created_at, updated_at) VALUES ('4009d4b0-a2e8-4cc8-8453-777f7130a2b9', '3ec730c6-72f5-4b85-9886-3d59d2e24895', 'Gaji', 'fixed', 624472, NOW(), NOW());
 INSERT INTO profit_loss_variable (id, profit_loss_report_id, variable_name, variable_type, amount, created_at, updated_at) VALUES ('0041087b-40db-4d48-9798-73da4e747792', '3ec730c6-72f5-4b85-9886-3d59d2e24895', 'Sewa', 'fixed', 787891, NOW(), NOW());
 
-
+-- ============================================
 -- CAMPAIGN (sample)
+-- ============================================
 INSERT INTO campaign (id, name, message_template, created_at, updated_at) VALUES ('d52d958b-630c-4ae8-8eb8-b45ef8c3eb82', 'Promo 1', 'Template pesan promo 1', NOW(), NOW());
 INSERT INTO campaign (id, name, message_template, created_at, updated_at) VALUES ('b679deb2-34e4-4936-9aa9-21ae7a382c0a', 'Promo 2', 'Template pesan promo 2', NOW(), NOW());
 INSERT INTO campaign (id, name, message_template, created_at, updated_at) VALUES ('91f5a307-71b6-49f9-9ec0-192e4ab6878c', 'Promo 3', 'Template pesan promo 3', NOW(), NOW());
@@ -1143,369 +1614,340 @@ INSERT INTO campaign (id, name, message_template, created_at, updated_at) VALUES
 INSERT INTO campaign (id, name, message_template, created_at, updated_at) VALUES ('17ac0c69-bae8-439c-ae1b-434e2ab63573', 'Promo 5', 'Template pesan promo 5', NOW(), NOW());
 INSERT INTO campaign (id, name, message_template, created_at, updated_at) VALUES ('b3c03807-82da-49e8-8386-5777b3679866', 'Promo 6', 'Template pesan promo 6', NOW(), NOW());
 
-
+-- ============================================
+-- PAYMENT METHOD CATEGORY
+-- ============================================
 INSERT INTO payment_method_category (id, code, name, description, is_active) VALUES
-('00000000-0000-0000-0000-000000000001', 'CASH',        'Cash',        'Pembayaran tunai', TRUE),
-('00000000-0000-0000-0000-000000000002', 'QRIS',        'QRIS',        'Pembayaran QR nasional', TRUE),
-('00000000-0000-0000-0000-000000000003', 'EWALLET',     'E-Wallet',    'Dompet digital', TRUE),
-('00000000-0000-0000-0000-000000000004', 'MARKETPLACE', 'Marketplace', 'Pembayaran via pihak ketiga', TRUE),
-('00000000-0000-0000-0000-000000000005', 'MIXED',       'Mixed',       'Kombinasi lebih dari satu metode', TRUE);
+('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', 'CASH',        'Cash',        'Pembayaran tunai', TRUE),
+('b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e', 'QRIS',        'QRIS',        'Pembayaran QR nasional', TRUE),
+('c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f', 'EWALLET',     'E-Wallet',    'Dompet digital', TRUE),
+('d4e5f6a7-b8c9-4d0e-1f2a-3b4c5d6e7f8a', 'MARKETPLACE', 'Marketplace', 'Pembayaran via pihak ketiga', TRUE),
+('e5f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8a9b', 'MIXED',       'Mixed',       'Kombinasi lebih dari satu metode', TRUE);
 
+-- ============================================
+-- PAYMENT METHOD
+-- ============================================
 INSERT INTO payment_method (id, code, name, category_id, provider, is_active) VALUES
-(
-    '10000000-0000-0000-0000-000000000001',
-    'CASH',
-    'Cash',
-    '00000000-0000-0000-0000-000000000001', -- CASH
-    NULL,
-    TRUE
-),
-(
-    '10000000-0000-0000-0000-000000000002',
-    'QRIS',
-    'QRIS Nasional',
-    '00000000-0000-0000-0000-000000000002', -- QRIS
-    'QRIS Nasional',
-    TRUE
-),
-(
-    '10000000-0000-0000-0000-000000000003',
-    'GOFOOD',
-    'GoFood',
-    '00000000-0000-0000-0000-000000000004', -- MARKETPLACE
-    'GoFood',
-    FALSE
-),
-(
-    '10000000-0000-0000-0000-000000000004',
-    'DANA',
-    'Dana',
-    '00000000-0000-0000-0000-000000000003', -- EWALLET
-    'Dana',
-    FALSE
-),
-(
-    '10000000-0000-0000-0000-000000000005',
-    'GOPAY',
-    'GoPay',
-    '00000000-0000-0000-0000-000000000003', -- EWALLET
-    'GoPay',
-    FALSE
-),
-(
-    '10000000-0000-0000-0000-000000000006',
-    'DUAL',
-    'Dual Pembayaran',
-    '00000000-0000-0000-0000-000000000005', -- MIXED
-    NULL,
-    FALSE
-);
+('f6a7b8c9-d0e1-4f2a-3b4c-5d6e7f8a9b0c', 'CASH',   'Cash',             'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', NULL,             TRUE),
+('a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d', 'QRIS',   'QRIS Nasional',    'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e', 'QRIS Nasional',  TRUE),
+('b8c9d0e1-f2a3-4b4c-5d6e-7f8a9b0c1d2e', 'GOFOOD', 'GoFood',           'd4e5f6a7-b8c9-4d0e-1f2a-3b4c5d6e7f8a', 'GoFood',         TRUE),
+('c9d0e1f2-a3b4-4c5d-6e7f-8a9b0c1d2e3f', 'DANA',   'Dana',             'c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f', 'Dana',           FALSE),
+('d0e1f2a3-b4c5-4d6e-7f8a-9b0c1d2e3f4a', 'GOPAY',  'GoPay',            'c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f', 'GoPay',          FALSE),
+('e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b', 'DUAL',   'Dual Pembayaran',  'e5f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8a9b', NULL,             FALSE);
 
+-- ============================================
+-- TRANSACTION
+-- ============================================
 
--- TRANSACTION ITEMS (link to transactions created earlier)
--- Dummy transaction data (300 records, fixed outlet IDs)
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('6ac703a1-8351-4b1f-918d-64912bdf8126', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1000', 67734, 37008, 2037, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-27', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('086439df-a09a-409e-8cce-0f578e6246e3', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1001', 200879, 121384, 3291, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-17', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('bd8c4346-9540-4bf6-b906-1dd877bf3b95', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1002', 112747, 63533, 7366, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-22', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('9736709d-0655-4efb-9f74-5d5eb90cfec5', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1003', 58531, 40199, 1448, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('15a9df0f-8649-4aab-86e3-65e6503ac712', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1004', 229064, 157400, 7972, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-12', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('86e196cd-c5e3-484e-a8a7-8fae14da7312', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1005', 42993, 29146, 1968, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('1f811d81-06f6-450c-8202-a2c8ca867f3b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1006', 103776, 67824, 8150, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-07', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('ddc0abd9-4f0c-4870-ab4e-79bb4b092806', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1007', 51891, 28376, 3303, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-12', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('bb623922-3ce4-4f00-9ebf-b9ec5d0ff53e', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1008', 63598, 42963, 2809, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-23', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('93d344ab-958d-4bd8-b09e-034d0789358b', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1009', 236519, 142879, 215, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-22', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('5c0ade9a-4fbf-4163-b695-874bb62b83e1', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1010', 159679, 85510, 3143, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('179fc103-cd9c-4c64-ab0c-6318439ca86b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1011', 115880, 75107, 2725, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-10', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e3a8a119-0ad0-4e43-a44e-5003a8902f5c', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1012', 249026, 171132, 6421, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-23', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('383dd7b3-80ac-4fdf-a8c1-e3a357bf0000', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1013', 83168, 48498, 1952, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('af803282-def5-4c12-8f97-2e73c63f1ccb', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1014', 22890, 14394, 1703, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-15', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('abf941f5-0a73-4d6a-bdab-319ba2cf0b9b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1015', 216677, 117244, 16323, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-04', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e02b18a7-72f0-41dc-939e-207f8b5308fd', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1016', 32603, 20287, 2013, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-27', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('301f0307-d770-4cec-91b6-20062988d06e', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1017', 35218, 23751, 1166, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-03', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('b4dab592-bfa8-4289-8c56-e1731d100119', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1018', 21093, 13248, 1409, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-21', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('dd72c8c9-d721-409c-833a-f80ff4e1afe4', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1019', 96878, 66323, 7008, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-27', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('f3643a41-b6a0-4cca-8ce6-8f8c6a8be44a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1020', 194612, 132746, 4856, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('af06298c-7124-45d8-8966-98627cd6d390', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1021', 122874, 82554, 1563, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-09', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e1d2b6b1-c994-4367-9e4f-bd42219f98d6', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1022', 62638, 33471, 21, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3880808a-01eb-4f10-a4d7-0bc78adce7c8', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1023', 207272, 131070, 5513, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-14', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('d5463428-e040-407c-b803-e8b2a45c3fed', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1024', 198546, 131169, 18715, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-29', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('6373c589-1570-470f-b760-df55b1297719', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1025', 139410, 83621, 8803, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-26', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('256acd84-4f29-4668-8b48-f568a3348010', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1026', 202245, 135377, 12909, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-28', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('c5b9cdf1-9187-40b9-a7b3-86c999df2c91', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1027', 118431, 59223, 1907, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-22', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('58a7eaf8-e150-4537-b1bf-a878a407e9e7', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1028', 121314, 71244, 2699, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-08', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('ad47b6f5-fef7-4763-8d2c-2dbe3f3086ca', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1029', 70057, 35276, 92, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-23', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('23ac6c2c-e0bf-40ce-95c7-a8945f5ef4a0', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1030', 174333, 90948, 11180, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-07', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('45a7b015-599d-48d3-9d50-12b3882f2772', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1031', 23654, 13208, 70, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-05', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('fc865e7e-4e6a-492e-85c3-9468d4d65976', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1032', 97387, 60393, 7820, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-01', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('6b3c7428-1915-4b3c-a858-e17fef3ab42b', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1033', 166613, 90587, 6852, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-09', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e9833e14-2690-4f21-a109-73e7c93b07ba', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1034', 241592, 142760, 18561, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-20', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('33eeb534-c452-4778-8fa1-77cb2bf2800b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1035', 172634, 113255, 6075, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-18', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3ca95fc5-3d53-41a3-81ae-915817736875', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1036', 240437, 165116, 6674, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('37f162c4-cc17-45a5-8b9b-fb3bfba66d8d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1037', 68362, 41859, 2151, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-21', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('2e9788a5-de53-4eea-aa20-eff365c1dc52', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1038', 210658, 137199, 1050, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-17', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('d2e3fc79-f2a1-441c-8834-e24fe15f3bf5', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1039', 16644, 11266, 1322, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-09', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('fb7a5584-232e-48f6-be37-974993e57656', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1040', 205313, 138499, 9806, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-27', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('cf65206f-46c0-4a29-9995-47ecb193564d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1041', 206269, 125185, 17256, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-24', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('42b326ce-26c1-42e3-a319-0b8a1f3cf725', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1042', 182819, 111109, 2458, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-03', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('a0defd5e-9a7c-41a2-bd1f-4365dee76488', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1043', 56659, 37699, 4464, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-02', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('8020260d-10ce-4ce1-89c8-75a6109b4c24', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1044', 31526, 21293, 2711, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-22', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('986a328f-7159-4c55-82d2-b77e5ee7eea1', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1045', 82721, 43460, 3572, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-02', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('6741b26e-027e-4102-a7d8-8cc528525d09', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1046', 17137, 9667, 493, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-10', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('b6d84d47-b0c0-42bc-958e-49a11800fba6', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1047', 134764, 83671, 555, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-31', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('56f587a9-29d0-4d76-8ea9-71e913c33f49', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1048', 188170, 128288, 12916, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('07b272c2-015e-4c11-9a9d-4204b9ef31e4', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1049', 110429, 71053, 6128, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-04', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('364a54ff-3d5e-41a2-a23f-1afaabc41dc8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1050', 189268, 114734, 1967, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-23', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('53038540-1201-429e-ba67-4bcd915ebde6', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1051', 62992, 41453, 4610, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-20', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('9c39ac78-3f37-49b1-89a5-66fbc47858d9', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1052', 242420, 162261, 9763, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('6151d9ce-d920-4bf6-8e36-e21779775fcb', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1053', 97263, 64061, 9413, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-27', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('dc5b21e9-77d2-49b9-8206-04f8513c479f', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1054', 237345, 138583, 15199, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-20', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('a69472dc-0c19-4fce-b7bd-96c11b8d1995', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1055', 65520, 43755, 810, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-10', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('f72c9cb4-1a0e-4b17-ae5a-f7f43abb6da7', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1056', 35682, 24659, 913, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-11', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('cd9857b3-d5ed-4a10-aa5f-0636f53cd99a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1057', 239747, 144370, 16996, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-01', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('a79284ad-8777-418c-abdb-57c2138adb8b', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1058', 172488, 100619, 2389, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-09', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('2065f2bb-fda4-475d-a18a-9032d4ce0c10', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1059', 185939, 123970, 3737, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-13', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('bd769390-c23d-44a8-9709-4127d7a60c7e', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1060', 118876, 69688, 6710, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-01', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('4209a804-7700-4892-bad3-24eb148b65d8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1061', 202627, 129515, 6252, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-09', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('af6becdd-adf1-42aa-be1f-ed7f0478299d', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1062', 169628, 93417, 731, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('2f64902f-b9ff-4a08-af61-e19c28fa92f7', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1063', 103347, 58933, 3447, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-02', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('110d90f7-f03b-4b13-9427-dd224e17041b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1064', 96929, 49940, 43, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-12', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('1693b26d-e417-400b-aba8-63f4efa69c5a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1065', 11553, 6293, 1118, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-04', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e518a362-3768-4a2d-9456-6a8ea6a39ac7', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1066', 143439, 80723, 2036, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-03', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3bd6cd14-192a-4633-b2e3-d0765f5280c7', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1067', 50836, 34437, 439, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-17', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('32c4f238-7113-448a-92c2-68e0efbc3ad4', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1068', 171573, 105333, 4650, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-18', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('a4377beb-69b8-48d8-9c4f-09aa48383b06', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1069', 45399, 28921, 3234, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('77b195c6-8ced-4824-93e9-fc5e17443290', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1070', 197931, 127839, 6907, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-21', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('8bc087bc-4e27-49cc-9503-954e15b20225', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1071', 155922, 106399, 1360, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-15', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('664b2ad0-2915-43dc-8f77-2b34b802b1ba', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1072', 152756, 87492, 3562, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('0087c5cc-f2e8-489b-8711-25b4c40d1ba1', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1073', 119515, 70677, 3491, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-09', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('8f163d7c-2e57-4deb-a047-6305caecd5d0', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1074', 27684, 14419, 526, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-29', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('ab026af1-33da-45b1-97de-17b0d753614c', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1075', 25490, 16586, 2381, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('7f9c3cbd-2b96-44c4-966a-625a2ab2ef3d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1076', 56704, 33689, 3063, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('d96a7e74-e326-48f4-b08a-f2b52fe1ff4e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1077', 177364, 107740, 9642, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-04', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('76be1f18-f0ab-495e-a2f5-528afd756eb0', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1078', 155388, 77701, 9514, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-17', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('b14830de-5019-407f-8a65-1e6f89e52655', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1079', 212137, 141578, 3050, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3905015e-7721-4693-91d8-16e12e007816', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1080', 60178, 39111, 505, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-08', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('75eac724-f435-4105-8f31-bb5892df0d52', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1081', 147930, 103069, 12633, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-18', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('f895d779-f850-46a8-80cd-a12dbf13aeb3', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1082', 110971, 60947, 5976, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('f9ca4b80-e0c4-46bf-b194-d06d8b42c856', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1083', 48387, 30947, 869, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-10', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('a2a05ddc-af20-431e-a76e-f2dd686699a4', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1084', 144461, 86503, 707, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('0642d3ec-3021-4bb6-8205-3c9f583b8ade', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1085', 190956, 101936, 3715, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-02', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('7cb2fb04-c89b-459e-8704-4bdba16c23e7', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1086', 171605, 102598, 1734, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-07', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('42190965-0c77-4061-8911-88de18b70103', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1087', 223011, 131637, 20820, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-03', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('70f34e36-db4b-42ef-a3ec-ae78c54db610', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1088', 167743, 96953, 9180, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-18', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('01a93936-daad-4453-9657-5b0d471d7108', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1089', 46047, 23280, 4121, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-04', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('10208f0c-85b4-405b-acc2-daa22cbee678', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1090', 249500, 127440, 7345, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-15', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('547e16b4-72ec-46ab-8c9a-f8d585506d08', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1091', 132488, 75792, 3344, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('46de0bdc-d891-418a-ae48-6a7cee8a32b7', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1092', 66367, 42340, 5511, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-15', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('136867a3-1d12-4ee1-a2df-3e8fd42d1ffa', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1093', 234786, 119748, 14380, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-13', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('75f7d2b0-98b7-4d37-a9b2-ac10a8c8104a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1094', 138314, 70072, 3656, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-14', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('f62eb157-a2c9-408d-b9f1-95596dcab048', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1095', 196450, 133503, 11336, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-11', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('c4cf16c0-e6e1-4125-8ce5-fc71f387e6c1', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1096', 134415, 71150, 6942, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-24', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('674653c9-4461-459b-bf9d-7e3b58e253ac', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1097', 83121, 41757, 8018, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-21', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3332c5be-6750-4b27-a399-4a5aee5bca3d', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1098', 121620, 76917, 11529, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-27', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('0ac5ce66-32c8-41de-bd85-9154806b88bd', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1099', 240784, 152589, 13838, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-20', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('1e055923-d33e-40f8-90cc-ff06ca20a6fb', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1100', 173114, 87789, 656, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-15', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('71d119a2-f9ef-45cd-b4dd-0e08a227121e', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1101', 177740, 111632, 7893, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-04', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('525b6df4-652b-467e-8b30-e1c75dbc4037', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1102', 194791, 132689, 18575, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-14', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('468416ec-eec9-47fc-a144-24547e787886', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1103', 167748, 86660, 5793, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-03', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('9157962d-8c46-4a4e-b2e3-23061fed1729', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1104', 190410, 129411, 9785, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-03', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('db64eb9f-46f6-4ea9-a052-5776e25aea2f', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1105', 232284, 138969, 4367, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-09', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('da1e996c-2cef-41bd-82b8-2bc45140761a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1106', 201880, 122889, 4034, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-27', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('5791bdc8-db28-417c-a295-10ac1fab1db5', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1107', 173322, 105522, 8726, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-14', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e2a1049e-485a-49e3-8675-df36d219eb8c', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1108', 84185, 56987, 2119, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-08', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('ca43dd37-8ae3-4c70-8bd5-17b7e5b2566c', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1109', 123014, 64405, 1658, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-14', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('c756c034-2510-4e12-8f62-353487568fb2', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1110', 74239, 38760, 6996, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-03', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('54b647f3-0c57-4faa-abd2-635b6034c681', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1111', 57106, 33004, 5567, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-09', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('13f38ae7-5b95-4331-803f-b3d91cb3d53e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1112', 249912, 163028, 24135, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('c36e3b56-b859-4ad8-adf4-d8c1b7dd4bb9', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1113', 185837, 127871, 13125, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-11', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('efceb8c4-82f5-422e-af01-b78589197f13', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1114', 89745, 48152, 7376, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-07', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('00d9e825-a3bc-4625-b647-b9df77633524', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1115', 229979, 147541, 18536, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-28', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('2e8ecf3c-7daf-4ab1-a14c-9bfde69ffcd2', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1116', 227805, 144820, 6382, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-13', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3b3c9cd8-1383-4082-8190-1ff9935357c8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1117', 239668, 148062, 7478, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-05', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('60b70228-21ab-4e90-8c74-1a90d350950e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1118', 116509, 60571, 93, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('58bf79fe-d8d8-4aef-b445-8d3b06641fe4', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1119', 210441, 139255, 20153, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-08', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('9ee44095-c90b-463e-a985-b9893114e729', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1120', 108589, 62996, 4776, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-10', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('9c4f3d62-7504-4b70-a5cf-d36efb072ceb', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1121', 182308, 107710, 17813, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-29', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('24030919-a1b4-41dd-a52b-9b300f525790', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1122', 205804, 144033, 6888, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-12', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('fd03a1ba-6e3d-4796-8582-92fb97f40c98', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1123', 98018, 52978, 743, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-21', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('d64f6c4a-22d1-4eb3-843a-c3bf73394680', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1124', 145579, 84207, 12191, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('48855c1a-058d-4634-88d1-07476f647ea6', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1125', 245993, 136627, 12839, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-01', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('211d0eca-4276-40d2-b908-1f74e9da0e0c', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1126', 160244, 96725, 15837, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-31', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('debce3aa-a494-40a5-8f33-c3c63c165212', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1127', 156685, 90533, 4935, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-09', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3eef03f7-cb3c-4997-8d4f-5ca7995331f0', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1128', 45956, 30737, 2434, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('603321b9-5983-41b5-b070-38be4f9af269', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1129', 20302, 13875, 1111, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-10', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('103bf823-3d8b-4615-8f73-0b5677e392a6', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1130', 143578, 90424, 10494, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-12', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('2afd6ac1-e2c2-4a36-8bd1-efbc16d95943', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1131', 236424, 161675, 2935, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-06', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('6195e1e6-ea6a-4068-80e8-56bcba34cae4', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1132', 187143, 130363, 1149, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-28', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('ec0c9103-3777-4614-aabf-649d52c2046b', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1133', 239227, 147297, 4774, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-07', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e6fbba5a-ca7e-4218-a7f4-2d69ed97f6a1', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1134', 136639, 77152, 8873, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-12', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('a055699c-c8dc-4910-8b5c-7f378b90d2c8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1135', 178832, 115598, 6900, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-17', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('59d26e1c-374e-4ac9-8a76-5631aa82f16c', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1136', 219753, 110987, 5894, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-05', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('27dc8a38-8ff7-42bc-b2ad-4a73cdc1c82a', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1137', 215906, 142850, 20054, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-04', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('7cbddc42-e16d-4a7f-b59e-9b23046c31f8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1138', 233183, 150148, 2699, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-13', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('5c9cc7c2-2c82-453d-b41a-acdb866fcc1f', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1139', 141451, 70797, 4594, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-26', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('2417c2b2-bfe9-4fec-adb3-2b389c6aecd1', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1140', 32496, 21988, 763, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-08', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e17b9872-e45f-48a2-880a-8d9d9b946aa5', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1141', 81220, 48932, 6074, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-05', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('7bc35069-2f5b-40a0-bef9-bfcb399d8f76', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1142', 86958, 52035, 1127, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-26', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e1b43e55-64af-4b01-a486-471c11980890', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1143', 209072, 135779, 19707, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-01', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('d82f8941-e350-4cef-ae5b-299fa2599c95', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1144', 146940, 101274, 3355, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-01', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('22dbc7fb-9927-4f38-9a58-69e53c1c49cc', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1145', 197842, 136555, 7877, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('d159369e-1914-4b81-bd9b-8c6569c1fd63', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1146', 161656, 81667, 7898, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-10', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('fb00e56c-ce67-4afe-adb4-2553d109945a', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1147', 65489, 40921, 5369, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('2adb1e4f-ead7-4630-a347-9e1f33402a61', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1148', 195842, 137020, 1580, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-13', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('731e6123-4ea6-4fc6-bd7a-b89fe59429f9', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1149', 73864, 41729, 1627, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-01', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('439e38a0-99d2-4f78-a69a-c1e666bbcb8a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1150', 101656, 60411, 7533, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-14', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('a40c45e0-e37c-46ee-b0e8-5a418830d370', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1151', 45117, 26834, 3742, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-13', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('d8a7ba3c-c235-4a9a-8f65-e88cec977d68', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1152', 71849, 48296, 3800, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-08', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('4f510008-37e0-4b2f-a868-f9e0210454c1', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1153', 246978, 147618, 9190, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-10', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('c6a63023-3643-413a-8f4e-ea9db8635302', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1154', 84793, 58361, 2906, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-26', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('383acd60-72e8-4fe3-a9d6-d834d5590590', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1155', 108306, 55030, 8106, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-22', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('8e4f9b2f-49a0-41cf-aa9a-581ec5c36472', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1156', 99247, 54048, 8256, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('72cfa7d5-e1b9-47a2-972f-52bf02fa0e1a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1157', 210003, 109072, 20283, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-21', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('843b4e26-2c01-4bf7-983e-ad079bb11b5e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1158', 31707, 21394, 2439, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('9c7fb026-e0da-4ca2-9516-ffb72e1d36ae', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1159', 107994, 67148, 9247, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-07', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3f93e107-c25b-41cf-9588-bafae420940a', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1160', 137183, 90287, 3616, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-02', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3bbe1e11-eae5-4a94-87b1-4c95d9559733', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1161', 247926, 168964, 2592, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-08', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('5fd8aee4-7613-45ed-84f0-0c2e7f8b7f50', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1162', 74421, 48117, 81, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3200c111-fc38-4094-9e76-83da91477664', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1163', 231053, 139362, 4585, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('03394e3a-6c03-4128-82cb-5c77ffb4310f', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1164', 191889, 116387, 11350, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-15', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('4b1f3f57-5c5d-4140-b898-fc4def35f2d6', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1165', 95856, 53433, 3845, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('4ad65a42-e43d-4d8b-9421-3b74fef18287', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1166', 148907, 89288, 4661, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('8d7b73fa-9e55-4cb7-b950-1a9eab6ddd69', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1167', 160221, 98054, 4376, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-01', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('622327f3-dca2-4bff-bfd9-15bb67ce9806', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1168', 249329, 138831, 23596, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-26', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('77cc9561-83fc-4cee-97fa-8a805f5265a2', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1169', 80979, 46393, 2089, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-01', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('63badfb9-61e1-4bb6-bade-2c7fe9d905db', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1170', 94920, 58922, 7895, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-05', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('8dcd8643-912a-4342-993c-df11bac53d8a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1171', 16536, 8374, 1531, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-29', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('965f3537-1194-42ab-a2be-275199422c7e', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1172', 214153, 116889, 17031, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-27', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('4f93167b-99f7-4a57-b786-483287513a1f', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1173', 38751, 20306, 700, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-11', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('20a71549-25ac-4309-a84c-ae5b2d40ed5b', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1174', 178984, 108465, 4053, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('509c9427-cc30-4bc2-87a3-1207565852c0', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1175', 217269, 126681, 14813, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('80567c51-cad5-4aff-9084-33236a592daa', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1176', 160030, 82332, 14429, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-24', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('01a158ef-64fc-4fdb-a561-739a4b57fe40', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1177', 165423, 84326, 10099, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-05', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('44df6719-d5f3-4657-8a2f-3bc27ee336a4', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1178', 84240, 57447, 3527, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-13', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('37bced7d-cf68-421a-9066-0cfb7a0b996e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1179', 131658, 72567, 10381, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-29', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('f4732296-cfe7-4bd1-a2cc-57ccaa750561', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1180', 193299, 101218, 10459, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-20', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('241f17f0-d235-49d7-ad23-de4b27a6b14a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1181', 67321, 36768, 2023, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-13', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('bdf24e3a-b32d-406a-bef4-330356b8d6b0', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1182', 225255, 118540, 179, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-05', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('19b89526-0347-4d98-96d5-d118e3b753f4', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1183', 111035, 70023, 6825, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-11', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('37834f89-3fd6-4c22-924c-13c775fbe10d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1184', 232813, 149754, 14256, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-17', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('c656ea8d-8236-4f34-8a18-e2b3cc5e3b7f', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1185', 134252, 73804, 2745, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-22', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('a7ba020f-127f-4d34-9343-9f6a765072e2', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1186', 36188, 20532, 2617, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('26854c20-d841-4a64-9b82-eaea81e1b7ee', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1187', 227476, 118684, 19253, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('343578e5-4e4b-44c2-99d5-e30ac8a574c1', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1188', 213182, 132783, 9809, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-07', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e4a9168f-233d-4bdb-a03e-6872a5ed667e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1189', 104472, 65825, 2142, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('c9b15999-faf4-4cfb-876e-677e4b44d9a3', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1190', 244951, 167259, 17253, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('f7a3f335-77d8-43f9-b47f-0a19ec7a5656', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1191', 240698, 155025, 23896, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-14', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('f840a936-a0eb-4cd4-a58e-d7394c2c569c', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1192', 120980, 80742, 1742, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('1868b7d7-4057-4d13-b761-e43d8c4cec4b', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1193', 85639, 57194, 5147, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-17', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('0fccfe86-74e4-4651-a242-5c6a358c898d', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1194', 66619, 37046, 5039, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-26', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('c447ed95-dcfd-4293-8b7e-3256cd39101b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1195', 48431, 26334, 1677, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-21', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('29ebb2f8-eaac-4949-a2d2-2d2855214c5f', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1196', 156459, 107263, 1870, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-15', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('369d8654-f13d-4666-b4e8-7b5f48de8b55', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1197', 183020, 100137, 3204, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-27', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('6d67ba54-a58d-4156-8564-1c6ee36ae75d', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1198', 196907, 100453, 13850, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-07', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('5df8939c-7c09-4be8-9a92-6bf453342a2a', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1199', 226418, 137190, 15847, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('1e9e776e-0894-438b-8248-438bf5ebfdcc', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1200', 145732, 98096, 11081, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-12', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('56b6d530-367b-4425-84cc-4627f5a2c7fa', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1201', 166416, 101194, 14212, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-07', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('81a4e7de-28f7-480b-921d-099c6f8fd3a4', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1202', 156680, 82952, 1505, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-03', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('6abcae39-92e9-4a53-9972-6e0851a409a7', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1203', 186614, 117580, 5440, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('ead5ad03-c820-4b6a-829a-189d4651ad2b', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1204', 226125, 119023, 15572, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-22', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('d9ba6ec9-c9a8-4373-b01c-132294113a9a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1205', 161760, 82992, 6346, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-22', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('1e7a25c3-214e-46e4-8b66-6d99ead9d275', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1206', 19920, 10130, 731, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-13', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('13c61a84-8ab2-465c-b79f-e3dc29e38af9', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1207', 167802, 112492, 3387, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-18', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('a6b71475-a721-4c1b-933d-05888b86b71b', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1208', 192627, 106755, 18381, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-10', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('702faa3f-db38-4884-a583-d9857380b55c', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1209', 176674, 111595, 8088, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-05', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('161b4de4-906a-42e9-a90b-34ad07c10dd9', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1210', 90534, 48607, 5530, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('7b550982-ac15-401e-9a52-9885caab564f', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1211', 247609, 131660, 1389, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-11', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e85da1bc-47ec-456a-86bd-e78c5d7ae2ba', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1212', 216589, 117047, 13019, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-03', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('095d1177-0230-4f1b-8eac-dfcfcbbf6984', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1213', 202235, 115139, 17987, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('d1a5f720-eada-441c-ae9c-5d50c18d4dce', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1214', 220572, 116443, 2452, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('26e74bd4-aa5b-4dd4-a122-4bfcd6704ed4', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1215', 10191, 5177, 536, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-01', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('5058c51e-09f4-4d2a-a59f-196b63502149', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1216', 117793, 62951, 10277, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-17', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('06b6c211-af74-4fb6-a797-848faec969de', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1217', 195019, 124825, 6673, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('f9058ddb-afa1-4d82-8bb0-1c6083a39a53', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1218', 78028, 41125, 1853, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-10', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('24711383-327e-4188-9be5-397ae7c0bec8', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1219', 37931, 20259, 3438, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e7cf966b-a704-4426-93aa-cf2a5101b02e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1220', 147284, 89155, 64, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-02', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('ff03ed9b-0138-4ed3-8533-c0c6bdbb0526', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1221', 109782, 65417, 263, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-15', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3d538831-9d66-4358-baf8-c082f815201c', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1222', 211627, 146642, 6739, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-06', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('54b7a4ad-bb93-48ea-bf50-5803c1b37b59', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1223', 227037, 114248, 331, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-05', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('ff3bb5de-67b4-43c1-968f-4f9610396e26', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1224', 130714, 74411, 8468, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-26', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('d3c5b4ca-dc9b-4187-b05a-92fa5cfa2319', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1225', 226607, 136472, 7223, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-28', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('c8986308-4f21-4258-beff-541ff0434fad', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1226', 136267, 93553, 11427, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-13', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('46986646-84f7-478d-82ba-5319278dbf7a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1227', 120379, 73857, 11497, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-18', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('af73bb36-f9e8-49e2-9786-f86ebbce949a', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1228', 146271, 79930, 5435, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-15', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('0ca59e54-f939-4e29-b907-38a29197e7df', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1229', 41920, 26041, 1483, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('d3e71e8b-3579-4e49-b287-c60020b0dc02', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1230', 221910, 114344, 9742, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-07', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('9ffa7443-236f-49e3-99c0-0e9094e56c87', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1231', 51806, 27522, 1888, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-27', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('febf89c8-d9f5-4aeb-842b-647bc85c068c', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1232', 72035, 47768, 3788, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-01', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('9dd9bd9b-0e17-4f50-beec-d2719f7dd757', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1233', 84678, 42762, 5417, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-03', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('037b751a-c3a6-4f38-b705-2e6c185076b2', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1234', 113388, 57992, 4619, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-08', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('93bef6e4-7e9c-4e7c-b87a-541c2ed79b3d', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1235', 70235, 43085, 3375, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-14', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('2a1ff785-acad-4a29-990c-83c4f45a5e32', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1236', 196680, 121921, 6873, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-27', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('4ab76206-0d6a-4624-bc0e-ff1ddf94a809', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1237', 72374, 49163, 5143, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('838bdf30-8cc3-4668-8f0e-9bb68549ad33', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1238', 138691, 71851, 2932, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-22', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('147a2126-c0dc-4570-a15c-85ae1eb3884e', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1239', 237186, 145589, 3887, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('108bad17-5eed-4503-9043-f19d2a3d1339', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1240', 231713, 149232, 4446, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-08', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('f86bf8cd-607c-471e-8514-28d57d2110f3', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1241', 221422, 136499, 12064, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-26', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('268b51d1-3230-4885-af4c-ee04a9203c35', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1242', 64280, 33278, 5560, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-15', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('179f58cd-a2fb-4147-bdf3-c9e33bfcd14b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1243', 222571, 154658, 589, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('21127c92-889d-4eda-a842-b2e9bc7a77e0', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1244', 70548, 43280, 1811, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-02', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('260f4470-113f-482e-820e-b7e830ee25d8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1245', 41469, 26199, 423, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e38ec390-e4ff-4a53-ab0c-64c005f34692', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1246', 61785, 31597, 803, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-12', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('681dd126-a450-40d9-9e82-925587b05559', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1247', 116260, 58263, 10116, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-21', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('4e47f992-ef56-4778-bd3b-1f18f3634242', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1248', 35531, 19069, 1623, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('25e98113-7d71-44c9-bc7c-8b28d1800a0f', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1249', 246967, 161440, 15621, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-29', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('457daf1c-4153-493f-8911-94767b0d4597', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1250', 196408, 109197, 19077, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-12', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('1a847c5b-da42-4f45-9660-a0ab9f354e3a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1251', 184368, 101130, 7682, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-08', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('1ae9f4ce-61b0-44f1-9bfc-2176252d7d9c', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1252', 154320, 97467, 13040, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-21', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('15778453-24aa-48bf-8c0b-062ec6c6c39a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1253', 173783, 116078, 80, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-26', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('39a6ad87-0dc2-46c3-9bcd-028e11d46b2c', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1254', 59657, 35955, 2808, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-01', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('57516bcc-44a1-4c00-8b26-3f1a655b7910', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1255', 144687, 100170, 8365, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3e5ebaee-2f2d-45da-9575-a36b64c26a83', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1256', 45735, 27788, 4361, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-24', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('d4a63e67-4bd7-4bec-b477-d3aba9ed65dd', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1257', 242718, 135774, 6171, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('609df8fe-ad41-4302-ade6-ffe115b2bb5c', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1258', 94950, 57230, 6069, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-24', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('99bc1054-134b-4b65-b2a3-4105cb131ca8', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1259', 44349, 27773, 1641, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-21', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('0342718e-8178-4486-b9a5-44b10f001c39', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1260', 84390, 43331, 7153, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-23', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('b1a254b8-3899-4508-ab1c-bada70675283', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1261', 166512, 85781, 8529, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-02', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('f18a5c0f-20a5-4648-8a22-094afd69a25a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1262', 168136, 90671, 13260, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-26', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('b319f756-6c25-463f-8357-b7805907e211', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1263', 172309, 96378, 10390, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-04', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('dea12e75-6270-497b-9296-de1faf37b0a7', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1264', 79015, 45174, 5880, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('be706b8f-6c4d-4d40-8ea3-8d86d81216d6', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1265', 98917, 69065, 5375, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-02', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('63de3058-33ca-40f0-b9d1-03ad5383c944', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1266', 175081, 109587, 10507, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-12', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('f4d39ae7-6ff1-4d69-87d0-0e591a600331', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1267', 205523, 135825, 912, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-05', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('5b236db2-fd98-40b0-a3e6-7e00c4bb42de', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1268', 186371, 108241, 3677, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-17', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('34b83ab5-e741-41a0-87a2-534742304b18', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1269', 227167, 140724, 4902, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-20', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('b08cd99e-0adf-4ce9-abae-0b833515826f', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1270', 53955, 29814, 4295, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-09', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e5cefce0-f573-4963-ad95-be71b6cf28ca', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1271', 24893, 17184, 353, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-07', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('99d3d9ad-e13a-4fb3-9f17-6fceca6b3112', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1272', 148547, 87070, 2889, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('1c38e318-b86c-480b-8e47-2b7d58f37796', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1273', 142670, 79418, 13337, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-15', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('288f1e8b-b4f6-41db-bfd8-e7fd6e8707e1', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1274', 142037, 94005, 11545, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e76d8427-3ba7-4616-8d8c-0d0ac750f362', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1275', 98638, 56158, 303, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('d0b93564-b3bc-4158-a64a-0d7eb03b4d29', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1276', 226901, 114340, 6959, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-06', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('4f32cb65-46ba-4a74-bba3-8aea3804e7fb', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1277', 53076, 35697, 2906, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-19', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('9b42995a-526e-4175-ba19-e5770bd1d4d6', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1278', 84157, 51620, 1549, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('977b0887-2439-4688-9489-9804520ae5af', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1279', 86657, 51771, 528, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-28', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('4a9cba8a-6344-4307-b644-58c4a62c513d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1280', 230779, 149386, 14439, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-06', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('23b0e07a-a232-4f0e-a5bf-872528586534', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1281', 63054, 33461, 3661, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-31', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('359da685-db58-4b70-bbd3-44fcfaeea34a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1282', 88838, 52619, 5003, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('7a15467e-ef6d-47ab-bb3a-1584a58c1be9', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1283', 246369, 130049, 12965, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-30', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3061848c-7b5c-4f8a-9cf9-28c4cfc77ddb', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1284', 85173, 54871, 7685, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('9a4bbf51-dc6f-491b-b583-d6f1211e6ce5', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1285', 125299, 80675, 2441, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('741763fd-9775-434f-b554-d869d0c2d3c4', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1286', 88747, 45191, 5816, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-21', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('50accff9-a4b6-4531-8c8e-bc658aec27d5', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1287', 67288, 46834, 2444, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-07-11', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('11e11f8c-9000-4b3e-b3d8-a85169215b0a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1288', 120642, 72711, 10267, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-02-13', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('9f6f4aea-0435-4894-b9a0-d01b43efa7d1', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1289', 26577, 15963, 953, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-05-22', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('35f6408d-5eac-4950-8c1a-54678fb389a8', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1290', 179694, 111373, 9843, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-25', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('5e9ea925-d95a-437d-8a54-d6d3f3816bd8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1291', 44473, 29520, 2534, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-03-17', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('7dadbc6b-de90-4c71-9b85-919bea0699fe', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1292', 103703, 58182, 10044, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-04-24', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('e40b2469-3e8e-4bee-8497-130d335d34af', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1293', 143572, 81234, 13486, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-01-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('0ec05cfe-42b6-4019-bf64-91675d16e772', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1294', 185419, 116783, 18044, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-04', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('f72c4e24-66a0-4ac4-9d0f-c2f3f91ee686', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', 'TRX-2025-1295', 240342, 151567, 21980, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-10-24', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('ebbd015e-e412-40ca-8575-e3d18b68dc08', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1296', 40728, 27331, 3726, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-06-12', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('7127f826-c819-421c-8a7c-dc59d32b7e1e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', 'TRX-2025-1297', 64192, 36527, 6199, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-09-21', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('517aa5df-4cbd-431b-a00a-7a14cb92763d', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1298', 112783, 78605, 9774, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-16', NOW());
-INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id,   reciept_url, note, created_at, updated_at) VALUES ('3a566218-d93e-46b9-944a-0878631d8423', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', 'TRX-2025-1299', 233233, 116778, 20698, '10000000-0000-0000-0000-000000000001', NULL, 'Auto generated transaction', '2025-08-04', NOW());
+-- OUTLET ID: dd979ad6-fa79-4df4-83bc-ac37de5f7d57
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('6ac703a1-8351-4b1f-918d-64912bdf8126', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-08-27'), 67734, 37008, 2037, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-27', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('086439df-a09a-409e-8cce-0f578e6246e3', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-06-17'), 200879, 121384, 3291, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-06-17', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('1f811d81-06f6-450c-8202-a2c8ca867f3b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-06-07'), 103776, 67824, 8150, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-06-07', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('bb623922-3ce4-4f00-9ebf-b9ec5d0ff53e', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-23'), 63598, 42963, 2809, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-23', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('179fc103-cd9c-4c64-ab0c-6318439ca86b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-10'), 115880, 75107, 2725, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-10', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('af803282-def5-4c12-8f97-2e73c63f1ccb', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-15'), 22890, 14394, 1703, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-15', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('abf941f5-0a73-4d6a-bdab-319ba2cf0b9b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-02-04'), 216677, 117244, 16323, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-02-04', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('301f0307-d770-4cec-91b6-20062988d06e', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-08-03'), 35218, 23751, 1166, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-03', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('af06298c-7124-45d8-8966-98627cd6d390', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-09'), 122874, 82554, 1563, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-09', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('256acd84-4f29-4668-8b48-f568a3348010', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-28'), 202245, 135377, 12909, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-28', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('c5b9cdf1-9187-40b9-a7b3-86c999df2c91', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-22'), 118431, 59223, 1907, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-22', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('58a7eaf8-e150-4537-b1bf-a878a407e9e7', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-08'), 121314, 71244, 2699, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-08', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('ad47b6f5-fef7-4763-8d2c-2dbe3f3086ca', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-01-23'), 70057, 35276, 92, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-23', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('fc865e7e-4e6a-492e-85c3-9468d4d65976', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-01'), 97387, 60393, 7820, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-01', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('33eeb534-c452-4778-8fa1-77cb2bf2800b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-18'), 172634, 113255, 6075, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-18', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('6741b26e-027e-4102-a7d8-8cc528525d09', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-01-10'), 17137, 9667, 493, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-10', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('b6d84d47-b0c0-42bc-958e-49a11800fba6', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-31'), 134764, 83671, 555, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-31', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('07b272c2-015e-4c11-9a9d-4204b9ef31e4', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-09-04'), 110429, 71053, 6128, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-04', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('364a54ff-3d5e-41a2-a23f-1afaabc41dc8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-23'), 189268, 114734, 1967, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-23', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('9c39ac78-3f37-49b1-89a5-66fbc47858d9', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-19'), 242420, 162261, 9763, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('6151d9ce-d920-4bf6-8e36-e21779775fcb', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-27'), 97263, 64061, 9413, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-27', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('dc5b21e9-77d2-49b9-8206-04f8513c479f', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-09-20'), 237345, 138583, 15199, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-20', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('a69472dc-0c19-4fce-b7bd-96c11b8d1995', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-10'), 65520, 43755, 810, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-10', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('f72c9cb4-1a0e-4b17-ae5a-f7f43abb6da7', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-11'), 35682, 24659, 913, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-11', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('2065f2bb-fda4-475d-a18a-9032d4ce0c10', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-01-13'), 185939, 123970, 3737, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-13', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('bd769390-c23d-44a8-9709-4127d7a60c7e', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-01'), 118876, 69688, 6710, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-01', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('4209a804-7700-4892-bad3-24eb148b65d8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-08-09'), 202627, 129515, 6252, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-09', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('af6becdd-adf1-42aa-be1f-ed7f0478299d', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-30'), 169628, 93417, 731, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('2f64902f-b9ff-4a08-af61-e19c28fa92f7', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-02'), 103347, 58933, 3447, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-02', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('110d90f7-f03b-4b13-9427-dd224e17041b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-02-12'), 96929, 49940, 43, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-02-12', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('1693b26d-e417-400b-aba8-63f4efa69c5a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-08-04'), 11553, 6293, 1118, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-04', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3bd6cd14-192a-4633-b2e3-d0765f5280c7', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-17'), 50836, 34437, 439, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-17', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('32c4f238-7113-448a-92c2-68e0efbc3ad4', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-18'), 171573, 105333, 4650, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-18', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('a4377beb-69b8-48d8-9c4f-09aa48383b06', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-08-25'), 45399, 28921, 3234, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('77b195c6-8ced-4824-93e9-fc5e17443290', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-01-21'), 197931, 127839, 6907, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-21', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('8f163d7c-2e57-4deb-a047-6305caecd5d0', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-29'), 27684, 14419, 526, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-29', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('ab026af1-33da-45b1-97de-17b0d753614c', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-08-16'), 25490, 16586, 2381, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3905015e-7721-4693-91d8-16e12e007816', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-09-08'), 60178, 39111, 505, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-08', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('a2a05ddc-af20-431e-a76e-f2dd686699a4', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-01-25'), 144461, 86503, 707, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('70f34e36-db4b-42ef-a3ec-ae78c54db610', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-18'), 167743, 96953, 9180, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-18', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('f62eb157-a2c9-408d-b9f1-95596dcab048', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-11'), 196450, 133503, 11336, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-11', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3332c5be-6750-4b27-a399-4a5aee5bca3d', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-27'), 121620, 76917, 11529, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-27', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('71d119a2-f9ef-45cd-b4dd-0e08a227121e', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-04'), 177740, 111632, 7893, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-04', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('da1e996c-2cef-41bd-82b8-2bc45140761a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-27'), 201880, 122889, 4034, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-27', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e2a1049e-485a-49e3-8675-df36d219eb8c', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-08'), 84185, 56987, 2119, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-08', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('c756c034-2510-4e12-8f62-353487568fb2', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-03'), 74239, 38760, 6996, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-03', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('54b647f3-0c57-4faa-abd2-635b6034c681', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-06-09'), 57106, 33004, 5567, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-06-09', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('c36e3b56-b859-4ad8-adf4-d8c1b7dd4bb9', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-02-11'), 185837, 127871, 13125, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-02-11', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('efceb8c4-82f5-422e-af01-b78589197f13', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-01-07'), 89745, 48152, 7376, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-07', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('2e8ecf3c-7daf-4ab1-a14c-9bfde69ffcd2', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-08-13'), 227805, 144820, 6382, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-13', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3b3c9cd8-1383-4082-8190-1ff9935357c8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-05'), 239668, 148062, 7478, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-05', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('9c4f3d62-7504-4b70-a5cf-d36efb072ceb', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-29'), 182308, 107710, 17813, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-29', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('24030919-a1b4-41dd-a52b-9b300f525790', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-12'), 205804, 144033, 6888, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-12', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('d64f6c4a-22d1-4eb3-843a-c3bf73394680', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-25'), 145579, 84207, 12191, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('211d0eca-4276-40d2-b908-1f74e9da0e0c', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-31'), 160244, 96725, 15837, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-31', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('debce3aa-a494-40a5-8f33-c3c63c165212', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-06-09'), 156685, 90533, 4935, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-06-09', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('603321b9-5983-41b5-b070-38be4f9af269', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-10'), 20302, 13875, 1111, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-10', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('2afd6ac1-e2c2-4a36-8bd1-efbc16d95943', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-06'), 236424, 161675, 2935, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-06', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e6fbba5a-ca7e-4218-a7f4-2d69ed97f6a1', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-02-12'), 136639, 77152, 8873, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-02-12', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('a055699c-c8dc-4910-8b5c-7f378b90d2c8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-09-17'), 178832, 115598, 6900, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-17', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('7cbddc42-e16d-4a7f-b59e-9b23046c31f8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-02-13'), 233183, 150148, 2699, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-02-13', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('5c9cc7c2-2c82-453d-b41a-acdb866fcc1f', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-26'), 141451, 70797, 4594, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-26', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('2417c2b2-bfe9-4fec-adb3-2b389c6aecd1', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-08'), 32496, 21988, 763, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-08', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e17b9872-e45f-48a2-880a-8d9d9b946aa5', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-05'), 81220, 48932, 6074, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-05', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('22dbc7fb-9927-4f38-9a58-69e53c1c49cc', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-09-30'), 197842, 136555, 7877, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('2adb1e4f-ead7-4630-a347-9e1f33402a61', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-01-13'), 195842, 137020, 1580, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-13', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('731e6123-4ea6-4fc6-bd7a-b89fe59429f9', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-01'), 73864, 41729, 1627, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-01', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('439e38a0-99d2-4f78-a69a-c1e666bbcb8a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-14'), 101656, 60411, 7533, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-14', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('8e4f9b2f-49a0-41cf-aa9a-581ec5c36472', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-25'), 99247, 54048, 8256, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('72cfa7d5-e1b9-47a2-972f-52bf02fa0e1a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-21'), 210003, 109072, 20283, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-21', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('9c7fb026-e0da-4ca2-9516-ffb72e1d36ae', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-01-07'), 107994, 67148, 9247, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-07', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3200c111-fc38-4094-9e76-83da91477664', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-09-30'), 231053, 139362, 4585, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('8d7b73fa-9e55-4cb7-b950-1a9eab6ddd69', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-09-01'), 160221, 98054, 4376, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-01', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('622327f3-dca2-4bff-bfd9-15bb67ce9806', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-26'), 249329, 138831, 23596, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-26', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('77cc9561-83fc-4cee-97fa-8a805f5265a2', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-01-01'), 80979, 46393, 2089, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-01', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('63badfb9-61e1-4bb6-bade-2c7fe9d905db', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-08-05'), 94920, 58922, 7895, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-05', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('8dcd8643-912a-4342-993c-df11bac53d8a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-29'), 16536, 8374, 1531, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-29', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('509c9427-cc30-4bc2-87a3-1207565852c0', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-19'), 217269, 126681, 14813, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('80567c51-cad5-4aff-9084-33236a592daa', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-24'), 160030, 82332, 14429, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-24', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('44df6719-d5f3-4657-8a2f-3bc27ee336a4', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-13'), 84240, 57447, 3527, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-13', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('f4732296-cfe7-4bd1-a2cc-57ccaa750561', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-09-20'), 193299, 101218, 10459, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-20', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('241f17f0-d235-49d7-ad23-de4b27a6b14a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-02-13'), 67321, 36768, 2023, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-02-13', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('a7ba020f-127f-4d34-9343-9f6a765072e2', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-16'), 36188, 20532, 2617, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('c9b15999-faf4-4cfb-876e-677e4b44d9a3', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-16'), 244951, 167259, 17253, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('f7a3f335-77d8-43f9-b47f-0a19ec7a5656', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-02-14'), 240698, 155025, 23896, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-02-14', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('f840a936-a0eb-4cd4-a58e-d7394c2c569c', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-08-19'), 120980, 80742, 1742, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('c447ed95-dcfd-4293-8b7e-3256cd39101b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-21'), 48431, 26334, 1677, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-21', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('29ebb2f8-eaac-4949-a2d2-2d2855214c5f', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-15'), 156459, 107263, 1870, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-15', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('6d67ba54-a58d-4156-8564-1c6ee36ae75d', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-09-07'), 196907, 100453, 13850, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-07', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('13c61a84-8ab2-465c-b79f-e3dc29e38af9', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-06-18'), 167802, 112492, 3387, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-06-18', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('161b4de4-906a-42e9-a90b-34ad07c10dd9', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-19'), 90534, 48607, 5530, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('26e74bd4-aa5b-4dd4-a122-4bfcd6704ed4', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-01-01'), 10191, 5177, 536, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-01', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('54b7a4ad-bb93-48ea-bf50-5803c1b37b59', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-05'), 227037, 114248, 331, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-05', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('d3c5b4ca-dc9b-4187-b05a-92fa5cfa2319', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-28'), 226607, 136472, 7223, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-28', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('0ca59e54-f939-4e29-b907-38a29197e7df', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-16'), 41920, 26041, 1483, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('d3e71e8b-3579-4e49-b287-c60020b0dc02', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-01-07'), 221910, 114344, 9742, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-07', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('febf89c8-d9f5-4aeb-842b-647bc85c068c', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-01'), 72035, 47768, 3788, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-01', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('9dd9bd9b-0e17-4f50-beec-d2719f7dd757', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-03'), 84678, 42762, 5417, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-03', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('2a1ff785-acad-4a29-990c-83c4f45a5e32', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-08-27'), 196680, 121921, 6873, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-27', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('147a2126-c0dc-4570-a15c-85ae1eb3884e', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-19'), 237186, 145589, 3887, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('108bad17-5eed-4503-9043-f19d2a3d1339', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-08'), 231713, 149232, 4446, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-08', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('268b51d1-3230-4885-af4c-ee04a9203c35', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-15'), 64280, 33278, 5560, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-15', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('179f58cd-a2fb-4147-bdf3-c9e33bfcd14b', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-25'), 222571, 154658, 589, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('260f4470-113f-482e-820e-b7e830ee25d8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-19'), 41469, 26199, 423, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e38ec390-e4ff-4a53-ab0c-64c005f34692', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-12'), 61785, 31597, 803, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-12', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('4e47f992-ef56-4778-bd3b-1f18f3634242', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-25'), 35531, 19069, 1623, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('1a847c5b-da42-4f45-9660-a0ab9f354e3a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-08-08'), 184368, 101130, 7682, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-08', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('39a6ad87-0dc2-46c3-9bcd-028e11d46b2c', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-01'), 59657, 35955, 2808, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-01', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3e5ebaee-2f2d-45da-9575-a36b64c26a83', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-24'), 45735, 27788, 4361, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-24', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('0342718e-8178-4486-b9a5-44b10f001c39', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-09-23'), 84390, 43331, 7153, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-23', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('b1a254b8-3899-4508-ab1c-bada70675283', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-02-02'), 166512, 85781, 8529, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-02-02', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('f18a5c0f-20a5-4648-8a22-094afd69a25a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-26'), 168136, 90671, 13260, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-26', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('b319f756-6c25-463f-8357-b7805907e211', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-06-04'), 172309, 96378, 10390, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-06-04', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('dea12e75-6270-497b-9296-de1faf37b0a7', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-30'), 79015, 45174, 5880, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('f4d39ae7-6ff1-4d69-87d0-0e591a600331', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-01-05'), 205523, 135825, 912, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-05', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('34b83ab5-e741-41a0-87a2-534742304b18', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-05-20'), 227167, 140724, 4902, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-20', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('99d3d9ad-e13a-4fb3-9f17-6fceca6b3112', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-09-25'), 148547, 87070, 2889, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('4f32cb65-46ba-4a74-bba3-8aea3804e7fb', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-19'), 53076, 35697, 2906, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('9b42995a-526e-4175-ba19-e5770bd1d4d6', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-09-30'), 84157, 51620, 1549, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('977b0887-2439-4688-9489-9804520ae5af', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-28'), 86657, 51771, 528, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-28', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('7a15467e-ef6d-47ab-bb3a-1584a58c1be9', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-30'), 246369, 130049, 12965, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('741763fd-9775-434f-b554-d869d0c2d3c4', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-21'), 88747, 45191, 5816, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-21', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('50accff9-a4b6-4531-8c8e-bc658aec27d5', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-07-11'), 67288, 46834, 2444, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-11', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('11e11f8c-9000-4b3e-b3d8-a85169215b0a', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-02-13'), 120642, 72711, 10267, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-02-13', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('5e9ea925-d95a-437d-8a54-d6d3f3816bd8', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-03-17'), 44473, 29520, 2534, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-17', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('7dadbc6b-de90-4c71-9b85-919bea0699fe', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-04-24'), 103703, 58182, 10044, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-24', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('0ec05cfe-42b6-4019-bf64-91675d16e772', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-06-04'), 185419, 116783, 18044, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-06-04', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('f72c4e24-66a0-4ac4-9d0f-c2f3f91ee686', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', NULL, 'success', generate_transaction_code('success', 'dd979ad6-fa79-4df4-83bc-ac37de5f7d57', '2025-10-24'), 240342, 151567, 21980, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-24', NOW());
 
+-- OUTLET ID: e9252466-02bc-4075-9588-7764acfcfec8
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('bd8c4346-9540-4bf6-b906-1dd877bf3b95', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-05-22'), 112747, 63533, 7366, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-22', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('15a9df0f-8649-4aab-86e3-65e6503ac712', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-05-12'), 229064, 157400, 7972, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-12', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('86e196cd-c5e3-484e-a8a7-8fae14da7312', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-09-19'), 42993, 29146, 1968, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e3a8a119-0ad0-4e43-a44e-5003a8902f5c', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-01-23'), 249026, 171132, 6421, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-23', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('383dd7b3-80ac-4fdf-a8c1-e3a357bf0000', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-02-25'), 83168, 48498, 1952, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-02-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e02b18a7-72f0-41dc-939e-207f8b5308fd', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-08-27'), 32603, 20287, 2013, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-27', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('f3643a41-b6a0-4cca-8ce6-8f8c6a8be44a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-06-25'), 194612, 132746, 4856, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-06-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('d5463428-e040-407c-b803-e8b2a45c3fed', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-04-29'), 198546, 131169, 18715, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-04-29', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('6373c589-1570-470f-b760-df55b1297719', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-10-26'), 139410, 83621, 8803, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-10-26', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('45a7b015-599d-48d3-9d50-12b3882f2772', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-06-05'), 23654, 13208, 70, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-06-05', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('8020260d-10ce-4ce1-89c8-75a6109b4c24', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-03-22'), 31526, 21293, 2711, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-22', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('986a328f-7159-4c55-82d2-b77e5ee7eea1', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-09-02'), 82721, 43460, 3572, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-02', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('56f587a9-29d0-4d76-8ea9-71e913c33f49', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-05-16'), 188170, 128288, 12916, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('53038540-1201-429e-ba67-4bcd915ebde6', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-05-20'), 62992, 41453, 4610, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-20', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('cd9857b3-d5ed-4a10-aa5f-0636f53cd99a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-04-01'), 239747, 144370, 16996, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-04-01', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('a79284ad-8777-418c-abdb-57c2138adb8b', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-08-09'), 172488, 100619, 2389, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-09', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('8bc087bc-4e27-49cc-9503-954e15b20225', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-06-15'), 155922, 106399, 1360, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-06-15', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('0087c5cc-f2e8-489b-8711-25b4c40d1ba1', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-02-09'), 119515, 70677, 3491, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-02-09', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('76be1f18-f0ab-495e-a2f5-528afd756eb0', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-10-17'), 155388, 77701, 9514, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-10-17', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('75eac724-f435-4105-8f31-bb5892df0d52', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-09-18'), 147930, 103069, 12633, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-18', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('f895d779-f850-46a8-80cd-a12dbf13aeb3', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-05-30'), 110971, 60947, 5976, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('0642d3ec-3021-4bb6-8205-3c9f583b8ade', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-10-02'), 190956, 101936, 3715, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-10-02', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('42190965-0c77-4061-8911-88de18b70103', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-07-03'), 223011, 131637, 20820, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-03', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('46de0bdc-d891-418a-ae48-6a7cee8a32b7', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-09-15'), 66367, 42340, 5511, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-15', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('136867a3-1d12-4ee1-a2df-3e8fd42d1ffa', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-08-13'), 234786, 119748, 14380, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-13', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('75f7d2b0-98b7-4d37-a9b2-ac10a8c8104a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-01-14'), 138314, 70072, 3656, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-14', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('674653c9-4461-459b-bf9d-7e3b58e253ac', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-10-21'), 83121, 41757, 8018, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-10-21', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('5791bdc8-db28-417c-a295-10ac1fab1db5', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-08-14'), 173322, 105522, 8726, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-14', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('ca43dd37-8ae3-4c70-8bd5-17b7e5b2566c', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-03-14'), 123014, 64405, 1658, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-14', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('fd03a1ba-6e3d-4796-8582-92fb97f40c98', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-10-21'), 98018, 52978, 743, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-10-21', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('d82f8941-e350-4cef-ae5b-299fa2599c95', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-08-01'), 146940, 101274, 3355, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-01', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('d159369e-1914-4b81-bd9b-8c6569c1fd63', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-05-10'), 161656, 81667, 7898, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-10', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('a40c45e0-e37c-46ee-b0e8-5a418830d370', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-02-13'), 45117, 26834, 3742, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-02-13', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('d8a7ba3c-c235-4a9a-8f65-e88cec977d68', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-01-08'), 71849, 48296, 3800, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-08', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('4f510008-37e0-4b2f-a868-f9e0210454c1', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-03-10'), 246978, 147618, 9190, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-10', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('5fd8aee4-7613-45ed-84f0-0c2e7f8b7f50', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-08-30'), 74421, 48117, 81, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('4b1f3f57-5c5d-4140-b898-fc4def35f2d6', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-03-19'), 95856, 53433, 3845, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('965f3537-1194-42ab-a2be-275199422c7e', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-04-27'), 214153, 116889, 17031, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-04-27', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('4f93167b-99f7-4a57-b786-483287513a1f', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-01-11'), 38751, 20306, 700, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-11', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('20a71549-25ac-4309-a84c-ae5b2d40ed5b', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-09-30'), 178984, 108465, 4053, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('01a158ef-64fc-4fdb-a561-739a4b57fe40', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-04-05'), 165423, 84326, 10099, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-04-05', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('343578e5-4e4b-44c2-99d5-e30ac8a574c1', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-04-07'), 213182, 132783, 9809, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-04-07', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('1868b7d7-4057-4d13-b761-e43d8c4cec4b', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-01-17'), 85639, 57194, 5147, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-17', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('0fccfe86-74e4-4651-a242-5c6a358c898d', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-07-26'), 66619, 37046, 5039, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-26', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('369d8654-f13d-4666-b4e8-7b5f48de8b55', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-08-27'), 183020, 100137, 3204, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-27', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('56b6d530-367b-4425-84cc-4627f5a2c7fa', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-01-07'), 166416, 101194, 14212, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-07', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('6abcae39-92e9-4a53-9972-6e0851a409a7', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-09-19'), 186614, 117580, 5440, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('ead5ad03-c820-4b6a-829a-189d4651ad2b', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-03-22'), 226125, 119023, 15572, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-22', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('d9ba6ec9-c9a8-4373-b01c-132294113a9a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-01-22'), 161760, 82992, 6346, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-22', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('1e7a25c3-214e-46e4-8b66-6d99ead9d275', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-05-13'), 19920, 10130, 731, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-13', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('7b550982-ac15-401e-9a52-9885caab564f', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-09-11'), 247609, 131660, 1389, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-11', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('095d1177-0230-4f1b-8eac-dfcfcbbf6984', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-07-30'), 202235, 115139, 17987, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('24711383-327e-4188-9be5-397ae7c0bec8', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-09-19'), 37931, 20259, 3438, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3d538831-9d66-4358-baf8-c082f815201c', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-04-06'), 211627, 146642, 6739, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-04-06', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('ff3bb5de-67b4-43c1-968f-4f9610396e26', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-07-26'), 130714, 74411, 8468, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-26', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('46986646-84f7-478d-82ba-5319278dbf7a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-04-18'), 120379, 73857, 11497, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-04-18', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('9ffa7443-236f-49e3-99c0-0e9094e56c87', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-09-27'), 51806, 27522, 1888, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-27', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('93bef6e4-7e9c-4e7c-b87a-541c2ed79b3d', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-01-14'), 70235, 43085, 3375, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-14', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('4ab76206-0d6a-4624-bc0e-ff1ddf94a809', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-03-30'), 72374, 49163, 5143, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('838bdf30-8cc3-4668-8f0e-9bb68549ad33', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-02-22'), 138691, 71851, 2932, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-02-22', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('f86bf8cd-607c-471e-8514-28d57d2110f3', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-03-26'), 221422, 136499, 12064, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-26', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('681dd126-a450-40d9-9e82-925587b05559', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-10-21'), 116260, 58263, 10116, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-10-21', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('1ae9f4ce-61b0-44f1-9bfc-2176252d7d9c', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-03-21'), 154320, 97467, 13040, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-21', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('15778453-24aa-48bf-8c0b-062ec6c6c39a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-09-26'), 173783, 116078, 80, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-26', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('d4a63e67-4bd7-4bec-b477-d3aba9ed65dd', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-01-30'), 242718, 135774, 6171, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('99bc1054-134b-4b65-b2a3-4105cb131ca8', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-03-21'), 44349, 27773, 1641, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-21', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('be706b8f-6c4d-4d40-8ea3-8d86d81216d6', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-01-02'), 98917, 69065, 5375, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-02', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('63de3058-33ca-40f0-b9d1-03ad5383c944', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-02-12'), 175081, 109587, 10507, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-02-12', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('1c38e318-b86c-480b-8e47-2b7d58f37796', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-02-15'), 142670, 79418, 13337, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-02-15', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('288f1e8b-b4f6-41db-bfd8-e7fd6e8707e1', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-07-16'), 142037, 94005, 11545, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('d0b93564-b3bc-4158-a64a-0d7eb03b4d29', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-07-06'), 226901, 114340, 6959, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-06', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('359da685-db58-4b70-bbd3-44fcfaeea34a', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-04-25'), 88838, 52619, 5003, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-04-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('9f6f4aea-0435-4894-b9a0-d01b43efa7d1', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-05-22'), 26577, 15963, 953, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-22', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('35f6408d-5eac-4950-8c1a-54678fb389a8', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-10-25'), 179694, 111373, 9843, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-10-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e40b2469-3e8e-4bee-8497-130d335d34af', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-01-16'), 143572, 81234, 13486, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('517aa5df-4cbd-431b-a00a-7a14cb92763d', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-08-16'), 112783, 78605, 9774, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3a566218-d93e-46b9-944a-0878631d8423', 'e9252466-02bc-4075-9588-7764acfcfec8', NULL, 'success', generate_transaction_code('success', 'e9252466-02bc-4075-9588-7764acfcfec8', '2025-08-04'), 233233, 116778, 20698, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-04', NOW());
+
+-- OUTLET 3 ID: 28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('9736709d-0655-4efb-9f74-5d5eb90cfec5', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-16'), 58531, 40199, 1448, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('ddc0abd9-4f0c-4870-ab4e-79bb4b092806', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-09-12'), 51891, 28376, 3303, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-12', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('93d344ab-958d-4bd8-b09e-034d0789358b', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-09-22'), 236519, 142879, 215, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-22', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('5c0ade9a-4fbf-4163-b695-874bb62b83e1', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-07-30'), 159679, 85510, 3143, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('b4dab592-bfa8-4289-8c56-e1731d100119', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-09-21'), 21093, 13248, 1409, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-21', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('dd72c8c9-d721-409c-833a-f80ff4e1afe4', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-02-27'), 96878, 66323, 7008, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-02-27', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e1d2b6b1-c994-4367-9e4f-bd42219f98d6', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-10-30'), 62638, 33471, 21, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-10-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3880808a-01eb-4f10-a4d7-0bc78adce7c8', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-01-14'), 207272, 131070, 5513, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-14', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('23ac6c2c-e0bf-40ce-95c7-a8945f5ef4a0', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-02-07'), 174333, 90948, 11180, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-02-07', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('6b3c7428-1915-4b3c-a858-e17fef3ab42b', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-05-09'), 166613, 90587, 6852, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-09', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e9833e14-2690-4f21-a109-73e7c93b07ba', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-10-20'), 241592, 142760, 18561, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-10-20', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3ca95fc5-3d53-41a3-81ae-915817736875', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-05-30'), 240437, 165116, 6674, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('37f162c4-cc17-45a5-8b9b-fb3bfba66d8d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-06-21'), 68362, 41859, 2151, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-06-21', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('2e9788a5-de53-4eea-aa20-eff365c1dc52', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-01-17'), 210658, 137199, 1050, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-17', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('d2e3fc79-f2a1-441c-8834-e24fe15f3bf5', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-05-09'), 16644, 11266, 1322, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-09', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('fb7a5584-232e-48f6-be37-974993e57656', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-10-27'), 205313, 138499, 9806, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-10-27', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('cf65206f-46c0-4a29-9995-47ecb193564d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-07-24'), 206269, 125185, 17256, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-24', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('42b326ce-26c1-42e3-a319-0b8a1f3cf725', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-09-03'), 182819, 111109, 2458, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-03', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('a0defd5e-9a7c-41a2-bd1f-4365dee76488', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-10-02'), 56659, 37699, 4464, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-10-02', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e518a362-3768-4a2d-9456-6a8ea6a39ac7', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-05-03'), 143439, 80723, 2036, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-03', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('664b2ad0-2915-43dc-8f77-2b34b802b1ba', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-07-16'), 152756, 87492, 3562, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('7f9c3cbd-2b96-44c4-966a-625a2ab2ef3d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-05-16'), 56704, 33689, 3063, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('d96a7e74-e326-48f4-b08a-f2b52fe1ff4e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-09-04'), 177364, 107740, 9642, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-04', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('b14830de-5019-407f-8a65-1e6f89e52655', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-09-16'), 212137, 141578, 3050, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('f9ca4b80-e0c4-46bf-b194-d06d8b42c856', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-06-10'), 48387, 30947, 869, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-06-10', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('7cb2fb04-c89b-459e-8704-4bdba16c23e7', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-07'), 171605, 102598, 1734, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-07', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('01a93936-daad-4453-9657-5b0d471d7108', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-04-04'), 46047, 23280, 4121, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-04-04', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('10208f0c-85b4-405b-acc2-daa22cbee678', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-04-15'), 249500, 127440, 7345, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-04-15', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('547e16b4-72ec-46ab-8c9a-f8d585506d08', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-06-16'), 132488, 75792, 3344, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-06-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('c4cf16c0-e6e1-4125-8ce5-fc71f387e6c1', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-06-24'), 134415, 71150, 6942, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-06-24', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('0ac5ce66-32c8-41de-bd85-9154806b88bd', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-07-20'), 240784, 152589, 13838, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-20', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('1e055923-d33e-40f8-90cc-ff06ca20a6fb', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-02-15'), 173114, 87789, 656, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-02-15', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('525b6df4-652b-467e-8b30-e1c75dbc4037', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-06-14'), 194791, 132689, 18575, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-06-14', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('468416ec-eec9-47fc-a144-24547e787886', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-03-03'), 167748, 86660, 5793, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-03', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('9157962d-8c46-4a4e-b2e3-23061fed1729', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-02-03'), 190410, 129411, 9785, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-02-03', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('db64eb9f-46f6-4ea9-a052-5776e25aea2f', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-09-09'), 232284, 138969, 4367, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-09', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('13f38ae7-5b95-4331-803f-b3d91cb3d53e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-09-16'), 249912, 163028, 24135, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('00d9e825-a3bc-4625-b647-b9df77633524', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-05-28'), 229979, 147541, 18536, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-28', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('60b70228-21ab-4e90-8c74-1a90d350950e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-09-25'), 116509, 60571, 93, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('58bf79fe-d8d8-4aef-b445-8d3b06641fe4', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-02-08'), 210441, 139255, 20153, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-02-08', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('9ee44095-c90b-463e-a985-b9893114e729', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-05-10'), 108589, 62996, 4776, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-05-10', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('48855c1a-058d-4634-88d1-07476f647ea6', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-04-01'), 245993, 136627, 12839, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-04-01', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3eef03f7-cb3c-4997-8d4f-5ca7995331f0', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-07-25'), 45956, 30737, 2434, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('103bf823-3d8b-4615-8f73-0b5677e392a6', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-04-12'), 143578, 90424, 10494, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-04-12', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('6195e1e6-ea6a-4068-80e8-56bcba34cae4', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-03-28'), 187143, 130363, 1149, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-28', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('ec0c9103-3777-4614-aabf-649d52c2046b', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-07'), 239227, 147297, 4774, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-07', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('59d26e1c-374e-4ac9-8a76-5631aa82f16c', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-03-05'), 219753, 110987, 5894, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-05', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('27dc8a38-8ff7-42bc-b2ad-4a73cdc1c82a', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-04'), 215906, 142850, 20054, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-04', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('7bc35069-2f5b-40a0-bef9-bfcb399d8f76', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-09-26'), 86958, 52035, 1127, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-26', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e1b43e55-64af-4b01-a486-471c11980890', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-03-01'), 209072, 135779, 19707, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-01', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('fb00e56c-ce67-4afe-adb4-2553d109945a', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-03-25'), 65489, 40921, 5369, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-03-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('c6a63023-3643-413a-8f4e-ea9db8635302', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-07-26'), 84793, 58361, 2906, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-26', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('383acd60-72e8-4fe3-a9d6-d834d5590590', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-01-22'), 108306, 55030, 8106, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-22', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('843b4e26-2c01-4bf7-983e-ad079bb11b5e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-09-19'), 31707, 21394, 2439, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-09-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3f93e107-c25b-41cf-9588-bafae420940a', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-01-02'), 137183, 90287, 3616, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-01-02', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3bbe1e11-eae5-4a94-87b1-4c95d9559733', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-02-08'), 247926, 168964, 2592, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-02-08', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('03394e3a-6c03-4128-82cb-5c77ffb4310f', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-10-15'), 191889, 116387, 11350, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-10-15', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('4ad65a42-e43d-4d8b-9421-3b74fef18287', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-30'), 148907, 89288, 4661, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-30', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('37bced7d-cf68-421a-9066-0cfb7a0b996e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-06-29'), 131658, 72567, 10381, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-06-29', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('bdf24e3a-b32d-406a-bef4-330356b8d6b0', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-07-05'), 225255, 118540, 179, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-05', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('19b89526-0347-4d98-96d5-d118e3b753f4', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-11'), 111035, 70023, 6825, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-11', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('37834f89-3fd6-4c22-924c-13c775fbe10d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-10-17'), 232813, 149754, 14256, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-10-17', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('c656ea8d-8236-4f34-8a18-e2b3cc5e3b7f', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-22'), 134252, 73804, 2745, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-08-22', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('26854c20-d841-4a64-9b82-eaea81e1b7ee', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-07-19'), 227476, 118684, 19253, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-07-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e4a9168f-233d-4bdb-a03e-6872a5ed667e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-02-19'), 104472, 65825, 2142, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-02-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('5df8939c-7c09-4be8-9a92-6bf453342a2a', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-04-19'), 226418, 137190, 15847, (SELECT id FROM payment_method WHERE code = 'QRIS'), NULL, 'Auto generated transaction', '2025-04-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('1e9e776e-0894-438b-8248-438bf5ebfdcc', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-10-12'), 145732, 98096, 11081, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-12', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('81a4e7de-28f7-480b-921d-099c6f8fd3a4', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-06-03'), 156680, 82952, 1505, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-06-03', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('a6b71475-a721-4c1b-933d-05888b86b71b', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-10'), 192627, 106755, 18381, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-10', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('702faa3f-db38-4884-a583-d9857380b55c', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-07-05'), 176674, 111595, 8088, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-05', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e85da1bc-47ec-456a-86bd-e78c5d7ae2ba', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-06-03'), 216589, 117047, 13019, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-06-03', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('d1a5f720-eada-441c-ae9c-5d50c18d4dce', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-03-19'), 220572, 116443, 2452, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-19', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('5058c51e-09f4-4d2a-a59f-196b63502149', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-17'), 117793, 62951, 10277, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-17', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('06b6c211-af74-4fb6-a797-848faec969de', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-25'), 195019, 124825, 6673, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('f9058ddb-afa1-4d82-8bb0-1c6083a39a53', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-10'), 78028, 41125, 1853, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-10', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e7cf966b-a704-4426-93aa-cf2a5101b02e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-07-02'), 147284, 89155, 64, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-02', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('ff03ed9b-0138-4ed3-8533-c0c6bdbb0526', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-01-15'), 109782, 65417, 263, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-15', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('c8986308-4f21-4258-beff-541ff0434fad', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-10-13'), 136267, 93553, 11427, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-13', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('af73bb36-f9e8-49e2-9786-f86ebbce949a', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-04-15'), 146271, 79930, 5435, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-04-15', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('037b751a-c3a6-4f38-b705-2e6c185076b2', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-03-08'), 113388, 57992, 4619, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-08', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('21127c92-889d-4eda-a842-b2e9bc7a77e0', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-01-02'), 70548, 43280, 1811, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-02', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('25e98113-7d71-44c9-bc7c-8b28d1800a0f', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-03-29'), 246967, 161440, 15621, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-03-29', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('457daf1c-4153-493f-8911-94767b0d4597', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-12'), 196408, 109197, 19077, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-12', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('57516bcc-44a1-4c00-8b26-3f1a655b7910', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-10-16'), 144687, 100170, 8365, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-10-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('609df8fe-ad41-4302-ade6-ffe115b2bb5c', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-24'), 94950, 57230, 6069, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-24', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('5b236db2-fd98-40b0-a3e6-7e00c4bb42de', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-09-17'), 186371, 108241, 3677, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-17', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('b08cd99e-0adf-4ce9-abae-0b833515826f', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-07-09'), 53955, 29814, 4295, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-09', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e5cefce0-f573-4963-ad95-be71b6cf28ca', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-06-07'), 24893, 17184, 353, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-06-07', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('e76d8427-3ba7-4616-8d8c-0d0ac750f362', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-07-25'), 98638, 56158, 303, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-07-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('4a9cba8a-6344-4307-b644-58c4a62c513d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-08-06'), 230779, 149386, 14439, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-08-06', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('23b0e07a-a232-4f0e-a5bf-872528586534', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-05-31'), 63054, 33461, 3661, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-31', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('3061848c-7b5c-4f8a-9cf9-28c4cfc77ddb', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-01-25'), 85173, 54871, 7685, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-01-25', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('9a4bbf51-dc6f-491b-b583-d6f1211e6ce5', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-05-16'), 125299, 80675, 2441, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-05-16', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('ebbd015e-e412-40ca-8575-e3d18b68dc08', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-06-12'), 40728, 27331, 3726, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-06-12', NOW());
+INSERT INTO transaction (id, outlet_id, customer_id, status, order_number, total_amount, total_cost, discount_amount, payment_method_id, reciept_url, note, created_at, updated_at) VALUES ('7127f826-c819-421c-8a7c-dc59d32b7e1e', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NULL, 'success', generate_transaction_code('success', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', '2025-09-21'), 64192, 36527, 6199, (SELECT id FROM payment_method WHERE code = 'CASH'), NULL, 'Auto generated transaction', '2025-09-21', NOW());
+
+-- ============================================ 
 -- Transaction items
+-- ============================================
 INSERT INTO transaction_item (id, transaction_id, menu_id, qty, unit_price, discount, unit_cost, line_total, note, created_at, updated_at) VALUES ('0dc660bc-ece6-40a6-90aa-8dda0c958a88', '6ac703a1-8351-4b1f-918d-64912bdf8126', '0e64932f-60d3-4896-afb4-709b0c3cd5d0', 1, 28718, 0, 17230, 26681, 'item 1', '2025-08-27', NOW());
 INSERT INTO transaction_item (id, transaction_id, menu_id, qty, unit_price, discount, unit_cost, line_total, note, created_at, updated_at) VALUES ('facc3c53-baeb-43b7-8db3-608be38ccff5', '086439df-a09a-409e-8cce-0f578e6246e3', '0e64932f-60d3-4896-afb4-709b0c3cd5d0', 4, 11482, 0, 6889, 42637, 'item 1', '2025-06-17', NOW());
 INSERT INTO transaction_item (id, transaction_id, menu_id, qty, unit_price, discount, unit_cost, line_total, note, created_at, updated_at) VALUES ('d17e344a-316f-4134-be3d-25442e85082f', '086439df-a09a-409e-8cce-0f578e6246e3', '0e64932f-60d3-4896-afb4-709b0c3cd5d0', 3, 13097, 0, 7858, 36000, 'item 2', '2025-06-17', NOW());
@@ -2287,27 +2729,16 @@ INSERT INTO transaction_item (id, transaction_id, menu_id, qty, unit_price, disc
 INSERT INTO transaction_item (id, transaction_id, menu_id, qty, unit_price, discount, unit_cost, line_total, note, created_at, updated_at) VALUES ('f3b202a5-75a1-41fa-942a-381c614178ed', '3a566218-d93e-46b9-944a-0878631d8423', 'e4fc1938-1d30-4bf5-b784-d8ac8095d2ca', 4, 12656, 0, 7593, 29926, 'item 1', '2025-08-04', NOW());
 INSERT INTO transaction_item (id, transaction_id, menu_id, qty, unit_price, discount, unit_cost, line_total, note, created_at, updated_at) VALUES ('5f3d2215-3676-4e9f-a73e-4bc0746e8fe0', '3a566218-d93e-46b9-944a-0878631d8423', 'd343328b-ba98-48c2-a036-69ed9e4a811a', 3, 28531, 0, 17118, 64895, 'item 2', '2025-08-04', NOW());
 
-
+-- ============================================
 -- WAREHOUSE SALE
-INSERT INTO warehouse_sale (
-    id, warehouse_id, outlet_id, sale_date, total_amount, note, verification_status, verified_by, verified_at, created_at, updated_at
-) VALUES (
-    'a4125bfa-7054-4e4b-b0e7-5b6ce9f240f4',           -- id transaksi
-    'e21ee799-0c09-4db4-97d2-f986c76df89d',           -- warehouse
-    '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c',           -- outlet Cempaka 2
-    NOW(),
-    0,                                                -- nanti dihitung dari item
-    'Penjualan bahan baku ke outlet Cempaka 2',
-    'pending',
-    NULL,
-    NULL,
-    NOW(),
-    NOW()
-);
+-- ============================================
+INSERT INTO warehouse_sale (id, warehouse_id, outlet_id, sale_date, total_amount, note, verification_status, verified_by, verified_at, created_at, updated_at) VALUES
+('a4125bfa-7054-4e4b-b0e7-5b6ce9f240f4', 'e21ee799-0c09-4db4-97d2-f986c76df89d', '28bcb9ba-dca4-4f38-88e9-7bbbfbf5e79c', NOW(), 200000, 'Penjualan bahan baku ke outlet Cempaka 2', 'pending', NULL, NULL, NOW(), NOW());
 
-INSERT INTO warehouse_sale_item (
-    id, warehouse_sale_id, item_id, warehouse_item_id, unit_id, qty, unit_price, created_at, updated_at
-) VALUES
+-- ============================================
+-- WAREHOUSE SALE ITEM
+-- ============================================
+INSERT INTO warehouse_sale_item (id, warehouse_sale_id, item_id, warehouse_item_id, unit_id, qty, unit_price, created_at, updated_at) VALUES
 ('c6b20e84-07cb-4f1a-9913-66a93c59a1f1', 'a4125bfa-7054-4e4b-b0e7-5b6ce9f240f4', '5e9514b8-6a2b-4c88-b868-942a9f07e6f6', '8e6ced29-b4c9-427a-820e-b90941033532', NULL, 20, 13500, NOW(), NOW()),
 ('2e8c17b2-7ae5-46ed-95c9-657f44ad9c92', 'a4125bfa-7054-4e4b-b0e7-5b6ce9f240f4', '0eda542d-c8e3-4de4-bb71-02371f4aa4c2', '92b69104-72bc-4816-a6df-676d50391fee', NULL, 3, 110000, NOW(), NOW()),
 ('4de0cc9b-22ce-4798-9c7a-81ac8f2631b2', 'a4125bfa-7054-4e4b-b0e7-5b6ce9f240f4', 'deed5909-7c2d-4fb2-8cc8-a5d229754910', 'a2a232ac-6eb7-485e-8b71-9629cff66eef', NULL, 5, 28000, NOW(), NOW()),
@@ -2318,96 +2749,34 @@ UPDATE warehouse_sale
 SET total_amount = 1222000
 WHERE id = 'a4125bfa-7054-4e4b-b0e7-5b6ce9f240f4';
 
-
+-- ============================================
+-- MAINTENANCE PRIORITY
+-- ============================================
 INSERT INTO maintenance_priority (id, code) VALUES
 ('8f1c9b6a-4b2a-4c9e-9d8a-111a9f001001', 'TINGGI'),
 ('9a2d7c4e-6e91-4a33-8c12-222b8e002002', 'SEDANG'),
 ('b3e4a1d9-7c88-4f2a-9e51-333c7d003003', 'RINGAN');
 
-INSERT INTO maintenance_asset (
-    id,
-    name,
-    maintenance_priority_id,
-    created_at,
-    archived,
-    updated_at
-) VALUES
+-- ============================================
+-- MAINTENANCE ASSET
+-- ============================================
+INSERT INTO maintenance_asset (id, name, maintenance_priority_id, created_at, archived, updated_at) VALUES
 -- 🔴 PRIORITAS TINGGI
-(
-    'c101f2a3-1a11-4c9d-8b21-aaa001000001',
-    'Roda depan besar (mur roda lepas, ban bocor)',
-    '8f1c9b6a-4b2a-4c9e-9d8a-111a9f001001',
-    NOW(),
-    FALSE,
-    NOW()
-),
-(
-    'c102f2a3-1a11-4c9d-8b21-aaa002000002',
-    'Roda kecil (baut lepas, adaptor ban lepas)',
-    '8f1c9b6a-4b2a-4c9e-9d8a-111a9f001001',
-    NOW(),
-    FALSE,
-    NOW()
-),
-(
-    'c103f2a3-1a11-4c9d-8b21-aaa003000003',
-    'Terminal (korslet, terbakar)',
-    '8f1c9b6a-4b2a-4c9e-9d8a-111a9f001001',
-    NOW(),
-    FALSE,
-    NOW()
-),
+('c101f2a3-1a11-4c9d-8b21-aaa001000001','Roda depan besar (mur roda lepas, ban bocor)','8f1c9b6a-4b2a-4c9e-9d8a-111a9f001001',NOW(),FALSE,NOW()),
+('c102f2a3-1a11-4c9d-8b21-aaa002000002','Roda kecil (baut lepas, adaptor ban lepas)','8f1c9b6a-4b2a-4c9e-9d8a-111a9f001001',NOW(),FALSE,NOW()),
+('c103f2a3-1a11-4c9d-8b21-aaa003000003','Terminal (korslet, terbakar)','8f1c9b6a-4b2a-4c9e-9d8a-111a9f001001',NOW(),FALSE,NOW()),
 
 -- 🟡 PRIORITAS SEDANG
-(
-    'c201a4b5-2b22-4d8e-9c31-bbb001000004',
-    'Engsel kayu (patah)',
-    '9a2d7c4e-6e91-4a33-8c12-222b8e002002',
-    NOW(),
-    FALSE,
-    NOW()
-),
-(
-    'c202a4b5-2b22-4d8e-9c31-bbb002000005',
-    'Engsel gembok (dibobol, patah)',
-    '9a2d7c4e-6e91-4a33-8c12-222b8e002002',
-    NOW(),
-    FALSE,
-    NOW()
-),
-(
-    'c203a4b5-2b22-4d8e-9c31-bbb003000006',
-    'Handle dorong gerobak (lepas, patah)',
-    '9a2d7c4e-6e91-4a33-8c12-222b8e002002',
-    NOW(),
-    FALSE,
-    NOW()
-),
-(
-    'c204a4b5-2b22-4d8e-9c31-bbb004000007',
-    'Adaptor besi terpal atas (patah)',
-    '9a2d7c4e-6e91-4a33-8c12-222b8e002002',
-    NOW(),
-    FALSE,
-    NOW()
-),
+('c201a4b5-2b22-4d8e-9c31-bbb001000004','Engsel kayu (patah)','9a2d7c4e-6e91-4a33-8c12-222b8e002002',NOW(),FALSE,NOW()),
+('c202a4b5-2b22-4d8e-9c31-bbb002000005','Engsel gembok (dibobol, patah)','9a2d7c4e-6e91-4a33-8c12-222b8e002002',NOW(),FALSE,NOW()),
+('c203a4b5-2b22-4d8e-9c31-bbb003000006','Handle dorong gerobak (lepas, patah)','9a2d7c4e-6e91-4a33-8c12-222b8e002002',NOW(),FALSE,NOW()),
+('c204a4b5-2b22-4d8e-9c31-bbb004000007','Adaptor besi terpal atas (patah)','9a2d7c4e-6e91-4a33-8c12-222b8e002002',NOW(),FALSE,NOW()),
 
 -- 🟢 PRIORITAS RINGAN
-(
-    'c301d6e7-3c33-4f7a-ad41-ccc001000008',
-    'Part gerobak (patah)',
-    'b3e4a1d9-7c88-4f2a-9e51-333c7d003003',
-    NOW(),
-    FALSE,
-    NOW()
-),
-(
-    'c302d6e7-3c33-4f7a-ad41-ccc002000009',
-    'Selang / regulator kompor (rusak)',
-    'b3e4a1d9-7c88-4f2a-9e51-333c7d003003',
-    NOW(),
-    FALSE,
-    NOW()
-);
+('c301d6e7-3c33-4f7a-ad41-ccc001000008','Part gerobak (patah)','b3e4a1d9-7c88-4f2a-9e51-333c7d003003',NOW(),FALSE,NOW()),
+('c302d6e7-3c33-4f7a-ad41-ccc002000009','Selang / regulator kompor (rusak)','b3e4a1d9-7c88-4f2a-9e51-333c7d003003',NOW(),FALSE,NOW());
 
-insert into setting(key,value,type,description) values ('MANAGEMENT_KEY','123456','NUMBER','pin management');
+-- ============================================
+-- SETTING
+-- ============================================
+insert into setting(key,value,type,description) values ('MANAGEMENT_KEY','123','NUMBER','pin management');

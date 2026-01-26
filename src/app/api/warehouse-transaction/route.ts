@@ -147,10 +147,11 @@ export async function POST(req: Request) {
     // Cari order_number terakhir untuk outlet ini, urut berdasarkan angka suffix
     const seqRes = await client.query(
       `SELECT order_number
-         FROM warehouse_sale
+        FROM warehouse_sale
         WHERE outlet_id = $1
           AND order_number IS NOT NULL
           AND order_number <> ''
+          AND split_part(order_number, '-', 6) ~ '^[0-9]+$'
         ORDER BY split_part(order_number, '-', 6)::int DESC
         LIMIT 1`,
       [outlet_id]
@@ -203,6 +204,10 @@ export async function POST(req: Request) {
       );
     }
 
+    // Kumpulkan error stok per item untuk dikirim ke frontend
+    const stockZeroItems: any[] = [];
+    const stockInsufficientItems: any[] = [];
+
     // Insert ke warehouse_sale_item
     for (const item of items) {
       const qty = Number(item.qty || 0);
@@ -251,34 +256,65 @@ export async function POST(req: Request) {
 
       const currentQty = Number(stockRes.rows[0]?.qty || 0);
 
+      // Ambil nama barang untuk ditampilkan di frontend saat error stok
+      const itemNameRes = await client.query(
+        `SELECT name FROM item WHERE id = $1`,
+        [item.item_id]
+      );
+      const itemName: string = itemNameRes.rows[0]?.name || "";
+
       // Jika belum ada stok sama sekali ATAU stok 0 -> anggap stok 0 (barang belum tersedia di gudang).
       if (stockRes.rows.length === 0 || currentQty <= 0) {
-        await client.query("ROLLBACK");
-        return NextResponse.json(
-          {
-            success: false,
-            errorCode: "STOCK_ZERO",
-            message:
-              "Ada barang yang mempunyai stok 0. Silakan lakukan stok masuk atau stock opname terlebih dahulu.",
-          },
-          { status: 400 }
-        );
+        stockZeroItems.push({
+          item_id: item.item_id,
+          item_name: itemName,
+          requested_qty: qty,
+          current_qty: currentQty,
+        });
+        continue;
       }
 
       // Jika stok ada tetapi kurang dari qty yang diminta -> stok tidak mencukupi.
       if (qty > currentQty) {
-        await client.query("ROLLBACK");
-        return NextResponse.json(
-          {
-            success: false,
-            errorCode: "STOCK_INSUFFICIENT",
-            message:
-              "Ada barang yang melebihi stok tersedia. Kurangi jumlah atau lakukan stok masuk / stock opname.",
-          },
-          { status: 400 }
-        );
+        stockInsufficientItems.push({
+          item_id: item.item_id,
+          item_name: itemName,
+          requested_qty: qty,
+          current_qty: currentQty,
+        });
+        continue;
       }
 
+      // Jika stok mencukupi, lanjut (saat ini stok gudang belum dikurangi di sini).
+    }
+
+    // Jika ada error stok pada salah satu / beberapa item, batalkan transaksi dan kirim semua detail item error
+    if (stockZeroItems.length > 0 || stockInsufficientItems.length > 0) {
+      await client.query("ROLLBACK");
+
+      const itemsError = [...stockZeroItems, ...stockInsufficientItems];
+      const hasZero = stockZeroItems.length > 0;
+      const hasInsufficient = stockInsufficientItems.length > 0;
+
+      const errorCode: "STOCK_ZERO" | "STOCK_INSUFFICIENT" = hasZero
+        ? "STOCK_ZERO"
+        : "STOCK_INSUFFICIENT";
+
+      const message = hasZero && hasInsufficient
+        ? "Ada barang yang mempunyai stok 0 dan ada yang melebihi stok tersedia. Kurangi jumlah atau lakukan stok masuk / stock opname."
+        : hasZero
+        ? "Ada barang yang mempunyai stok 0. Silakan lakukan stok masuk atau stock opname terlebih dahulu."
+        : "Ada barang yang melebihi stok tersedia. Kurangi jumlah atau lakukan stok masuk / stock opname.";
+
+      return NextResponse.json(
+        {
+          success: false,
+          errorCode,
+          message,
+          items: itemsError,
+        },
+        { status: 400 }
+      );
     }
 
     await client.query("COMMIT");

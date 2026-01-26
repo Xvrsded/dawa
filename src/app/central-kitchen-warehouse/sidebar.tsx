@@ -1234,7 +1234,9 @@ export default function CashierSidebar() {
                           <button
                             onClick={() => {
                               try {
-                                router.push("/central-kitchen-warehouse/master-supplier");
+                                router.push(
+                                  "/central-kitchen-warehouse/data-master/master-supplier"
+                                );
                               } catch {}
                             }}
                             className={`w-full ${
@@ -1277,7 +1279,9 @@ export default function CashierSidebar() {
                           <button
                             onClick={() => {
                               try {
-                                router.push("/central-kitchen-warehouse/master-barang");
+                                router.push(
+                                  "/central-kitchen-warehouse/data-master/master-barang"
+                                );
                               } catch {}
                             }}
                             className={`w-full ${
@@ -1311,6 +1315,52 @@ export default function CashierSidebar() {
                               </div>
                             ) : (
                               <span>MB</span>
+                            )}
+                          </button>
+                        </div>
+                        {/* Master Surat Jalan */}
+                        <div className="relative">
+                          <button
+                            onClick={() => {
+                              try {
+                                router.push(
+                                  "/central-kitchen-warehouse/data-master/master-surat-jalan"
+                                );
+                              } catch {}
+                            }}
+                            className={`w-full ${
+                              sidebarOpen ? "text-left px-3" : "text-center"
+                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                            title={!sidebarOpen ? "Master Surat Jalan" : undefined}
+                          >
+                            {sidebarOpen ? (
+                              <div className={`flex items-center ${sidebarOpen ? "space-x-2" : ""}`}>
+                                <span>
+                                  <svg
+                                    aria-hidden="true"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="24"
+                                    height="24"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="#000000"
+                                    strokeWidth="1"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  >
+                                    <path d="M4 7h16" />
+                                    <path d="M10 11v6" />
+                                    <path d="M14 11v6" />
+                                    <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                                    <path d="M9 7V4a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+                                  </svg>
+                                </span>
+                                <span className="ml-2 text-sm lg:text-[15px] font-semibold">
+                                  Master Surat Jalan
+                                </span>
+                              </div>
+                            ) : (
+                              <span>MSJ</span>
                             )}
                           </button>
                         </div>
