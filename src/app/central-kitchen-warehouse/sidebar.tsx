@@ -340,6 +340,29 @@ export default function CashierSidebar() {
       name: "Ubah Password",
       icon: <LockIcon className="w-6 h-6" />,
     },
+    {
+      name: "Recycle Bin",
+      icon: (
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="32"
+          height="32"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 7l16 0" />
+          <path d="M10 11l0 6" />
+          <path d="M14 11l0 6" />
+          <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+          <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+        </svg>
+      ),
+    },
   ];
 
   const monitoringOutletSubmenuItems: MenuItem[] = [
@@ -396,6 +419,8 @@ export default function CashierSidebar() {
         target = "/central-kitchen-warehouse/inventory";
       else if (menuName === "Info & Bantuan")
         target = "/central-kitchen-warehouse/info-bantuan";
+      else if (menuName === "Recycle Bin")
+        target = "/central-kitchen-warehouse/recycle-bin";
       else if (menuName === "Ubah Password") {
         setShowPasswordModal(true);
         return;
