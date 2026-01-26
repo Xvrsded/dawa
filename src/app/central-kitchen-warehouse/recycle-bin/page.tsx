@@ -56,6 +56,22 @@ export default function WarehouseRecycleBinPage() {
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
   const [isRestoring, setIsRestoring] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
+  // Batch Selection State
+  const [selectedForDelete, setSelectedForDelete] = useState<Set<string>>(new Set());
+  const [isBatchDeleting, setIsBatchDeleting] = useState(false);
+  const [isBatchRestoring, setIsBatchRestoring] = useState(false);
+
+  // Pagination State (Adding pagination as well if missing or enhancing existing)
+  // Assuming simple pagination for now or using all items if pagination not fully implemented in original file, 
+  // but better to implement it if copying from reference.
+  // The original file seems to show all items. Let's stick to showing all if pagination wasn't there, 
+  // or add pagination if requested. The prompt asked for "checklist feature".
+  // Let's add the batch functions.
+
+  // Reset selection when changing tabs
+  useEffect(() => {
+    setSelectedForDelete(new Set());
+  }, [activeTab]);
 
   const tabs = [
     { key: 'item' as const, label: 'Barang', icon: '📦' },
@@ -224,6 +240,65 @@ export default function WarehouseRecycleBinPage() {
     }
   };
 
+  const handleBatchDeletePermanent = async () => {
+    if (selectedForDelete.size === 0) return;
+    if (!confirm(`Apakah Anda yakin ingin menghapus permanen ${selectedForDelete.size} item?`)) return;
+
+    try {
+      setIsBatchDeleting(true);
+      const promises = Array.from(selectedForDelete).map(id =>
+        fetch('/api/warehouse/recycle-bin', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: id,
+            type: activeTab,
+          }),
+        })
+      );
+
+      await Promise.all(promises);
+      setDeleteMessage(`${selectedForDelete.size} item berhasil dihapus permanen`);
+      setSelectedForDelete(new Set());
+      await fetchDeletedData();
+      
+      setTimeout(() => setDeleteMessage(null), 3000);
+    } catch (err: any) {
+      setError(err.message || "Gagal menghapus beberapa item");
+    } finally {
+      setIsBatchDeleting(false);
+    }
+  };
+
+  const handleBatchRestore = async () => {
+    if (selectedForDelete.size === 0) return;
+    
+    try {
+      setIsBatchRestoring(true);
+      const promises = Array.from(selectedForDelete).map(id =>
+        fetch('/api/warehouse/recycle-bin', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+             id: id, 
+             type: activeTab
+          }),
+        })
+      );
+
+      await Promise.all(promises);
+      setRestoreMessage(`${selectedForDelete.size} item berhasil dipulihkan`);
+      setSelectedForDelete(new Set());
+      await fetchDeletedData();
+      
+      setTimeout(() => setRestoreMessage(null), 3000);
+    } catch (err: any) {
+      setError(err.message || "Gagal memulihkan beberapa item");
+    } finally {
+      setIsBatchRestoring(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="p-8 bg-white rounded-3xl border border-[#e6eef7] shadow-xl m-4">
@@ -284,6 +359,46 @@ export default function WarehouseRecycleBinPage() {
           )}
         </div>
 
+        {/* Batch Actions Bar */}
+        {selectedForDelete.size > 0 && (
+          <div className="px-4 md:px-8 py-3 bg-blue-50 border-b border-blue-100 flex flex-col md:flex-row items-center justify-between gap-3 animate-fade-in transition-all">
+            <div className="flex items-center gap-2">
+              <span className="bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
+                {selectedForDelete.size}
+              </span>
+              <span className="text-sm font-semibold text-blue-900">
+                Item terpilih
+              </span>
+            </div>
+            <div className="flex gap-2 w-full md:w-auto">
+              <button
+                onClick={() => handleBatchRestore()}
+                disabled={isBatchRestoring || isBatchDeleting}
+                className="flex-1 md:flex-none px-4 py-2 bg-white border border-blue-200 text-blue-700 hover:bg-blue-100 rounded-lg text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2"
+              >
+                {isBatchRestoring ? (
+                   <div className="w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                   <RotateCcwIcon className="w-4 h-4" />
+                )}
+                <span>Pulihkan Terpilih</span>
+              </button>
+              <button
+                onClick={() => handleBatchDeletePermanent()}
+                disabled={isBatchRestoring || isBatchDeleting}
+                className="flex-1 md:flex-none px-4 py-2 bg-red-600 text-white hover:bg-red-700 rounded-lg text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2"
+              >
+                 {isBatchDeleting ? (
+                   <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                   <TrashIcon className="w-4 h-4" />
+                )}
+                <span>Hapus Terpilih</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Tabs */}
         <div className="px-4 md:px-8 pt-4 md:pt-6 pb-3 md:pb-4 border-t border-[#eef2f7] overflow-x-auto scrollbar-hide">
           <div className="flex gap-1.5 md:gap-2 min-w-min md:min-w-0 md:flex-wrap">
@@ -336,6 +451,22 @@ export default function WarehouseRecycleBinPage() {
             <table className="w-full">
               <thead className="bg-gradient-to-r from-[#f9fafb] to-[#f3f4f6] border-b border-[#eef2f7]">
                 <tr>
+                  <th className="px-4 md:px-6 py-3 md:py-4 w-10">
+                     <input
+                        type="checkbox"
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                        checked={currentItems.length > 0 && currentItems.every(i => selectedForDelete.has(i.id))}
+                        onChange={(e) => {
+                          const newSet = new Set(selectedForDelete);
+                          if (e.target.checked) {
+                            currentItems.forEach(i => newSet.add(i.id));
+                          } else {
+                            currentItems.forEach(i => newSet.delete(i.id));
+                          }
+                          setSelectedForDelete(newSet);
+                        }}
+                      />
+                  </th>
                   <th className="px-4 md:px-6 py-3 md:py-4 text-left text-xs md:text-sm font-bold text-[#485367]">
                     Nama
                   </th>
@@ -359,19 +490,35 @@ export default function WarehouseRecycleBinPage() {
                       className="hover:bg-[#fafbfc] transition-colors duration-200"
                     >
                       <td className="px-4 md:px-6 py-3 md:py-4">
-                        <div className="flex flex-col gap-1">
-                          <div className="flex items-center gap-2">
-                            <div className="w-2 h-2 bg-[#1283e3] rounded-full flex-shrink-0"></div>
-                            <p className="font-semibold text-[#1d2430] text-xs md:text-sm truncate">
-                              {item.name}
-                            </p>
+                        <div className="flex items-center gap-3">
+                           <input
+                            type="checkbox"
+                            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                            checked={selectedForDelete.has(item.id)}
+                            onChange={(e) => {
+                              const newSet = new Set(selectedForDelete);
+                              if (e.target.checked) {
+                                newSet.add(item.id);
+                              } else {
+                                newSet.delete(item.id);
+                              }
+                              setSelectedForDelete(newSet);
+                            }}
+                          />
+                          <div className="flex flex-col gap-1 min-w-0">
+                             <div className="flex items-center gap-2">
+                                <div className="w-2 h-2 bg-[#1283e3] rounded-full flex-shrink-0"></div>
+                                <p className="font-semibold text-[#1d2430] text-xs md:text-sm truncate">
+                                  {item.name}
+                                </p>
+                             </div>
+                             {item.sku && (
+                                <span className="text-xs text-gray-400 ml-4">{item.sku}</span>
+                             )}
+                             {item.phone && (
+                                <span className="text-xs text-gray-400 ml-4">📞 {item.phone}</span>
+                             )}
                           </div>
-                          {item.sku && (
-                             <span className="text-xs text-gray-400 ml-4">{item.sku}</span>
-                          )}
-                          {item.phone && (
-                             <span className="text-xs text-gray-400 ml-4">📞 {item.phone}</span>
-                          )}
                         </div>
                       </td>
                       <td className="px-4 md:px-6 py-3 md:py-4 hidden sm:table-cell">
