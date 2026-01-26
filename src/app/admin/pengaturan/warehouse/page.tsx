@@ -65,10 +65,10 @@ export default function PengaturanWarehousePage() {
 
   return (
     <div className="p-4">
-      <div className="max-w-4xl">
+      <div className="w-full">
         <h1 className="text-lg font-semibold">Pengaturan Warehouse</h1>
 
-        <div className="mt-4 rounded-lg border border-[#e7dcd2] bg-[#fbf6f0] p-4">
+        <div className="mt-4 w-full rounded-lg border border-[#e7dcd2] bg-[#fbf6f0] p-4">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="text-base font-semibold text-gray-900">
