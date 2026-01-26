@@ -176,83 +176,61 @@ export async function DELETE(req: NextRequest) {
 
     const deleteStrategies: Record<string, (id: string) => Promise<void>> = {
       menu: async (menuId: string) => {
-        // Delete menu_promo_menu_usage first (references both menu and menu_promo)
-        await client.query(
-          `DELETE FROM menu_promo_menu_usage WHERE menu_id = $1`,
-          [menuId]
-        );
+        // 1. Clean up dependencies related to menu usage
+        await client.query(`DELETE FROM menu_promo_menu_usage WHERE menu_id = $1`, [menuId]);
+        await client.query(`DELETE FROM menu_promo_item WHERE menu_id = $1`, [menuId]);
 
-        // Delete menu_promo_item (references menu via cascade, but we do it first)
-        await client.query(
-          `DELETE FROM menu_promo_item WHERE menu_id = $1`,
-          [menuId]
-        );
-
-        // Delete recipe_item first (child of recipe)
+        // 2. Clean up Recipe & Ingredients
+        // First get related recipes to delete their items
         await client.query(
           `DELETE FROM recipe_item 
            WHERE recipe_id IN (SELECT id FROM recipe WHERE menu_id = $1)`,
           [menuId]
         );
+        await client.query(`DELETE FROM recipe WHERE menu_id = $1`, [menuId]);
 
-        // Delete recipe
-        await client.query(
-          `DELETE FROM recipe WHERE menu_id = $1`,
-          [menuId]
-        );
+        // 3. Clean up Transactions (Sales) - CRITICAL
+        // Menus are sold in transactions. We must delete transaction items ref this menu.
+        // Note: This modifies history, but permanent delete implies complete removal.
+        await client.query(`DELETE FROM transaction_item WHERE menu_id = $1`, [menuId]);
+        
+        // 4. Forecasting/Planning data (if any)
+        // await client.query(`DELETE FROM forecasting WHERE menu_id = $1`, [menuId]);
 
         // Finally delete menu
-        await client.query(
-          `DELETE FROM menu WHERE id = $1`,
-          [menuId]
-        );
+        await client.query(`DELETE FROM menu WHERE id = $1`, [menuId]);
       },
 
       recipe: async (recipeId: string) => {
-        // Delete recipe_item first
-        await client.query(
-          `DELETE FROM recipe_item WHERE recipe_id = $1`,
-          [recipeId]
-        );
-
-        // Then delete recipe
-        await client.query(
-          `DELETE FROM recipe WHERE id = $1`,
-          [recipeId]
-        );
+        await client.query(`DELETE FROM recipe_item WHERE recipe_id = $1`, [recipeId]);
+        await client.query(`DELETE FROM recipe WHERE id = $1`, [recipeId]);
       },
 
       recipe_item: async (itemId: string) => {
-        await client.query(
-          `DELETE FROM recipe_item WHERE id = $1`,
-          [itemId]
-        );
+        await client.query(`DELETE FROM recipe_item WHERE id = $1`, [itemId]);
       },
 
       item: async (itemId: string) => {
-        // Delete recipe_item first (references item)
-        await client.query(
-          `DELETE FROM recipe_item WHERE item_id = $1`,
-          [itemId]
-        );
+        // 1. Clean up Recipe usage
+        await client.query(`DELETE FROM recipe_item WHERE item_id = $1`, [itemId]);
 
-        // Delete item_warehouse_safety_stock
-        await client.query(
-          `DELETE FROM item_warehouse_safety_stock WHERE item_id = $1`,
-          [itemId]
-        );
+        // 2. Clean up Inventory/Stocks
+        await client.query(`DELETE FROM stock WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM stock_opname WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM item_warehouse_safety_stock WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM item_outlet_safety_stock WHERE item_id = $1`, [itemId]);
 
-        // Delete item_outlet_safety_stock
-        await client.query(
-          `DELETE FROM item_outlet_safety_stock WHERE item_id = $1`,
-          [itemId]
-        );
+        // 3. Clean up Logistics (In/Out)
+        // Warning: This affects historical data of goods in/out
+        await client.query(`DELETE FROM goods_receipt_item WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM goods_issue_item WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM outlet_purchase_item WHERE item_id = $1`, [itemId]);
 
-        // Then delete item
-        await client.query(
-          `DELETE FROM item WHERE id = $1`,
-          [itemId]
-        );
+        // 4. Promo Items
+       await client.query(`DELETE FROM menu_promo_item WHERE item_id = $1`, [itemId]);
+
+        // Finally delete item
+        await client.query(`DELETE FROM item WHERE id = $1`, [itemId]);
       },
 
       outlet: async (outletId: string) => {
@@ -301,20 +279,38 @@ export async function DELETE(req: NextRequest) {
       },
 
       payment_method: async (pmId: string) => {
-        await client.query(
-          `DELETE FROM payment_method WHERE id = $1`,
-          [pmId]
-        );
+        // Delete transactions using this payment method
+        await client.query(`DELETE FROM transaction WHERE payment_method_id = $1`, [pmId]);
+        await client.query(`DELETE FROM payment_method WHERE id = $1`, [pmId]);
       },
 
       customer: async (customerId: string) => {
-        await client.query(
-          `DELETE FROM customer WHERE id = $1`,
-          [customerId]
-        );
+        // Delete transactions for this customer
+        // Note: This deletes sales history for this customer.
+        // Delete transaction items first
+        await client.query(`DELETE FROM transaction_item 
+                           WHERE transaction_id IN (SELECT id FROM transaction WHERE customer_id = $1)`, 
+                           [customerId]);
+        await client.query(`DELETE FROM transaction WHERE customer_id = $1`, [customerId]);
+        
+        await client.query(`DELETE FROM customer WHERE id = $1`, [customerId]);
       },
 
       supplier: async (supplierId: string) => {
+        // Delete goods_receipt items first (via goods_receipt)
+        await client.query(
+          `DELETE FROM goods_receipt_item 
+           WHERE goods_receipt_id IN (SELECT id FROM goods_receipt WHERE supplier_id = $1)`,
+          [supplierId]
+        );
+
+        // Delete goods_receipt
+        await client.query(
+          `DELETE FROM goods_receipt WHERE supplier_id = $1`,
+          [supplierId]
+        );
+
+        // Finally delete supplier
         await client.query(
           `DELETE FROM supplier WHERE id = $1`,
           [supplierId]
@@ -322,13 +318,50 @@ export async function DELETE(req: NextRequest) {
       },
 
       menu_category: async (catId: string) => {
-        // Delete menus in this category first
+        // 1. Clean up dependencies for ALL menus in this category
+        // Get Menu IDs first (optional, but good for nested subqueries)
+        // We can do direct deletes using subqueries
+
+        // Delete promo usage
+        await client.query(
+          `DELETE FROM menu_promo_menu_usage 
+           WHERE menu_id IN (SELECT id FROM menu WHERE menu_category_id = $1)`, 
+          [catId]
+        );
+        await client.query(
+          `DELETE FROM menu_promo_item 
+           WHERE menu_id IN (SELECT id FROM menu WHERE menu_category_id = $1)`, 
+          [catId]
+        );
+
+        // Delete recipe items for recipes of menus in this category
+        await client.query(
+          `DELETE FROM recipe_item 
+           WHERE recipe_id IN (
+             SELECT id FROM recipe WHERE menu_id IN (SELECT id FROM menu WHERE menu_category_id = $1)
+           )`,
+          [catId]
+        );
+        // Delete recipes
+        await client.query(
+          `DELETE FROM recipe WHERE menu_id IN (SELECT id FROM menu WHERE menu_category_id = $1)`, 
+          [catId]
+        );
+
+        // Delete Transaction Items (Sales)
+        await client.query(
+          `DELETE FROM transaction_item 
+           WHERE menu_id IN (SELECT id FROM menu WHERE menu_category_id = $1)`,
+          [catId]
+        );
+
+        // 2. Delete Menus
         await client.query(
           `DELETE FROM menu WHERE menu_category_id = $1`,
           [catId]
         );
 
-        // Delete category
+        // 3. Delete Category
         await client.query(
           `DELETE FROM menu_category WHERE id = $1`,
           [catId]
@@ -336,13 +369,60 @@ export async function DELETE(req: NextRequest) {
       },
 
       item_category: async (catId: string) => {
-        // Delete items in this category first
+        // 1. Clean up dependencies for ALL items in this category
+
+        // Delete Recipe Items using these items
+        await client.query(
+          `DELETE FROM recipe_item 
+           WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
+          [catId]
+        );
+
+        // Delete Stocks
+        await client.query(
+          `DELETE FROM stock WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
+          [catId]
+        );
+        await client.query(
+          `DELETE FROM stock_opname WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
+          [catId]
+        );
+        await client.query(
+          `DELETE FROM item_warehouse_safety_stock WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
+          [catId]
+        );
+        await client.query(
+          `DELETE FROM item_outlet_safety_stock WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
+          [catId]
+        );
+
+        // Delete Logistics
+        await client.query(
+          `DELETE FROM goods_receipt_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
+          [catId]
+        );
+        await client.query(
+          `DELETE FROM goods_issue_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
+          [catId]
+        );
+        await client.query(
+          `DELETE FROM outlet_purchase_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
+          [catId]
+        );
+
+        // Delete from Promo Items
+        await client.query(
+          `DELETE FROM menu_promo_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
+          [catId]
+        );
+
+        // 2. Delete Items
         await client.query(
           `DELETE FROM item WHERE item_category_id = $1`,
           [catId]
         );
 
-        // Delete category
+        // 3. Delete Category
         await client.query(
           `DELETE FROM item_category WHERE id = $1`,
           [catId]
