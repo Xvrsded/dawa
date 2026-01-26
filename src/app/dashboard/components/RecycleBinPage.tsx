@@ -62,6 +62,10 @@ export default function RecycleBinPage() {
   const [isRestoring, setIsRestoring] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
 
+  // Batch Selection State
+  const [isBatchDeleting, setIsBatchDeleting] = useState(false);
+  const [isBatchRestoring, setIsBatchRestoring] = useState(false);
+
   const tabs = [
     { key: 'menu' as const, label: 'Menu', icon: '🍽️' },
     { key: 'recipe' as const, label: 'Resep', icon: '📝' },
@@ -102,6 +106,11 @@ export default function RecycleBinPage() {
     if (!deletedData) return [];
     return deletedData[activeTab] || [];
   }, [deletedData, activeTab]);
+
+  // Reset selection when changing tabs
+  useEffect(() => {
+    setSelectedForDelete(new Set());
+  }, [activeTab]);
 
   const getDependencyInfo = (item: DeletedItem): string[] => {
     const info: string[] = [];
@@ -285,6 +294,65 @@ export default function RecycleBinPage() {
     }
   };
 
+  const handleBatchDeletePermanent = async () => {
+    if (selectedForDelete.size === 0) return;
+    if (!confirm(`Apakah Anda yakin ingin menghapus permanen ${selectedForDelete.size} item?`)) return;
+
+    try {
+      setIsBatchDeleting(true);
+      const promises = Array.from(selectedForDelete).map(id =>
+        fetch('/api/recycle-bin', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: id,
+            type: activeTab,
+          }),
+        })
+      );
+
+      await Promise.all(promises);
+      setDeleteMessage(`${selectedForDelete.size} item berhasil dihapus permanen`);
+      setSelectedForDelete(new Set());
+      await fetchDeletedData();
+      
+      setTimeout(() => setDeleteMessage(null), 3000);
+    } catch (err: any) {
+      setError(err.message || "Gagal menghapus beberapa item");
+    } finally {
+      setIsBatchDeleting(false);
+    }
+  };
+
+  const handleBatchRestore = async () => {
+    if (selectedForDelete.size === 0) return;
+    
+    try {
+      setIsBatchRestoring(true);
+      const promises = Array.from(selectedForDelete).map(id =>
+        fetch('/api/recycle-bin', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+             id: id, 
+             type: activeTab
+          }),
+        })
+      );
+
+      await Promise.all(promises);
+      setRestoreMessage(`${selectedForDelete.size} item berhasil dipulihkan`);
+      setSelectedForDelete(new Set());
+      await fetchDeletedData();
+      
+      setTimeout(() => setRestoreMessage(null), 3000);
+    } catch (err: any) {
+      setError(err.message || "Gagal memulihkan beberapa item");
+    } finally {
+      setIsBatchRestoring(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="p-8 bg-white rounded-3xl border border-[#e6eef7] shadow-xl">
@@ -343,7 +411,48 @@ export default function RecycleBinPage() {
               <p className="text-blue-800 font-semibold text-sm md:text-base">{restoreMessage}</p>
             </div>
           )}
+
         </div>
+
+        {/* Batch Actions Bar */}
+        {selectedForDelete.size > 0 && (
+          <div className="px-4 md:px-8 py-3 bg-blue-50 border-b border-blue-100 flex flex-col md:flex-row items-center justify-between gap-3 animate-fade-in transition-all">
+            <div className="flex items-center gap-2">
+              <span className="bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
+                {selectedForDelete.size}
+              </span>
+              <span className="text-sm font-semibold text-blue-900">
+                Item terpilih
+              </span>
+            </div>
+            <div className="flex gap-2 w-full md:w-auto">
+              <button
+                onClick={() => handleBatchRestore()}
+                disabled={isBatchRestoring || isBatchDeleting}
+                className="flex-1 md:flex-none px-4 py-2 bg-white border border-blue-200 text-blue-700 hover:bg-blue-100 rounded-lg text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2"
+              >
+                {isBatchRestoring ? (
+                   <div className="w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                   <RotateCcwIcon className="w-4 h-4" />
+                )}
+                <span>Pulihkan Terpilih</span>
+              </button>
+              <button
+                onClick={() => handleBatchDeletePermanent()}
+                disabled={isBatchRestoring || isBatchDeleting}
+                className="flex-1 md:flex-none px-4 py-2 bg-red-600 text-white hover:bg-red-700 rounded-lg text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2"
+              >
+                 {isBatchDeleting ? (
+                   <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                   <TrashIcon className="w-4 h-4" />
+                )}
+                <span>Hapus Terpilih</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Tabs */}
         <div className="px-4 md:px-8 pt-4 md:pt-6 pb-3 md:pb-4 border-t border-[#eef2f7] overflow-x-auto scrollbar-hide">
@@ -397,6 +506,20 @@ export default function RecycleBinPage() {
             <table className="w-full">
               <thead className="bg-gradient-to-r from-[#f9fafb] to-[#f3f4f6] border-b border-[#eef2f7]">
                 <tr>
+                  <th className="px-4 md:px-6 py-3 md:py-4 w-10">
+                     <input
+                        type="checkbox"
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                        checked={currentItems.length > 0 && selectedForDelete.size === currentItems.length}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedForDelete(new Set(currentItems.map(i => i.id)));
+                          } else {
+                            setSelectedForDelete(new Set());
+                          }
+                        }}
+                      />
+                  </th>
                   <th className="px-4 md:px-6 py-3 md:py-4 text-left text-xs md:text-sm font-bold text-[#485367]">
                     Nama
                   </th>
@@ -420,11 +543,27 @@ export default function RecycleBinPage() {
                       className="hover:bg-[#fafbfc] transition-colors duration-200"
                     >
                       <td className="px-4 md:px-6 py-3 md:py-4">
-                        <div className="flex items-center gap-2">
-                          <div className="w-2 h-2 bg-[#1283e3] rounded-full flex-shrink-0"></div>
-                          <p className="font-semibold text-[#1d2430] text-xs md:text-sm truncate">
-                            {item.name}
-                          </p>
+                        <div className="flex items-center gap-3">
+                           <input
+                            type="checkbox"
+                            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                            checked={selectedForDelete.has(item.id)}
+                            onChange={(e) => {
+                              const newSet = new Set(selectedForDelete);
+                              if (e.target.checked) {
+                                newSet.add(item.id);
+                              } else {
+                                newSet.delete(item.id);
+                              }
+                              setSelectedForDelete(newSet);
+                            }}
+                          />
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-2 h-2 bg-[#1283e3] rounded-full flex-shrink-0"></div>
+                            <p className="font-semibold text-[#1d2430] text-xs md:text-sm truncate">
+                              {item.name}
+                            </p>
+                          </div>
                         </div>
                       </td>
                       <td className="px-4 md:px-6 py-3 md:py-4 hidden sm:table-cell">
