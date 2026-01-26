@@ -67,10 +67,12 @@ import {
   EyeIcon,
   EyeSlashIcon,
   AlertTriangleIcon,
+  TrashIcon,
 } from "../components/Icons";
 import DatabaseConnectionPopup from "../components/DatabaseConnectionPopup";
 import ResetFitur from "../ResetFitur/ResetFitur";
 import RecipePage from "./components/RecipePage";
+import RecycleBinPage from "./components/RecycleBinPage";
 
 function getInitial(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -749,6 +751,12 @@ export default function DashboardPage() {
         items: [] as string[],
       },
       {
+        key: "recycle-bin",
+        title: "Recycle Bin",
+        icon: <TrashIcon className="w-5 h-5" />,
+        items: [] as string[],
+      },
+      {
         key: "info-bantuan",
         title: "Info & Bantuan",
         icon: <InfoIcon className="w-5 h-5" />,
@@ -872,6 +880,8 @@ export default function DashboardPage() {
           {currentPage === "pin-sprint-dashboard" &&
             currentSubPage === "Setting Pin Sprint Dashboard" &&
             "Setting Pin Sprint Dashboard"}
+          {currentPage === "recycle-bin" &&
+            "Recycle Bin"}
           {currentPage === "operasional" &&
             (currentSubPage === "Approval Petty Cash"
               ? "Maintenance/Teknisi Ops / Approval Petty Cash"
@@ -1087,6 +1097,23 @@ export default function DashboardPage() {
                         <span className="font-medium">{section.title}</span>
                       </span>
                     </button>
+                  ) : section.key === "recycle-bin" ? (
+                    <button
+                      className={`w-full flex items-center justify-between px-2 py-2 rounded-xl transition-all duration-200 ease-in-out ${
+                        currentPage === "recycle-bin"
+                          ? "bg-[#e9f6ff] text-[#1283e3]"
+                          : "hover:bg-[#f2f7ff]"
+                      }`}
+                      onClick={() => {
+                        setCurrentPage("recycle-bin");
+                        setCurrentSubPage("");
+                      }}
+                    >
+                      <span className="flex items-center gap-3">
+                        <span>{section.icon}</span>
+                        <span className="font-medium">{section.title}</span>
+                      </span>
+                    </button>
                   ) : section.key === "info-bantuan" ? (
                     <button
                       className="w-full flex items-center justify-between px-2 py-2 rounded-xl transition-all duration-200 ease-in-out hover:bg-[#f2f7ff]"
@@ -1255,6 +1282,12 @@ export default function DashboardPage() {
                   if (section.key === "pin-sprint-dashboard") {
                     setCurrentPage("pin-sprint-dashboard");
                     setCurrentSubPage("Setting Pin Sprint Dashboard");
+                    setOpen(true);
+                    return;
+                  }
+                  if (section.key === "recycle-bin") {
+                    setCurrentPage("recycle-bin");
+                    setCurrentSubPage("");
                     setOpen(true);
                     return;
                   }
@@ -2122,6 +2155,7 @@ export default function DashboardPage() {
         )}
         {currentPage === "outlet-crud" &&
           currentSubPage === "Kelola Outlet" && <OutletCrudPage />}
+        {currentPage === "recycle-bin" && <RecycleBinPage />}
       </div>
 
       {showOutletRankingModal && dashboardMetrics?.outletRanking && (
