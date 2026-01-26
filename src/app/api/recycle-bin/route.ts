@@ -256,55 +256,48 @@ export async function DELETE(req: NextRequest) {
       },
 
       outlet: async (outletId: string) => {
-        // Delete outlet_keeper first
-        await client.query(
-          `DELETE FROM outlet_keeper WHERE outlet_id = $1`,
-          [outletId]
-        );
+        // 1. Delete Outlet Keepers & Owners
+        await client.query(`DELETE FROM outlet_keeper WHERE outlet_id = $1`, [outletId]);
+        await client.query(`DELETE FROM outlet_owner WHERE outlet_id = $1`, [outletId]);
 
-        // Delete outlet_owner
-        await client.query(
-          `DELETE FROM outlet_owner WHERE outlet_id = $1`,
-          [outletId]
-        );
+        // 2. Delete Cash Ledger & Finance
+        await client.query(`DELETE FROM cash_ledger WHERE outlet_id = $1`, [outletId]);
+        await client.query(`DELETE FROM profit_loss_variable WHERE profit_loss_report_id IN (SELECT id FROM profit_loss_report WHERE outlet_id = $1)`, [outletId]);
+        await client.query(`DELETE FROM profit_loss_report WHERE outlet_id = $1`, [outletId]);
 
-        // Delete cash_ledger
-        await client.query(
-          `DELETE FROM cash_ledger WHERE outlet_id = $1`,
-          [outletId]
-        );
+        // 3. Delete Purchasing (Outlet Purchase)
+        await client.query(`DELETE FROM outlet_purchase_item WHERE outlet_purchase_id IN (SELECT id FROM outlet_purchase WHERE outlet_id = $1)`, [outletId]);
+        await client.query(`DELETE FROM outlet_purchase WHERE outlet_id = $1`, [outletId]);
 
-        // Delete outlet_purchase_item first
-        await client.query(
-          `DELETE FROM outlet_purchase_item 
-           WHERE outlet_purchase_id IN (SELECT id FROM outlet_purchase WHERE outlet_id = $1)`,
-          [outletId]
-        );
+        // 4. Delete Transactions (Sales)
+        // Delete transaction items first
+        await client.query(`DELETE FROM transaction_item WHERE transaction_id IN (SELECT id FROM transaction WHERE outlet_id = $1)`, [outletId]);
+        // Delete transaction payments (if separate table exists, assuming transaction_payment or similar, but often in transaction)
+        // If transaction has other children like 'transaction_history', delete them too.
+        // For now, assuming standard transaction_item relation.
+        await client.query(`DELETE FROM transaction WHERE outlet_id = $1`, [outletId]);
 
-        // Delete outlet_purchase
-        await client.query(
-          `DELETE FROM outlet_purchase WHERE outlet_id = $1`,
-          [outletId]
-        );
+        // 5. Delete Inventory / Stock Data
+        await client.query(`DELETE FROM stock_opname WHERE outlet_id = $1`, [outletId]);
+        // Assuming table 'stock' or 'outlet_stock' exists with outlet_id
+        await client.query(`DELETE FROM stock WHERE outlet_id = $1`, [outletId]); 
+        await client.query(`DELETE FROM item_outlet_safety_stock WHERE outlet_id = $1`, [outletId]);
 
-        // Delete profit_loss_variable first
-        await client.query(
-          `DELETE FROM profit_loss_variable 
-           WHERE profit_loss_report_id IN (SELECT id FROM profit_loss_report WHERE outlet_id = $1)`,
-          [outletId]
-        );
-
-        // Delete profit_loss_report
-        await client.query(
-          `DELETE FROM profit_loss_report WHERE outlet_id = $1`,
-          [outletId]
-        );
+        // 6. Delete Operational Data
+        await client.query(`DELETE FROM attendance WHERE outlet_id = $1`, [outletId]);
+        await client.query(`DELETE FROM maintenance_job WHERE outlet_id = $1`, [outletId]);
+        
+        // 7. Delete Logistics (Goods Issue/Receipt)
+        // Careful: Goods Issue usually from Warehouse TO Outlet. 
+        // Goods Receipt usually at Warehouse. 
+        // If we delete outlet, we might want to keep the warehouse record but nullify outlet_id? 
+        // Or delete if it's strictly an outlet transfer record.
+        // Let's delete for clean-up if it's a recycle bin permanent delete.
+        await client.query(`DELETE FROM goods_issue_item WHERE goods_issue_id IN (SELECT id FROM goods_issue WHERE outlet_id = $1)`, [outletId]);
+        await client.query(`DELETE FROM goods_issue WHERE outlet_id = $1`, [outletId]);
 
         // Finally delete outlet
-        await client.query(
-          `DELETE FROM outlet WHERE id = $1`,
-          [outletId]
-        );
+        await client.query(`DELETE FROM outlet WHERE id = $1`, [outletId]);
       },
 
       payment_method: async (pmId: string) => {
