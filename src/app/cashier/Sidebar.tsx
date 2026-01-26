@@ -11,14 +11,6 @@ import {
   ConnectionState,
 } from "./utils/bluetoothConnectionService";
 
-type WarningCtx = {
-  stockOpnameWarnings: any;
-  fromWhatsAppAck: any;
-  isAcknowledgedForCurrentDate: (t: "bahan" | "alat" | "besar") => boolean;
-  inventoryOpen: boolean;
-  laporanOpen: boolean;
-  besarOpen: boolean;
-};
 
 type MenuItemCfg = {
   id: string;
@@ -33,7 +25,6 @@ type MenuItemCfg = {
     | "dataMasterOpen"
     | "laporanOpen"
     | "besarOpen";
-  warning?: (ctx: WarningCtx) => boolean;
   children?: MenuItemCfg[];
 };
 
@@ -60,6 +51,7 @@ export default function CashierSidebar() {
     
     setIsPageLoading,
     attendanceChangedTick,
+    navigateWithConfirmation,
   } = useCashierState();
   const router = useRouter();
 
@@ -70,6 +62,10 @@ export default function CashierSidebar() {
   const [attendanceWarning, setAttendanceWarning] = useState<
     "none" | "needCheckIn" | "needCheckOut"
   >("none");
+
+  // State untuk menyimpan data kategori stock opname dari API
+  const [stockOpnameCategories, setStockOpnameCategories] = useState<any[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(true);
 
   // Load sidebar state on mount
   useEffect(() => {
@@ -231,6 +227,46 @@ export default function CashierSidebar() {
     fetchAttendance();
   }, [user, attendanceChangedTick]);
 
+  // Fetch stock opname categories dari API
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const res = await fetch("/api/stock-opname-category");
+        const json = await res.json();
+        if (res.ok && json.success && Array.isArray(json.data)) {
+          setStockOpnameCategories(json.data);
+        }
+      } catch (error) {
+        console.error("Error fetching stock opname categories:", error);
+      } finally {
+        setLoadingCategories(false);
+      }
+    };
+
+    fetchCategories();
+  }, []);
+
+  // Helper function untuk mengubah underscore menjadi dash
+  const codeToUrl = (code: string) => code.replace(/_/g, "-");
+
+  // Helper function untuk membuat menu item dinamis
+  const createDynamicMenuItem = (category: any, defaultName: string, defaultIcon: string, defaultId: string) => {
+    const urlCode = codeToUrl(category.code);
+    return {
+      id: defaultId,
+      name: defaultName,
+      icon: defaultIcon,
+      route: `/cashier/inventory/laporan/${urlCode}`,
+    };
+  };
+
+  // Filter kategori berdasarkan kode tertentu
+  const getCategoriesByCode = (codes: string[], defaultName: string, defaultIcon: string, defaultId: string) => {
+    return stockOpnameCategories
+      .filter(cat => codes.includes(cat.code))
+      .map(cat => createDynamicMenuItem(cat, defaultName, defaultIcon, defaultId));
+  };
+
 
 
   // Pemetaan state ekspansi untuk item dengan dropdown
@@ -282,36 +318,43 @@ export default function CashierSidebar() {
           icon: "📊",
           expandKey: "laporanOpen",
           children: [
-            {
-              id: "laporan-bahan",
+            // Menu Bahan Baku (ambil dari API dengan code 'bahan_baku_harian')
+            ...(loadingCategories ? [{
+              id: "laporan-bahan-baku",
               name: "Stock Opname Bahan Baku",
               icon: "🧾",
-              route: "/cashier/inventory?section=laporan.bahan",
-            },
-            {
-              id: "laporan-alat",
+              route: "/cashier/inventory/laporan/bahan-baku-harian",
+            }] : getCategoriesByCode(['bahan_baku_harian'], "Stock Opname Bahan Baku", "🧾", "laporan-bahan-baku")),
+            
+            // Menu Peralatan (ambil dari API dengan code 'peralatan')
+            ...(loadingCategories ? [{
+              id: "laporan-peralatan",
               name: "Stock Opname Peralatan",
               icon: "🧰",
-              route: "/cashier/inventory?section=laporan.alat",
-            },
+              route: "/cashier/inventory/laporan/peralatan",
+            }] : getCategoriesByCode(['peralatan'], "Stock Opname Peralatan", "🧰", "laporan-peralatan")),
+            
             {
               id: "laporan-besar",
               name: "Stock Opname Besar",
               icon: "🏭",
               expandKey: "besarOpen",
               children: [
-                {
+                // Menu Besar Rutin (ambil dari API dengan code 'besar_rutin')
+                ...(loadingCategories ? [{
                   id: "laporan-besar-rutin",
                   name: "Laporan Rutin",
                   icon: "🗓️",
-                  route: "/cashier/inventory?section=laporan.besar-rutin",
-                },
-                {
+                  route: "/cashier/inventory/laporan/besar-rutin",
+                }] : getCategoriesByCode(['besar_rutin'], "Laporan Rutin", "🗓️", "laporan-besar-rutin")),
+                
+                // Menu Besar Khusus (ambil dari API dengan code 'besar_khusus')
+                ...(loadingCategories ? [{
                   id: "laporan-besar-khusus",
                   name: "Laporan Khusus",
                   icon: "🔍",
-                  route: "/cashier/inventory?section=laporan.besar-khusus",
-                },
+                  route: "/cashier/inventory/laporan/besar-khusus",
+                }] : getCategoriesByCode(['besar_khusus'], "Laporan Khusus", "🔍", "laporan-besar-khusus")),
               ],
             },
           ],
@@ -348,18 +391,6 @@ export default function CashierSidebar() {
     //   name: "Ganti Operator",
     //   icon: "👤",
     //   route: "/cashier/ganti-operator",
-    // },
-    // {
-    //   id: "data-master",
-    //   name: "Data Master",
-    //   icon: "💾",
-    //   expandKey: "dataMasterOpen",
-    //   children: [
-    //     { id: "dm-user", name: "User", icon: "👥", route: "/cashier/data-master/user" },
-    //     { id: "dm-roles", name: "Roles", icon: "🧩", route: "/cashier/data-master/roles" },
-    //     { id: "dm-permissions", name: "Permissions", icon: "🔐", route: "/cashier/data-master/permissions" },
-    //     { id: "dm-tenant", name: "Tenant", icon: "🏢", route: "/cashier/data-master/tenant" },
-    //   ],
     // },
   ];
 
@@ -404,8 +435,10 @@ export default function CashierSidebar() {
         if (item.route) {
           // Direct navigate for leaf items (jangan tutup/collapse sidebar otomatis)
           try {
-            setIsPageLoading(true);
-            router.push(item.route);
+            const willNavigate = navigateWithConfirmation(item.route);
+            if (willNavigate) {
+              setIsPageLoading(true);
+            }
           } catch {}
           return;
         }

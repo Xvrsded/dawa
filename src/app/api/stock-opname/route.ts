@@ -8,7 +8,175 @@ import {
 import { v4 as uuidv4 } from "uuid"; // ✅ Tambahkan ini
 
 // =======================================================
-// 🧾 POST: Simpan data ke tabel stock_opname dan stock_opname_item
+// 🔧 Helper function untuk handle stock_monthly_summary (khusus besar_rutin)
+// =======================================================
+async function handleStockMonthlySummary(client: any, outlet_id: string, items: any[], opnameDate: string) {
+  
+  const opnameDateObj = new Date(opnameDate);
+  const currentYear = opnameDateObj.getFullYear();
+  const currentMonth = opnameDateObj.getMonth() + 1; // 1-12
+  
+  
+  for (const item of items) {
+    if (!item.item_id || !item.qty || parseFloat(item.qty) <= 0) {
+      continue;
+    }
+    
+    const qtyValue = parseFloat(item.qty);
+    
+    try {
+      // 1. Cari data bulan ini untuk update closing_stock
+      // Pertama cek dengan opening_stock tidak null dan > 0
+      const existingCurrentQuery = `
+        SELECT id, opening_stock 
+        FROM stock_monthly_summary 
+        WHERE outlet_id = $1 
+          AND item_id = $2 
+          AND year = $3 
+          AND month = $4
+          AND opening_stock IS NOT NULL 
+          AND opening_stock > 0
+        ORDER BY created_at DESC 
+        LIMIT 1
+      `;
+      
+      const currentResult = await client.query(existingCurrentQuery, [
+        outlet_id, 
+        item.item_id, 
+        currentYear, 
+        currentMonth
+      ]);
+      
+      if (currentResult.rows.length > 0) {
+        const currentRecord = currentResult.rows[0];
+        // console.log(`📝 Found current record for item ${item.item_id}, updating closing_stock to ${qtyValue}`);
+        
+        // Update closing_stock pada bulan ini
+        await client.query(
+          `UPDATE stock_monthly_summary 
+           SET closing_stock = $1, updated_at = NOW()
+           WHERE id = $2`,
+          [qtyValue, currentRecord.id]
+        );
+      } else {
+        // Fallback: cek apakah ada data bulan ini (meskipun opening_stock null)
+        // console.log(`ℹ️ No valid current record found, checking for any existing record in ${currentYear}-${currentMonth.toString().padStart(2, '0')}`);
+        
+        const fallbackQuery = `
+          SELECT id, opening_stock 
+          FROM stock_monthly_summary 
+          WHERE outlet_id = $1 
+            AND item_id = $2 
+            AND year = $3 
+            AND month = $4
+          ORDER BY created_at DESC 
+          LIMIT 1
+        `;
+        
+        const fallbackResult = await client.query(fallbackQuery, [
+          outlet_id, 
+          item.item_id, 
+          currentYear, 
+          currentMonth
+        ]);
+        
+        if (fallbackResult.rows.length > 0) {
+          const fallbackRecord = fallbackResult.rows[0];
+          // console.log(`📝 Found fallback record for item ${item.item_id}, updating closing_stock to ${qtyValue} (opening_stock was: ${fallbackRecord.opening_stock})`);
+          
+          // Update closing_stock meskipun opening_stock null
+          await client.query(
+            `UPDATE stock_monthly_summary 
+             SET closing_stock = $1, updated_at = NOW()
+             WHERE id = $2`,
+            [qtyValue, fallbackRecord.id]
+          );
+        } else {
+          // console.log(`ℹ️ No record found for item ${item.item_id} in ${currentYear}-${currentMonth.toString().padStart(2, '0')}`);
+          
+          // Create record untuk bulan ini jika tidak ada
+          // console.log(`➕ Creating current month record for item ${item.item_id} in ${currentYear}-${currentMonth.toString().padStart(2, '0')} with closing_stock ${qtyValue}`);
+          
+          await client.query(
+            `INSERT INTO stock_monthly_summary (
+              id, outlet_id, item_id, year, month, opening_stock, 
+              goods_in, goods_out, closing_stock, note, created_at, updated_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())`,
+            [
+              uuidv4(),
+              outlet_id,
+              item.item_id,
+              currentYear,
+              currentMonth,
+              null,     // opening_stock null karena ini record pertama
+              null,     // goods_in
+              null,     // goods_out  
+              qtyValue, // closing_stock diisi dari qty SO
+              `Memulai summary form ${opnameDate}`, // note
+            ]
+          );
+        }
+      }
+      
+      // 2. Create data baru untuk bulan depan (next month)
+      // Jika laporan bulan Januari, maka buat data untuk Februari
+      const nextMonth = currentMonth === 12 ? 1 : currentMonth + 1;
+      const nextYear = currentMonth === 12 ? currentYear + 1 : currentYear;
+      
+      // Cek apakah data untuk bulan depan sudah ada
+      const existingNextQuery = `
+        SELECT id 
+        FROM stock_monthly_summary 
+        WHERE outlet_id = $1 
+          AND item_id = $2 
+          AND year = $3 
+          AND month = $4
+      `;
+      
+      const nextResult = await client.query(existingNextQuery, [
+        outlet_id, 
+        item.item_id, 
+        nextYear, 
+        nextMonth
+      ]);
+      
+      if (nextResult.rows.length === 0) {
+        // console.log(`➕ Creating new record for item ${item.item_id} in ${nextYear}-${nextMonth.toString().padStart(2, '0')} with opening_stock ${qtyValue}`);
+        
+        // Create data baru untuk bulan depan dengan opening_stock dari Qty SO
+        await client.query(
+          `INSERT INTO stock_monthly_summary (
+            id, outlet_id, item_id, year, month, opening_stock, 
+            goods_in, goods_out, closing_stock, note, created_at, updated_at
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())`,
+          [
+            uuidv4(),
+            outlet_id,
+            item.item_id,
+            nextYear,
+            nextMonth,
+            qtyValue, // opening_stock untuk bulan depan
+            null,     // goods_in (akan diisi nanti)
+            null,     // goods_out (akan diisi nanti)
+            null,     // closing_stock (akan diupdate bulan depan)
+            `Created from SO besar_rutin ${opnameDate}`, // note
+          ]
+        );
+      } else {
+        console.log(`ℹ️ Record already exists for item ${item.item_id} in ${nextYear}-${nextMonth.toString().padStart(2, '0')}`);
+      }
+      
+    } catch (error) {
+      console.error(`❌ Error processing item ${item.item_id}:`, error);
+      // Continue processing other items even if one fails
+    }
+  }
+  
+  // console.log("✅ Stock monthly summary processing completed");
+}
+
+// =======================================================
+// 🧾 POST: Simpan data ke tabel stock_opname_session, stock_opname dan stock_opname_item
 // =======================================================
 export async function POST(req: Request) {
   const client = await getPool().connect();
@@ -17,7 +185,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const {
       stock_opname_date_id,
-      opname_type,
+      so_category, // Ganti dari opname_type
       note,
       items,
       special_category_id,
@@ -38,21 +206,20 @@ export async function POST(req: Request) {
     const outlet_id = await getOutletIdForUser(user.id);
     const outlet_keeper_id = await getOutletKeeperIdForUser(user.id);
 
-    console.log("📥 Received stock opname data:", {
-      outlet_id,
-      outlet_keeper_id,
-      user_id: user.id,
-      stock_opname_date_id,
-      opname_type,
-      items_count: items?.length || 0,
-    });
+    // console.log("📥 Received stock opname data:", {
+    //   outlet_id,
+    //   outlet_keeper_id,
+    //   user_id: user.id,
+    //   stock_opname_date_id,
+    //   so_category,
+    //   items_count: items?.length || 0,
+    // });
 
-    if (!outlet_id || !stock_opname_date_id || !opname_type) {
+    if (!outlet_id || !stock_opname_date_id || !so_category) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "outlet_id, stock_opname_date_id, dan opname_type wajib diisi",
+          message: "outlet_id, stock_opname_date_id, dan so_category wajib diisi",
         },
         { status: 400 }
       );
@@ -68,18 +235,20 @@ export async function POST(req: Request) {
       );
     }
 
-    // Cek foreign key
-    const outletCheck = await client.query(
-      "SELECT 1 FROM outlet WHERE id = $1 LIMIT 1",
-      [outlet_id]
+    // Cek foreign key untuk so_category (master_stock_opname_category)
+    const categoryCheck = await client.query(
+      "SELECT id, code FROM master_stock_opname_category WHERE code = $1 LIMIT 1",
+      [so_category]
     );
-    if (outletCheck.rowCount === 0) {
+    if (categoryCheck.rowCount === 0) {
       return NextResponse.json(
-        { success: false, message: "outlet_id tidak ditemukan di database" },
+        { success: false, message: "so_category tidak ditemukan di master_stock_opname_category" },
         { status: 400 }
       );
     }
+    const soCategoryId = categoryCheck.rows[0].id;
 
+    // Cek foreign key untuk stock_opname_date
     const dateCheck = await client.query(
       "SELECT 1 FROM stock_opname_date WHERE id = $1 LIMIT 1",
       [stock_opname_date_id]
@@ -107,39 +276,9 @@ export async function POST(req: Request) {
     const rawStatus = typeof status === "string" ? status.toLowerCase() : "";
     const statusValue = rawStatus === "draft" ? "draft" : "success";
 
-    // Map opname_type (UI text) ke so_category / tipe tersimpan
-    const opnameTypeStr = String(opname_type).toLowerCase();
-    let soCategory: string;
-    if (opnameTypeStr === "bahan baku") {
-      soCategory = "bahan_baku";
-    } else if (opnameTypeStr === "peralatan") {
-      soCategory = "peralatan";
-    } else if (opnameTypeStr === "besar rutin") {
-      soCategory = "besar_rutin";
-    } else if (opnameTypeStr === "besar khusus") {
-      soCategory = "besar_khusus";
-    } else if (
-      opnameTypeStr === "bahan_baku" ||
-      opnameTypeStr === "peralatan" ||
-      opnameTypeStr === "besar_rutin" ||
-      opnameTypeStr === "besar_khusus"
-    ) {
-      // Jika frontend sudah mengirimkan dalam bentuk normal
-      soCategory = opnameTypeStr;
-    } else {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            "opname_type tidak dikenal. Harus salah satu dari: 'bahan baku', 'peralatan', 'besar rutin', 'besar khusus'",
-        },
-        { status: 400 }
-      );
-    }
-
     // special_category_id hanya relevan untuk besar_khusus, selain itu NULL
     const specialCategoryIdForInsert =
-      soCategory === "besar_khusus" && special_category_id
+      so_category === "besar_khusus" && special_category_id
         ? String(special_category_id).trim() || null
         : null;
 
@@ -147,7 +286,7 @@ export async function POST(req: Request) {
     // untuk outlet + so_category + stock_opname_date_id ini.
     // Catatan: untuk kategori "besar_khusus" tidak dibatasi jumlah laporan,
     // jadi pengecekan ini hanya berlaku untuk kategori lain.
-    if (statusValue === "success" && soCategory !== "besar_khusus") {
+    if (statusValue === "success" && so_category !== "besar_khusus") {
       const existing = await client.query(
         `
         SELECT 1
@@ -156,11 +295,11 @@ export async function POST(req: Request) {
           ON so.stock_opname_session_id = sos.id
         WHERE so.outlet_id = $1
           AND sos.stock_opname_date_id = $2
-          AND so.opname_type = $3
+          AND so.so_category = $3
           AND so.status = 'success'
         LIMIT 1;
         `,
-        [outlet_id, stock_opname_date_id, soCategory]
+        [outlet_id, stock_opname_date_id, soCategoryId]
       );
 
       const existingCount = existing.rowCount ?? 0;
@@ -179,6 +318,40 @@ export async function POST(req: Request) {
 
     await client.query("BEGIN");
 
+    // 🔍 Validasi item_id sesuai required category untuk so_category ini
+    for (const item of items) {
+      if (!item.item_id) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { success: false, message: "item_id wajib diisi untuk semua item" },
+          { status: 400 }
+        );
+      }
+
+      // Cek apakah item_id ini ada di item_required_so untuk so_category ini
+      const validationQuery = `
+        SELECT irs.item_id, i.name as item_name
+        FROM item_required_so irs
+        JOIN item i ON i.id = irs.item_id
+        JOIN master_stock_opname_category msoc ON msoc.id = irs.so_category
+        WHERE irs.item_id = $1 AND msoc.code = $2
+        LIMIT 1
+      `;
+      
+      const validationResult = await client.query(validationQuery, [item.item_id, so_category]);
+      
+      if (validationResult.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { 
+            success: false, 
+            message: `Item dengan ID ${item.item_id} tidak valid untuk kategori ${so_category}. Item tidak ditemukan di required category.` 
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     // ✅ Generate ID manual dengan library uuid
     const stockOpnameId = uuidv4();
 
@@ -195,9 +368,9 @@ export async function POST(req: Request) {
         created_at,
         updated_at
       )
-      VALUES ($1, $2, $3, $4, NULL, NOW(), NOW());
+      VALUES ($1, $2, $3, $4, $5, NOW(), NOW());
       `,
-      [stockOpnameSessionId, opnameDateValue, soCategory, stock_opname_date_id]
+      [stockOpnameSessionId, opnameDateValue, soCategoryId, stock_opname_date_id, note || ""]
     );
 
     // Simpan data utama ke tabel stock_opname dengan relasi ke session
@@ -211,7 +384,7 @@ export async function POST(req: Request) {
         user_id,
         outlet_keeper_id,
         warehouse_admin_id,
-        opname_type,
+        so_category,
         status,
         special_category_id,
         note,
@@ -225,14 +398,12 @@ export async function POST(req: Request) {
         outlet_id,
         user.id,
         outlet_keeper_id,
-        soCategory,
+        soCategoryId,
         statusValue,
         specialCategoryIdForInsert,
         note || "",
       ]
     );
-
-    console.log("✅ Stock opname header saved:", stockOpnameId);
 
     // Ambil kode kategori khusus (jika ada) untuk logika bisnis lanjutan
     let specialCategoryCode: string | null = null;
@@ -271,8 +442,8 @@ export async function POST(req: Request) {
         [
           itemId,
           stockOpnameId,
-          item.item_id,
-          item.unit_id,
+          item.item_id || null,
+          item.unit_id || null,
           qty,
           damaged,
           description,
@@ -284,19 +455,34 @@ export async function POST(req: Request) {
     // commit transaksi penyimpanan stock_opname.
     await client.query("COMMIT");
 
+    // 🔄 Khusus untuk besar_rutin: handle stock_monthly_summary
+    if (so_category === 'besar_rutin' && statusValue === 'success') {
+      try {
+        await handleStockMonthlySummary(client, outlet_id, items, opnameDateValue);
+      } catch (summaryError) {
+        console.error("❌ Error processing stock monthly summary:", summaryError);
+        // Continue flow even if summary processing fails
+      }
+    }
+
     return NextResponse.json({
       success: true,
-      message: "Data stock opname berhasil disimpan",
-      data: { stock_opname_id: stockOpnameId },
+      message: `Data stock opname berhasil disimpan sebagai ${statusValue}`,
+      data: {
+        stock_opname_id: stockOpnameId,
+        stock_opname_session_id: stockOpnameSessionId,
+        status: statusValue,
+        items_count: items.length,
+      },
     });
-  } catch (error: any) {
+  } catch (error) {
     await client.query("ROLLBACK");
     console.error("❌ Error saving stock opname:", error);
     return NextResponse.json(
       {
         success: false,
-        message: "Gagal menyimpan data stock opname",
-        error: error.message,
+        message: "Terjadi kesalahan saat menyimpan data stock opname",
+        error: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
     );
@@ -325,7 +511,6 @@ export async function PUT(req: Request) {
     const body = await req.json();
     const {
       stock_opname_date_id,
-      opname_type,
       note,
       items,
       special_category_id,
@@ -359,12 +544,12 @@ export async function PUT(req: Request) {
       );
     }
 
-    if (!stock_opname_date_id || !opname_date || !opname_type) {
+    if (!stock_opname_date_id || !opname_date) {
       return NextResponse.json(
         {
           success: false,
           message:
-            "stock_opname_date_id, opname_date, dan opname_type wajib diisi",
+            "stock_opname_date_id dan opname_date wajib diisi",
         },
         { status: 400 }
       );
@@ -375,33 +560,26 @@ export async function PUT(req: Request) {
     const rawStatus = typeof status === "string" ? status.toLowerCase() : "";
     const statusValue = rawStatus === "draft" ? "draft" : "success";
 
-    const opnameTypeStr = String(opname_type).toLowerCase();
-    let soCategory: string;
-    if (opnameTypeStr === "bahan baku") {
-      soCategory = "bahan_baku";
-    } else if (opnameTypeStr === "peralatan") {
-      soCategory = "peralatan";
-    } else if (opnameTypeStr === "besar rutin") {
-      soCategory = "besar_rutin";
-    } else if (opnameTypeStr === "besar khusus") {
-      soCategory = "besar_khusus";
-    } else if (
-      opnameTypeStr === "bahan_baku" ||
-      opnameTypeStr === "peralatan" ||
-      opnameTypeStr === "besar_rutin" ||
-      opnameTypeStr === "besar_khusus"
-    ) {
-      soCategory = opnameTypeStr;
-    } else {
+    // Pastikan record milik outlet & user ini dan dapatkan so_category
+    const existingRes = await client.query(
+      `
+      SELECT so.id, so.stock_opname_session_id, so.so_category
+      FROM stock_opname so
+      WHERE so.id = $1 AND so.outlet_id = $2
+      LIMIT 1;
+      `,
+      [id, outlet_id]
+    );
+
+    if (existingRes.rowCount === 0) {
       return NextResponse.json(
-        {
-          success: false,
-          message:
-            "opname_type tidak dikenal. Harus salah satu dari: 'bahan baku', 'peralatan', 'besar rutin', 'besar khusus'",
-        },
-        { status: 400 }
+        { success: false, message: "Data stock opname tidak ditemukan" },
+        { status: 404 }
       );
     }
+
+    const sessionId = existingRes.rows[0].stock_opname_session_id as string;
+    const soCategory = existingRes.rows[0].so_category as string;
 
     const specialCategoryIdForUpdate =
       soCategory === "besar_khusus" && special_category_id
@@ -420,27 +598,42 @@ export async function PUT(req: Request) {
       }
     }
 
-    // Pastikan record milik outlet & user ini
-    const existingRes = await client.query(
-      `
-      SELECT so.id, so.stock_opname_session_id
-      FROM stock_opname so
-      WHERE so.id = $1 AND so.outlet_id = $2
-      LIMIT 1;
-      `,
-      [id, outlet_id]
-    );
+    await client.query("BEGIN");
 
-    if (existingRes.rowCount === 0) {
-      return NextResponse.json(
-        { success: false, message: "Data stock opname tidak ditemukan" },
-        { status: 404 }
-      );
+    // 🔍 Validasi item_id sesuai required category untuk so_category ini
+    for (const item of items) {
+      if (!item.item_id) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { success: false, message: "item_id wajib diisi untuk semua item" },
+          { status: 400 }
+        );
+      }
+
+      // Cek apakah item_id ini ada di item_required_so untuk so_category ini
+      const validationQuery = `
+        SELECT irs.item_id, i.name as item_name
+        FROM item_required_so irs
+        JOIN item i ON i.id = irs.item_id
+        JOIN master_stock_opname_category msoc ON msoc.id = irs.so_category
+        WHERE irs.item_id = $1 AND msoc.code = $2
+        LIMIT 1
+      `;
+      
+      const validationResult = await client.query(validationQuery, [item.item_id, soCategory]);
+      
+      if (validationResult.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { 
+            success: false, 
+            message: `Item dengan ID ${item.item_id} tidak valid untuk kategori ${soCategory}. Item tidak ditemukan di required category.` 
+          },
+          { status: 400 }
+        );
+      }
     }
 
-    const sessionId = existingRes.rows[0].stock_opname_session_id as string;
-
-    await client.query("BEGIN");
 
     // Update session (tanggal & kategori)
     await client.query(
@@ -459,14 +652,13 @@ export async function PUT(req: Request) {
     await client.query(
       `
       UPDATE stock_opname
-      SET opname_type = $1,
-          status = $2,
-          special_category_id = $3,
-          note = $4,
+      SET status = $1,
+          special_category_id = $2,
+          note = $3,
           updated_at = NOW()
-      WHERE id = $5;
+      WHERE id = $4;
       `,
-      [soCategory, statusValue, specialCategoryIdForUpdate, note || "", id]
+      [statusValue, specialCategoryIdForUpdate, note || "", id]
     );
 
     // Hapus semua item lama lalu insert ulang
@@ -511,6 +703,25 @@ export async function PUT(req: Request) {
     // Jika tidak perlu penyesuaian stok, atau penyesuaian stok berhasil,
     // commit transaksi update stock_opname.
     await client.query("COMMIT");
+
+    // 🔄 Khusus untuk besar_rutin: handle stock_monthly_summary
+    if (soCategory === 'besar_rutin' && statusValue === 'success') {
+      try {
+        // Get outlet_id from the updated record
+        const outletRes = await client.query(
+          `SELECT outlet_id FROM stock_opname WHERE id = $1`,
+          [id]
+        );
+        
+        if (outletRes.rows.length > 0) {
+          const outlet_id = outletRes.rows[0].outlet_id;
+          await handleStockMonthlySummary(client, outlet_id, items, opnameDateValue);
+        }
+      } catch (summaryError) {
+        console.error("❌ Error processing stock monthly summary (PUT):", summaryError);
+        // Continue flow even if summary processing fails
+      }
+    }
 
     return NextResponse.json({
       success: true,
@@ -632,6 +843,9 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const statusFilter = url.searchParams.get("status") || "success";
     const allowedStatus = statusFilter === "draft" ? "draft" : "success";
+    const soCategoryFilter = url.searchParams.get("so_category");
+    const fromDateFilter = url.searchParams.get("from_date");
+    const userIdFilter = url.searchParams.get("user_id");
 
     // Filter by current user's outlet
     // @ts-ignore
@@ -665,20 +879,59 @@ export async function GET(req: Request) {
     const userFullName =
       userRes.rows.length > 0 ? userRes.rows[0].full_name : null;
 
+    // Build WHERE conditions dynamically
+    let whereConditions = [
+      'so.outlet_id = $1',
+      'AND so.status = $2',
+      'AND COALESCE(so.archived, FALSE) = FALSE',
+      'AND COALESCE(sos.archived, FALSE) = FALSE',
+      'AND COALESCE(msc.archived, FALSE) = FALSE'
+    ];
+    let queryParams: any[] = [OUTLET_ID, allowedStatus];
+    let paramIndex = 3;
+
+    // Add so_category filter if provided
+    if (soCategoryFilter) {
+      whereConditions.push(`AND msc.code = $${paramIndex}`);
+      queryParams.push(soCategoryFilter);
+      paramIndex++;
+    }
+
+    // Add user_id filter if provided
+    if (userIdFilter) {
+      whereConditions.push(`AND so.user_id = $${paramIndex}`);
+      queryParams.push(userIdFilter);
+      paramIndex++;
+    }
+
+    // Add from_date filter if provided
+    if (fromDateFilter) {
+      whereConditions.push(`AND sos.opname_date >= $${paramIndex}`);
+      queryParams.push(fromDateFilter);
+      paramIndex++;
+    }
+
     const result = await pool.query(
       `
       SELECT 
         so.id AS stock_opname_id,
-        so.opname_type,
+        so.report_number,
+        so.so_category,
         so.note,
         so.user_id,
         so.created_at,
         so.updated_at,
         so.special_category_id,
+        so.status,
         sc.name AS special_category_name,
         sc.code AS special_category_code,
-        sod.id AS stock_opname_date_id,
+        msc.code AS category_code,
+        msc.name AS category_name,
+        msc.description AS category_description,
+        msc.default_frequency AS category_frequency,
+        msc.is_active AS category_is_active,
         sos.opname_date,
+        sos.opname_date AS periode_date,
         o.id AS outlet_id,
         o.name AS outlet_name,
         soi.id AS item_detail_id,
@@ -694,30 +947,17 @@ export async function GET(req: Request) {
         soi.updated_at AS item_updated_at
       FROM stock_opname so
       LEFT JOIN stock_opname_session sos ON so.stock_opname_session_id = sos.id
-      LEFT JOIN stock_opname_date sod ON sos.stock_opname_date_id = sod.id
       LEFT JOIN outlet o ON so.outlet_id = o.id
       LEFT JOIN stock_opname_item soi ON soi.stock_opname_id = so.id
       LEFT JOIN item i ON soi.item_id = i.id
       LEFT JOIN item_category ic ON i.item_category_id = ic.id
       LEFT JOIN unit u ON soi.unit_id = u.id
       LEFT JOIN stock_opname_special_category sc ON so.special_category_id = sc.id
-      WHERE so.outlet_id = $1
-        AND so.status = $2
-        AND (
-          so.opname_type IN (
-            'bahan baku',
-            'peralatan',
-            'besar rutin',
-            'besar khusus',
-            'bahan_baku',
-            'peralatan',
-            'besar_rutin',
-            'besar_khusus'
-          )
-        )
-      ORDER BY so.created_at DESC, soi.created_at ASC;
+      LEFT JOIN master_stock_opname_category msc ON so.so_category = msc.id
+      WHERE ${whereConditions.join(' ')}
+      ORDER BY sos.opname_date DESC, so.created_at DESC, soi.created_at ASC;
     `,
-      [OUTLET_ID, allowedStatus]
+      queryParams
     );
 
     const opnameMap: Record<string, any> = {};
@@ -725,18 +965,26 @@ export async function GET(req: Request) {
       if (!opnameMap[row.stock_opname_id]) {
         opnameMap[row.stock_opname_id] = {
           id: row.stock_opname_id,
-          opname_type: row.opname_type,
+          report_number: row.report_number,
+          so_category: row.so_category,
+          category_code: row.category_code,
+          category_name: row.category_name,
+          category_description: row.category_description,
+          category_frequency: row.category_frequency,
+          category_is_active: row.category_is_active,
           note: row.note,
           user_id: row.user_id,
           special_category_id: row.special_category_id,
           special_category_name: row.special_category_name,
           special_category_code: row.special_category_code,
           opname_date: row.opname_date,
+          periode_date: row.periode_date,
+          status: row.status,
           outlet_id: row.outlet_id,
           outlet_name: row.outlet_name,
           created_at: row.created_at,
           updated_at: row.updated_at,
-          full_name: userFullName, // Add full_name to response
+          full_name: userFullName,
           items: [],
         };
       }
