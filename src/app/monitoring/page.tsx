@@ -15,7 +15,11 @@ import {
   LogOut,
 } from "lucide-react";
 
-const DawaMonitoring: React.FC = () => {
+interface DawaMonitoringProps {
+  embedded?: boolean;
+}
+
+const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
   const router = useRouter();
   const [currentTime, setCurrentTime] = useState<Date>(new Date());
   const [totalPoToday, setTotalPoToday] = useState<number>(0);
@@ -552,7 +556,7 @@ const DawaMonitoring: React.FC = () => {
     return null; // Or a loading spinner
   }
 
-  if (!isAuthorized) {
+  if (!isAuthorized && !embedded) {
     return (
       <div
         className="min-h-screen bg-slate-950 flex items-center justify-center p-4"
@@ -616,7 +620,7 @@ const DawaMonitoring: React.FC = () => {
 
   return (
     <div
-      className="min-h-screen bg-slate-950 text-white font-mono p-3 sm:p-4 flex flex-col gap-4 overflow-x-hidden selection:bg-emerald-900"
+      className={`min-h-screen bg-slate-950 text-white font-mono p-3 sm:p-4 flex flex-col gap-4 overflow-x-hidden selection:bg-emerald-900 ${embedded ? '' : 'min-h-screen'}`}
       style={{
         backgroundImage: 'url(/images/bg-jati.jpg)',
         backgroundSize: 'cover',
@@ -626,6 +630,7 @@ const DawaMonitoring: React.FC = () => {
       }}
     >
       {/* --- HEADER SECTION --- */}
+      {!embedded && (
       <header className="fixed top-0 left-0 right-0 z-40 flex flex-col md:grid md:grid-cols-3 md:items-center gap-2 border-b-4 border-emerald-600 pb-2 backdrop-blur-md bg-slate-900/30 p-3 mx-3 sm:mx-4 mt-2 sm:mt-3 rounded-lg shadow-lg">
         {/* LEFT: Title */}
         <div className="flex flex-col justify-center">
@@ -664,9 +669,10 @@ const DawaMonitoring: React.FC = () => {
           </div>
         </div>
       </header>
+      )}
 
       {/* --- CONTENT WRAPPER WITH PADDING --- */}
-      <div className="pt-24 sm:pt-28 md:pt-32 mt-3 sm:mt-4">
+      <div className={`${embedded ? 'pt-2' : 'pt-24 sm:pt-28 md:pt-32'} mt-3 sm:mt-4`}>
         {/* --- KPI CARDS (HEADS UP DISPLAY) --- */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-3 sm:gap-4 h-auto md:h-32">
           <div className="backdrop-blur-md bg-slate-900/40 border-l-4 border-emerald-500 p-3 sm:p-4 rounded shadow-lg flex flex-col justify-between">

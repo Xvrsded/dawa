@@ -12,6 +12,8 @@ type AdminStateContextValue = {
   setDataMasterOpen: (open: boolean) => void;
   resetDataOpen: boolean;
   setResetDataOpen: (open: boolean) => void;
+  pengaturanOpen: boolean;
+  setPengaturanOpen: (open: boolean) => void;
   isPageLoading: boolean;
   setIsPageLoading: (loading: boolean) => void;
   showUserDetail: boolean;
@@ -32,6 +34,7 @@ export function CashierStateProvider({
   const [activeMenu, setActiveMenu] = useState("Data Master");
   const [dataMasterOpen, setDataMasterOpen] = useState(false);
   const [resetDataOpen, setResetDataOpen] = useState(false);
+  const [pengaturanOpen, setPengaturanOpen] = useState(false);
   const [isPageLoading, setIsPageLoading] = useState(false);
   const [showUserDetail, setShowUserDetail] = useState<boolean>(false);
 
@@ -44,6 +47,8 @@ export function CashierStateProvider({
     setDataMasterOpen,
     resetDataOpen,
     setResetDataOpen,
+    pengaturanOpen,
+    setPengaturanOpen,
     isPageLoading,
     setIsPageLoading,
     showUserDetail,

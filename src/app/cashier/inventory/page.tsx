@@ -12,9 +12,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "../../contexts/AuthContext";
 import { useCashierState } from "../StateContext";
 import SaveOpnameProgressModal from "../components/SaveOpnameProgressModal";
-import SaveDraftOpnameModal from "../components/SaveDraftOpnameModal";
+import SaveDraftOpnameModal from "../components/Inventory/SaveDraftOpnameModal";
 // ===== INTERFACES DAN TYPES =====
-type InventoryType = "bahan" | "alat" | "besar-rutin" | "besar-khusus";
+type InventoryType = "bahan_baku_harian" | "bahan_baku_mingguan" | "peralatan" | "besar_rutin" | "besar_khusus";
 
 interface InventoryRow {
   no: number;
@@ -174,7 +174,7 @@ function InventoryPageContent() {
         const backupKeyBahan = `apiBahanBackup_${today}`;
         const backupKeyAlat = `apiAlatBackup_${today}`;
 
-        let bahan: Array<{
+        let bahan_baku_harian: Array<{
           id: number;
           nama: string;
           stn: string;
@@ -191,7 +191,7 @@ function InventoryPageContent() {
 
         try {
           const shouldFetchBahan =
-            sectionFromRoute === "laporan.bahan" ||
+            sectionFromRoute === "laporan.bahan_baku_harian" ||
             sectionFromRoute === "laporan.besar-rutin" ||
             sectionFromRoute === "laporan.besar-khusus";
           const shouldFetchAlat =
@@ -201,7 +201,7 @@ function InventoryPageContent() {
 
           const requests: Promise<Response | null>[] = [];
           if (shouldFetchBahan) {
-            requests.push(fetch("/api/list-item-so?so_category=bahan_baku"));
+            requests.push(fetch("/api/list-item-so?so_category=bahan_baku_harian_baku"));
           } else {
             requests.push(Promise.resolve(null));
           }
@@ -215,7 +215,7 @@ function InventoryPageContent() {
 
           if (resBahan && resBahan.ok) {
             const jsonBahan = await resBahan.json();
-            bahan = Array.isArray(jsonBahan?.data)
+            bahan_baku_harian = Array.isArray(jsonBahan?.data)
               ? jsonBahan.data.map(
                   (it: {
                     id: number;
@@ -256,7 +256,7 @@ function InventoryPageContent() {
           // Simpan backup hari ini jika API berhasil
           if (typeof window !== "undefined") {
             if (apiSuccessBahan) {
-              localStorage.setItem(backupKeyBahan, JSON.stringify(bahan));
+              localStorage.setItem(backupKeyBahan, JSON.stringify(bahan_baku_harian));
             }
             if (apiSuccessAlat) {
               localStorage.setItem(backupKeyAlat, JSON.stringify(alat));
@@ -269,7 +269,7 @@ function InventoryPageContent() {
         // Jika API gagal, gunakan backup terbaru
         if (!apiSuccessBahan) {
           const backupBahan = getLatestBackup("apiBahanBackup_");
-          if (backupBahan) bahan = backupBahan;
+          if (backupBahan) bahan_baku_harian = backupBahan;
         }
         if (!apiSuccessAlat) {
           const backupAlat = getLatestBackup("apiAlatBackup_");
@@ -278,11 +278,11 @@ function InventoryPageContent() {
 
         if (cancelled) return;
 
-        if (bahan.length > 0) {
-          setApiBahan(bahan);
+        if (bahan_baku_harian.length > 0) {
+          setApiBahan(bahan_baku_harian);
           // Sinkronkan rows Bahan
           setInventoryBahan((prev) => {
-            const nextRows = bahan.map((it, i) => {
+            const nextRows = bahan_baku_harian.map((it, i) => {
               const old = prev.rows[i];
               // Cari row lama yang memiliki name yang sama untuk preserve itemId/unitId
               const matchingOld = prev.rows.find((r) => r.name === it.nama);
@@ -410,10 +410,11 @@ function InventoryPageContent() {
   const [initialRowsSnapshot, setInitialRowsSnapshot] = useState<
     Record<InventoryType, InventoryRow[]>
   >({
-    bahan: [],
-    alat: [],
-    "besar-rutin": [],
-    "besar-khusus": [],
+    bahan_baku_harian: [],
+    bahan_baku_mingguan: [],
+    peralatan: [],
+    besar_rutin: [],
+    besar_khusus: [],
   });
   const [submittedViaForm, setSubmittedViaForm] = useState<{
     [key: string]: boolean;
@@ -432,7 +433,6 @@ function InventoryPageContent() {
   const [pendingNavigationFn, setPendingNavigationFn] = useState<
     (() => void) | null
   >(null);
-  const [blinkAlt, setBlinkAlt] = useState(false);
   const {
     activeInventoryType,
     setActiveInventoryType,
@@ -504,69 +504,69 @@ function InventoryPageContent() {
     };
 
     // Terapkan ke semua tipe inventory yang relevan
-    applyComplaintToState("bahan", setInventoryBahan);
-    applyComplaintToState("alat", setInventoryAlat);
-    applyComplaintToState("besar-rutin", setInventoryBesarRutin);
-    applyComplaintToState("besar-khusus", setInventoryBesarKhusus);
+    applyComplaintToState("bahan_baku_harian", setInventoryBahan);
+    applyComplaintToState("peralatan", setInventoryAlat);
+    applyComplaintToState("besar_rutin", setInventoryBesarRutin);
+    applyComplaintToState("besar_khusus", setInventoryBesarKhusus);
   }, [complaintMap, setInventoryBahan, setInventoryAlat, setInventoryBesarRutin, setInventoryBesarKhusus]);
 
   // Set snapshot awal rows untuk setiap tipe saat pertama kali rows terisi dari API/localStorage
   useEffect(() => {
     if (
-      initialRowsSnapshot.bahan.length === 0 &&
+      initialRowsSnapshot.bahan_baku_harian.length === 0 &&
       inventoryBahan.rows &&
       inventoryBahan.rows.length > 0
     ) {
       setInitialRowsSnapshot((prev) => ({
         ...prev,
-        bahan: inventoryBahan.rows,
+        bahan_baku_harian: inventoryBahan.rows,
       }));
     }
-  }, [inventoryBahan.rows, initialRowsSnapshot.bahan.length]);
+  }, [inventoryBahan.rows, initialRowsSnapshot.bahan_baku_harian.length]);
 
   useEffect(() => {
     if (
-      initialRowsSnapshot.alat.length === 0 &&
+      initialRowsSnapshot.peralatan.length === 0 &&
       inventoryAlat.rows &&
       inventoryAlat.rows.length > 0
     ) {
       setInitialRowsSnapshot((prev) => ({
         ...prev,
-        alat: inventoryAlat.rows,
+        peralatan: inventoryAlat.rows,
       }));
     }
-  }, [inventoryAlat.rows, initialRowsSnapshot.alat.length]);
+  }, [inventoryAlat.rows, initialRowsSnapshot.peralatan.length]);
 
   useEffect(() => {
     if (
-      initialRowsSnapshot["besar-rutin"].length === 0 &&
+      initialRowsSnapshot.besar_rutin.length === 0 &&
       inventoryBesarRutin.rows &&
       inventoryBesarRutin.rows.length > 0
     ) {
       setInitialRowsSnapshot((prev) => ({
         ...prev,
-        "besar-rutin": inventoryBesarRutin.rows,
+        besar_rutin: inventoryBesarRutin.rows,
       }));
     }
   }, [
     inventoryBesarRutin.rows,
-    initialRowsSnapshot["besar-rutin"].length,
+    initialRowsSnapshot.besar_rutin.length,
   ]);
 
   useEffect(() => {
     if (
-      initialRowsSnapshot["besar-khusus"].length === 0 &&
+      initialRowsSnapshot.besar_khusus.length === 0 &&
       inventoryBesarKhusus.rows &&
       inventoryBesarKhusus.rows.length > 0
     ) {
       setInitialRowsSnapshot((prev) => ({
         ...prev,
-        "besar-khusus": inventoryBesarKhusus.rows,
+        besar_khusus: inventoryBesarKhusus.rows,
       }));
     }
   }, [
     inventoryBesarKhusus.rows,
-    initialRowsSnapshot["besar-khusus"].length,
+    initialRowsSnapshot.besar_khusus.length,
   ]);
 
   // ===== INVENTORY MANAGEMENT FUNCTIONS =====
@@ -595,23 +595,25 @@ function InventoryPageContent() {
   const normalizeOpnameType = (t: string | null | undefined): InventoryType | null => {
     if (!t) return null;
     const v = t.toLowerCase();
-    if (v === "bahan baku" || v === "bahan_baku") return "bahan";
-    if (v === "peralatan") return "alat";
-    if (v === "besar rutin" || v === "besar_rutin") return "besar-rutin";
-    if (v === "besar khusus" || v === "besar_khusus") return "besar-khusus";
+    if (v === "bahan_baku_harian baku" || v === "bahan_baku_harian_baku") return "bahan_baku_harian";
+    if (v === "peralatan") return "peralatan";
+    if (v === "besar rutin") return "besar_rutin";
+    if (v === "besar khusus") return "besar_khusus";
     return null;
   };
 
   // Get current inventory state based on type
   const getInventoryState = (type: InventoryType): InventoryState => {
     switch (type) {
-      case "bahan":
+      case "bahan_baku_harian":
         return inventoryBahan;
-      case "alat":
+      case "bahan_baku_mingguan":
+        return inventoryBahan;
+      case "peralatan":
         return inventoryAlat;
-      case "besar-rutin":
+      case "besar_rutin":
         return inventoryBesarRutin;
-      case "besar-khusus":
+      case "besar_khusus":
         return inventoryBesarKhusus;
       default:
         return inventoryBahan;
@@ -627,16 +629,17 @@ function InventoryPageContent() {
     newState: Partial<InventoryState>
   ): void => {
     switch (type) {
-      case "bahan":
+      case "bahan_baku_harian":
+      case "bahan_baku_mingguan":
         setInventoryBahan((prev) => ({ ...prev, ...newState }));
         break;
-      case "alat":
+      case "peralatan":
         setInventoryAlat((prev) => ({ ...prev, ...newState }));
         break;
-      case "besar-rutin":
+      case "besar_rutin":
         setInventoryBesarRutin((prev) => ({ ...prev, ...newState }));
         break;
-      case "besar-khusus":
+      case "besar_khusus":
         setInventoryBesarKhusus((prev) => ({ ...prev, ...newState }));
         break;
     }
@@ -705,7 +708,7 @@ function InventoryPageContent() {
     saveToStorage(type, "fromDate", currentState.fromDate);
     saveToStorage(type, "toDate", currentState.toDate);
     saveToStorage(type, "catatan", currentState.catatan || "");
-    if (type === "besar-khusus") {
+    if (type === "besar_khusus") {
       saveToStorage(
         type,
         "keteranganStockOpname",
@@ -722,7 +725,7 @@ function InventoryPageContent() {
     const toDate = loadFromStorage(type, "toDate", "");
     const catatan = loadFromStorage(type, "catatan", "");
     const keteranganStockOpname =
-      type === "besar-khusus"
+      type === "besar_khusus"
         ? loadFromStorage(type, "keteranganStockOpname", "")
         : "";
 
@@ -731,7 +734,7 @@ function InventoryPageContent() {
       fromDate,
       toDate,
       catatan,
-      ...(type === "besar-khusus"
+      ...(type === "besar_khusus"
         ? {
             keteranganStockOpname,
           }
@@ -739,24 +742,24 @@ function InventoryPageContent() {
     });
   };
 
-  // Get combined data for "besar-rutin" or "besar-khusus" type (read-only)
-  const getCombinedDataForBesar = (type: "besar-rutin" | "besar-khusus") => {
-    const bahanData = getInventoryState("bahan");
-    const alatData = getInventoryState("alat");
+  // Get combined data for "besar_rutin" or "besar_khusus" type (read-only)
+  const getCombinedDataForBesar = (type: "besar_rutin" | "besar_khusus") => {
+    const bahan_baku_harianData = getInventoryState("bahan_baku_harian");
+    const alatData = getInventoryState("peralatan");
 
     return {
-      rows: [...bahanData.rows, ...alatData.rows],
-      fromDate: bahanData.fromDate || alatData.fromDate,
-      toDate: bahanData.toDate || alatData.toDate,
+      rows: [...bahan_baku_harianData.rows, ...alatData.rows],
+      fromDate: bahan_baku_harianData.fromDate || alatData.fromDate,
+      toDate: bahan_baku_harianData.toDate || alatData.toDate,
     };
   };
 
   // Get current inventory type based on current section
   const getCurrentInventoryType = (): InventoryType | null => {
-    if (currentSection.endsWith("bahan")) return "bahan";
-    if (currentSection.endsWith("alat")) return "alat";
-    if (currentSection.endsWith("besar-rutin")) return "besar-rutin";
-    if (currentSection.endsWith("besar-khusus")) return "besar-khusus";
+    if (currentSection.endsWith("bahan_baku_harian")) return "bahan_baku_harian";
+    if (currentSection.endsWith("alat")) return "peralatan";
+    if (currentSection.endsWith("besar-rutin")) return "besar_rutin";
+    if (currentSection.endsWith("besar-khusus")) return "besar_khusus";
     return null;
   };
 
@@ -764,7 +767,7 @@ function InventoryPageContent() {
   // Catatan penting:
   // - Snapshot awal (initialRowsSnapshot) dianggap baseline "bersih" (data dari API / localStorage).
   // - Nilai "rusak" yang PERSIS sama dengan minRusakFromComplaint (qty_problem) juga dianggap baseline.
-  // - Peringatan hanya muncul jika ada perubahan dibanding baseline ini.
+  // - Peringatan hanya muncul jika ada perubahan_baku_harian dibanding baseline ini.
   const hasUnsavedChanges = (type: InventoryType): boolean => {
     const initialRows = initialRowsSnapshot[type] || [];
 
@@ -778,7 +781,7 @@ function InventoryPageContent() {
       const currentQty = r.qty ?? "";
       const currentKet = r.keterangan ?? "";
 
-      // Perubahan hanya jika beda dengan snapshot awal
+      // Perubahan_baku_harian hanya jika beda dengan snapshot awal
       const hasQty = currentQty !== initialQty;
       const hasKet = currentKet !== initialKet;
 
@@ -796,36 +799,35 @@ function InventoryPageContent() {
           : // Tidak ada complaint: kalau ada snapshot awal, bandingkan dengan snapshot
             initial
             ? rusakStr !== (initial.rusak ?? "").toString().trim()
-            : // Tidak ada snapshot: rusak diisi apa pun dianggap perubahan
+            : // Tidak ada snapshot: rusak diisi apa pun dianggap perubahan_baku_harian
               rusakStr !== "";
 
       return hasQty || hasKet || isRusakDirty;
     };
 
-    if (type === "besar-rutin" || type === "besar-khusus") {
-      // Untuk besar-rutin dan besar-khusus, perubahan hanya dianggap jika ada input user
-      // di tabel bahan/alat (qty/rusak/keterangan) atau catatan/keterangan khusus.
+    if (type === "besar_rutin" || type === "besar_khusus") {
+      // Untuk besar_rutin dan besar_khusus, perubahan_baku_harian hanya dianggap jika ada input user
+      // di tabel bahan_baku_harian/peralatan (qty/rusak/keterangan) atau catatan/keterangan khusus.
       // Periode (fromDate/toDate) diabaikan karena di-set otomatis dari jadwal.
-      const bahanData = getInventoryState("bahan");
-      const alatData = getInventoryState("alat");
+      const bahan_baku_harianState = getInventoryState("bahan_baku_harian");
+      const alatState = getInventoryState("peralatan");
       const besarData = getInventoryState(type);
 
-      const hasTableChanges =
-        bahanData.rows.some((r, idx) => rowDirty(r, idx)) ||
-        alatData.rows.some((r, idx) => rowDirty(r, idx));
+      const hasBahanChanges = bahan_baku_harianState.rows.some((r, idx) => rowDirty(r, idx));
+      const hasAlatChanges = alatState.rows.some((r, idx) => rowDirty(r, idx));
 
       const hasCatatan = !!(besarData.catatan && besarData.catatan.trim());
 
       const hasKeteranganKhusus = !!(
-        type === "besar-khusus" &&
+        type === "besar_khusus" &&
         besarData.keteranganStockOpname &&
         besarData.keteranganStockOpname.trim()
       );
 
-      return hasTableChanges || hasCatatan || hasKeteranganKhusus;
+      return (hasBahanChanges || hasAlatChanges) || hasCatatan || hasKeteranganKhusus;
     } else {
-      // Untuk bahan dan alat, periode tanggal sekarang di-set otomatis berdasarkan jadwal.
-      // Jadi hanya anggap ada perubahan jika ada input user di tabel atau catatan.
+      // Untuk bahan_baku_harian dan alat, periode tanggal sekarang di-set otomatis berdasarkan jadwal.
+      // Jadi hanya anggap ada perubahan_baku_harian jika ada input user di tabel atau catatan.
       const state = getInventoryState(type);
 
       const hasTableChanges = state.rows.some((r, idx) => rowDirty(r, idx));
@@ -838,17 +840,17 @@ function InventoryPageContent() {
 
   // Submit inventory data
   const submitInventoryData = (type: InventoryType): void => {
-    if (type === "besar-rutin" || type === "besar-khusus") {
-      // For besar-rutin and besar-khusus, combine data from bahan and alat
-      const bahanData = getInventoryState("bahan");
-      const alatData = getInventoryState("alat");
+    if (type === "besar_rutin" || type === "besar_khusus") {
+      // For besar_rutin and besar_khusus, combine data from bahan_baku_harian and peralatan
+      const bahan_baku_harianData = getInventoryState("bahan_baku_harian");
+      const alatData = getInventoryState("peralatan");
       const state = getInventoryState(type);
       const newReport = {
         id: Date.now().toString(),
         type,
         from: state.fromDate,
         to: state.toDate,
-        rows: [...bahanData.rows, ...alatData.rows],
+        rows: [...bahan_baku_harianData.rows, ...alatData.rows],
         submittedAt: Date.now(),
         submittedLabel: new Date().toLocaleDateString("id-ID", {
           day: "2-digit",
@@ -859,7 +861,7 @@ function InventoryPageContent() {
         }),
         periodeLabel: `${state.fromDate} — ${state.toDate}`,
         catatan: state.catatan || "",
-        ...(type === "besar-khusus"
+        ...(type === "besar_khusus"
           ? {
               keteranganStockOpname: state.keteranganStockOpname || "",
             }
@@ -870,18 +872,18 @@ function InventoryPageContent() {
       saveHasilData(type, newReport);
       // Mark as submitted via form
       setSubmittedViaForm((prev) => ({ ...prev, [type]: true }));
-      // Clear both bahan and alat data
-      clearInventory("bahan");
-      clearInventory("alat");
+      // Clear both bahan_baku_harian and peralatan data
+      clearInventory("bahan_baku_harian");
+      clearInventory("peralatan");
       clearInventory(type);
       // Reset periode ke default (non-custom) setelah submit
-      setInventoryState("bahan", { fromDate: "" });
-      setInventoryState("alat", { fromDate: "" });
+      setInventoryState("bahan_baku_harian", { fromDate: "" });
+      setInventoryState("peralatan", { fromDate: "" });
       setInventoryState(type, { fromDate: "" });
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 3000);
     } else {
-      // For bahan and alat, submit normally
+      // For bahan_baku_harian and alat, submit normally
       const state = getInventoryState(type);
       const newReport = {
         id: Date.now().toString(),
@@ -917,10 +919,10 @@ function InventoryPageContent() {
 
   // Load data from localStorage on component mount
   useEffect(() => {
-    loadInventoryData("bahan");
-    loadInventoryData("alat");
-    loadInventoryData("besar-rutin");
-    loadInventoryData("besar-khusus");
+    loadInventoryData("bahan_baku_harian");
+    loadInventoryData("peralatan");
+    loadInventoryData("besar_rutin");
+    loadInventoryData("besar_khusus");
 
     // Load shared data
     try {
@@ -976,18 +978,18 @@ function InventoryPageContent() {
       if (section.startsWith("laporan.")) {
         const subType = section.split(".")[1] || "";
         let t: InventoryType | null = null;
-        if (subType === "bahan") t = "bahan";
-        else if (subType === "alat") t = "alat";
-        else if (subType === "besar-rutin") t = "besar-rutin";
-        else if (subType === "besar-khusus") t = "besar-khusus";
+        if (subType === "bahan_baku_harian") t = "bahan_baku_harian";
+        else if (subType === "alat") t = "peralatan";
+        else if (subType === "besar-rutin") t = "besar_rutin";
+        else if (subType === "besar-khusus") t = "besar_khusus";
         setActiveInventoryType(t);
       } else if (section.startsWith("riwayat.")) {
         const subType = section.split(".")[1] || "";
         let t: InventoryType | null = null;
-        if (subType === "bahan") t = "bahan";
-        else if (subType === "alat") t = "alat";
-        else if (subType === "besar-rutin") t = "besar-rutin";
-        else if (subType === "besar-khusus") t = "besar-khusus";
+        if (subType === "bahan_baku_harian") t = "bahan_baku_harian";
+        else if (subType === "alat") t = "peralatan";
+        else if (subType === "besar-rutin") t = "besar_rutin";
+        else if (subType === "besar-khusus") t = "besar_khusus";
         setActiveInventoryType(t);
       } else {
         setActiveInventoryType(null);
@@ -996,19 +998,19 @@ function InventoryPageContent() {
   }, [setActiveInventoryType]);
 
   useEffect(() => {
-    saveInventoryData("bahan");
+    saveInventoryData("bahan_baku_harian");
   }, [inventoryBahan]);
 
   useEffect(() => {
-    saveInventoryData("alat");
+    saveInventoryData("peralatan");
   }, [inventoryAlat]);
 
   useEffect(() => {
-    saveInventoryData("besar-rutin");
+    saveInventoryData("besar_rutin");
   }, [inventoryBesarRutin]);
 
   useEffect(() => {
-    saveInventoryData("besar-khusus");
+    saveInventoryData("besar_khusus");
   }, [inventoryBesarKhusus]);
 
   useEffect(() => {
@@ -1075,16 +1077,16 @@ function InventoryPageContent() {
   const currentSection = searchParams?.get("section") || "";
   const currentType: InventoryType | null = useMemo(() => {
     if (!currentSection) return null;
-    if (currentSection.endsWith("bahan")) return "bahan";
-    if (currentSection.endsWith("alat")) return "alat";
-    if (currentSection.endsWith("besar-rutin")) return "besar-rutin";
-    if (currentSection.endsWith("besar-khusus")) return "besar-khusus";
+    if (currentSection.endsWith("bahan_baku_harian")) return "bahan_baku_harian";
+    if (currentSection.endsWith("alat")) return "peralatan";
+    if (currentSection.endsWith("besar-rutin")) return "besar_rutin";
+    if (currentSection.endsWith("besar-khusus")) return "besar_khusus";
     return null;
   }, [currentSection]);
 
   // Load complaint map untuk SO: item dengan report_status = 'menunggu_laporan'
   // Di-refetch setiap pindah section atau setelah Simpan SO sukses agar selalu sinkron.
-  // Menggunakan cache: "no-store" agar perubahan dari halaman transaksi/complain
+  // Menggunakan cache: "no-store" agar perubahan_baku_harian dari halaman transaksi/complain
   // langsung tercermin tanpa perlu refresh full page.
   useEffect(() => {
     const loadComplaintForSo = async () => {
@@ -1132,28 +1134,28 @@ function InventoryPageContent() {
   // Ensure minimal baris kosong per tipe saat membuka form
   useEffect(() => {
     if (
-      currentSection === "laporan.bahan" &&
-      getInventoryState("bahan").rows.length === 0
+      currentSection === "laporan.bahan_baku_harian" &&
+      getInventoryState("bahan_baku_harian").rows.length === 0
     ) {
-      addRowToInventory("bahan");
+      addRowToInventory("bahan_baku_harian");
     }
     if (
       currentSection === "laporan.alat" &&
-      getInventoryState("alat").rows.length === 0
+      getInventoryState("peralatan").rows.length === 0
     ) {
-      addRowToInventory("alat");
+      addRowToInventory("peralatan");
     }
     if (
-      currentSection === "laporan.besar-rutin" &&
-      getInventoryState("besar-rutin").rows.length === 0
+      currentSection === "laporan.besar_rutin" &&
+      getInventoryState("besar_rutin").rows.length === 0
     ) {
-      addRowToInventory("besar-rutin");
+      addRowToInventory("besar_rutin");
     }
     if (
-      currentSection === "laporan.besar-khusus" &&
-      getInventoryState("besar-khusus").rows.length === 0
+      currentSection === "laporan.besar_khusus" &&
+      getInventoryState("besar_khusus").rows.length === 0
     ) {
-      addRowToInventory("besar-khusus");
+      addRowToInventory("besar_khusus");
     }
   }, [currentSection]);
 
@@ -1162,7 +1164,7 @@ function InventoryPageContent() {
     const isLaporanSection =
       currentSection && currentSection.startsWith("laporan");
     if (!isLaporanSection) return;
-    const isBahan = currentSection === "laporan.bahan";
+    const isBahan = currentSection === "laporan.bahan_baku_harian";
     // Blink indikator lama berbasis drafts lokal dihapus
   }, [currentSection]);
 
@@ -1170,10 +1172,10 @@ function InventoryPageContent() {
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       const hasUnsavedData =
-        hasUnsavedChanges("bahan") ||
-        hasUnsavedChanges("alat") ||
-        hasUnsavedChanges("besar-rutin") ||
-        hasUnsavedChanges("besar-khusus");
+        hasUnsavedChanges("bahan_baku_harian") ||
+        hasUnsavedChanges("peralatan") ||
+        hasUnsavedChanges("besar_rutin") ||
+        hasUnsavedChanges("besar_khusus");
 
       if (hasUnsavedData) {
         e.preventDefault();
@@ -1221,10 +1223,10 @@ function InventoryPageContent() {
             : "";
         const onLaporan = section.startsWith("laporan.");
         let type: InventoryType | null = null;
-        if (section.endsWith("bahan")) type = "bahan";
-        else if (section.endsWith("alat")) type = "alat";
-        else if (section.endsWith("besar-rutin")) type = "besar-rutin";
-        else if (section.endsWith("besar-khusus")) type = "besar-khusus";
+        if (section.endsWith("bahan_baku_harian")) type = "bahan_baku_harian";
+        else if (section.endsWith("peralatan")) type = "peralatan";
+        else if (section.endsWith("besar_rutin")) type = "besar_rutin";
+        else if (section.endsWith("besar_khusus")) type = "besar_khusus";
 
         if (!type) return go(href, options);
         if (href === "/login") return go(href, options);
@@ -1258,24 +1260,24 @@ function InventoryPageContent() {
 
             // Reset form SEBELUM navigasi
             if (onLaporan && rowsDirty && type) {
-              if (type === "besar-rutin" || type === "besar-khusus") {
-                // For besar, save draft with combined data from bahan and alat
-                const bahanData = getInventoryState("bahan");
+              if (type === "besar_rutin" || type === "besar_khusus") {
+                // For besar, save draft with combined data from bahan_baku_harian and alat
+                const bahan_baku_harianData = getInventoryState("bahan_baku_harian");
                 // Legacy local draft logic dihapus - gunakan API-based draft saving
-                clearInventory("bahan");
-                clearInventory("alat");
+                clearInventory("bahan_baku_harian");
+                clearInventory("peralatan");
                 setInventoryState(type, {
                   fromDate: "",
                   toDate: "",
                   catatan: "",
-                  ...(type === "besar-khusus"
+                  ...(type === "besar_khusus"
                     ? {
                         keteranganStockOpname: "",
                       }
                     : {}),
                 });
               } else {
-                // For bahan and alat, save draft normally
+                // For bahan_baku_harian and alat, save draft normally
                 // Legacy local draft logic dihapus - gunakan API-based draft saving
                 clearInventory(type);
                 setInventoryState(type, {
@@ -1285,12 +1287,12 @@ function InventoryPageContent() {
                 });
               }
 
-              // Tambahan: pastikan semua tipe inventory lain juga kembali ke kondisi awal untuk periode & catatan
+              // Tambahan_baku_harian: pastikan semua tipe inventory lain juga kembali ke kondisi awal untuk periode & catatan
               const allTypes: InventoryType[] = [
-                "bahan",
-                "alat",
-                "besar-rutin",
-                "besar-khusus",
+                "bahan_baku_harian",
+                "peralatan",
+                "besar_rutin",
+                "besar_khusus",
               ];
               allTypes.forEach((t) => {
                 if (t === type) return; // tipe aktif sudah di-reset di atas
@@ -1298,7 +1300,7 @@ function InventoryPageContent() {
                   fromDate: "",
                   toDate: "",
                   catatan: "",
-                  ...(t === "besar-khusus"
+                  ...(t === "besar_khusus"
                     ? {
                         keteranganStockOpname: "",
                       }
@@ -1395,10 +1397,10 @@ function InventoryPageContent() {
   // Function to check for unsaved data and show confirmation
   const checkUnsavedDataAndConfirm = (action: () => void, message?: string) => {
     const hasUnsavedData =
-      hasUnsavedChanges("bahan") ||
-      hasUnsavedChanges("alat") ||
-      hasUnsavedChanges("besar-rutin") ||
-      hasUnsavedChanges("besar-khusus");
+      hasUnsavedChanges("bahan_baku_harian") ||
+      hasUnsavedChanges("peralatan") ||
+      hasUnsavedChanges("besar_rutin") ||
+      hasUnsavedChanges("besar_khusus");
 
     if (hasUnsavedData) {
       setConfirmationMessage(
@@ -1407,7 +1409,7 @@ function InventoryPageContent() {
       );
       setOnConfirm(() => () => {
         // Reset input Nama dan STN untuk semua jenis laporan
-        ["bahan", "alat", "besar"].forEach((type) => {
+        ["bahan_baku_harian", "alat", "besar"].forEach((type) => {
           setInventoryState(type as InventoryType, {
             rows: getInventoryState(type as InventoryType).rows.map((row) => ({
               ...row,
@@ -1437,13 +1439,13 @@ function InventoryPageContent() {
   >([]);
   const [isLoadingTanggal, setIsLoadingTanggal] = useState(false);
   const [notificationDismissed, setNotificationDismissed] = useState<{
-    bahan: boolean;
+    bahan_baku_harian: boolean;
     alat: boolean;
     besar: boolean;
-  }>({ bahan: false, alat: false, besar: false });
+  }>({ bahan_baku_harian: false, alat: false, besar: false });
 
   const [isDisabledInventory, setIsDisabledInventory] = useState({
-    bahan: false,
+    bahan_baku_harian: false,
     alat: false,
     besar: false,
   });
@@ -1534,11 +1536,11 @@ function InventoryPageContent() {
 
   // Guard to prevent duplicate fetch in StrictMode/dev
   const fetchedTanggalRef = useRef<{
-    bahan: boolean;
+    bahan_baku_harian: boolean;
     alat: boolean;
     "besar-rutin": boolean;
     "besar-khusus": boolean;
-  }>({ bahan: false, alat: false, "besar-rutin": false, "besar-khusus": false });
+  }>({ bahan_baku_harian: false, alat: false, "besar-rutin": false, "besar-khusus": false });
 
   // Ambil tolerance_days dari API sekali di awal
   useEffect(() => {
@@ -1619,7 +1621,7 @@ function InventoryPageContent() {
     if (!type) return;
 
     const key =
-      type === "besar-rutin" || type === "besar-khusus" ? type : type; // same naming
+      type === "besar_rutin" || type === "besar_khusus" ? type : type; // same naming
 
     if (fetchedTanggalRef.current[key]) return;
     fetchedTanggalRef.current[key] = true;
@@ -1630,15 +1632,15 @@ function InventoryPageContent() {
         let soCategory = "";
         let applyDates: (dates: string[]) => void = () => {};
 
-        if (type === "bahan") {
-          soCategory = "bahan_baku";
+        if (type === "bahan_baku_harian") {
+          soCategory = "bahan_baku_harian_baku";
           applyDates = (dates) => {
             const sortAsc = (a: string, b: string) =>
               (parseInt(a.split("-")[2] || a, 10) || 0) -
               (parseInt(b.split("-")[2] || b, 10) || 0);
             setTanggalOptionsBahan([...dates].sort(sortAsc));
           };
-        } else if (type === "alat") {
+        } else if (type === "peralatan") {
           soCategory = "peralatan";
           applyDates = (dates) => {
             const sortAsc = (a: string, b: string) =>
@@ -1646,7 +1648,7 @@ function InventoryPageContent() {
               (parseInt(b.split("-")[2] || b, 10) || 0);
             setTanggalOptionsAlat([...dates].sort(sortAsc));
           };
-        } else if (type === "besar-rutin") {
+        } else if (type === "besar_rutin") {
           soCategory = "besar_rutin";
           applyDates = (dates) => {
             const sortAsc = (a: string, b: string) =>
@@ -1654,7 +1656,7 @@ function InventoryPageContent() {
               (parseInt(b.split("-")[2] || b, 10) || 0);
             setTanggalOptionsBesarRutin([...dates].sort(sortAsc));
           };
-        } else if (type === "besar-khusus") {
+        } else if (type === "besar_khusus") {
           soCategory = "besar_khusus";
           applyDates = (dates) => {
             const sortAsc = (a: string, b: string) =>
@@ -1729,7 +1731,7 @@ function InventoryPageContent() {
             currentSection && currentSection.startsWith("laporan");
 
           if (isLaporanSection) {
-            const isBahan = currentSection === "laporan.bahan";
+            const isBahan = currentSection === "laporan.bahan_baku_harian";
             const isAlat = currentSection === "laporan.alat";
             const isBesarRutin = currentSection === "laporan.besar-rutin";
             const isBesarKhusus = currentSection === "laporan.besar-khusus";
@@ -1737,7 +1739,7 @@ function InventoryPageContent() {
 
             // Get current active tab based on section
             const currentType = getCurrentInventoryType();
-            const currentState = getInventoryState(currentType || "bahan");
+            const currentState = getInventoryState(currentType || "bahan_baku_harian");
 
             // Get current warning indicator
             const currentWarningIndicator = currentState.warningIndicator;
@@ -1798,14 +1800,14 @@ function InventoryPageContent() {
                       {(() => {
                         // Get current type for this section
                         const tipe = isBahan
-                          ? "bahan"
+                          ? "bahan_baku_harian"
                           : isAlat
                           ? "alat"
                           : isBesarRutin
                           ? "besar-rutin"
                           : isBesarKhusus
                           ? "besar-khusus"
-                          : currentType || "bahan";
+                          : currentType || "bahan_baku_harian";
 
                         if (!tipe || !user) return null;
                         const userId = user.id;
@@ -1852,12 +1854,12 @@ function InventoryPageContent() {
               {/* Ambil section dari URL */}
               {(() => {
                 if (
-                  currentSection === "laporan.bahan" ||
+                  currentSection === "laporan.bahan_baku_harian" ||
                   currentSection === "laporan.alat" ||
                   currentSection === "laporan.besar-rutin" ||
                   currentSection === "laporan.besar-khusus"
                 ) {
-                  const isBahan = currentSection === "laporan.bahan";
+                  const isBahan = currentSection === "laporan.bahan_baku_harian";
                   const isAlat = currentSection === "laporan.alat";
                   const isBesarRutin = currentSection === "laporan.besar-rutin";
                   const isBesarKhusus =
@@ -1865,17 +1867,17 @@ function InventoryPageContent() {
 
                   const currentType = getCurrentInventoryType();
                   const currentState = getInventoryState(
-                    currentType || "bahan"
+                    currentType || "bahan_baku_harian"
                   );
                   const fromDate = currentState.fromDate;
                   const toDate = currentState.toDate;
                   const rows = currentState.rows;
                   const setFromDate = (value: string) =>
-                    setInventoryState(currentType || "bahan", {
+                    setInventoryState(currentType || "bahan_baku_harian", {
                       fromDate: value,
                     });
                   const setToDate = (value: string) =>
-                    setInventoryState(currentType || "bahan", {
+                    setInventoryState(currentType || "bahan_baku_harian", {
                       toDate: value,
                     });
                   const setRows = (
@@ -1887,7 +1889,7 @@ function InventoryPageContent() {
                       typeof newRowsOrCallback === "function"
                         ? newRowsOrCallback(currentState.rows)
                         : newRowsOrCallback;
-                    setInventoryState(currentType || "bahan", {
+                    setInventoryState(currentType || "bahan_baku_harian", {
                       rows: newRows,
                     });
                   };
@@ -2394,7 +2396,7 @@ function InventoryPageContent() {
                                 </tr>
                               </thead>
                               <tbody>
-                                {getInventoryState("bahan").rows.length === 0 &&
+                                {getInventoryState("bahan_baku_harian").rows.length === 0 &&
                                 apiBahan.length === 0 ? (
                                   <tr className="hover:bg-gray-50 text-gray-700">
                                     <td className="px-2 py-1 sm:py-2 text-sm sm:text-base text-center font-semibold">
@@ -2421,7 +2423,7 @@ function InventoryPageContent() {
                                     <td className="px-2 py-1 sm:py-2 text-center"></td>
                                   </tr>
                                 ) : (
-                                  getInventoryState("bahan").rows.map(
+                                  getInventoryState("bahan_baku_harian").rows.map(
                                     (r, idx) => (
                                       <tr
                                         key={idx}
@@ -2488,7 +2490,7 @@ function InventoryPageContent() {
 
                                               if (raw === "") {
                                                 updateRowInInventory(
-                                                  "bahan",
+                                                  "bahan_baku_harian",
                                                   idx,
                                                   "qty",
                                                   ""
@@ -2502,7 +2504,7 @@ function InventoryPageContent() {
                                               }
 
                                               updateRowInInventory(
-                                                "bahan",
+                                                "bahan_baku_harian",
                                                 idx,
                                                 "qty",
                                                 raw
@@ -2528,7 +2530,7 @@ function InventoryPageContent() {
 
                                               if (raw === "") {
                                                 updateRowInInventory(
-                                                  "bahan",
+                                                  "bahan_baku_harian",
                                                   idx,
                                                   "rusak",
                                                   ""
@@ -2540,7 +2542,7 @@ function InventoryPageContent() {
                                                 return;
                                               }
 
-                                              updateRowInInventory("bahan", idx, "rusak", raw);
+                                              updateRowInInventory("bahan_baku_harian", idx, "rusak", raw);
                                             }}
                                             onBlur={(e) => {
                                               const minRusak =
@@ -2557,7 +2559,7 @@ function InventoryPageContent() {
                                                 val < minRusak
                                               ) {
                                                 updateRowInInventory(
-                                                  "bahan",
+                                                  "bahan_baku_harian",
                                                   idx,
                                                   "rusak",
                                                   String(minRusak)
@@ -2575,7 +2577,7 @@ function InventoryPageContent() {
                                             value={r.keterangan}
                                             onChange={(e) =>
                                               updateRowInInventory(
-                                                "bahan",
+                                                "bahan_baku_harian",
                                                 idx,
                                                 "keterangan",
                                                 e.target.value
@@ -2591,7 +2593,7 @@ function InventoryPageContent() {
                                           <button
                                             onClick={() => {
                                               updateRowInInventory(
-                                                "bahan",
+                                                "bahan_baku_harian",
                                                 idx,
                                                 "qty",
                                                 ""
@@ -2604,14 +2606,14 @@ function InventoryPageContent() {
                                                   : 0;
                                               if (!(minRusak > 0)) {
                                                 updateRowInInventory(
-                                                  "bahan",
+                                                  "bahan_baku_harian",
                                                   idx,
                                                   "rusak",
                                                   ""
                                                 );
                                               }
                                               updateRowInInventory(
-                                                "bahan",
+                                                "bahan_baku_harian",
                                                 idx,
                                                 "keterangan",
                                                 ""
@@ -2652,7 +2654,7 @@ function InventoryPageContent() {
                           <button
                             onClick={() => {
                               const hasData = getInventoryState(
-                                "bahan"
+                                "bahan_baku_harian"
                               ).rows.some(
                                 (r) =>
                                   r.qty || r.rusak || r.keterangan
@@ -2662,12 +2664,12 @@ function InventoryPageContent() {
                                   "Apakah Anda Yakin ingin Mereset isi Laporan Tabel ini?"
                                 );
                                 setOnConfirm(() => () => {
-                                  clearInventory("bahan");
+                                  clearInventory("bahan_baku_harian");
                                   setShowConfirmationModal(false);
                                 });
                                 setShowConfirmationModal(true);
                               } else {
-                                clearInventory("bahan");
+                                clearInventory("bahan_baku_harian");
                               }
                             }}
                             className="px-3 py-1 sm:py-2 bg-gray-700 rounded-lg text-sm text-white cursor-pointer"
@@ -3059,7 +3061,7 @@ function InventoryPageContent() {
                                 ? "border-orange-300 focus:ring-orange-500"
                                 : "border-red-300 focus:ring-red-500"
                             } rounded min-h-[80px] text-gray-700 text-sm sm:text-base focus:outline-none focus:ring-2`}
-                            placeholder="Tulis Catatan Tambahan di sini"
+                            placeholder="Tulis Catatan Tambahan_baku_harian di sini"
                           />
                         </div>
 
@@ -3086,7 +3088,7 @@ function InventoryPageContent() {
                                   onClick={async () => {
                                     if (savingDraftBesar) return;
                                     const hasDataBahan = getInventoryState(
-                                      "bahan"
+                                      "bahan_baku_harian"
                                     ).rows.some(
                                       (r) =>
                                         r.name ||
@@ -3168,12 +3170,12 @@ function InventoryPageContent() {
 
                                       const stockOpnameDateId = matchingDate.id;
 
-                                      // 2. Gabungkan rows dari bahan dan alat untuk items
-                                      const bahanRows =
-                                        getInventoryState("bahan").rows;
+                                      // 2. Gabungkan rows dari bahan_baku_harian dan alat untuk items
+                                      const bahan_baku_harianRows =
+                                        getInventoryState("bahan_baku_harian").rows;
                                       const alatRows =
                                         getInventoryState("alat").rows;
-                                      const allRows = [...bahanRows, ...alatRows];
+                                      const allRows = [...bahan_baku_harianRows, ...alatRows];
 
                                       // Cek: jika ada input qty/hilang/rusak yang berakhir dengan titik di salah satu tabel, larang simpan draft
                                       const hasTrailingDotDraftBesar = allRows.some(
@@ -3317,9 +3319,9 @@ function InventoryPageContent() {
                                         setEditingDraftBesar(null);
                                       }
 
-                                      clearInventory("bahan");
+                                      clearInventory("bahan_baku_harian");
                                       clearInventory("alat");
-                                      setInventoryState("bahan", {
+                                      setInventoryState("bahan_baku_harian", {
                                         fromDate: "",
                                         toDate: "",
                                         year: "",
@@ -3387,7 +3389,7 @@ function InventoryPageContent() {
                             <button
                               onClick={() => {
                                 const hasDataBahan = getInventoryState(
-                                  "bahan"
+                                  "bahan_baku_harian"
                                 ).rows.some(
                                   (r) =>
                                     r.name ||
@@ -3416,7 +3418,7 @@ function InventoryPageContent() {
                                   "Apakah Anda yakin ingin membatalkan laporan ini?"
                                 );
                                 setOnConfirm(() => () => {
-                                  clearInventory("bahan");
+                                  clearInventory("bahan_baku_harian");
                                   clearInventory("alat");
                                   setInventoryState(jenisBesar, {
                                     fromDate: "",
@@ -3500,7 +3502,7 @@ function InventoryPageContent() {
 
                                 // Validasi data kosong
                                 const hasDataBahan = getInventoryState(
-                                  "bahan"
+                                  "bahan_baku_harian"
                                 ).rows.some(
                                   (r) =>
                                     r.name ||
@@ -3601,12 +3603,12 @@ function InventoryPageContent() {
                                     }
                                   }
 
-                                  // 2. Gabungkan rows dari bahan dan alat
-                                  const bahanRows =
-                                    getInventoryState("bahan").rows;
+                                  // 2. Gabungkan rows dari bahan_baku_harian dan alat
+                                  const bahan_baku_harianRows =
+                                    getInventoryState("bahan_baku_harian").rows;
                                   const alatRows =
                                     getInventoryState("alat").rows;
-                                  const allRows = [...bahanRows, ...alatRows];
+                                  const allRows = [...bahan_baku_harianRows, ...alatRows];
 
                                   // Cek: jika ada input qty/hilang/rusak yang berakhir dengan titik di salah satu tabel, larang simpan laporan
                                   const hasTrailingDotFinalBesar = allRows.some(
@@ -3835,7 +3837,7 @@ function InventoryPageContent() {
                                   }
 
                                   // 6. Clear form
-                                  clearInventory("bahan");
+                                  clearInventory("bahan_baku_harian");
                                   clearInventory("alat");
                                   setInventoryState(jenisBesar, {
                                     fromDate: "",
@@ -3937,7 +3939,7 @@ function InventoryPageContent() {
                   
                   return (
                     <>
-                      {/* Placeholder bahan baku / Peralatan */}
+                      {/* Placeholder bahan_baku_harian baku / Peralatan */}
                       {(() => {
                         const datesForType = isBahan
                           ? tanggalOptionsBahan
@@ -3962,7 +3964,7 @@ function InventoryPageContent() {
                         let alreadyReported = false;
                         if (isTodayValidDay && activeDate) {
                           const currentTypeForMessage: InventoryType = isBahan
-                            ? "bahan"
+                            ? "bahan_baku_harian"
                             : "alat";
                           alreadyReported = hasSuccessOpnameForDate(currentTypeForMessage, activeDate);
                         }
@@ -3970,7 +3972,7 @@ function InventoryPageContent() {
                         // If it's not the right day OR already reported, show message instead of features
                         if (!isTodayValidDay || alreadyReported) {
                           const currentTypeForMessage: InventoryType = isBahan
-                            ? "bahan"
+                            ? "bahan_baku_harian"
                             : "alat";
 
                           // If not valid day, we need to check if already reported
@@ -4081,7 +4083,7 @@ function InventoryPageContent() {
                         }
 
                         const currentTypeForMessage: InventoryType = isBahan
-                          ? "bahan"
+                          ? "bahan_baku_harian"
                           : "alat";
 
                         const alreadyReportedStatus = hasSuccessOpnameForDate(
@@ -4195,7 +4197,7 @@ function InventoryPageContent() {
                       // Check if already reported
                       if (isTodayValidDay && activeDate) {
                         const currentTypeForMessage: InventoryType = isBahan
-                          ? "bahan"
+                          ? "bahan_baku_harian"
                           : "alat";
                         alreadyReported = hasSuccessOpnameForDate(currentTypeForMessage, activeDate);
                       }
@@ -4233,7 +4235,7 @@ function InventoryPageContent() {
 
                         {(() => {
                           const datesForType =
-                            currentType === "bahan"
+                            currentType === "bahan_baku_harian"
                               ? tanggalOptionsBahan
                               : currentType === "alat"
                               ? tanggalOptionsAlat
@@ -4316,7 +4318,7 @@ function InventoryPageContent() {
                               (r) =>
                                 r.qty ||  r.rusak || r.keterangan
                             );
-                            const type = currentType || "bahan";
+                            const type = currentType || "bahan_baku_harian";
                             if (hasData) {
                               setConfirmationMessage(
                                 "Apakah Anda yakin ingin membersihkan tabel ini?"
@@ -4416,9 +4418,9 @@ function InventoryPageContent() {
                                   <div className="relative">
                                     <div className="w-full px-2 py-1 border rounded bg-gray-50 break-words whitespace-normal">
                                       {(() => {
-                                        const type = currentType || "bahan";
+                                        const type = currentType || "bahan_baku_harian";
                                         const apiData =
-                                          type === "bahan" ? apiBahan : apiAlat;
+                                          type === "bahan_baku_harian" ? apiBahan : apiAlat;
                                         const isLoading =
                                           apiData.length === 0 && !r.name;
                                         const isEmpty = !r.name && !isLoading;
@@ -4428,7 +4430,7 @@ function InventoryPageContent() {
                                         }
                                         if (isEmpty) {
                                           return `Nama ${
-                                            type === "bahan" ? "Bahan" : "Alat"
+                                            type === "bahan_baku_harian" ? "Bahan" : "Alat"
                                           }`;
                                         }
                                         return r.name;
@@ -4442,9 +4444,9 @@ function InventoryPageContent() {
                                   <div className="relative">
                                     <div className="w-full px-2 py-1 border rounded bg-gray-50">
                                       {(() => {
-                                        const type = currentType || "bahan";
+                                        const type = currentType || "bahan_baku_harian";
                                         const apiData =
-                                          type === "bahan" ? apiBahan : apiAlat;
+                                          type === "bahan_baku_harian" ? apiBahan : apiAlat;
                                         const isLoading =
                                           apiData.length === 0 && !r.stn;
                                         const isEmpty = !r.stn && !isLoading;
@@ -4644,7 +4646,7 @@ function InventoryPageContent() {
                         <textarea
                           value={currentState.catatan || ""}
                           onChange={(e) =>
-                            setInventoryState(currentType || "bahan", {
+                            setInventoryState(currentType || "bahan_baku_harian", {
                               catatan: e.target.value,
                             })
                           }
@@ -4653,7 +4655,7 @@ function InventoryPageContent() {
                           } rounded min-h-[80px] text-gray-700 focus:outline-none focus:ring-2 focus:ring-${
                             isBahan ? "green-500" : "blue-500"
                           } text-sm sm:text-base`}
-                          placeholder="Tulis Catatan Tambahan di sini"
+                          placeholder="Tulis Catatan Tambahan_baku_harian di sini"
                         />
                       </div>
 
@@ -4661,7 +4663,7 @@ function InventoryPageContent() {
                       <div className="p-3 border-t flex items-center justify-between mt-3">
                         {/* Simpan Draft */}
                         {(() => {
-                          const typeForDraft: InventoryType = currentType || "bahan";
+                          const typeForDraft: InventoryType = currentType || "bahan_baku_harian";
                           const disableDraftButton =
                             loadingDraftOpnameResults ||
                             savingDraftSmall ||
@@ -4683,8 +4685,8 @@ function InventoryPageContent() {
                             try {
                               // Tampilkan overlay progress khusus untuk simpan draft
                               setSaveDraftJenis(
-                                typeForDraft === "bahan"
-                                  ? "bahan baku (draft)"
+                                typeForDraft === "bahan_baku_harian"
+                                  ? "bahan_baku_harian baku (draft)"
                                   : "peralatan (draft)"
                               );
                               setSaveDraftStatus("loading");
@@ -4704,7 +4706,7 @@ function InventoryPageContent() {
                               }
 
                               // 1. Ambil stock_opname_date_id dari API (sama seperti tombol Simpan)
-                              const isBahanType = type === "bahan";
+                              const isBahanType = type === "bahan_baku_harian";
                               const defaultDates = isBahanType
                                 ? tanggalOptionsBahan || []
                                 : tanggalOptionsAlat || [];
@@ -4714,8 +4716,8 @@ function InventoryPageContent() {
 
                               const soCategoryForDate = isBahanType
                                 ? isCustom
-                                  ? "custom_bahan_baku"
-                                  : "bahan_baku"
+                                  ? "custom_bahan_baku_harian_baku"
+                                  : "bahan_baku_harian_baku"
                                 : isCustom
                                 ? "custom_peralatan"
                                 : "peralatan";
@@ -4793,7 +4795,7 @@ function InventoryPageContent() {
                               }
 
                               const opnameTypeForApi = isBahanType
-                                ? "bahan_baku"
+                                ? "bahan_baku_harian_baku"
                                 : "peralatan";
 
                               const isEditingThisDraft =
@@ -4903,7 +4905,7 @@ function InventoryPageContent() {
                                 "Apakah Anda yakin ingin membatalkan laporan ini?"
                               );
                               setOnConfirm(() => () => {
-                                const type = currentType || "bahan";
+                                const type = currentType || "bahan_baku_harian";
                                 clearInventory(type);
                                 setInventoryState(type, {
                                   fromDate: "",
@@ -4934,7 +4936,7 @@ function InventoryPageContent() {
                               if (!canSave || !activeDate) return true;
 
                               const currentTypeForButton: InventoryType = isBahan
-                                ? "bahan"
+                                ? "bahan_baku_harian"
                                 : "alat";
 
                               const alreadyReported = hasSuccessOpnameForDate(
@@ -4945,9 +4947,9 @@ function InventoryPageContent() {
                               return alreadyReported;
                             })()}
                             onClick={async () => {
-                              // Tentukan tipe saat ini (bahan / alat) lalu hitung tanggal aktif berdasarkan kategori + tolerance
+                              // Tentukan tipe saat ini (bahan_baku_harian / alat) lalu hitung tanggal aktif berdasarkan kategori + tolerance
                               let currentType: InventoryType | null = null;
-                              if (isBahan) currentType = "bahan";
+                              if (isBahan) currentType = "bahan_baku_harian";
                               else if (isAlat) currentType = "alat";
                               else if (isBesarRutin)
                                 currentType = "besar-rutin";
@@ -4955,7 +4957,7 @@ function InventoryPageContent() {
                                 currentType = "besar-khusus";
 
                               const datesForType =
-                                currentType === "bahan"
+                                currentType === "bahan_baku_harian"
                                   ? tanggalOptionsBahan
                                   : currentType === "alat"
                                   ? tanggalOptionsAlat
@@ -4996,12 +4998,12 @@ function InventoryPageContent() {
 
                               // Untuk Bahan dan Alat, simpan ke API
                               if (
-                                currentType === "bahan" ||
+                                currentType === "bahan_baku_harian" ||
                                 currentType === "alat"
                               ) {
                                 try {
                                   // 1. Ambil stock_opname_date_id dari API
-                                  const isBahanType = currentType === "bahan";
+                                  const isBahanType = currentType === "bahan_baku_harian";
                                   const fromDateValue = effectiveFromDate;
 
                                   const defaultDates = isBahanType
@@ -5013,8 +5015,8 @@ function InventoryPageContent() {
 
                                   const soCategoryForDate = isBahanType
                                     ? isCustom
-                                      ? "custom_bahan_baku"
-                                      : "bahan_baku"
+                                      ? "custom_bahan_baku_harian_baku"
+                                      : "bahan_baku_harian_baku"
                                     : isCustom
                                     ? "custom_peralatan"
                                     : "peralatan";
@@ -5149,8 +5151,8 @@ function InventoryPageContent() {
                                   // console.log("📤 Sending stock opname data:", {
                                   //   stock_opname_date_id: stockOpnameDateId,
                                   //   opname_type:
-                                  //     currentType === "bahan"
-                                  //       ? "bahan_baku"
+                                  //     currentType === "bahan_baku_harian"
+                                  //       ? "bahan_baku_harian_baku"
                                   //       : "peralatan",
                                   //   items_count: items.length,
                                   //   items: items.map((item) => ({
@@ -5163,8 +5165,8 @@ function InventoryPageContent() {
 
                                   // 4. Overlay: start loading
                                   setSaveSoJenis(
-                                    currentType === "bahan"
-                                      ? "bahan baku"
+                                    currentType === "bahan_baku_harian"
+                                      ? "bahan_baku_harian baku"
                                       : "peralatan"
                                   );
                                   setSaveSoStatus("loading");
@@ -5192,8 +5194,8 @@ function InventoryPageContent() {
                                       stock_opname_date_id: stockOpnameDateId,
                                       opname_date: fromDateValue,
                                       opname_type:
-                                        currentType === "bahan"
-                                          ? "bahan_baku"
+                                        currentType === "bahan_baku_harian"
+                                          ? "bahan_baku_harian_baku"
                                           : "peralatan",
                                       note: currentState.catatan || "",
                                       items: items,
@@ -5347,8 +5349,8 @@ function InventoryPageContent() {
                                   entry
                                 );
 
-                                // Clear both bahan and alat inventories for besar types
-                                clearInventory("bahan");
+                                // Clear both bahan_baku_harian and alat inventories for besar types
+                                clearInventory("bahan_baku_harian");
                                 clearInventory("alat");
                                 setInventoryState(currentType, {
                                   fromDate: "",
@@ -5380,7 +5382,7 @@ function InventoryPageContent() {
                               }
 
                               const currentTypeForButton: InventoryType = isBahan
-                                ? "bahan"
+                                ? "bahan_baku_harian"
                                 : "alat";
 
                               const alreadyReported = hasSuccessOpnameForDate(
@@ -5409,7 +5411,7 @@ function InventoryPageContent() {
                               if (!canSave || !activeDate) return "Simpan";
 
                               const currentTypeForButton: InventoryType = isBahan
-                                ? "bahan"
+                                ? "bahan_baku_harian"
                                 : "alat";
 
                               const alreadyReported = hasSuccessOpnameForDate(
@@ -5482,7 +5484,7 @@ function InventoryPageContent() {
                   // Get current notification tab based on section
                   const isLaporanSection = currentSection.startsWith("laporan");
                   let currentType: InventoryType | null = null;
-                  if (currentSection.endsWith("bahan")) currentType = "bahan";
+                  if (currentSection.endsWith("bahan_baku_harian")) currentType = "bahan_baku_harian";
                   else if (currentSection.endsWith("alat"))
                     currentType = "alat";
                   else if (currentSection.endsWith("besar-rutin"))
@@ -5494,13 +5496,13 @@ function InventoryPageContent() {
                     isLaporanSection && currentType
                       ? getInventoryState(currentType as InventoryType)
                           .notificationTab
-                      : getInventoryState("bahan").notificationTab;
+                      : getInventoryState("bahan_baku_harian").notificationTab;
 
                   const setCurrentNotificationTab = (
                     tab: "hasil" | "draft"
                   ) => {
                     if (!isLaporanSection || !currentType) {
-                      setInventoryState("bahan", { notificationTab: tab });
+                      setInventoryState("bahan_baku_harian", { notificationTab: tab });
                       return;
                     }
                     setInventoryState(currentType, { notificationTab: tab });
@@ -5592,7 +5594,7 @@ function InventoryPageContent() {
                   // Get current notification tab based on section
                   const isLaporanSection = currentSection.startsWith("laporan");
                   let currentType: InventoryType | null = null;
-                  if (currentSection.endsWith("bahan")) currentType = "bahan";
+                  if (currentSection.endsWith("bahan_baku_harian")) currentType = "bahan_baku_harian";
                   else if (currentSection.endsWith("alat"))
                     currentType = "alat";
                   else if (currentSection.endsWith("besar-rutin"))
@@ -5604,7 +5606,7 @@ function InventoryPageContent() {
                     isLaporanSection && currentType
                       ? getInventoryState(currentType as InventoryType)
                           .notificationTab
-                      : getInventoryState("bahan").notificationTab;
+                      : getInventoryState("bahan_baku_harian").notificationTab;
 
                   if (currentNotificationTab === "hasil") {
                     return (() => {
@@ -5618,7 +5620,7 @@ function InventoryPageContent() {
                       }
 
                       let tipe: InventoryType | null = null;
-                      if (currentSection.endsWith("bahan")) tipe = "bahan";
+                      if (currentSection.endsWith("bahan_baku_harian")) tipe = "bahan_baku_harian";
                       else if (currentSection.endsWith("alat")) tipe = "alat";
                       else if (currentSection.endsWith("besar-rutin"))
                         tipe = "besar-rutin";
@@ -5661,7 +5663,7 @@ function InventoryPageContent() {
                               <div className="flex items-center justify-between mb-2 text-gray-800">
                                 <div className="font-semibold">
                                   {normalizeOpnameType(item.opname_type) ===
-                                  "bahan"
+                                  "bahan_baku_harian"
                                     ? "Stock Opname Bahan Baku"
                                     : normalizeOpnameType(item.opname_type) ===
                                       "alat"
@@ -5711,7 +5713,7 @@ function InventoryPageContent() {
                       }
 
                       let tipe: InventoryType | null = null;
-                      if (currentSection.endsWith("bahan")) tipe = "bahan";
+                      if (currentSection.endsWith("bahan_baku_harian")) tipe = "bahan_baku_harian";
                       else if (currentSection.endsWith("alat")) tipe = "alat";
                       else if (currentSection.endsWith("besar-rutin"))
                         tipe = "besar-rutin";
@@ -5743,7 +5745,7 @@ function InventoryPageContent() {
                                 <div className="font-semibold">
                                   Draft{" "}
                                   {normalizeOpnameType(item.opname_type) ===
-                                  "bahan"
+                                  "bahan_baku_harian"
                                     ? "Stock Opname Bahan Baku"
                                     : normalizeOpnameType(item.opname_type) ===
                                       "alat"
@@ -5807,7 +5809,7 @@ function InventoryPageContent() {
                                           };
                                         };
 
-                                        if (tipe === "bahan" || tipe === "alat") {
+                                        if (tipe === "bahan_baku_harian" || tipe === "alat") {
                                           // SO kecil: gunakan list item yang sudah ada dari API,
                                           // hanya isi nilai dari draft berdasarkan item_id yang cocok
                                           const prevStateForSmall = getInventoryState(tipe);
@@ -5824,8 +5826,8 @@ function InventoryPageContent() {
                                           tipe === "besar-rutin" ||
                                           tipe === "besar-khusus"
                                         ) {
-                                          // SO besar: bahan & alat masing-masing sudah punya list dari API.
-                                          // Isi nilai dari draft berdasarkan item_id yang cocok ke tabel bahan & alat.
+                                          // SO besar: bahan_baku_harian & alat masing-masing sudah punya list dari API.
+                                          // Isi nilai dari draft berdasarkan item_id yang cocok ke tabel bahan_baku_harian & alat.
                                           setInventoryBahan((prev: InventoryState) => ({
                                             ...prev,
                                             rows: (prev.rows || []).map(fillRowFromDraft),
@@ -6016,9 +6018,6 @@ function InventoryPageContent() {
           </div>
         </div>
       )}
-
-
-
 
       {showErrorSoPinModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 bg-opacity-50">

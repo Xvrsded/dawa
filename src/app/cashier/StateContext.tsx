@@ -3,21 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { useAuth } from "@/app/contexts/AuthContext";
 
-type LaporanSub = "bahan" | "alat" | "besar-rutin" | "besar-khusus";
-type StockWarnings = { bahan: boolean; alat: boolean; besar: boolean };
-type AckMap = { bahan: boolean; alat: boolean; besar: boolean };
-type ScheduleKeyMap = {
-  bahan: string | null;
-  alat: string | null;
-  besar: string | null;
-};
-type PeringatanAckMap = {
-  bahan: { [key: string]: boolean };
-  alat: { [key: string]: boolean };
-  besar: { [key: string]: boolean };
-  "besar-rutin": { [key: string]: boolean };
-  "besar-khusus": { [key: string]: boolean };
-};
+type LaporanSub = "bahan_baku_harian" | "bahan_baku_mingguan" | "peralatan" | "besar_rutin" | "besar_khusus";
 type CurrentTimeParts = {
   seconds: number;
   minutes: number;
@@ -26,6 +12,17 @@ type CurrentTimeParts = {
   month: number;
   year: number;
 };
+
+// Payment method codes untuk transaction generator
+export const PAYMENT_METHOD_CODES = {
+  CASH: 'CS',
+  QRIS: 'QS', 
+  GOFOOD: 'GF',
+  DANA: 'DN',
+  GOPAY: 'GPY'
+} as const;
+
+export type PaymentMethodCode = keyof typeof PAYMENT_METHOD_CODES;
 
 type CashierStateContextValue = {
   // Sidebar states
@@ -52,20 +49,6 @@ type CashierStateContextValue = {
   // Active inventory type (global scoping for inventory pages)
   activeInventoryType: LaporanSub | null;
   setActiveInventoryType: (t: LaporanSub | null) => void;
-  stockOpnameWarnings: StockWarnings;
-  warningLoading: boolean;
-  warningPeriods: {
-    bahan: { start: Date; end: Date } | null;
-    alat: { start: Date; end: Date } | null;
-    besar: { start: Date; end: Date } | null;
-  };
-  muteWarningForType: (t: "bahan" | "alat" | "besar") => void;
-  fromWhatsAppAck: AckMap;
-  setFromWhatsAppAck: (ack: AckMap | ((prev: AckMap) => AckMap)) => void;
-  peringatanAck: PeringatanAckMap;
-  setPeringatanAck: (
-    ack: PeringatanAckMap | ((prev: PeringatanAckMap) => PeringatanAckMap)
-  ) => void;
 
   // Navigation states - untuk mengatur Navigation
   activeTab: string;
@@ -116,7 +99,18 @@ type CashierStateContextValue = {
 
   // Attendance refresh signal (untuk sidebar indicator absen)
   attendanceChangedTick: number;
-  setAttendanceChangedTick: (updater: (prev: number) => number) => void;
+  setAttendanceChangedTick: (tick: number) => void;
+
+  // SO Draft/Result Modal state
+  showSODraftResultModal: boolean;
+  setShowSODraftResultModal: (show: boolean) => void;
+  opnameResults: any[];
+  setOpnameResults: (results: any[]) => void;
+  draftOpnameResults: any[];
+  setDraftOpnameResults: (results: any[]) => void;
+
+  // Navigation guard function
+  navigateWithConfirmation: (url: string) => boolean;
 };
 
 const CashierStateContext = createContext<CashierStateContextValue | undefined>(
@@ -169,39 +163,12 @@ export function CashierStateProvider({
   const [besarOpen, setBesarOpen] = useState(false);
   const [riwayatOpen, setRiwayatOpen] = useState(false);
   const [dataMasterOpen, setDataMasterOpen] = useState(false);
-  const [laporanSub, setLaporanSub] = useState<LaporanSub>("bahan");
+  const [laporanSub, setLaporanSub] = useState<LaporanSub>("bahan_baku_harian");
   const [currentSection, setCurrentSection] = useState<string>("Point of Sale");
   const [displayedSection, setDisplayedSection] =
     useState<string>("Point of Sale");
   const [activeInventoryType, setActiveInventoryType] =
     useState<LaporanSub | null>(null);
-  // Stock opname warning feature is disabled; expose static defaults
-  const [stockOpnameWarnings] = useState<StockWarnings>({
-    bahan: false,
-    alat: false,
-    besar: false,
-  });
-  const warningLoading: boolean = false;
-  const [warningPeriods] = useState<{
-    bahan: { start: Date; end: Date } | null;
-    alat: { start: Date; end: Date } | null;
-    besar: { start: Date; end: Date } | null;
-  }>({ bahan: null, alat: null, besar: null });
-  const muteWarningForType = (_t: "bahan" | "alat" | "besar") => {
-    // no-op: warning system disabled
-  };
-  const [fromWhatsAppAck, setFromWhatsAppAck] = useState<AckMap>({
-    bahan: false,
-    alat: false,
-    besar: false,
-  });
-  const [peringatanAck, setPeringatanAck] = useState<PeringatanAckMap>({
-    bahan: {},
-    alat: {},
-    besar: {},
-    "besar-rutin": {},
-    "besar-khusus": {},
-  });
 
   // Navigation states - untuk mengatur Navigation
   const [activeTab, setActiveTab] = useState("produk");
@@ -229,6 +196,12 @@ export function CashierStateProvider({
   const [showDraftPage, setShowDraftPage] = useState(false);
   const [selectedDrafts, setSelectedDrafts] = useState<string[]>([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
+  
+  // SO Draft/Result Modal states
+  const [showSODraftResultModal, setShowSODraftResultModal] = useState(false);
+  const [opnameResults, setOpnameResults] = useState<any[]>([]);
+  const [draftOpnameResults, setDraftOpnameResults] = useState<any[]>([]);
+  
   const [currentTime, setCurrentTime] = useState<CurrentTimeParts>(() => {
     const now = new Date();
     return {
@@ -352,6 +325,58 @@ export function CashierStateProvider({
   // Sinyal perubahan absensi (di-trigger dari halaman absensi setelah check-in / check-out)
   const [attendanceChangedTick, setAttendanceChangedTick] = useState<number>(0);
 
+  // Navigation guard function
+  const navigateWithConfirmation = (url: string): boolean => {
+    // Check if we're on a stock opname page with unsaved data
+    const currentPath = window.location.pathname;
+    
+    if (currentPath.startsWith('/cashier/inventory/laporan/')) {
+      // Extract code from URL
+      const code = currentPath.split('/').pop();
+      if (code) {
+        // Check for unsaved data in localStorage
+        const savedData = localStorage.getItem(`stock-opname-${code}`);
+        if (savedData) {
+          try {
+            const parsed = JSON.parse(savedData);
+            const hasUnsavedData = (
+              (parsed.catatan && parsed.catatan.trim() !== '') ||
+              (parsed.selectedSpecialCategory && parsed.selectedSpecialCategory !== '') ||
+              (parsed.tableData && Object.values(parsed.tableData).some((items: any) => 
+                Array.isArray(items) && items.some((item: any) => 
+                  (item.qty && item.qty.trim() !== '') || 
+                  (item.rusak && item.rusak.trim() !== '') || 
+                  (item.keterangan && item.keterangan.trim() !== '')
+                )
+              ))
+            );
+            
+            if (hasUnsavedData) {
+              const shouldNavigate = window.confirm('Apakah Anda yakin ingin pindah halaman? Data yang belum disimpan akan hilang.');
+              if (shouldNavigate) {
+                // Clear saved data before navigating
+                localStorage.removeItem(`stock-opname-${code}`);
+                // Use Next.js router for navigation
+                window.location.href = url;
+                return true; // Navigation occurred
+              } else {
+                // User cancelled - do nothing, stay on current page
+                // Don't navigate, don't refresh, just return
+                return false; // Navigation cancelled
+              }
+            }
+          } catch (error) {
+            console.error('Error checking saved data:', error);
+          }
+        }
+      }
+    }
+    
+    // Navigate normally if no unsaved data or not on stock opname page
+    window.location.href = url;
+    return true; // Navigation occurred
+  };
+
   const value: CashierStateContextValue = {
     // Sidebar states
     sidebarOpen,
@@ -377,14 +402,6 @@ export function CashierStateProvider({
     setDisplayedSection,
     activeInventoryType,
     setActiveInventoryType,
-    stockOpnameWarnings,
-    warningLoading,
-    warningPeriods,
-    muteWarningForType,
-    fromWhatsAppAck,
-    setFromWhatsAppAck,
-    peringatanAck,
-    setPeringatanAck,
 
     // Navigation states - untuk mengatur Navigation
     activeTab,
@@ -433,6 +450,17 @@ export function CashierStateProvider({
     // Attendance refresh signal (untuk sidebar indicator absen)
     attendanceChangedTick,
     setAttendanceChangedTick,
+    
+    // SO Draft/Result Modal state
+    showSODraftResultModal,
+    setShowSODraftResultModal,
+    opnameResults,
+    setOpnameResults,
+    draftOpnameResults,
+    setDraftOpnameResults,
+    
+    // Navigation guard function
+    navigateWithConfirmation,
   };
 
   return (

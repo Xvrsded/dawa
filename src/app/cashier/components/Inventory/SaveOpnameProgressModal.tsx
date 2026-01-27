@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import ModalBase from "./ModalBase";
+import ModalBase from "./../ModalBase";
 
 type SaveStatus = "loading" | "success" | "error";
 

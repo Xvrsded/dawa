@@ -1,21 +1,28 @@
-// Transaction number generator dengan format AA-BB-CC-DD-XXXXX
-// AA = Kode outlet, BB = Tanggal, CC = Bulan, DD = Tahun, XXXXX = Nomor urut
-// Prefix: S = Success, C = Cancelled, D = Draft
-// Generate di server untuk memastikan unik dan konsisten
 
-// Function otomatis generate order number dengan parameter outlet_id dan status
-export const generateOrderNumberTransaction = async (outletId: string, status: string = 'success'): Promise<string> => {
+// Function otomatis generate order number dengan parameter outlet_id, status, dan payment method
+export const generateOrderNumberTransaction = async (
+  outletId: string, 
+  status: string = 'success',
+  paymentMethodCode?: string
+): Promise<string> => {
   try {
-    // Panggil API dengan outlet_id dan status parameter
+    // Panggil API dengan outlet_id, status, dan payment method parameter
+    const requestBody: any = {
+      outletId: outletId,
+      status: status
+    };
+
+    // Tambahkan payment method jika ada
+    if (paymentMethodCode) {
+      requestBody.paymentMethodCode = paymentMethodCode;
+    }
+
     const response = await fetch('/api/transaction/generate-order-number', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        outletId: outletId,
-        status: status
-      })
+      body: JSON.stringify(requestBody)
     });
 
     if (!response.ok) {
@@ -30,7 +37,7 @@ export const generateOrderNumberTransaction = async (outletId: string, status: s
 
     return data.orderNumber;
   } catch (error) {
-    console.error('Error generating order number with outlet ID and status:', error);
+    console.error('Error generating order number with outlet ID, status, and payment method:', error);
     throw error;
   }
 };

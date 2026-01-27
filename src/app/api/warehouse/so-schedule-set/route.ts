@@ -1,16 +1,20 @@
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/database";
 
+const ALLOWED_SCHEDULE_TYPES = new Set(["harian", "tanggal", "akhir_bulan"]);
+
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const { so_category, active_schedule_type } = body || {};
 
-    const soCategory = typeof so_category === "string" ? so_category.trim() : "";
-    const scheduleType =
+    // so_category di-request dianggap sebagai master_stock_opname_category.code
+    const soCategoryCode =
+      typeof so_category === "string" ? so_category.trim() : "";
+    const scheduleTypeRaw =
       typeof active_schedule_type === "string" ? active_schedule_type.trim() : "";
 
-    if (!soCategory || !scheduleType) {
+    if (!soCategoryCode || !scheduleTypeRaw) {
       return NextResponse.json(
         {
           success: false,
@@ -20,7 +24,36 @@ export async function POST(req: Request) {
       );
     }
 
+    const scheduleType = scheduleTypeRaw as string;
+    if (!ALLOWED_SCHEDULE_TYPES.has(scheduleType)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "active_schedule_type tidak valid",
+        },
+        { status: 400 }
+      );
+    }
+
     const pool = getPool();
+
+    // Cari UUID kategori berdasarkan code
+    const catRes = await pool.query(
+      `SELECT id FROM master_stock_opname_category WHERE code = $1 AND archived = FALSE LIMIT 1`,
+      [soCategoryCode]
+    );
+
+    if (catRes.rowCount === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Kategori SO tidak ditemukan untuk code tersebut",
+        },
+        { status: 400 }
+      );
+    }
+
+    const soCategoryId = catRes.rows[0].id; // UUID
 
     const result = await pool.query(
       `
@@ -32,7 +65,7 @@ export async function POST(req: Request) {
         updated_at = NOW()
       RETURNING id, so_category, active_schedule_type, updated_at
     `,
-      [soCategory, scheduleType]
+      [soCategoryId, scheduleType]
     );
 
     return NextResponse.json({

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface OutletSaleRow {
   id: string;
@@ -67,6 +67,54 @@ export default function RiwayatOutletPage() {
     return orderNumber || "-";
   };
 
+  const handleReprintSuratJalan = (tx: OutletSaleRow) => {
+    const raw = tx.raw || {};
+    const orderNumberRaw = (raw.order_number || "").toString().trim();
+    const saleDateValue: string | null = raw.sale_date || tx.createdAt;
+
+    if (!orderNumberRaw || !saleDateValue) {
+      alert("Surat jalan belum tersedia untuk transaksi ini.");
+      return;
+    }
+
+    try {
+      // Samakan format dengan helper generateSuratJalanPdf:
+      // selalu pakai prefix 'S' di depan No Transaksi sebelum disimpan sebagai file.
+      let noTransaksi = orderNumberRaw;
+      if (!noTransaksi.startsWith("S")) {
+        if (noTransaksi.length > 0) {
+          noTransaksi = "S" + noTransaksi.slice(1);
+        } else {
+          noTransaksi = "S";
+        }
+      }
+
+      const safeNoTransaksi = noTransaksi.replace(/[\\/:*?"<>|]/g, "-");
+
+      const d = new Date(saleDateValue);
+      if (isNaN(d.getTime())) {
+        alert("Tanggal transaksi tidak valid untuk surat jalan.");
+        return;
+      }
+
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; // YYYY-MM
+      const fileName = `Surat Jalan ${safeNoTransaksi}.pdf`;
+      const url = `/uploads/surat-jalan/${ym}/${encodeURIComponent(fileName)}`;
+
+      // Paksa browser untuk mengunduh file dengan nama yang sama
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      a.target = "_blank";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } catch (e) {
+      console.error("Gagal membuka PDF surat jalan:", e);
+      alert("Gagal membuka PDF surat jalan.");
+    }
+  };
+
   const formatComplaintNumber = (
     ws: ComplaintRow,
     relatedTx?: OutletSaleRow | null
@@ -120,6 +168,11 @@ export default function RiwayatOutletPage() {
   const [datePreset, setDatePreset] = useState<"all" | "2" | "7" | "30">(
     "all"
   );
+  // Filter outlet (berlaku untuk kedua tab) - multi select seperti forecasting
+  const [selectedOutletNames, setSelectedOutletNames] = useState<string[]>([]);
+  const [showOutletFilter, setShowOutletFilter] = useState(false);
+  const [outletSearch, setOutletSearch] = useState("");
+  const outletFilterRef = useRef<HTMLDivElement | null>(null);
 
   const fetchWarehouseSales = async () => {
     setWarehouseSalesLoading(true);
@@ -173,6 +226,7 @@ export default function RiwayatOutletPage() {
               : rawStatus === "rejected"
               ? "Rejected"
               : "Open";
+
           return {
             id: row.id,
             complaintNumber: row.complaint_number || null,
@@ -363,13 +417,27 @@ export default function RiwayatOutletPage() {
     return true;
   };
 
-  const filteredWarehouseSales = warehouseSales.filter((tx) =>
-    isWithinRange(tx.createdAt)
-  );
+  const filteredWarehouseSales = warehouseSales.filter((tx) => {
+    if (!isWithinRange(tx.createdAt)) return false;
+    if (
+      selectedOutletNames.length > 0 &&
+      !selectedOutletNames.includes(tx.outletName)
+    ) {
+      return false;
+    }
+    return true;
+  });
 
-  const filteredComplaints = complaints.filter((c) =>
-    isWithinRange(c.saleDate || c.createdAt)
-  );
+  const filteredComplaints = complaints.filter((c) => {
+    if (!isWithinRange(c.saleDate || c.createdAt)) return false;
+    if (
+      selectedOutletNames.length > 0 &&
+      !selectedOutletNames.includes(c.outletName)
+    ) {
+      return false;
+    }
+    return true;
+  });
 
   const hasAnyWarehouseSales = warehouseSales.length > 0;
   const hasAnyComplaints = complaints.length > 0;
@@ -378,6 +446,31 @@ export default function RiwayatOutletPage() {
   warehouseSales.forEach((tx) => {
     warehouseSaleMap.set(tx.id, tx);
   });
+
+  // Kumpulkan daftar outlet unik dari transaksi & komplain untuk dropdown filter
+  const outletOptions = Array.from(
+    new Set([
+      ...warehouseSales.map((tx) => tx.outletName).filter(Boolean),
+      ...complaints.map((c) => c.outletName).filter(Boolean),
+    ])
+  ).sort();
+
+  // Tutup popover filter outlet jika klik di luar
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (!showOutletFilter) return;
+      if (
+        outletFilterRef.current &&
+        outletFilterRef.current.contains(e.target as Node)
+      ) {
+        return;
+      }
+      setShowOutletFilter(false);
+    };
+
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, [showOutletFilter]);
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-4">
@@ -407,19 +500,126 @@ export default function RiwayatOutletPage() {
           </button>
         </div>
         <div className="flex items-center gap-2 text-[11px] sm:text-xs md:text-sm text-gray-700">
-          <span className="hidden sm:inline"></span>
-          <select
-            value={datePreset}
-            onChange={(e) =>
-              applyDatePreset(e.target.value as "all" | "2" | "7" | "30")
-            }
-            className="border border-gray-300 rounded-md px-2 py-1 text-[11px] sm:text-xs md:text-sm bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
-          >
-            <option value="all">Semua</option>
-            <option value="2">2 hari</option>
-            <option value="7">7 hari</option>
-            <option value="30">30 hari</option>
-          </select>
+          {/* Filter Outlet: tombol + popover seperti forecasting */}
+          <div className="relative" ref={outletFilterRef}>
+            <button
+              type="button"
+              onClick={() => setShowOutletFilter((prev) => !prev)}
+              className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-[11px] sm:text-xs font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 whitespace-nowrap"
+            >
+              Filter Outlet
+              {selectedOutletNames.length > 0 && (
+                <span className="ml-2 inline-flex items-center justify-center px-1.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px]">
+                  {selectedOutletNames.length}
+                </span>
+              )}
+            </button>
+
+            {showOutletFilter && (
+              <div className="absolute right-0 mt-2 w-64 sm:w-72 bg-white border border-gray-200 rounded-lg shadow-xl z-40 p-3 space-y-2">
+                <div className="text-xs font-semibold text-gray-800 mb-1">
+                  Pilih Outlet
+                </div>
+                <div className="relative">
+                  {/* Checkbox pilih semua di dalam search bar */}
+                  <input
+                    type="checkbox"
+                    className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500 absolute left-2 top-1/2 -translate-y-1/2"
+                    checked={
+                      outletOptions.length > 0 &&
+                      outletOptions.every((name) =>
+                        selectedOutletNames.includes(name)
+                      )
+                    }
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedOutletNames(outletOptions);
+                      } else {
+                        setSelectedOutletNames([]);
+                      }
+                    }}
+                  />
+                  <input
+                    type="text"
+                    value={outletSearch}
+                    onChange={(e) => setOutletSearch(e.target.value)}
+                    className="w-full pl-8 pr-3 py-1.5 border rounded-md text-xs sm:text-sm text-gray-800"
+                    placeholder="Cari outlet..."
+                  />
+                </div>
+
+                <div className="border rounded-md max-h-64 overflow-auto mt-2">
+                  {(() => {
+                    const q = outletSearch.trim().toLowerCase();
+                    const filtered = q
+                      ? outletOptions.filter((name) =>
+                          name.toLowerCase().includes(q)
+                        )
+                      : outletOptions;
+
+                    if (filtered.length === 0) {
+                      return (
+                        <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
+                          Tidak ada outlet yang cocok dengan filter.
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <ul className="divide-y divide-gray-100">
+                        {filtered.map((name) => {
+                          const checked = selectedOutletNames.includes(name);
+
+                          const toggle = () => {
+                            setSelectedOutletNames((prev) =>
+                              prev.includes(name)
+                                ? prev.filter((v) => v !== name)
+                                : [...prev, name]
+                            );
+                          };
+
+                          return (
+                            <li
+                              key={name}
+                              className="px-3 py-2 text-[11px] sm:text-xs flex items-center justify-between gap-2 cursor-pointer hover:bg-gray-50"
+                              onClick={toggle}
+                            >
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    e.stopPropagation();
+                                    toggle();
+                                  }}
+                                />
+                                <span className="text-gray-800">{name}</span>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <select
+              value={datePreset}
+              onChange={(e) =>
+                applyDatePreset(e.target.value as "all" | "2" | "7" | "30")
+              }
+              className="border border-gray-300 rounded-md px-2 py-1 text-[11px] sm:text-xs md:text-sm bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+            >
+              <option value="all">Semua</option>
+              <option value="2">2 hari</option>
+              <option value="7">7 hari</option>
+              <option value="30">30 hari</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -459,6 +659,9 @@ export default function RiwayatOutletPage() {
                     </th>
                     <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
                       Status
+                    </th>
+                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                      Aksi
                     </th>
                     <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
                       Tanggal
@@ -502,6 +705,16 @@ export default function RiwayatOutletPage() {
                         >
                           {tx.status}
                         </span>
+                      </td>
+                      <td className="px-4 sm:px-6 py-2 align-top text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleReprintSuratJalan(tx)}
+                          className="inline-flex items-center px-3 py-1.5 rounded-lg border border-gray-400 text-[11px] sm:text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={!tx.raw?.order_number}
+                        >
+                          Print PDF
+                        </button>
                       </td>
                       <td className="px-4 sm:px-6 py-2 align-top whitespace-nowrap text-gray-800 text-center">
                         {tx.waktu}
