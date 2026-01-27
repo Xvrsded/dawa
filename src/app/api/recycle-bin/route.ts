@@ -215,8 +215,13 @@ export async function DELETE(req: NextRequest) {
         await client.query(`DELETE FROM recipe_item WHERE item_id = $1`, [itemId]);
 
         // 2. Clean up Inventory/Stocks
-        await client.query(`DELETE FROM stock WHERE item_id = $1`, [itemId]);
-        await client.query(`DELETE FROM stock_opname WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM outlet_stock WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM stock_batch WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM stock_opname_item WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM item_required_so WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM stock_summary WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM transfer_request_item WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM warehouse_transfer_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id = $1)`, [itemId]);
         await client.query(`DELETE FROM stock_monthly_summary WHERE item_id = $1`, [itemId]);
         await client.query(`DELETE FROM item_warehouse_safety_stock WHERE item_id = $1`, [itemId]);
         await client.query(`DELETE FROM item_outlet_safety_stock WHERE item_id = $1`, [itemId]);
@@ -224,7 +229,7 @@ export async function DELETE(req: NextRequest) {
         // Warehouse specific cleanups
         // cleanup dependencies of warehouse_item
         await client.query(`DELETE FROM stock_opname_warehouse_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id = $1)`, [itemId]);
-        await client.query(`DELETE FROM warehouse_transaction_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id = $1)`, [itemId]);
+        await client.query(`DELETE FROM warehouse_sale_item WHERE item_id = $1`, [itemId]);
         
         await client.query(`DELETE FROM warehouse_stock WHERE item_id = $1`, [itemId]);
         await client.query(`DELETE FROM warehouse_item WHERE item_id = $1`, [itemId]);
@@ -395,7 +400,7 @@ export async function DELETE(req: NextRequest) {
           [catId]
         );
         await client.query(
-          `DELETE FROM stock_opname WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
+          `DELETE FROM stock_opname_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
           [catId]
         );
          await client.query(

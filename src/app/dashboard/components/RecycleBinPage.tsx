@@ -71,15 +71,14 @@ export default function RecycleBinPage() {
   const [isBatchRestoring, setIsBatchRestoring] = useState(false);
 
   const tabs = [
-    { key: 'menu' as const, label: 'Menu', icon: '🍽️' },
+    { key: 'menu' as const, label: 'Produk', icon: '🍽️' },
     { key: 'recipe' as const, label: 'Resep', icon: '📝' },
-    { key: 'item' as const, label: 'Barang', icon: '📦' },
     { key: 'outlet' as const, label: 'Outlet', icon: '🏪' },
     { key: 'payment_method' as const, label: 'Metode Pembayaran', icon: '💳' },
     { key: 'customer' as const, label: 'Pelanggan', icon: '👥' },
     { key: 'supplier' as const, label: 'Supplier', icon: '🚚' },
-    { key: 'menu_category' as const, label: 'Kategori Menu', icon: '📂' },
-    { key: 'item_category' as const, label: 'Kategori Barang', icon: '📂' },
+    { key: 'menu_category' as const, label: 'Kategori Produk', icon: '📂' },
+    // Item Category moved to Warehouse Recycle Bin
   ];
 
   useEffect(() => {
@@ -146,7 +145,7 @@ export default function RecycleBinPage() {
       info.push(`${item.owner_count} pemilik outlet`);
     }
     if (item.menu_count && item.menu_count > 0) {
-      info.push(`${item.menu_count} menu`);
+      info.push(`${item.menu_count} produk`);
     }
     return info;
   };
@@ -154,14 +153,14 @@ export default function RecycleBinPage() {
   const getDeleteHierarchy = (type: string, item: DeletedItem): DependencyDetail => {
     const hierarchies: Record<string, DependencyDetail> = {
       menu: {
-        type: 'Menu',
+        type: 'Produk',
         icon: '🍽️',
         items: [
           { label: 'Recipe Items', count: item.item_count || 0 },
           { label: 'Recipes', count: item.recipe_count || 0 },
           { label: 'Promo Items', count: item.promo_count || 0 },
         ],
-        deleteOrder: '1. Promo Items → 2. Recipe Items → 3. Recipes → 4. Menu',
+        deleteOrder: '1. Promo Items → 2. Recipe Items → 3. Recipes → 4. Produk',
       },
       recipe: {
         type: 'Recipe',
@@ -216,25 +215,16 @@ export default function RecycleBinPage() {
         deleteOrder: '1. Goods Receipt → 2. Supplier',
       },
       menu_category: {
-        type: 'Kategori Menu',
+        type: 'Kategori Produk',
         icon: '📂',
         items: [
-          { label: 'SEMUA MENU di kategori ini', count: item.menu_count || 0 },
+          { label: 'SEMUA PRODUK di kategori ini', count: item.menu_count || 0 },
           { label: 'Resep & Bahan Baku Terkait', count: 999 },
           { label: 'Transaksi Penjualan Terkait', count: 999 },
         ],
-        deleteOrder: '1. Transaksi, Resep, Promo → 2. Menu → 3. Kategori Menu',
+        deleteOrder: '1. Transaksi, Resep, Promo → 2. Produk → 3. Kategori Produk',
       },
-      item_category: {
-        type: 'Kategori Barang',
-        icon: '📂',
-        items: [
-          { label: 'SEMUA BARANG di kategori ini', count: item.item_count || 0 },
-          { label: 'Stok & Opname Terkait', count: 999 },
-          { label: 'Logistik (Masuk/Keluar)', count: 999 },
-        ],
-        deleteOrder: '1. Stok, Logistik, Resep → 2. Barang → 3. Kategori Barang',
-      },
+      // item_category moved to warehouse recycle bin
     };
 
     return hierarchies[type] || {
