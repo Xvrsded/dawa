@@ -1393,7 +1393,7 @@ export default function POSPage() {
     try {
 
     // Generate order number with outlet ID for draft
-    const draftOrderNumber = await generateOrderNumberTransaction(outletId, 'draft');
+    const draftOrderNumber = await generateOrderNumberTransaction(outletId, 'draft', selectedPaymentMethod);
     
     // Calculate totals
     const { subtotalAll, sumPromoAfterAll, totalAll } = getCartTotalsWithDiscount();
@@ -3016,7 +3016,7 @@ export default function POSPage() {
         setSaveTxError(undefined);
 
         // Generate order number for cancelled transaction
-        const cancelOrderNumber = await generateOrderNumberTransaction(outletId, 'cancelled');
+        const cancelOrderNumber = await generateOrderNumberTransaction(outletId, 'cancelled', selectedPaymentMethod);
 
         // Hitung subtotal & diskon seperti di tampilan, untuk dikirim ke backend
         const { subtotalAll, sumPromoAfterAll, totalAll } = getCartTotalsWithDiscount();
@@ -3516,7 +3516,7 @@ export default function POSPage() {
       );
 
       // Generate order number with outlet ID
-      const generatedOrderNumber = await generateOrderNumberTransaction(outletId, 'success');
+      const generatedOrderNumber = await generateOrderNumberTransaction(outletId, 'success', method);
       setOrderNumber(generatedOrderNumber);
 
       const { subtotalAll, sumPromoAfterAll, totalAll } =

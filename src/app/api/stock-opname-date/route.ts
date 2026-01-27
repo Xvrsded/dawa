@@ -24,17 +24,17 @@ function formatLabel(dateString: string) {
   });
 }
 
-// GET: ambil jadwal SO berdasarkan so_category + setting schedule (schema baru)
+// GET: ambil jadwal SO berdasarkan code dari master_stock_opname_category
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
-    const soCategory = url.searchParams.get("so_category");
+    const code = url.searchParams.get("code");
 
-    if (!soCategory) {
+    if (!code) {
       return NextResponse.json(
         {
           success: false,
-          message: "so_category wajib diisi",
+          message: "code stock opname wajib diisi",
         },
         { status: 400 }
       );
@@ -42,238 +42,263 @@ export async function GET(req: Request) {
 
     const pool = getPool();
 
-    // SPECIAL CASE: For besar-rutin, only use akhir_bulan schedule type
-    if (soCategory === "besar_rutin") {
-      const res = await pool.query(
-        `
-        SELECT id, end_of_month_day
-        FROM stock_opname_date
-        WHERE so_category = $1
-          AND schedule_type = 'akhir_bulan'
-          AND is_active = TRUE
-        `,
-        [soCategory]
+    // Step 1: Cari ID dari master_stock_opname_category berdasarkan code
+    const categoryResult = await pool.query(
+      `
+      SELECT id, code
+      FROM master_stock_opname_category
+      WHERE code = $1
+        AND is_active = TRUE
+        AND archived = FALSE
+      `,
+      [code]
+    );
+
+    if (categoryResult.rowCount === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Kategori dengan code tersebut tidak ditemukan atau tidak aktif",
+        },
+        { status: 404 }
       );
-
-      const now = new Date();
-      const year = now.getUTCFullYear();
-      const month = now.getUTCMonth();
-      const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-
-      let chosenDay: number | null = null;
-      let chosenId: string | null = null;
-
-      for (const row of res.rows || []) {
-        const v = row.end_of_month_day != null ? Number(row.end_of_month_day) : NaN;
-        if (!Number.isFinite(v)) continue;
-        // Pilih nilai terbesar yang masih berada dalam jumlah hari bulan ini
-        if (v <= lastDay && (chosenDay === null || v > chosenDay)) {
-          chosenDay = v;
-          chosenId = String(row.id);
-        }
-      }
-
-      if (chosenDay == null) {
-        return NextResponse.json({
-          success: true,
-          mode: "akhir_bulan",
-          data: [],
-        });
-      }
-
-      const jsDate = new Date(Date.UTC(year, month, chosenDay));
-      const iso = jsDate.toISOString();
-      const dateOnly = iso.split("T")[0];
-
-      return NextResponse.json({
-        success: true,
-        mode: "akhir_bulan",
-        data: [
-          {
-            id: chosenId,
-            date: dateOnly,
-            label: formatLabel(iso),
-          },
-        ],
-      });
     }
 
-    // Ambil active_schedule_type (harian / tanggal) dari tabel setting
-    const setting = await pool.query(
+    const soCategory = categoryResult.rows[0].id;
+
+    // Step 2: Ambil schedule setting untuk kategori ini
+    const settingResult = await pool.query(
       `
       SELECT active_schedule_type
       FROM stock_opname_schedule_setting
       WHERE so_category = $1
+        AND archived = FALSE
       LIMIT 1
       `,
       [soCategory]
     );
 
-    if (setting.rowCount === 0) {
+    if (settingResult.rowCount === 0) {
       return NextResponse.json({
         success: false,
-        message: "Schedule setting tidak ditemukan",
+        message: "Schedule setting tidak ditemukan untuk kategori ini",
       });
     }
 
     const activeType: "harian" | "tanggal" | "akhir_bulan" =
-      setting.rows[0].active_schedule_type;
+      settingResult.rows[0].active_schedule_type;
 
-    // CASE 1 — HARIAN: generate semua tanggal di bulan berjalan berdasarkan
-    // semua baris stock_opname_date yang aktif dengan schedule_type = 'harian'.
+    // Step 3: Generate tanggal berdasarkan schedule type
+    const now = new Date();
+    const currentYear = now.getUTCFullYear();
+    const currentMonth = now.getUTCMonth();
+    
+    // Generate hanya untuk bulan ini (untuk akhir_bulan hanya butuh 1 data)
+    let generatedDates: { id: string; date: string; label: string }[] = [];
+    
+    const targetYear = currentYear;
+    const targetMonth = currentMonth;
+    const lastDayOfMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+
     if (activeType === "harian") {
-      const q = await pool.query(
+      // Query untuk schedule_type = 'harian'
+      const hariResult = await pool.query(
         `
         SELECT id, day_of_week
         FROM stock_opname_date
         WHERE so_category = $1
           AND schedule_type = 'harian'
           AND is_active = TRUE
+          AND archived = FALSE
         `,
         [soCategory]
       );
 
-      const rows = q.rows || [];
-      const days = rows
-        .map((row: any) => String(row.day_of_week))
-        .filter((v) => !!v);
-
-      if (days.length === 0) {
-        return NextResponse.json({
-          success: true,
-          mode: "harian",
-          data: [],
-        });
-      }
-
       const targetDays = new Set<number>();
       const idByDay = new Map<number, string>();
-      for (const row of rows) {
-        const d = String(row.day_of_week);
-        const mapped = dayMap[d];
-        if (typeof mapped === "number") {
-          targetDays.add(mapped);
-          // Jika ada lebih dari satu baris untuk hari yang sama,
-          // baris terakhir akan menimpa id sebelumnya (diasumsikan jarang terjadi).
-          idByDay.set(mapped, String(row.id));
+
+      for (const row of hariResult.rows) {
+        const dayName = String(row.day_of_week);
+        const dayNumber = dayMap[dayName];
+        if (typeof dayNumber === "number") {
+          targetDays.add(dayNumber);
+          idByDay.set(dayNumber, String(row.id));
         }
       }
 
-      if (targetDays.size === 0) {
-        return NextResponse.json({
-          success: false,
-          message: "Mapping hari tidak valid untuk kategori ini",
-        });
-      }
-
-      const now = new Date();
-      const year = now.getUTCFullYear();
-      const month = now.getUTCMonth();
-      const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-
-      const generated: { id: string | null; date: string; label: string }[] = [];
-      for (let d = 1; d <= lastDay; d++) {
-        const jsDate = new Date(Date.UTC(year, month, d));
-        const day = jsDate.getUTCDay();
-        if (targetDays.has(day)) {
+      // Generate semua tanggal dalam bulan yang sesuai dengan hari yang ditentukan
+      for (let day = 1; day <= lastDayOfMonth; day++) {
+        const jsDate = new Date(Date.UTC(targetYear, targetMonth, day));
+        const dayOfWeek = jsDate.getUTCDay();
+        
+        if (targetDays.has(dayOfWeek)) {
           const dateStr = jsDate.toISOString().split("T")[0];
-          generated.push({
-            id: idByDay.get(day) ?? null,
+          generatedDates.push({
+            id: idByDay.get(dayOfWeek) || "",
             date: dateStr,
             label: formatLabel(dateStr),
           });
         }
       }
-
-      return NextResponse.json({ success: true, mode: "harian", data: generated });
-    }
-
-    // CASE 2 — AKHIR_BULAN: gunakan konfigurasi end_of_month_day untuk menentukan
-    // satu tanggal SO di akhir bulan berjalan.
-    if (activeType === "akhir_bulan") {
-      const res = await pool.query(
+    } else if (activeType === "tanggal") {
+      // Query untuk schedule_type = 'tanggal'
+      const tanggalResult = await pool.query(
         `
-        SELECT id, end_of_month_day
+        SELECT id, day_of_month
         FROM stock_opname_date
         WHERE so_category = $1
-          AND schedule_type = 'akhir_bulan'
+          AND schedule_type = 'tanggal'
           AND is_active = TRUE
+          AND archived = FALSE
+          AND day_of_month <= $2
+        ORDER BY day_of_month ASC
         `,
-        [soCategory]
+        [soCategory, lastDayOfMonth]
       );
 
-      const now = new Date();
-      const year = now.getUTCFullYear();
-      const month = now.getUTCMonth();
-      const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-
-      let chosenDay: number | null = null;
-      let chosenId: string | null = null;
-
-      for (const row of res.rows || []) {
-        const v = row.end_of_month_day != null ? Number(row.end_of_month_day) : NaN;
-        if (!Number.isFinite(v)) continue;
-        // Pilih nilai terbesar yang masih berada dalam jumlah hari bulan ini
-        if (v <= lastDay && (chosenDay === null || v > chosenDay)) {
-          chosenDay = v;
-          chosenId = String(row.id);
-        }
-      }
-
-      if (chosenDay == null) {
-        return NextResponse.json({
-          success: true,
-          mode: "akhir_bulan",
-          data: [],
+      for (const row of tanggalResult.rows) {
+        const jsDate = new Date(Date.UTC(targetYear, targetMonth, row.day_of_month));
+        const dateStr = jsDate.toISOString().split("T")[0];
+        generatedDates.push({
+          id: String(row.id),
+          date: dateStr,
+          label: formatLabel(dateStr),
         });
       }
+    } else if (activeType === "akhir_bulan") {
+        // Query untuk schedule_type = 'akhir_bulan'
+        const akhirBulanResult = await pool.query(
+          `
+          SELECT id, end_of_month_day
+          FROM stock_opname_date
+          WHERE so_category = $1
+            AND schedule_type = 'akhir_bulan'
+            AND is_active = TRUE
+            AND archived = FALSE
+          `,
+          [soCategory]
+        );
 
-      const jsDate = new Date(Date.UTC(year, month, chosenDay));
-      const iso = jsDate.toISOString();
-      const dateOnly = iso.split("T")[0];
+        // Pilih tanggal paling terakhir yang masih valid dalam bulan ini
+        let chosenDay: number | null = null;
+        let chosenId: string | null = null;
 
-      return NextResponse.json({
-        success: true,
-        mode: "akhir_bulan",
-        data: [
-          {
+        for (const row of akhirBulanResult.rows) {
+          const endDay = row.end_of_month_day ? Number(row.end_of_month_day) : NaN;
+          if (Number.isFinite(endDay) && endDay <= lastDayOfMonth) {
+            if (chosenDay === null || endDay > chosenDay) {
+              chosenDay = endDay;
+              chosenId = String(row.id);
+            }
+          }
+        }
+
+        // Hanya tambahkan jika ada data yang valid untuk bulan ini
+        if (chosenDay !== null && chosenId !== null) {
+          const jsDate = new Date(Date.UTC(targetYear, targetMonth, chosenDay));
+          const dateStr = jsDate.toISOString().split("T")[0];
+          generatedDates.push({
             id: chosenId,
-            date: dateOnly,
-            label: formatLabel(iso),
-          },
-        ],
-      });
+            date: dateStr,
+            label: formatLabel(dateStr),
+          });
+        }
     }
 
-    // CASE 3 — TANGGAL: ambil semua baris aktif dengan schedule_type = 'tanggal'
-    const res = await pool.query(
-      `
-      SELECT id, day_of_month
-      FROM stock_opname_date
-      WHERE so_category = $1
-        AND schedule_type = 'tanggal'
-        AND is_active = TRUE
-      ORDER BY day_of_month ASC
-      `,
-      [soCategory]
-    );
+    // Step 5: Fetch tolerance settings untuk menambahkan tanggal tambahan
+    let toleranceDays = 0;
+    try {
+      const toleranceResult = await pool.query(
+        `
+        SELECT tolerance_days
+        FROM stock_opname_tolerance_setting
+        WHERE archived = FALSE
+        ORDER BY tolerance_days ASC
+        LIMIT 1
+        `
+      );
+      
+      if (toleranceResult.rows.length > 0) {
+        toleranceDays = Number(toleranceResult.rows[0].tolerance_days) || 0;
+      }
+      
+      // Debug log untuk troubleshooting
+      console.log(`Tolerance days fetched: ${toleranceDays}`);
+      console.log(`Generated dates count: ${generatedDates.length}`);
+      
+    } catch (error) {
+      // console.warn("Warning: Failed to fetch tolerance settings:", error);
+      toleranceDays = 0;
+    }
 
-    const now = new Date();
-    const year = now.getUTCFullYear();
-    const month = now.getUTCMonth();
+    // Step 6: Cek apakah semua tanggal utama sudah lengkap
+    let shouldGenerateTolerance = true;
+    if (generatedDates.length > 0) {
+      if (activeType === "akhir_bulan") {
+        // Untuk akhir_bulan, selalu generate tolerance +1
+        console.log(`Akhir bulan schedule type, tolerance will always be generated`);
+      } else if (activeType === "tanggal") {
+        // Untuk tanggal, cek apakah sudah mencapai tanggal terakhir bulan
+        const lastGeneratedDate = new Date(generatedDates[generatedDates.length - 1].date);
+        const lastDayOfMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+        
+        if (lastGeneratedDate.getUTCDate() === lastDayOfMonth) {
+          shouldGenerateTolerance = false;
+          console.log(`All main dates are complete (last day: ${lastDayOfMonth}), skipping tolerance`);
+        } else {
+          console.log(`Tanggal not complete (generated: ${lastGeneratedDate.getUTCDate()}, last day: ${lastDayOfMonth}), tolerance will be generated`);
+        }
+      } else if (activeType === "harian") {
+        // Untuk harian, selalu generate tolerance karena tidak ada "lengkap" yang pasti
+        console.log(`Harian schedule type, tolerance will be generated`);
+      }
+    }
 
-    const formatted = res.rows.map((row: any) => {
-      const jsDate = new Date(Date.UTC(year, month, row.day_of_month));
-      const iso = jsDate.toISOString();
-      const dateOnly = iso.split("T")[0];
-      return {
-        id: row.id,
-        date: dateOnly,
-        label: formatLabel(iso),
-      };
+    // Step 7: Generate tanggal tambahan berdasarkan tolerance
+    if (toleranceDays > 0 && generatedDates.length > 0 && shouldGenerateTolerance) {
+      const additionalDates: Array<{id: string, date: string, label: string}> = [];
+      
+      // console.log(`Generating tolerance dates for ${generatedDates.length} base dates`);
+      
+      for (let i = 1; i <= toleranceDays; i++) {
+        for (const baseDate of generatedDates) {
+          const baseDateObj = new Date(baseDate.date);
+          const toleranceDate = new Date(baseDateObj);
+          toleranceDate.setDate(toleranceDate.getDate() + i);
+          
+          // Cek apakah tolerance date bentrok dengan existing dates
+          const toleranceDateStr = toleranceDate.toISOString().split("T")[0];
+          const isConflict = generatedDates.some(d => d.date === toleranceDateStr) ||
+                            additionalDates.some(d => d.date === toleranceDateStr);
+          
+          // console.log(`Checking tolerance +${i} from ${baseDate.date}: ${toleranceDateStr}, conflict: ${isConflict}`);
+          
+          // Jika tidak bentrok, tambahkan sebagai tanggal tambahan
+          if (!isConflict) {
+            additionalDates.push({
+              id: `${baseDate.id}`, // ID terkait dengan date utama
+              date: toleranceDateStr,
+              label: `${formatLabel(toleranceDateStr)} (Tolerance +${i})`,
+            });
+            // console.log(`Added tolerance date: ${toleranceDateStr}`);
+          }
+        }
+      }
+      
+      // Gabungkan tanggal utama dengan tanggal tambahan
+      generatedDates = [...generatedDates, ...additionalDates];
+      // console.log(`Final dates count: ${generatedDates.length}`);
+    }
+
+    // Sort semua tanggal
+    generatedDates.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    return NextResponse.json({
+      success: true,
+      mode: activeType,
+      data: generatedDates,
     });
 
-    return NextResponse.json({ success: true, mode: activeType, data: formatted });
   } catch (error: any) {
     console.error("❌ GET stock_opname_date error:", error);
     return NextResponse.json(
