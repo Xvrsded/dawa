@@ -70,8 +70,11 @@ export default function Navigation() {
       return "Inventory";
     }
 
-    if (pathname === "/central-kitchen-warehouse/master-barang") {
-      return "Master Barang";
+    if (
+      pathname === "/central-kitchen-warehouse/data-master/master-barang" ||
+      pathname === "/central-kitchen-warehouse/master-barang"
+    ) {
+      return "Data Master > Master Barang";
     }
 
     if (pathname === "/central-kitchen-warehouse/monitoring-outlet/master-barang-outlet") {
@@ -87,6 +90,10 @@ export default function Navigation() {
         return "Data Master > Permissions";
       } else if (pathname === "/central-kitchen-warehouse/data-master/tenant") {
         return "Data Master > Tenant";
+      } else if (pathname === "/central-kitchen-warehouse/data-master/master-supplier") {
+        return "Data Master > Master Supplier";
+      } else if (pathname === "/central-kitchen-warehouse/data-master/master-barang") {
+        return "Data Master > Master Barang";
       }
       return "Data Master";
     }
@@ -175,11 +182,27 @@ export default function Navigation() {
       return;
     }
 
-    if (pathname === "/central-kitchen-warehouse/master-barang") {
-      if (currentSection !== "Master Barang") {
-        setCurrentSection("Master Barang");
-        setDisplayedSection("Master Barang");
-        setActiveMenu("Master Barang");
+    if (
+      pathname === "/central-kitchen-warehouse/data-master/master-barang" ||
+      pathname === "/central-kitchen-warehouse/master-barang"
+    ) {
+      if (currentSection !== "Data Master > Master Barang") {
+        setCurrentSection("Data Master > Master Barang");
+        setDisplayedSection("Data Master > Master Barang");
+        setActiveMenu("Data Master");
+      }
+      return;
+    }
+
+    if (
+      pathname ===
+        "/central-kitchen-warehouse/data-master/master-surat-jalan" ||
+      pathname === "/central-kitchen-warehouse/master-surat-jalan"
+    ) {
+      if (currentSection !== "Data Master > Master Surat Jalan") {
+        setCurrentSection("Data Master > Master Surat Jalan");
+        setDisplayedSection("Data Master > Master Surat Jalan");
+        setActiveMenu("Data Master");
       }
       return;
     }
@@ -193,11 +216,14 @@ export default function Navigation() {
       return;
     }
 
-    if (pathname === "/central-kitchen-warehouse/master-supplier") {
-      if (currentSection !== "Master Supplier") {
-        setCurrentSection("Master Supplier");
-        setDisplayedSection("Master Supplier");
-        setActiveMenu("Master Supplier");
+    if (
+      pathname === "/central-kitchen-warehouse/data-master/master-supplier" ||
+      pathname === "/central-kitchen-warehouse/master-supplier"
+    ) {
+      if (currentSection !== "Data Master > Master Supplier") {
+        setCurrentSection("Data Master > Master Supplier");
+        setDisplayedSection("Data Master > Master Supplier");
+        setActiveMenu("Data Master");
       }
       return;
     }

@@ -25,22 +25,6 @@ export default function CashierLayout({ children }: { children: ReactNode }) {
   );
 }
 
-// function LoadingOverlay() {
-//   const { isPageLoading, pendingNavigation } = useCashierState();
-
-//   // Jangan tampilkan LoadingOverlay jika ada pendingNavigation (konfirmasi sedang ditampilkan)
-//   if (!isPageLoading || pendingNavigation) return null;
-
-//   return (
-//     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm">
-//       <div className="flex flex-col items-center space-y-4">
-//         <div className="w-16 h-16 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
-//         <p className="text-white text-lg font-medium">Loading...</p>
-//       </div>
-//     </div>
-//   );
-// }
-
 function CashierGuard() {
   const router = useRouter();
   const { user, isLoading } = useAuth();
