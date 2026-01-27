@@ -185,6 +185,11 @@ export async function DELETE(req: NextRequest) {
 
         await client.query(`DELETE FROM stock_monthly_summary WHERE item_id = $1`, [itemId]);
         
+        // Delete stock_audit related items
+        // Important: check if stock_audit has foreign key to item_id directly or via stock_audit_item
+        // Based on error: "stock_audit_item_id_fkey" on table "stock_audit". This suggests column "item_id" in "stock_audit".
+        await client.query(`DELETE FROM stock_audit WHERE item_id = $1`, [itemId]);
+        
         // Delete goods_receipt_item (items in received goods history) - proceed with caution
         await client.query(
           `DELETE FROM goods_receipt_item WHERE item_id = $1`,
