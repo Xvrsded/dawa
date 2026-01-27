@@ -842,6 +842,8 @@ export default function UserPage() {
               </div>
 
               {/* SISI KANAN: Tombol Aksi Tambah & Limit */}
+              {/* SISI KANAN: Tombol Aksi Tambah & Limit (HIDDEN PER USER REQUEST) */}
+              
               {hasEditUserPermission !== false && (
                 <div className="flex items-center gap-4">
                   <button
@@ -850,12 +852,12 @@ export default function UserPage() {
                   >
                     {normalizedCurrentRole === "management" ? "Lihat Jumlah User" : "Atur Jumlah User"}
                   </button>
-                  <button
+                  {/* <button
                     onClick={openCreateModal}
                     className="btn-neo btn-teal px-4 py-2 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-300 cursor-pointer"
                   >
                     Tambah User Baru
-                  </button>
+                  </button> */}
                 </div>
               )}
             </div>

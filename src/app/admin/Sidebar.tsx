@@ -18,6 +18,7 @@ type MenuItemCfg = {
     | "riwayatOpen"
     | "dataMasterOpen"
     | "resetDataOpen"
+    | "pengaturanOpen"
     | "laporanOpen"
     | "besarOpen";
   children?: MenuItemCfg[];
@@ -33,6 +34,8 @@ export default function CashierSidebar() {
     setDataMasterOpen,
     resetDataOpen,
     setResetDataOpen,
+    pengaturanOpen,
+    setPengaturanOpen,
     setIsPageLoading,
   } = useCashierState();
   const router = useRouter();
@@ -60,6 +63,8 @@ export default function CashierSidebar() {
     setDataMasterOpen,
     resetDataOpen,
     setResetDataOpen,
+    pengaturanOpen,
+    setPengaturanOpen,
   } as const;
 
   // Konfigurasi Sidebar via variable menuItems (flexibel & nested)
@@ -74,6 +79,20 @@ export default function CashierSidebar() {
         { id: "dm-roles", name: "Roles", icon: "🧩", route: "/admin/data-master/roles" },
         { id: "dm-permissions", name: "Permissions", icon: "🔐", route: "/admin/data-master/permissions" },
         { id: "dm-tenant", name: "Tenant", icon: "🏢", route: "/admin/data-master/tenant" },
+      ],
+    },
+    {
+      id: "pengaturan",
+      name: "Pengaturan",
+      icon: "⚙️",
+      expandKey: "pengaturanOpen",
+      children: [
+        {
+          id: "pengaturan-warehouse",
+          name: "Pengaturan Warehouse",
+          icon: "🏬",
+          route: "/admin/pengaturan/warehouse",
+        },
       ],
     },
     {
