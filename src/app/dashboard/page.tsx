@@ -745,12 +745,6 @@ export default function DashboardPage() {
         items: ["User"],
       },
       {
-        key: "pengaturan",
-        title: "Pengaturan",
-        icon: <SettingsIcon className="w-5 h-5" />,
-        items: ["Pengaturan Warehouse"],
-      },
-      {
         key: "pin-sprint-dashboard",
         title: "Setting Pin Sprint Dashboard",
         icon: <SettingsIcon className="w-5 h-5" />,
@@ -807,10 +801,6 @@ export default function DashboardPage() {
           }`}
         >
           {currentPage === "dashboard" && "Dasbor"}
-          {currentPage === "pengaturan" &&
-            (currentSubPage
-              ? `Pengaturan / ${currentSubPage}`
-              : "Pengaturan")}
           {currentPage === "produk" &&
             currentSubPage === "Produk" &&
             "Katalog Produk / Daftar Produk"}
@@ -2141,21 +2131,6 @@ export default function DashboardPage() {
                     </div>
                   </div>
                 )}
-              </div>
-            </div>
-          )}
-        {currentPage === "pengaturan" &&
-          currentSubPage === "Pengaturan Warehouse" && (
-            <div className="bg-white rounded-3xl border border-[#e6eef7] shadow-xl overflow-hidden max-w-2xl mx-auto">
-              <div className="h-20 bg-gradient-to-r from-[#1283e3] to-[#0f6bb8] flex items-center px-8">
-                <SettingsIcon className="w-6 h-6 text-white mr-3" />
-                <h3 className="text-white text-xl font-bold">Pengaturan Warehouse</h3>
-              </div>
-
-              <div className="p-8">
-                <div className="text-[#7a8190] text-sm">
-                  Konten menu belum dibuat.
-                </div>
               </div>
             </div>
           )}
