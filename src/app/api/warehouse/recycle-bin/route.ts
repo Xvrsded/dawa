@@ -146,7 +146,7 @@ export async function DELETE(req: NextRequest) {
 
         // clean up dependencies of warehouse_item
         await client.query(`DELETE FROM stock_opname_warehouse_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id = $1)`, [itemId]);
-        await client.query(`DELETE FROM warehouse_transaction_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id = $1)`, [itemId]);
+        await client.query(`DELETE FROM warehouse_sale_item WHERE item_id = $1`, [itemId]);
 
         // Delete warehouse_item
         await client.query(
@@ -171,6 +171,19 @@ export async function DELETE(req: NextRequest) {
           `DELETE FROM item_outlet_safety_stock WHERE item_id = $1`,
           [itemId]
         );
+
+        // Delete outlet related stocks ensuring no foreign key violation (outlet_stock)
+        await client.query(`DELETE FROM outlet_stock WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM stock_batch WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM stock_opname_item WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM item_required_so WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM stock_summary WHERE item_id = $1`, [itemId]);
+        await client.query(`DELETE FROM transfer_request_item WHERE item_id = $1`, [itemId]);
+        
+        // Clean up warehouse transfer items via warehouse_item relationship
+        await client.query(`DELETE FROM warehouse_transfer_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id = $1)`, [itemId]);
+
+        await client.query(`DELETE FROM stock_monthly_summary WHERE item_id = $1`, [itemId]);
         
         // Delete goods_receipt_item (items in received goods history) - proceed with caution
         await client.query(

@@ -73,7 +73,6 @@ export default function RecycleBinPage() {
   const tabs = [
     { key: 'menu' as const, label: 'Menu', icon: '🍽️' },
     { key: 'recipe' as const, label: 'Resep', icon: '📝' },
-    { key: 'item' as const, label: 'Barang', icon: '📦' },
     { key: 'outlet' as const, label: 'Outlet', icon: '🏪' },
     { key: 'payment_method' as const, label: 'Metode Pembayaran', icon: '💳' },
     { key: 'customer' as const, label: 'Pelanggan', icon: '👥' },
