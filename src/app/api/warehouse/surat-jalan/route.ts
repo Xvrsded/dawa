@@ -1,11 +1,138 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { getPool } from "@/lib/database";
+import { readAuthFromRequestPerUserAsync } from "@/lib/auth";
 
 interface SaveSuratJalanPayload {
   warehouseSaleId: string;
   orderNumber: string; // sudah dipaksa prefix 'S' dari frontend helper
   pdfData: string; // data URL atau base64
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    const { user, error } = await readAuthFromRequestPerUserAsync(req as any);
+    if (error || !user) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const pool = getPool();
+    const result = await pool.query(
+      `SELECT
+         o.id,
+         o.name,
+         o.code,
+         o.address AS domicile,
+         COALESCE(dns.header_background_color, '#FFFFFF') AS header_background_color,
+         COALESCE(dns.header_text_color, '#000000') AS header_text_color
+       FROM outlet o
+       LEFT JOIN delivery_note_setting dns
+              ON dns.outlet_id = o.id
+             AND COALESCE(dns.archived, FALSE) = FALSE
+       WHERE COALESCE(o.archived, FALSE) = FALSE
+       ORDER BY o.name ASC`
+    );
+
+    return NextResponse.json({ success: true, data: result.rows });
+  } catch (error: any) {
+    console.error("[surat-jalan][GET] Error:", error);
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Gagal mengambil pengaturan Surat Jalan",
+        error: error?.message || String(error),
+      },
+      { status: 500 }
+    );
+  }
+}
+
+interface DeliveryNoteSettingInput {
+  outletId: string;
+  headerBackgroundColor: string;
+  headerTextColor: string;
+}
+
+interface SaveDeliveryNoteSettingsPayload {
+  settings: DeliveryNoteSettingInput[];
+}
+
+export async function PUT(req: NextRequest) {
+  try {
+    const { user, error } = await readAuthFromRequestPerUserAsync(req as any);
+    if (error || !user) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const body = (await req.json().catch(() => ({}))) as SaveDeliveryNoteSettingsPayload;
+    const { settings } = body || ({} as SaveDeliveryNoteSettingsPayload);
+
+    if (!Array.isArray(settings) || settings.length === 0) {
+      return NextResponse.json(
+        { success: false, message: "Tidak ada data pengaturan yang dikirim" },
+        { status: 400 }
+      );
+    }
+
+    const pool = getPool();
+
+    await pool.query("BEGIN");
+
+    for (const s of settings) {
+      if (!s.outletId) {
+        continue;
+      }
+
+      const bg = (s.headerBackgroundColor || "#FFFFFF").trim();
+      const fg = (s.headerTextColor || "#000000").trim();
+
+      await pool.query(
+        `INSERT INTO delivery_note_setting (
+           outlet_id,
+           header_background_color,
+           header_text_color,
+           created_at,
+           updated_at,
+           archived
+         ) VALUES ($1, $2, $3, NOW(), NOW(), FALSE)
+         ON CONFLICT (outlet_id)
+         DO UPDATE SET
+           header_background_color = EXCLUDED.header_background_color,
+           header_text_color = EXCLUDED.header_text_color,
+           updated_at = NOW(),
+           archived = FALSE`,
+        [s.outletId, bg, fg]
+      );
+    }
+
+    await pool.query("COMMIT");
+
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    console.error("[surat-jalan][PUT] Error:", error);
+    try {
+      const pool = getPool();
+      await pool.query("ROLLBACK");
+    } catch (e) {
+      console.error("[surat-jalan][PUT] Rollback error:", e);
+    }
+
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Gagal menyimpan pengaturan Surat Jalan",
+        error: error?.message || String(error),
+      },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(req: Request) {

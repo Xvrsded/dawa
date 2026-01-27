@@ -139,33 +139,51 @@ export async function POST(req: Request) {
     const day = String(now.getDate()).padStart(2, "0");
     const month = String(now.getMonth() + 1).padStart(2, "0");
     const yearShort = String(now.getFullYear()).slice(-2);
-    const datePart = `${day}${month}${yearShort}`;
+    const datePart = `${day}${month}${yearShort}`; // DDMMYY
 
     const statusCode = "D"; // awalnya draft/pending
 
-    // Generate sequence 5 digit terakhir secara berurutan per outlet (tidak reset per hari)
-    // Cari order_number terakhir untuk outlet ini, urut berdasarkan angka suffix
-    const seqRes = await client.query(
-      `SELECT order_number
-        FROM warehouse_sale
+    // =============================
+    // Generate sequence untuk order_number per outlet per hari
+    // Menggunakan tabel warehouse_order_sequence sebagai sumber urutan
+    // =============================
+
+    const orderDate = now.toISOString().slice(0, 10); // YYYY-MM-DD
+
+    const orderSeqRes = await client.query(
+      `SELECT last_number
+         FROM warehouse_order_sequence
         WHERE outlet_id = $1
-          AND order_number IS NOT NULL
-          AND order_number <> ''
-          AND split_part(order_number, '-', 6) ~ '^[0-9]+$'
-        ORDER BY split_part(order_number, '-', 6)::int DESC
-        LIMIT 1`,
-      [outlet_id]
+          AND order_date = $2
+        FOR UPDATE`,
+      [outlet_id, orderDate]
     );
 
     let nextSeqNumber = 1;
-    const lastOrder: string | undefined = seqRes.rows[0]?.order_number;
-
-    if (lastOrder) {
-      const lastPart = (lastOrder as string).split("-").pop() || "0";
-      const parsed = parseInt(lastPart, 10);
-      if (Number.isFinite(parsed) && parsed > 0) {
-        nextSeqNumber = parsed + 1;
-      }
+    if (orderSeqRes.rowCount === 0) {
+      // Belum ada sequence untuk outlet + tanggal ini
+      await client.query(
+        `INSERT INTO warehouse_order_sequence (
+           outlet_id,
+           order_date,
+           last_number,
+           created_at,
+           updated_at,
+           archived
+         ) VALUES ($1, $2, $3, NOW(), NOW(), FALSE)`,
+        [outlet_id, orderDate, nextSeqNumber]
+      );
+    } else {
+      const current = Number(orderSeqRes.rows[0].last_number || 0);
+      nextSeqNumber = current + 1;
+      await client.query(
+        `UPDATE warehouse_order_sequence
+           SET last_number = $3,
+               updated_at = NOW()
+         WHERE outlet_id = $1
+           AND order_date = $2`,
+        [outlet_id, orderDate, nextSeqNumber]
+      );
     }
 
     const sequence = String(nextSeqNumber).padStart(5, "0");
@@ -178,6 +196,62 @@ export async function POST(req: Request) {
              updated_at = NOW()
        WHERE id = $2`,
       [orderNumber, warehouseSaleId]
+    );
+
+    // =============================
+    // Generate invoice_number per outlet per hari
+    // Format: INV/<outlet_code>/<DDMMYY>/<XXXX>
+    // Menggunakan tabel warehouse_invoice_sequence sebagai sumber urutan
+    // =============================
+
+    const invoiceDate = now.toISOString().slice(0, 10); // YYYY-MM-DD
+
+    const invSeqRes = await client.query(
+      `SELECT last_number
+         FROM warehouse_invoice_sequence
+        WHERE outlet_id = $1
+          AND invoice_date = $2
+        FOR UPDATE`,
+      [outlet_id, invoiceDate]
+    );
+
+    let nextInvoiceNumber = 1;
+    if (invSeqRes.rowCount === 0) {
+      // Belum ada sequence untuk outlet + tanggal ini
+      await client.query(
+        `INSERT INTO warehouse_invoice_sequence (
+           outlet_id,
+           invoice_date,
+           last_number,
+           created_at,
+           updated_at,
+           archived
+         ) VALUES ($1, $2, $3, NOW(), NOW(), FALSE)`,
+        [outlet_id, invoiceDate, nextInvoiceNumber]
+      );
+    } else {
+      const current = Number(invSeqRes.rows[0].last_number || 0);
+      nextInvoiceNumber = current + 1;
+      await client.query(
+        `UPDATE warehouse_invoice_sequence
+           SET last_number = $3,
+               updated_at = NOW()
+         WHERE outlet_id = $1
+           AND invoice_date = $2`,
+        [outlet_id, invoiceDate, nextInvoiceNumber]
+      );
+    }
+
+    const invoiceSeqStr = String(nextInvoiceNumber).padStart(4, "0");
+    const invoiceNumber = `INV/${outletCode}/${datePart}/${invoiceSeqStr}`;
+
+    // Simpan nomor invoice ke warehouse_sale.delivery_note_number
+    await client.query(
+      `UPDATE warehouse_sale
+         SET delivery_note_number = $1,
+             updated_at = NOW()
+       WHERE id = $2`,
+      [invoiceNumber, warehouseSaleId]
     );
 
     // Buat juga catatan goods_issue sebagai tracking internal perpindahan stok
@@ -319,7 +393,7 @@ export async function POST(req: Request) {
 
     await client.query("COMMIT");
 
-    // Kembalikan juga order_number yang baru saja digenerate
+    // Kembalikan juga order_number dan invoice_number yang baru saja digenerate
     return NextResponse.json({
       success: true,
       data: {
@@ -327,6 +401,7 @@ export async function POST(req: Request) {
         warehouse_id: warehouseId,
         outlet_id,
         order_number: orderNumber,
+        invoice_number: invoiceNumber,
       },
     });
   } catch (e: any) {
