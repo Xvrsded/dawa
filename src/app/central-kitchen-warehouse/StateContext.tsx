@@ -124,22 +124,34 @@ export function CashierStateProvider({
     { bahan: false, alat: false, besar: false }
   );
 
-  // State for database dates
+  // State for database schedule keys (untuk penanda jadwal terakhir, bukan tanggal real)
   const [tanggalOptions, setTanggalOptions] = useState<string[]>([]);
 
-  // Fetch dates from database
+  // Fetch jadwal SO dari API baru di bawah /api/warehouse
   useEffect(() => {
     const fetchTanggal = async () => {
       try {
-        const res = await fetch("/api/stock-opname-date?so_category=bahan_baku");
+        const res = await fetch("/api/warehouse/so-date?so_category=bahan_baku_harian");
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         const arr = Array.isArray(json?.data)
-          ? json.data.map((item: any) => item.date)
+          ? json.data.map((row: any) => {
+              const type = String(row.schedule_type || "");
+              if (type === "harian" && row.day_of_week) {
+                return `harian:${row.day_of_week}`;
+              }
+              if (type === "tanggal" && row.day_of_month) {
+                return `tanggal:${row.day_of_month}`;
+              }
+              if (type === "akhir_bulan" && row.end_of_month_day) {
+                return `akhir_bulan:${row.end_of_month_day}`;
+              }
+              return type || "";
+            })
           : [];
-        setTanggalOptions(arr);
+        setTanggalOptions(arr.filter((v: string) => !!v));
       } catch (err) {
-        console.error("Gagal memuat tanggal opname:", err);
+        console.error("Gagal memuat jadwal opname dari /api/warehouse/so-date:", err);
         setTanggalOptions([]);
       }
     };

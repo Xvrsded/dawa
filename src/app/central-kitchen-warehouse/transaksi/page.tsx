@@ -199,6 +199,28 @@ const generateSuratJalanPdf = async (opts: {
   // Bersihkan karakter yang tidak valid untuk nama file
   const safeNoTransaksi = noTransaksi.replace(/[\\/:*?"<>|]/g, "-");
 
+  // Generate data URL untuk dikirim ke backend (penyimpanan file)
+  try {
+    const dataUrl = doc.output("datauristring");
+    // Kirim ke API untuk disimpan di public/uploads/surat-jalan/YYYY-MM
+    fetch("/api/warehouse/surat-jalan", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        warehouseSaleId,
+        orderNumber: noTransaksi,
+        pdfData: dataUrl,
+      }),
+    }).catch((err) => {
+      console.error("Gagal mengirim Surat Jalan ke server:", err);
+    });
+  } catch (err) {
+    console.error("Gagal menyiapkan data URL Surat Jalan:", err);
+  }
+
+  // Tetap download ke user untuk cetak langsung
   doc.save(`Surat Jalan ${safeNoTransaksi}.pdf`);
 };
 
@@ -327,11 +349,11 @@ export default function POSPage() {
   const [lockMessage, setLockMessage] = useState<string | undefined>(undefined);
   const [lockPayload, setLockPayload] = useState<any>(null);
   const [isClient, setIsClient] = useState(false);
-
   const [showStockErrorModal, setShowStockErrorModal] = useState(false);
   const [stockErrorType, setStockErrorType] = useState<
     "STOCK_ZERO" | "STOCK_INSUFFICIENT" | null
   >(null);
+  const [stockErrorItems, setStockErrorItems] = useState<any[]>([]);
 
   const handleImageSelect = (itemId: string, file: File | null) => {
     setCartItems((prev) =>
@@ -1373,10 +1395,13 @@ export default function POSPage() {
       .toLowerCase()
       .includes(searchQuery.toLowerCase());
 
+    // Cocokkan berdasarkan NAMA kategori, bukan ID, untuk menghindari mismatch tabel
+    const productCategoryName = (product.category || "").toString();
+
     const matchesCategory =
       selectedCategory === "all" ||
-      !product.categoryId ||
-      product.categoryId === selectedCategory;
+      (productCategoryName !== "" && productCategoryName === selectedCategory);
+
     return matchesSearch && matchesCategory;
   });
 
@@ -1813,6 +1838,8 @@ export default function POSPage() {
         setSaveTxStatus("error");
         setSaveTxError(undefined);
         setStockErrorType(errorCode);
+        const rawItems = (saveJson as any)?.items;
+        setStockErrorItems(Array.isArray(rawItems) ? rawItems : []);
         setShowStockErrorModal(true);
         // Pastikan draft tetap terlihat agar user bisa lanjutkan nanti
         makeDraftVisible();
@@ -1829,6 +1856,9 @@ export default function POSPage() {
     // Transaksi berhasil disimpan di backend
     setShowSaveTxModal(false);
     setSaveTxStatus("success");
+    setStockErrorItems([]);
+    setStockErrorType(null);
+
     await notifyWithVibration("success", "Pembayaran berhasil diproses!");
     // Tampilkan popup \"Transaksi berhasil\"
     setShowPaymentSuccess(true);
@@ -2310,7 +2340,7 @@ export default function POSPage() {
                         >
                           <option value="all">Semua Kategori</option>
                           {categories.map((category) => (
-                            <option key={category.id} value={category.id}>
+                            <option key={category.id} value={category.name}>
                               {category.name}
                             </option>
                           ))}
@@ -2471,9 +2501,14 @@ export default function POSPage() {
                             }}
                           />
                         </div>
-                        <h3 className="text-xs sm:text-sm font-medium text-gray-900 mb-1 line-clamp-2">
-                          {product.name}
-                        </h3>
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <h3 className="text-xs sm:text-sm font-medium text-gray-900 line-clamp-2">
+                            {product.name}
+                          </h3>
+                          <span className="text-[10px] sm:text-xs text-gray-500 whitespace-nowrap ml-2">
+                            Stok: {product.stock ?? 0}
+                          </span>
+                        </div>
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-xs sm:text-sm font-bold text-[#1283e3]">
                             Rp{formatRupiah(product.price)}
@@ -2493,9 +2528,14 @@ export default function POSPage() {
                         onClick={() => handleProductClick(product)}
                         className="bg-white border border-gray-200 rounded-lg p-3 sm:p-4 cursor-pointer group transform transition-transform transition-shadow duration-200 ease-out hover:scale-105 hover:shadow-lg active:scale-95"
                       >  
-                        <h3 className="text-[14px] sm:text-sm font-medium text-gray-900 mb-1 line-clamp-2">
-                          {product.name}
-                        </h3>
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <h3 className="text-[14px] sm:text-sm font-medium text-gray-900 line-clamp-2">
+                            {product.name}
+                          </h3>
+                          <span className="text-[10px] sm:text-xs text-gray-500 whitespace-nowrap ml-2">
+                            Stok: {product.stock ?? 0}
+                          </span>
+                        </div>
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-xs sm:text-sm font-bold text-[#1283e3]">
                             Rp{formatRupiah(product.price)}
@@ -3295,20 +3335,83 @@ export default function POSPage() {
       {showStockErrorModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[80] p-4">
           <div className="bg-white rounded-lg w-full max-w-md p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <h2 className="text-base sm:text-lg font-semibold text-gray-900 text-center mb-3">
-              {stockErrorType === "STOCK_ZERO"
-                ? "Ada barang yang mempunyai stok 0"
-                : "Ada barang yang melebihi stok tersedia"}
+            <h2 className="text-base sm:text-lg font-semibold text-red-600 text-center mb-3">
+              <span className="inline-flex items-center justify-center gap-2">
+                <svg
+                  aria-hidden="true"
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="32"
+                  height="32"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  className="text-red-600"
+                >
+                  <path d="M12 1.67c.955 0 1.845 .467 2.39 1.247l.105 .16l8.114 13.548a2.914 2.914 0 0 1 -2.307 4.363l-.195 .008h-16.225a2.914 2.914 0 0 1 -2.582 -4.2l.099 -.185l8.11 -13.538a2.914 2.914 0 0 1 2.491 -1.403zm.01 13.33l-.127 .007a1 1 0 0 0 0 1.986l.117 .007l.127 -.007a1 1 0 0 0 0 -1.986l-.117 -.007zm-.01 -7a1 1 0 0 0 -.993 .883l-.007 .117v4l.007 .117a1 1 0 0 0 1.986 0l.007 -.117v-4l-.007 -.117a1 1 0 0 0 -.993 -.883z" />
+                </svg>
+                <span>Warning</span>
+              </span>
             </h2>
-            <p className="text-xs sm:text-sm text-gray-600 text-center mb-4">
-              Silakan lakukan penyesuaian stok terlebih dahulu melalui Stok Masuk atau Stok Opname.
+            <p className="text-xs sm:text-sm text-gray-700 text-center mb-3">
+              {(() => {
+                const hasZero = stockErrorItems.some(
+                  (it) => Number(it.current_qty || 0) <= 0
+                );
+                const hasInsufficient = stockErrorItems.some((it) => {
+                  const current = Number(it.current_qty || 0);
+                  const requested = Number(it.requested_qty || 0);
+                  return current > 0 && requested > current;
+                });
+
+                if (hasZero && hasInsufficient) {
+                  return "Transaksi mengandung barang dengan stok 0 dan melebihi persediaan";
+                }
+
+                if (stockErrorType === "STOCK_ZERO" || hasZero) {
+                  return "Ada barang yang mempunyai stok 0";
+                }
+
+                return "Ada barang yang melebihi stok tersedia";
+              })()}
             </p>
+            {stockErrorItems.length > 0 && (
+              <div className="mb-4 max-h-64 overflow-y-auto overflow-x-auto border border-gray-200 rounded-lg">
+                <table className="min-w-full text-xs">
+                  <thead className="bg-gray-300 text-black sticky top-0 z-10">
+
+                    <tr>
+                      <th className="px-2 py-1 border-b text-left">Nama Barang</th>
+                      <th className="px-2 py-1 border-b text-center">Stok Saat Ini</th>
+                      <th className="px-2 py-1 border-b text-center">Yang Diminta</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stockErrorItems.map((it, idx) => (
+                      <tr
+                        key={idx}
+                        className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                      >
+                        <td className="px-2 py-1 border-b text-left text-black">
+                          {it.item_name || "-"}
+                        </td>
+                        <td className="px-2 py-1 border-b text-center text-black">
+                          {Number(it.current_qty || 0).toLocaleString("id-ID")}
+                        </td>
+                        <td className="px-2 py-1 border-b text-center text-black">
+                          {Number(it.requested_qty || 0).toLocaleString("id-ID")}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             <div className="flex flex-col sm:flex-row gap-2 justify-between mt-2">
               <button
                 type="button"
-                className="flex-1 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50"
+                className="flex-1 px-3 py-1.5 bg-green-300 rounded-lg text-xs sm:text-sm font-medium text-gray-700 hover:bg-green-400"
                 onClick={() => {
                   setShowStockErrorModal(false);
+                  setStockErrorItems([]);
                   router.push("/central-kitchen-warehouse/inventory/stok-masuk");
                 }}
               >
@@ -3319,6 +3422,7 @@ export default function POSPage() {
                 className="flex-1 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50"
                 onClick={() => {
                   setShowStockErrorModal(false);
+                  setStockErrorItems([]);
                 }}
               >
                 Batal
@@ -3328,6 +3432,7 @@ export default function POSPage() {
                 className="flex-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-medium hover:bg-blue-700"
                 onClick={() => {
                   setShowStockErrorModal(false);
+                  setStockErrorItems([]);
                   router.push("/central-kitchen-warehouse/inventory/laporan-so");
                 }}
               >
