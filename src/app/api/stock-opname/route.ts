@@ -206,14 +206,14 @@ export async function POST(req: Request) {
     const outlet_id = await getOutletIdForUser(user.id);
     const outlet_keeper_id = await getOutletKeeperIdForUser(user.id);
 
-    // console.log("📥 Received stock opname data:", {
-    //   outlet_id,
-    //   outlet_keeper_id,
-    //   user_id: user.id,
-    //   stock_opname_date_id,
-    //   so_category,
-    //   items_count: items?.length || 0,
-    // });
+    console.log("📥 Received stock opname data:", {
+      outlet_id,
+      outlet_keeper_id,
+      user_id: user.id,
+      stock_opname_date_id,
+      so_category,
+      items_count: items?.length || 0,
+    });
 
     if (!outlet_id || !stock_opname_date_id || !so_category) {
       return NextResponse.json(
@@ -237,7 +237,7 @@ export async function POST(req: Request) {
 
     // Cek foreign key untuk so_category (master_stock_opname_category)
     const categoryCheck = await client.query(
-      "SELECT id, code FROM master_stock_opname_category WHERE code = $1 LIMIT 1",
+      "SELECT id, code FROM master_stock_opname_category WHERE id = $1 LIMIT 1",
       [so_category]
     );
     if (categoryCheck.rowCount === 0) {
@@ -247,6 +247,7 @@ export async function POST(req: Request) {
       );
     }
     const soCategoryId = categoryCheck.rows[0].id;
+    const soCategoryCode = categoryCheck.rows[0].code; // Dapatkan code untuk validasi
 
     // Cek foreign key untuk stock_opname_date
     const dateCheck = await client.query(
@@ -278,7 +279,7 @@ export async function POST(req: Request) {
 
     // special_category_id hanya relevan untuk besar_khusus, selain itu NULL
     const specialCategoryIdForInsert =
-      so_category === "besar_khusus" && special_category_id
+      soCategoryCode === "besar_khusus" && special_category_id
         ? String(special_category_id).trim() || null
         : null;
 
@@ -286,7 +287,7 @@ export async function POST(req: Request) {
     // untuk outlet + so_category + stock_opname_date_id ini.
     // Catatan: untuk kategori "besar_khusus" tidak dibatasi jumlah laporan,
     // jadi pengecekan ini hanya berlaku untuk kategori lain.
-    if (statusValue === "success" && so_category !== "besar_khusus") {
+    if (statusValue === "success" && soCategoryCode !== "besar_khusus") {
       const existing = await client.query(
         `
         SELECT 1
@@ -333,8 +334,7 @@ export async function POST(req: Request) {
         SELECT irs.item_id, i.name as item_name
         FROM item_required_so irs
         JOIN item i ON i.id = irs.item_id
-        JOIN master_stock_opname_category msoc ON msoc.id = irs.so_category
-        WHERE irs.item_id = $1 AND msoc.code = $2
+        WHERE irs.item_id = $1 AND irs.so_category = $2
         LIMIT 1
       `;
       
@@ -456,7 +456,7 @@ export async function POST(req: Request) {
     await client.query("COMMIT");
 
     // 🔄 Khusus untuk besar_rutin: handle stock_monthly_summary
-    if (so_category === 'besar_rutin' && statusValue === 'success') {
+    if (soCategoryCode === 'besar_rutin' && statusValue === 'success') {
       try {
         await handleStockMonthlySummary(client, outlet_id, items, opnameDateValue);
       } catch (summaryError) {
@@ -581,8 +581,15 @@ export async function PUT(req: Request) {
     const sessionId = existingRes.rows[0].stock_opname_session_id as string;
     const soCategory = existingRes.rows[0].so_category as string;
 
+    // Dapatkan code dari so_category untuk validasi
+    const categoryCodeRes = await client.query(
+      "SELECT code FROM master_stock_opname_category WHERE id = $1 LIMIT 1",
+      [soCategory]
+    );
+    const soCategoryCode = categoryCodeRes.rows[0]?.code || "";
+
     const specialCategoryIdForUpdate =
-      soCategory === "besar_khusus" && special_category_id
+      soCategoryCode === "besar_khusus" && special_category_id
         ? String(special_category_id).trim() || null
         : null;
 
@@ -615,8 +622,7 @@ export async function PUT(req: Request) {
         SELECT irs.item_id, i.name as item_name
         FROM item_required_so irs
         JOIN item i ON i.id = irs.item_id
-        JOIN master_stock_opname_category msoc ON msoc.id = irs.so_category
-        WHERE irs.item_id = $1 AND msoc.code = $2
+        WHERE irs.item_id = $1 AND irs.so_category = $2
         LIMIT 1
       `;
       
