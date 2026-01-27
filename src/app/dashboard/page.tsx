@@ -38,6 +38,7 @@ import TenantPage from "./components/MasterDataTenant";
 import TopupApprovalPage from "./components/TopupApprovalPage";
 import TopupHistoryPage from "./components/TopupHistoryPage";
 import BankAccountsPage from "./components/BankAccountsPage";
+import WarehouseSaleBankAccountsPage from "./components/WarehouseSaleBankAccountsPage";
 import {
   HomeIcon,
   PackageIcon,
@@ -739,6 +740,12 @@ export default function DashboardPage() {
         items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash"],
       },
       {
+        key: "warehouse",
+        title: "Warehouse",
+        icon: <ShoppingBagIcon className="w-5 h-5" />,
+        items: ["Rekening Bank Transaksi Warehouse"],
+      },
+      {
         key: "data-master",
         title: "Manajemen Akun",
         icon: <UserIcon className="w-5 h-5" />,
@@ -887,9 +894,13 @@ export default function DashboardPage() {
               ? "Maintenance/Teknisi Ops / Approval Petty Cash"
               : currentSubPage === "History Petty Cash"
               ? "Maintenance/Teknisi Ops / History Petty Cash"
-              : currentSubPage === "Rekening Bank"
+              : currentSubPage === "Rekening Bank Petty Cash"
               ? "Maintenance/Teknisi Ops / Rekening Bank Petty Cash"
               : "Maintenance/Teknisi Ops")}
+          {currentPage === "warehouse" &&
+            (currentSubPage === "Rekening Bank Transaksi Warehouse"
+              ? "Warehouse / Rekening Bank Transaksi Warehouse"
+              : "Warehouse")}
           {currentPage === "inventory" &&
             "Inventory Management"}
         </div>
@@ -2137,7 +2148,7 @@ export default function DashboardPage() {
         {currentPage === "operasional" &&
           (currentSubPage === "Approval Petty Cash" ? (
             <TopupApprovalPage />
-          ) : currentSubPage === "Rekening Bank" ? (
+          ) : currentSubPage === "Rekening Bank Petty Cash" ? (
             <BankAccountsPage />
           ) : currentSubPage === "History Petty Cash" ? (
             <TopupHistoryPage />
@@ -2146,6 +2157,14 @@ export default function DashboardPage() {
               activeTab={currentSubPage || "cash-ledger"}
               onTabChange={(tab) => setCurrentSubPage(tab)}
             />
+          ))}
+        {currentPage === "warehouse" &&
+          (currentSubPage === "Rekening Bank Transaksi Warehouse" ? (
+            <WarehouseSaleBankAccountsPage />
+          ) : (
+            <div className="bg-white rounded-lg border border-[#e6eef7] p-6 text-sm text-[#6e7787]">
+              Pilih menu di bagian Warehouse.
+            </div>
           ))}
         {currentPage === "inventory" && (
           <InventoryManagementPage
