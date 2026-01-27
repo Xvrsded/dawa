@@ -232,8 +232,13 @@ export default function BankAccountsPage() {
                 <input
                   name="account_number"
                   defaultValue={editing?.account_number || ""}
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   className="w-full h-10 border border-[#dfe7f3] rounded-md px-3 text-sm outline-none focus:border-[#1283e3]"
                   placeholder="Nomor rekening"
+                  onChange={(e) => {
+                    e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "");
+                  }}
                   required
                 />
               </div>

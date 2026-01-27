@@ -1225,6 +1225,19 @@ CREATE TABLE warehouse_sale (
     archived BOOLEAN NOT NULL DEFAULT FALSE,
     updated_at TIMESTAMP DEFAULT NOW()
 );
+
+CREATE TABLE warehouse_sale_bank_accounts (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+
+    bank_name VARCHAR(100) NOT NULL,          -- BCA, Mandiri, BRI, dll
+    account_number VARCHAR(50) NOT NULL,      -- nomor rekening
+    account_name VARCHAR(150) NOT NULL,       -- nama pemilik rekening
+
+    created_at TIMESTAMP NOT NULL DEFAULT now(),
+    updated_at TIMESTAMP NOT NULL DEFAULT now(),
+    archived BOOLEAN NOT NULL DEFAULT FALSE
+);
+
 CREATE TABLE warehouse_sale_item (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     warehouse_sale_id UUID NOT NULL REFERENCES warehouse_sale(id) ON DELETE CASCADE,
