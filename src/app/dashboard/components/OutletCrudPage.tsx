@@ -96,6 +96,10 @@ export default function OutletCrudPage() {
   // State for unsaved changes confirmation modal
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
 
+  // State for bulk selection and delete
+  const [selectedOutlets, setSelectedOutlets] = useState<string[]>([]);
+  const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
+
   // Helpers: format WhatsApp number to always start with +62
   const formatWa = (raw: string) => {
     // keep only digits
@@ -1046,6 +1050,65 @@ export default function OutletCrudPage() {
     }
   };
 
+  // Handle select/deselect individual outlet
+  const handleSelectOutlet = (id: string) => {
+    setSelectedOutlets(prev =>
+      prev.includes(id)
+        ? prev.filter(outletId => outletId !== id)
+        : [...prev, id]
+    );
+  };
+
+  // Handle select/deselect all outlets
+  const handleSelectAll = () => {
+    if (selectedOutlets.length === filteredOutlets.length) {
+      setSelectedOutlets([]);
+    } else {
+      setSelectedOutlets(filteredOutlets.map(outlet => outlet.id));
+    }
+  };
+
+  // Handle bulk delete
+  const handleBulkDelete = () => {
+    if (selectedOutlets.length === 0) return;
+    setShowBulkDeleteModal(true);
+  };
+
+  // Confirm bulk delete
+  const confirmBulkDelete = async () => {
+    if (selectedOutlets.length === 0) return;
+
+    try {
+      setDeletingId('bulk');
+
+      // Delete all selected outlets
+      const deletePromises = selectedOutlets.map(id =>
+        fetch(`/api/outlet?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+          .then(res => res.json())
+      );
+
+      const results = await Promise.all(deletePromises);
+
+      // Check if all deletions were successful
+      const failedDeletions = results.filter(r => !r.success);
+
+      if (failedDeletions.length > 0) {
+        throw new Error(`Gagal menghapus ${failedDeletions.length} outlet`);
+      }
+
+      // Remove deleted outlets from state
+      setOutlets(prev => prev.filter(o => !selectedOutlets.includes(o.id)));
+      setSelectedOutlets([]);
+      setShowBulkDeleteModal(false);
+
+    } catch (err) {
+      console.error(err);
+      alert('Terjadi kesalahan saat menghapus outlet');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const handleToggleActive = async (outlet: OutletData) => {
     if (!outlet.keeperUserId) {
       alert('Akun kasir untuk outlet ini belum terhubung ke user id.');
@@ -1322,14 +1385,31 @@ export default function OutletCrudPage() {
 
       {/* Outlets List */}
       <div className="bg-white rounded-lg border border-[#e6eef7] overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#e6eef7]">
+        <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
           <h3 className="text-lg font-semibold text-[#1d2430]">Daftar Outlet</h3>
+          {selectedOutlets.length > 0 && (
+            <button
+              onClick={handleBulkDelete}
+              className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+            >
+              <TrashIcon className="w-4 h-4" />
+              <span>Hapus Terpilih ({selectedOutlets.length})</span>
+            </button>
+          )}
         </div>
         {/* Table for md+ */}
         <div className="overflow-x-auto hidden md:block">
           <table className="w-full">
             <thead className="bg-[#f8fafc]">
               <tr>
+                <th className="px-6 py-3 text-center w-12">
+                  <input
+                    type="checkbox"
+                    checked={filteredOutlets.length > 0 && selectedOutlets.length === filteredOutlets.length}
+                    onChange={handleSelectAll}
+                    className="w-4 h-4 text-[#1283e3] border-gray-300 rounded focus:ring-[#1283e3] cursor-pointer"
+                  />
+                </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">No Outlet</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">ID Username</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Nama Outlet</th>
@@ -1344,14 +1424,22 @@ export default function OutletCrudPage() {
             <tbody className="bg-white divide-y divide-[#e6eef7]">
               {isLoading ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
+                  <td colSpan={10} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
                 </tr>
               ) : filteredOutlets.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-6 text-center text-[#7a8190]">Tidak ada data outlet</td>
+                  <td colSpan={10} className="px-6 py-6 text-center text-[#7a8190]">Tidak ada data outlet</td>
                 </tr>
               ) : filteredOutlets.map((outlet, index) => (
                 <tr key={outlet.id} className="hover:bg-[#f8fafc]">
+                  <td className="px-6 py-4 text-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedOutlets.includes(outlet.id)}
+                      onChange={() => handleSelectOutlet(outlet.id)}
+                      className="w-4 h-4 text-[#1283e3] border-gray-300 rounded focus:ring-[#1283e3] cursor-pointer"
+                    />
+                  </td>
                   <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">
                     {outlet.code && String(outlet.code).trim().length > 0
                       ? outlet.code
@@ -2092,6 +2180,63 @@ export default function OutletCrudPage() {
                     className="flex-1 px-6 py-2.5 text-[#7a8190] border-2 border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors font-medium"
                   >
                     Tutup Tanpa Simpan
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Modal Bulk Delete Confirmation */}
+      {showBulkDeleteModal && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/30" onClick={() => setShowBulkDeleteModal(false)} />
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between bg-red-50">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
+                    <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-lg font-semibold text-red-900">
+                    Konfirmasi Hapus Massal
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setShowBulkDeleteModal(false)}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <p className="text-[#1d2430] mb-2">
+                  Apakah Anda yakin ingin menghapus:
+                </p>
+                <p className="text-lg font-semibold text-red-600 mb-4">
+                  {selectedOutlets.length} outlet terpilih
+                </p>
+                <p className="text-sm text-[#7a8190]">
+                  Tindakan ini tidak dapat dibatalkan. Semua data outlet yang dipilih akan dihapus secara permanen.
+                </p>
+
+                <div className="flex gap-3 mt-6">
+                  <button
+                    onClick={() => setShowBulkDeleteModal(false)}
+                    className="flex-1 px-6 py-2.5 text-[#7a8190] border-2 border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors font-medium"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    onClick={confirmBulkDelete}
+                    disabled={deletingId === 'bulk'}
+                    className="flex-1 px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {deletingId === 'bulk' ? 'Menghapus...' : 'Ya, Hapus Semua'}
                   </button>
                 </div>
               </div>
