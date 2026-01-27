@@ -736,7 +736,7 @@ export default function DashboardPage() {
         key: "operasional",
         title: "Maintenance/Teknisi Ops",
         icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank"],
+        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash"],
       },
       {
         key: "data-master",
@@ -888,7 +888,7 @@ export default function DashboardPage() {
               : currentSubPage === "History Petty Cash"
               ? "Maintenance/Teknisi Ops / History Petty Cash"
               : currentSubPage === "Rekening Bank"
-              ? "Maintenance/Teknisi Ops / Rekening Bank"
+              ? "Maintenance/Teknisi Ops / Rekening Bank Petty Cash"
               : "Maintenance/Teknisi Ops")}
           {currentPage === "inventory" &&
             "Inventory Management"}
