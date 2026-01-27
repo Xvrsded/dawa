@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import XLSX from "xlsx-js-style";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import {
   SearchIcon,
   PlusIcon,
@@ -79,6 +82,20 @@ export default function OutletCrudPage() {
     keeperIsActive: null,
   });
 
+  // State for import/export functionality
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState<string>("");
+  const [feedbackType, setFeedbackType] = useState<"success" | "error" | "">("");
+  const [showExportModal, setShowExportModal] = useState(false);
+
+  // State for delete confirmation modal
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [outletToDelete, setOutletToDelete] = useState<{ id: string; name: string } | null>(null);
+
+  // State for unsaved changes confirmation modal
+  const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+
   // Helpers: format WhatsApp number to always start with +62
   const formatWa = (raw: string) => {
     // keep only digits
@@ -127,6 +144,636 @@ export default function OutletCrudPage() {
       // ignore
     }
     return null;
+  };
+
+  // Feedback helper function
+  const showFeedback = (type: "success" | "error", message: string) => {
+    setFeedbackType(type);
+    setFeedbackMessage(message);
+    setTimeout(() => {
+      setFeedbackType("");
+      setFeedbackMessage("");
+    }, 5000);
+  };
+
+  // Download Template function
+  const handleDownloadTemplate = () => {
+    // 1. Prepare Data
+    const title = [["TEMPLATE IMPORT AKUN OUTLET"]];
+    const instruction = [["PENTING: Isi semua kolom yang diperlukan. Untuk update outlet yang sudah ada, pastikan Kode Outlet sesuai."]];
+    const headers = [[
+      "No",
+      "Kode Outlet",
+      "Nama Outlet",
+      "Nama Penjaga",
+      "No. WhatsApp",
+      "Alamat Outlet",
+      "Alamat Rumah Penjaga",
+      "Latitude",
+      "Longitude",
+      "Jam Masuk (HH:MM)",
+      "Jam Pulang (HH:MM)",
+      "Username Akun Penjaga",
+      "Email Akun Penjaga",
+      "Password Akun Penjaga",
+      "Nama Pemilik 1",
+      "WA Pemilik 1",
+      "Nama Pemilik 2",
+      "WA Pemilik 2"
+    ]];
+
+    // Generate 10 empty rows
+    const blankRows = Array.from({ length: 10 }, (_, index) => [
+      index + 1, "", "", "", "", "", "", "", "", "15:00", "01:00", "", "", "", "", "", "", ""
+    ]);
+
+    // Combined Data (Array of Arrays)
+    const data = [...title, ...instruction, ...headers, ...blankRows];
+
+    // 2. Create Sheet
+    const workbook = XLSX.utils.book_new();
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+
+    // 3. Define Styles
+    const titleStyle = {
+      font: { bold: true, sz: 14, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "4F81BD" } },
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    const instructionStyle = {
+      font: { italic: true, color: { rgb: "C00000" }, bold: true },
+      fill: { fgColor: { rgb: "FFFFCC" } },
+      alignment: { horizontal: "left", vertical: "center", wrapText: true },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const headerStyle = {
+      font: { bold: true, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "2F75B5" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const cellStyle = {
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      },
+      alignment: { vertical: "center" }
+    };
+
+    const centerStyle = {
+      ...cellStyle,
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    // 4. Apply Styles
+    const range = XLSX.utils.decode_range(worksheet['!ref'] as string);
+
+    for (let R = range.s.r; R <= range.e.r; ++R) {
+      for (let C = range.s.c; C <= range.e.c; ++C) {
+        const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
+        if (!worksheet[cellAddress]) continue;
+
+        if (R === 0) {
+          // Title Row
+          worksheet[cellAddress].s = titleStyle;
+        } else if (R === 1) {
+          // Instruction Row
+          worksheet[cellAddress].s = instructionStyle;
+        } else if (R === 2) {
+          // Header Row
+          worksheet[cellAddress].s = headerStyle;
+        } else {
+          // Data Rows - Center "No" column (Column 0)
+          if (C === 0) {
+            worksheet[cellAddress].s = centerStyle;
+          } else {
+            worksheet[cellAddress].s = cellStyle;
+          }
+        }
+      }
+    }
+
+    // 5. Merge Cells
+    worksheet["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 17 } }, // Title
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 17 } }, // Instruction
+    ];
+
+    // 6. Column Widths
+    worksheet['!cols'] = [
+      { wch: 5 },  // No
+      { wch: 12 }, // Kode Outlet
+      { wch: 25 }, // Nama Outlet
+      { wch: 20 }, // Nama Penjaga
+      { wch: 15 }, // No. WhatsApp
+      { wch: 30 }, // Alamat Outlet
+      { wch: 30 }, // Alamat Rumah Penjaga
+      { wch: 12 }, // Latitude
+      { wch: 12 }, // Longitude
+      { wch: 15 }, // Jam Masuk
+      { wch: 15 }, // Jam Pulang
+      { wch: 20 }, // Username
+      { wch: 25 }, // Email
+      { wch: 20 }, // Password
+      { wch: 20 }, // Nama Pemilik 1
+      { wch: 15 }, // WA Pemilik 1
+      { wch: 20 }, // Nama Pemilik 2
+      { wch: 15 }, // WA Pemilik 2
+    ];
+
+    // Row Heights
+    worksheet['!rows'] = [
+      { hpt: 30 }, // Title height
+      { hpt: 40 }, // Instruction height (wrap text)
+      { hpt: 25 }, // Header height
+    ];
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Template Outlet");
+
+    // Save file
+    const date = new Date().toISOString().split('T')[0];
+    XLSX.writeFile(workbook, `Template_Outlet_${date}.xlsx`);
+    showFeedback('success', 'Template berhasil didownload!');
+  };
+
+  // Import function
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsImporting(true);
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const workbook = XLSX.read(arrayBuffer);
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      // Start reading from row 3 (index 2) because row 1 is Title and row 2 is Instruction
+      const jsonData = XLSX.utils.sheet_to_json(worksheet, { range: 2 }) as any[];
+
+      if (jsonData.length === 0) {
+        showFeedback('error', 'File Excel kosong atau format salah');
+        setIsImporting(false);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        return;
+      }
+
+      let successCount = 0;
+      let failCount = 0;
+
+      for (const row of jsonData) {
+        // Debug: Log original keys BEFORE normalization
+        console.log('📋 Original Excel Keys:', Object.keys(row));
+
+        // Normalize keys to support case insensitive matching and remove spaces/special chars
+        const normalizedRow: any = {};
+        Object.keys(row).forEach(key => {
+          // Remove spaces, dots, and special characters, then lowercase
+          const normalizedKey = key.trim().toLowerCase().replace(/[.\s]/g, '');
+          normalizedRow[normalizedKey] = row[key];
+
+          // Debug: Show the mapping
+          console.log(`  "${key}" → "${normalizedKey}" = ${row[key]}`);
+        });
+
+        const namaOutlet = normalizedRow['namaoutlet'] || normalizedRow['outletname'] || "";
+        if (!namaOutlet) {
+          console.warn('Row skipped: Nama Outlet not found');
+          failCount++;
+          continue;
+        }
+
+        // Build payload
+        const namaPemilikArray = [];
+        const waPemilikArray = [];
+
+        // Check for new format (with numbers)
+        if (normalizedRow['namapemilik1']) namaPemilikArray.push(normalizedRow['namapemilik1']);
+        if (normalizedRow['wapemilik1']) waPemilikArray.push(normalizedRow['wapemilik1']);
+        if (normalizedRow['namapemilik2']) namaPemilikArray.push(normalizedRow['namapemilik2']);
+        if (normalizedRow['wapemilik2']) waPemilikArray.push(normalizedRow['wapemilik2']);
+
+        // Check for old format (without numbers) - only if new format not found
+        if (namaPemilikArray.length === 0 && normalizedRow['namapemilik']) {
+          namaPemilikArray.push(normalizedRow['namapemilik']);
+        }
+        if (waPemilikArray.length === 0 && normalizedRow['wapemilik']) {
+          waPemilikArray.push(normalizedRow['wapemilik']);
+        }
+
+        // Debug: Log what we found
+        console.log('🔍 Debug Import Row:', {
+          namaOutlet,
+          normalizedKeys: Object.keys(normalizedRow),
+          namaPemilik: normalizedRow['namapemilik'],
+          waPemilik: normalizedRow['wapemilik'],
+          namaPemilik1: normalizedRow['namapemilik1'],
+          waPemilik1: normalizedRow['wapemilik1'],
+          namaPemilik2: normalizedRow['namapemilik2'],
+          waPemilik2: normalizedRow['wapemilik2'],
+          namaPemilikArray,
+          waPemilikArray
+        });
+
+        const payload = {
+          code: normalizedRow['kodeoutlet'] || undefined,
+          name: namaOutlet,
+          address: normalizedRow['alamatoutlet'] || "",
+          phone: normalizedRow['nowhatsapp'] || normalizedRow['whatsapp'] || "",
+          latitude: normalizedRow['latitude'] || null,
+          longitude: normalizedRow['longitude'] || null,
+          mess_adress: normalizedRow['alamatrumahpenjaga'] || "",
+          ownerNames: namaPemilikArray,
+          ownerWas: waPemilikArray,
+          keeperDisplayName: normalizedRow['namapenjaga'] || "",
+          keeperWa: normalizedRow['nowhatsapp'] || normalizedRow['whatsapp'] || "",
+          keeperUsername: normalizedRow['usernameakunpenjaga'] || "",
+          keeperFullName: normalizedRow['namapenjaga'] || "",
+          keeperEmail: normalizedRow['emailakunpenjaga'] || "",
+          keeperPhone: normalizedRow['nowhatsapp'] || normalizedRow['whatsapp'] || "",
+          keeperPassword: normalizedRow['passwordakunpenjaga'] || "",
+          schedule_in: normalizedRow['jammasukhhmm'] || normalizedRow['jammasuk'] || "15:00",
+          schedule_out: normalizedRow['jampulanghhmm'] || normalizedRow['jampulang'] || "01:00",
+        };
+
+        console.log('📤 Payload to API:', payload);
+
+        try {
+          // Check if outlet exists by code
+          const existingOutlet = outlets.find(o => o.code === payload.code && payload.code);
+          const method = existingOutlet ? "PUT" : "POST";
+
+          if (existingOutlet) {
+            (payload as any).id = existingOutlet.id;
+          }
+
+          const res = await fetch("/api/outlet", {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+          if (res.ok) {
+            successCount++;
+          } else {
+            failCount++;
+            console.error(`Failed to import outlet: ${namaOutlet}`);
+          }
+        } catch (e: any) {
+          console.error(`Error importing outlet ${namaOutlet}:`, e);
+          failCount++;
+        }
+      }
+
+      console.log(`Import Summary: Success=${successCount}, Fail=${failCount}`);
+
+      // Refresh outlets list
+      const res = await fetch('/api/outlet');
+      const json = await res.json();
+      if (json.success) {
+        const mapped: OutletData[] = (json.data as any[]).map((o) => {
+          const ownerNamesRaw = (o.owner_names || "") as string;
+          const ownerWasRaw = (o.owner_was || "") as string;
+          const ownerNames = ownerNamesRaw
+            ? ownerNamesRaw.split(",").map((s) => s.trim()).filter(Boolean)
+            : [];
+          const ownerWas = ownerWasRaw
+            ? ownerWasRaw.split(",").map((s) => s.trim()).filter(Boolean)
+            : [];
+          return {
+            id: o.id,
+            code: o.code ?? "",
+            idUsername: o.keeper_usernames || "",
+            namaPenjaga: o.keeper_names || "",
+            namaOutlet: o.name ?? "",
+            nomorWa: o.phone ?? "",
+            latitude: o.latitude ? String(o.latitude) : "",
+            longitude: o.longitude ? String(o.longitude) : "",
+            lokasiGoogleMaps: "",
+            alamatOutlet: o.address ?? "",
+            alamatRumahPenjaga: o.mess_adress ?? "",
+            namaPemilik: ownerNames.length ? ownerNames : [],
+            waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
+            akunPenjagaFullName: o.keeper_account_full_name || "",
+            akunPenjagaPhone: o.keeper_account_phone || "",
+            akunPenjagaUsername: o.keeper_account_username || "",
+            akunPenjagaEmail: o.keeper_account_email || "",
+            akunPenjagaPassword: "",
+            scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0, 5) : "",
+            scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0, 5) : "",
+            keeperUserId: (o.keeper_account_user_id as string) || null,
+            keeperIsActive: typeof o.keeper_account_is_active === 'boolean'
+              ? o.keeper_account_is_active
+              : o.keeper_account_is_active === null
+                ? null
+                : Boolean(o.keeper_account_is_active),
+          };
+        });
+        setOutlets(mapped);
+      }
+
+      if (failCount > 0) {
+        showFeedback('error', `Import selesai: ${successCount} berhasil, ${failCount} gagal. Cek Console untuk detail.`);
+      } else {
+        showFeedback('success', `Import selesai: ${successCount} berhasil.`);
+      }
+
+    } catch (error: any) {
+      showFeedback('error', 'Gagal memproses file: ' + error.message);
+    } finally {
+      setIsImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  // Export to Excel function
+  const handleExportExcel = () => {
+    const filteredOutlets = outlets.filter(outlet =>
+      outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+    const dataToExport = filteredOutlets.length > 0 ? filteredOutlets : outlets;
+
+    if (dataToExport.length === 0) {
+      showFeedback('error', 'Tidak ada data untuk diexport');
+      return;
+    }
+
+    // 1. Prepare Data
+    const title = [["DAFTAR AKUN OUTLET"]];
+    const instruction = [["Data outlet yang telah terdaftar dalam sistem"]];
+    const headers = [[
+      "No",
+      "Kode Outlet",
+      "Nama Outlet",
+      "Nama Penjaga",
+      "No. WhatsApp",
+      "Alamat Outlet",
+      "Alamat Rumah Penjaga",
+      "Latitude",
+      "Longitude",
+      "Jam Masuk",
+      "Jam Pulang",
+      "Username Akun Penjaga",
+      "Email Akun Penjaga",
+      "Nama Pemilik",
+      "WA Pemilik",
+      "Status Akun"
+    ]];
+
+    // Format real data
+    const dataRows = dataToExport.map((outlet, index) => [
+      index + 1,
+      outlet.code || "",
+      outlet.namaOutlet,
+      outlet.namaPenjaga,
+      outlet.nomorWa,
+      outlet.alamatOutlet,
+      outlet.alamatRumahPenjaga,
+      outlet.latitude,
+      outlet.longitude,
+      outlet.scheduleIn,
+      outlet.scheduleOut,
+      outlet.akunPenjagaUsername,
+      outlet.akunPenjagaEmail,
+      outlet.namaPemilik.join(", "),
+      outlet.waPemilik.join(", "),
+      outlet.keeperIsActive !== false ? "Aktif" : "Nonaktif"
+    ]);
+
+    // Combined Data
+    const data = [...title, ...instruction, ...headers, ...dataRows];
+
+    // 2. Create Sheet
+    const workbook = XLSX.utils.book_new();
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+
+    // 3. Define Styles
+    const titleStyle = {
+      font: { bold: true, sz: 14, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "4F81BD" } },
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    const instructionStyle = {
+      font: { italic: true, color: { rgb: "1F4E78" }, bold: true },
+      fill: { fgColor: { rgb: "D9E1F2" } },
+      alignment: { horizontal: "left", vertical: "center", wrapText: true },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const headerStyle = {
+      font: { bold: true, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "2F75B5" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const cellStyle = {
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      },
+      alignment: { vertical: "center" }
+    };
+
+    const centerStyle = {
+      ...cellStyle,
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    // 4. Apply Styles
+    const range = XLSX.utils.decode_range(worksheet['!ref'] as string);
+
+    for (let R = range.s.r; R <= range.e.r; ++R) {
+      for (let C = range.s.c; C <= range.e.c; ++C) {
+        const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
+        if (!worksheet[cellAddress]) continue;
+
+        if (R === 0) {
+          worksheet[cellAddress].s = titleStyle;
+        } else if (R === 1) {
+          worksheet[cellAddress].s = instructionStyle;
+        } else if (R === 2) {
+          worksheet[cellAddress].s = headerStyle;
+        } else {
+          if (C === 0 || C === 15) {
+            worksheet[cellAddress].s = centerStyle;
+          } else {
+            worksheet[cellAddress].s = cellStyle;
+          }
+        }
+      }
+    }
+
+    // 5. Merge Cells
+    worksheet["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 15 } }, // Title
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 15 } }, // Instruction
+    ];
+
+    // 6. Column Widths
+    worksheet['!cols'] = [
+      { wch: 5 },  // No
+      { wch: 12 }, // Kode Outlet
+      { wch: 25 }, // Nama Outlet
+      { wch: 20 }, // Nama Penjaga
+      { wch: 15 }, // No. WhatsApp
+      { wch: 30 }, // Alamat Outlet
+      { wch: 30 }, // Alamat Rumah Penjaga
+      { wch: 12 }, // Latitude
+      { wch: 12 }, // Longitude
+      { wch: 10 }, // Jam Masuk
+      { wch: 10 }, // Jam Pulang
+      { wch: 20 }, // Username
+      { wch: 25 }, // Email
+      { wch: 25 }, // Nama Pemilik
+      { wch: 20 }, // WA Pemilik
+      { wch: 12 }, // Status
+    ];
+
+    // Row Heights
+    worksheet['!rows'] = [
+      { hpt: 30 }, // Title height
+      { hpt: 40 }, // Instruction height
+      { hpt: 25 }, // Header height
+    ];
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Daftar Outlet");
+
+    // Generate file name with timestamp
+    const date = new Date();
+    const fileName = `Daftar_Outlet_${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}.xlsx`;
+
+    // Save file
+    XLSX.writeFile(workbook, fileName);
+    showFeedback('success', 'Data berhasil diexport ke Excel');
+    setShowExportModal(false);
+  };
+
+  // Export to PDF function
+  const handleExportPDF = () => {
+    const filteredOutlets = outlets.filter(outlet =>
+      outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+    const dataToExport = filteredOutlets.length > 0 ? filteredOutlets : outlets;
+
+    if (dataToExport.length === 0) {
+      showFeedback('error', 'Tidak ada data untuk diexport');
+      return;
+    }
+
+    const doc = new jsPDF('landscape');
+
+    // Add title
+    doc.setFontSize(16);
+    doc.setFont('helvetica', 'bold');
+    doc.text('DAFTAR AKUN OUTLET', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+
+    // Add date
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    const date = new Date();
+    const dateStr = `${date.getDate()}-${date.getMonth() + 1}-${date.getFullYear()}`;
+    doc.text(`Tanggal: ${dateStr}`, 14, 25);
+
+    // Prepare table data
+    const tableData = dataToExport.map((outlet, index) => [
+      index + 1,
+      outlet.code || "-",
+      outlet.namaOutlet,
+      outlet.namaPenjaga,
+      outlet.nomorWa,
+      outlet.alamatOutlet,
+      outlet.namaPemilik.join(", ") || "-",
+      outlet.keeperIsActive !== false ? "Aktif" : "Nonaktif"
+    ]);
+
+    // Add table using autoTable
+    autoTable(doc, {
+      startY: 30,
+      head: [['No', 'Kode', 'Nama Outlet', 'Penjaga', 'WhatsApp', 'Alamat', 'Pemilik', 'Status']],
+      body: tableData,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [47, 117, 181],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        halign: 'center'
+      },
+      styles: {
+        fontSize: 8,
+        cellPadding: 2,
+      },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 10 },
+        1: { cellWidth: 20 },
+        2: { cellWidth: 40 },
+        3: { cellWidth: 35 },
+        4: { cellWidth: 30 },
+        5: { cellWidth: 50 },
+        6: { cellWidth: 35 },
+        7: { halign: 'center', cellWidth: 20 }
+      },
+      margin: { top: 30 },
+      didDrawPage: function (data: any) {
+        // Footer
+        const pageCount = doc.getNumberOfPages();
+        doc.setFontSize(8);
+        doc.text(
+          `Halaman ${data.pageNumber} dari ${pageCount}`,
+          doc.internal.pageSize.getWidth() / 2,
+          doc.internal.pageSize.getHeight() - 10,
+          { align: 'center' }
+        );
+
+        // Watermark
+        doc.setFontSize(10);
+        doc.setTextColor(150);
+        doc.text(
+          'Created by https://leeasy.id',
+          doc.internal.pageSize.getWidth() / 2,
+          doc.internal.pageSize.getHeight() - 5,
+          { align: 'center' }
+        );
+      }
+    });
+
+    // Save PDF
+    const fileName = `Daftar_Outlet_${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}.pdf`;
+    doc.save(fileName);
+    showFeedback('success', 'Data berhasil diexport ke PDF');
+    setShowExportModal(false);
   };
 
   // Fetch outlets from API
@@ -373,22 +1020,24 @@ export default function OutletCrudPage() {
     });
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = (id: string) => {
     const outlet = outlets.find((o) => o.id === id);
-    const nama = outlet?.namaOutlet || '';
-    const ok = window.confirm(
-      nama
-        ? `Apakah Anda yakin ingin menghapus outlet ${nama}?`
-        : 'Apakah Anda yakin ingin menghapus outlet ini?'
-    );
-    if (!ok) return;
+    const nama = outlet?.namaOutlet || 'outlet ini';
+    setOutletToDelete({ id, name: nama });
+    setShowDeleteModal(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!outletToDelete) return;
 
     try {
-      setDeletingId(id);
-      const res = await fetch(`/api/outlet?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      setDeletingId(outletToDelete.id);
+      const res = await fetch(`/api/outlet?id=${encodeURIComponent(outletToDelete.id)}`, { method: 'DELETE' });
       const json = await res.json();
       if (!json.success) throw new Error(json.error || 'Gagal menghapus outlet');
-      setOutlets((prev) => prev.filter((o) => o.id !== id));
+      setOutlets((prev) => prev.filter((o) => o.id !== outletToDelete.id));
+      setShowDeleteModal(false);
+      setOutletToDelete(null);
     } catch (err) {
       console.error(err);
       alert('Terjadi kesalahan saat menghapus outlet');
@@ -546,12 +1195,18 @@ export default function OutletCrudPage() {
   // Handler umum untuk menutup modal dengan konfirmasi jika ada perubahan
   const handleCloseModal = () => {
     if (hasUnsavedChanges()) {
-      const ok = typeof window !== "undefined"
-        ? window.confirm("Perubahan pada form belum disimpan. Tutup tanpa menyimpan?")
-        : true;
-      if (!ok) return;
+      setShowUnsavedModal(true);
+      return;
     }
 
+    setIsModalOpen(false);
+    setEditingOutlet(null);
+    resetForm();
+  };
+
+  // Confirm close modal without saving
+  const confirmCloseModal = () => {
+    setShowUnsavedModal(false);
     setIsModalOpen(false);
     setEditingOutlet(null);
     resetForm();
@@ -591,8 +1246,65 @@ export default function OutletCrudPage() {
             <PlusIcon className="w-4 h-4" />
             <span>{outlets.length >= 200 ? 'Batas Maksimal Tercapai' : 'Tambah Outlet'}</span>
           </button>
+
+          {/* New Buttons */}
+          <button
+            onClick={handleDownloadTemplate}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-green-600 text-white hover:bg-green-700"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Download Template</span>
+          </button>
+
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isImporting}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-blue-600 text-white hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <span>{isImporting ? 'Importing...' : 'Import'}</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls"
+            onChange={handleFileUpload}
+            className="hidden"
+          />
+
+          <button
+            onClick={() => setShowExportModal(true)}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-orange-600 text-white hover:bg-orange-700"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Export</span>
+          </button>
         </div>
       </div>
+
+      {/* Feedback Message */}
+      {feedbackType && feedbackMessage && (
+        <div className={`p-4 rounded-lg ${feedbackType === 'success' ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
+          <div className="flex items-center gap-2">
+            {feedbackType === 'success' ? (
+              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+              </svg>
+            ) : (
+              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+              </svg>
+            )}
+            <p className="font-medium">{feedbackMessage}</p>
+          </div>
+        </div>
+      )}
 
       {/* Search */}
       <div className="bg-white rounded-lg border border-[#e6eef7] p-4">
@@ -1188,6 +1900,198 @@ export default function OutletCrudPage() {
                     className="px-6 py-2 bg-[#1283e3] text-white rounded-lg hover:bg-[#0f6bb8] transition-colors"
                   >
                     Tutup
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Modal Export */}
+      {showExportModal && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/30" onClick={() => setShowExportModal(false)} />
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-[#1d2430]">
+                  Export Data Outlet
+                </h3>
+                <button
+                  onClick={() => setShowExportModal(false)}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <p className="text-sm text-[#7a8190] mb-4">
+                  Pilih format file untuk export data outlet:
+                </p>
+
+                <div className="space-y-3">
+                  <button
+                    onClick={handleExportExcel}
+                    className="w-full flex items-center justify-between gap-3 p-4 border-2 border-green-200 rounded-lg hover:bg-green-50 hover:border-green-400 transition-all group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center group-hover:bg-green-200 transition-colors">
+                        <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                      </div>
+                      <div className="text-left">
+                        <div className="font-semibold text-[#1d2430]">Export ke Excel</div>
+                        <div className="text-xs text-[#7a8190]">Format .xlsx dengan styling</div>
+                      </div>
+                    </div>
+                    <svg className="w-5 h-5 text-[#7a8190] group-hover:text-green-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </button>
+
+                  <button
+                    onClick={handleExportPDF}
+                    className="w-full flex items-center justify-between gap-3 p-4 border-2 border-red-200 rounded-lg hover:bg-red-50 hover:border-red-400 transition-all group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center group-hover:bg-red-200 transition-colors">
+                        <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                        </svg>
+                      </div>
+                      <div className="text-left">
+                        <div className="font-semibold text-[#1d2430]">Export ke PDF</div>
+                        <div className="text-xs text-[#7a8190]">Format .pdf siap cetak</div>
+                      </div>
+                    </div>
+                    <svg className="w-5 h-5 text-[#7a8190] group-hover:text-red-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div className="flex justify-end mt-6">
+                  <button
+                    onClick={() => setShowExportModal(false)}
+                    className="px-6 py-2 text-[#7a8190] border border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors"
+                  >
+                    Batal
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Modal Delete Confirmation */}
+      {showDeleteModal && outletToDelete && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/30" onClick={() => setShowDeleteModal(false)} />
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between bg-red-50">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
+                    <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-lg font-semibold text-red-900">
+                    Konfirmasi Hapus
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setShowDeleteModal(false)}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <p className="text-[#1d2430] mb-2">
+                  Apakah Anda yakin ingin menghapus outlet:
+                </p>
+                <p className="text-lg font-semibold text-red-600 mb-4">
+                  {outletToDelete.name}
+                </p>
+                <p className="text-sm text-[#7a8190]">
+                  Tindakan ini tidak dapat dibatalkan. Semua data outlet akan dihapus secara permanen.
+                </p>
+
+                <div className="flex gap-3 mt-6">
+                  <button
+                    onClick={() => {
+                      setShowDeleteModal(false);
+                      setOutletToDelete(null);
+                    }}
+                    className="flex-1 px-6 py-2.5 text-[#7a8190] border-2 border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors font-medium"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    onClick={confirmDelete}
+                    disabled={deletingId !== null}
+                    className="flex-1 px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {deletingId === outletToDelete.id ? 'Menghapus...' : 'Ya, Hapus'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Modal Unsaved Changes Confirmation */}
+      {showUnsavedModal && (
+        <>
+          <div className="fixed inset-0 z-[60] bg-black/30" onClick={() => setShowUnsavedModal(false)} />
+          <div className="fixed z-[60] inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between bg-yellow-50">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                    <svg className="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-lg font-semibold text-yellow-900">
+                    Perubahan Belum Disimpan
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setShowUnsavedModal(false)}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <p className="text-[#1d2430] mb-4">
+                  Perubahan pada form belum disimpan. Apakah Anda yakin ingin menutup tanpa menyimpan?
+                </p>
+                <p className="text-sm text-[#7a8190]">
+                  Semua perubahan yang Anda buat akan hilang jika Anda menutup form ini.
+                </p>
+
+                <div className="flex gap-3 mt-6">
+                  <button
+                    onClick={() => setShowUnsavedModal(false)}
+                    className="flex-1 px-6 py-2.5 bg-[#1283e3] text-white rounded-lg hover:bg-[#0f6bb8] transition-colors font-medium"
+                  >
+                    Lanjut Edit
+                  </button>
+                  <button
+                    onClick={confirmCloseModal}
+                    className="flex-1 px-6 py-2.5 text-[#7a8190] border-2 border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors font-medium"
+                  >
+                    Tutup Tanpa Simpan
                   </button>
                 </div>
               </div>
