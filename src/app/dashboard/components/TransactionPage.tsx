@@ -138,7 +138,7 @@ export default function TransactionPage() {
       ws.getCell(`A${currentRow}`).value = `Filter Outlet: ${selectedOutlet === 'all' ? 'Semua' : outlets.find(o => o.id === selectedOutlet)?.name || '-'}`;
       currentRow += 2;
 
-      // Insert Images (AT THE TOP)
+      // 1. Insert Images (Charts First)
       if (pieImageId !== -1) {
         ws.addImage(pieImageId, {
           tl: { col: 0, row: currentRow - 1 }, // A relative
@@ -158,7 +158,64 @@ export default function TransactionPage() {
         currentRow += 15; // Space for charts
       }
 
-      // Headers
+      // 2. Summary Table (Cards)
+      const sumTotalTransaksi = filteredData.length;
+      const sumValidData = selectedStatus === "all" ? filteredData.filter((t) => t.status === "success") : filteredData;
+      const sumTotalNominal = sumValidData.reduce((s, t) => s + Number(t.total_amount || 0), 0);
+      const sumTotalItems = filteredData.reduce((s, t) => {
+        return s + (Array.isArray(t.items) ? t.items.length : 0);
+      }, 0);
+
+      const methodCounts: Record<string, number> = {};
+      filteredData.forEach((t) => {
+        const method = t.payment_method_name || "Tidak Diketahui";
+        methodCounts[method] = (methodCounts[method] || 0) + 1;
+      });
+      const topMethod = Object.entries(methodCounts).sort((a, b) => b[1] - a[1])[0];
+      const sumPangsaDominan = topMethod ? `${topMethod[0]} (${((topMethod[1] / (sumTotalTransaksi || 1)) * 100).toFixed(1)}%)` : "-";
+
+      const summaryHeaders = ["Total Transaksi", "Total Nominal", "Total Item Terjual", "Pangsa Dominan"];
+      const summaryValues = [
+        sumTotalTransaksi,
+        Number(sumTotalNominal),
+        sumTotalItems,
+        sumPangsaDominan
+      ];
+
+      // Render Summary with Merged Cells to allow more width
+      // Pair 1: A-B, Pair 2: C-D, Pair 3: E-F, Pair 4: G-H
+      summaryHeaders.forEach((h, i) => {
+        const colStart = (i * 2); // 0, 2, 4, 6
+        const startCell = ws.getCell(currentRow, colStart + 1);
+
+        ws.mergeCells(currentRow, colStart + 1, currentRow, colStart + 2); // Merge 2 columns
+        startCell.value = h;
+        startCell.fill = headerFill;
+        startCell.font = headerFont;
+        startCell.alignment = centerAlign;
+        startCell.border = borderStyle;
+
+        // Apply style to the merged neighbor as well for border consistency
+        ws.getCell(currentRow, colStart + 2).border = borderStyle;
+      });
+      currentRow++;
+
+      summaryValues.forEach((v, i) => {
+        const colStart = (i * 2);
+        const startCell = ws.getCell(currentRow, colStart + 1);
+
+        ws.mergeCells(currentRow, colStart + 1, currentRow, colStart + 2);
+        startCell.value = v;
+        startCell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        startCell.border = borderStyle;
+        startCell.font = { bold: true, size: 12 };
+        if (i === 1) startCell.numFmt = '#,##0';
+
+        ws.getCell(currentRow, colStart + 2).border = borderStyle;
+      });
+      currentRow += 2;
+
+      // 3. Main Data Headers
       const headers = ["No", "No. Order", "Waktu", "Outlet", "Pelanggan", "Status", "Metode Bayar", "Total Nominal", "Keterangan"];
       const headerRow = ws.getRow(currentRow);
       headerRow.values = headers;
