@@ -17,6 +17,7 @@ export default function UserPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [roleId, setRoleId] = useState("");
+  const [warehouseId, setWarehouseId] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [roles, setRoles] = useState<any[]>([]);
   const [rolesLoading, setRolesLoading] = useState(false);
@@ -58,6 +59,12 @@ export default function UserPage() {
   const [showClearRoleModal, setShowClearRoleModal] = useState(false);
   const [selectedRoleToClear, setSelectedRoleToClear] = useState<{ id: string, name: string } | null>(null);
   const [rolePassword, setRolePassword] = useState("");
+
+  const [warehouses, setWarehouses] = useState<any[]>([]);
+  const [warehousesLoading, setWarehousesLoading] = useState(false);
+
+  const selectedRoleName = (roles.find((r) => r.id === roleId)?.name || "").toString().trim().toLowerCase();
+  const isWarehouseRole = selectedRoleName === "warehouse";
 
   const handleImportExcel = async (e: any) => {
     const file = e.target?.files?.[0] || (e.dataTransfer && e.dataTransfer.files[0]);
@@ -174,6 +181,7 @@ export default function UserPage() {
         !!email ||
         !!password ||
         !!roleId ||
+        (isWarehouseRole && !!warehouseId) ||
         !isActive; // isActive default true, so if false it's a change
       setIsDirty(dirty);
     } else if (showEdit && originalEditData) {
@@ -197,6 +205,8 @@ export default function UserPage() {
     email,
     password,
     roleId,
+    warehouseId,
+    isWarehouseRole,
     isActive,
     showAdd,
     showEdit,
@@ -318,6 +328,7 @@ export default function UserPage() {
     setEmail("");
     setPassword("");
     setRoleId("");
+    setWarehouseId("");
     setIsActive(true);
     localStorage.removeItem("adminUserFormDirty");
   };
@@ -431,6 +442,30 @@ export default function UserPage() {
       ignore = true;
     };
   }, [searchTerm, roleFilter, page, entriesPerPage, reloadFlag]);
+
+  // Fetch warehouses (for WAREHOUSE role selection)
+  useEffect(() => {
+    let ignore = false;
+    const loadWarehouses = async () => {
+      try {
+        setWarehousesLoading(true);
+        const res = await fetch(`/api/warehouse`, { cache: "no-store" });
+        const json = await res.json();
+        if (!ignore) {
+          const data = Array.isArray(json) ? json : (Array.isArray(json?.data) ? json.data : []);
+          setWarehouses(data);
+        }
+      } catch (e) {
+        if (!ignore) setWarehouses([]);
+      } finally {
+        if (!ignore) setWarehousesLoading(false);
+      }
+    };
+    loadWarehouses();
+    return () => {
+      ignore = true;
+    };
+  }, [reloadFlag]);
 
   useEffect(() => {
     let ignore = false;
@@ -1054,7 +1089,10 @@ export default function UserPage() {
                       <label className="text-sm font-semibold text-gray-800">Pilih Role:</label>
                       <select
                         value={roleId}
-                        onChange={(e) => setRoleId(e.target.value)}
+                        onChange={(e) => {
+                          setRoleId(e.target.value);
+                          setWarehouseId("");
+                        }}
                         className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer"
                       >
                         <option value="">Pilih Role</option>
@@ -1068,6 +1106,25 @@ export default function UserPage() {
                         })}
                       </select>
                     </div>
+
+                    {isWarehouseRole && (
+                      <div className="space-y-1">
+                        <label className="text-sm font-semibold text-gray-800">Pilih Warehouse:</label>
+                        <select
+                          value={warehouseId}
+                          onChange={(e) => setWarehouseId(e.target.value)}
+                          disabled={warehousesLoading}
+                          className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer"
+                        >
+                          <option value="">{warehousesLoading ? "Memuat warehouse..." : "Pilih Warehouse"}</option>
+                          {warehouses.map((w) => (
+                            <option key={w.id} value={w.id}>
+                              {(w.name || "-").toString().toUpperCase()}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     <div className="space-y-1">
                       <label className="text-sm font-semibold text-gray-800">Status Aktif:</label>
                       <div className="flex items-center gap-3 py-2">
@@ -1161,6 +1218,7 @@ export default function UserPage() {
                         if (!username) { alert("Username wajib diisi"); return; }
                         if (!password) { alert("Password wajib diisi"); return; }
                         if (!roleId) { alert("Pilih role"); return; }
+                        if (isWarehouseRole && !warehouseId) { alert("Pilih warehouse"); return; }
 
                         // LOGIC GUARD: Cek Kuota Role (Tambah User Baru)
                         const selectedRoleObj = roles.find((r) => r.id === roleId);
@@ -1179,7 +1237,8 @@ export default function UserPage() {
                           !!phone ||
                           !!email ||
                           !!roleId ||
-                          !!password;
+                          !!password ||
+                          (isWarehouseRole && !!warehouseId);
 
                         if (!changed) {
                           alert("Data tidak boleh kosong.");
@@ -1591,6 +1650,7 @@ export default function UserPage() {
                             phone,
                             password,
                             role_id: roleId,
+                            warehouse_id: isWarehouseRole ? warehouseId : undefined,
                             is_active: isActive,
                           }),
                         });

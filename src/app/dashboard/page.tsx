@@ -743,7 +743,7 @@ export default function DashboardPage() {
         key: "warehouse",
         title: "Warehouse",
         icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: ["Rekening Bank Transaksi Warehouse"],
+        items: ["Rekening Bank Penjualan Warehouse"],
       },
       {
         key: "data-master",
@@ -898,8 +898,8 @@ export default function DashboardPage() {
               ? "Maintenance/Teknisi Ops / Rekening Bank Petty Cash"
               : "Maintenance/Teknisi Ops")}
           {currentPage === "warehouse" &&
-            (currentSubPage === "Rekening Bank Transaksi Warehouse"
-              ? "Warehouse / Rekening Bank Transaksi Warehouse"
+            (currentSubPage === "Rekening Bank Penjualan Warehouse"
+              ? "Warehouse / Rekening Bank Penjualan Warehouse"
               : "Warehouse")}
           {currentPage === "inventory" &&
             "Inventory Management"}
@@ -2159,7 +2159,7 @@ export default function DashboardPage() {
             />
           ))}
         {currentPage === "warehouse" &&
-          (currentSubPage === "Rekening Bank Transaksi Warehouse" ? (
+          (currentSubPage === "Rekening Bank Penjualan Warehouse" ? (
             <WarehouseSaleBankAccountsPage />
           ) : (
             <div className="bg-white rounded-lg border border-[#e6eef7] p-6 text-sm text-[#6e7787]">
