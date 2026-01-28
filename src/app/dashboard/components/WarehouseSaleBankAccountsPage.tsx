@@ -113,10 +113,10 @@ export default function WarehouseSaleBankAccountsPage() {
       <div className="p-4 border-b border-[#e6eef7] flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <div className="text-sm font-semibold text-[#1d2430]">
-            Rekening Bank Transaksi Warehouse
+            Rekening Bank Penjualan Warehouse
           </div>
           <div className="text-xs text-[#6e7787]">
-            Data rekening untuk pembayaran/transfer transaksi warehouse
+            Data rekening untuk pembayaran/transfer penjualan warehouse
           </div>
         </div>
         <div className="flex items-center gap-2 w-full md:w-auto">
