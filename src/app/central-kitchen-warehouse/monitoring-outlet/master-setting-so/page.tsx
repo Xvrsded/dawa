@@ -928,7 +928,7 @@ export default function MasterSettingSOPage() {
             </div>
           </div>
 
-          {/* Kanan: + Atur Item & Tampilkan */}
+          {/* Kanan: + Atur Item, + Toleransi & Tampilkan */}
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -957,6 +957,43 @@ export default function MasterSettingSOPage() {
               className="px-4 py-2 rounded-md bg-blue-200 hover:bg-blue-300 text-xs sm:text-sm font-semibold text-black disabled:opacity-60 disabled:cursor-not-allowed"
             >
               + Atur Item
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                setAturMode("tolerance");
+                try {
+                  const res = await fetch("/api/warehouse/so-tolerance", {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                      Accept: "application/json",
+                    },
+                    body: JSON.stringify({}),
+                  });
+                  const json = await res.json().catch(() => null);
+                  if (res.ok && json?.success && json.data) {
+                    const days = json.data.tolerance_days;
+                    setToleranceDays(
+                      days === null || days === undefined
+                        ? "0"
+                        : String(days)
+                    );
+                    setToleranceNote(json.data.note ?? "");
+                  } else {
+                    setToleranceDays("0");
+                    setToleranceNote("");
+                  }
+                } catch {
+                  setToleranceDays("0");
+                  setToleranceNote("");
+                }
+                setShowAturModal(true);
+              }}
+              className="px-4 py-2 rounded-md bg-purple-200 hover:bg-purple-300 text-xs sm:text-sm font-semibold text-black"
+            >
+              + Toleransi
             </button>
 
             <button
@@ -1122,7 +1159,11 @@ export default function MasterSettingSOPage() {
           <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-5">
             <div className="mb-4 flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-gray-900">
-                {aturMode === "barang" ? "Atur Barang" : "Atur Jadwal"}
+                {aturMode === "barang"
+                  ? "Atur Barang"
+                  : aturMode === "tolerance"
+                  ? "Atur Toleransi"
+                  : "Atur Jadwal"}
               </h3>
             </div>
 
