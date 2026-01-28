@@ -57,7 +57,7 @@ export default function TransactionPage() {
   const router = useRouter();
 
   const formatRp = (n: number | string | null | undefined) =>
-    `Rp ${Number(n || 0).toLocaleString("id-ID")}`;
+    `Rp ${Number(n || 0).toLocaleString("id-ID", { maximumFractionDigits: 0 })}`;
 
   const handleExportExcel = async () => {
     if (filteredData.length === 0) {
@@ -618,7 +618,7 @@ export default function TransactionPage() {
                 <span className="text-lg">📈</span> Tren Pendapatan
               </div>
               <div className="text-xs font-medium px-2 py-1 bg-blue-50 text-blue-700 rounded-lg">
-                Rata-rata: {formatRp(totalNominal / (validData.length || 1))} / Trx
+                Rata-rata: {formatRp(totalNominal / (trendData.length || 1))} / Hari
               </div>
             </div>
 
