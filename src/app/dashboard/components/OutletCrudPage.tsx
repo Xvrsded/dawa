@@ -683,7 +683,7 @@ export default function OutletCrudPage() {
       { s: { r: 1, c: 0 }, e: { r: 1, c: 22 } }, // Instruction
     ];
 
-    // 6. Column Widths
+    // 5. Column Widths
     worksheet['!cols'] = [
       { wch: 5 },  // No
       { wch: 12 }, // Kode Outlet
@@ -709,6 +709,23 @@ export default function OutletCrudPage() {
       { wch: 20 }, // Nama Pemilik 3
       { wch: 15 }, // WA Pemilik 3
     ];
+
+    // 6. Footer Credit
+    const footerRow = data.length;
+    XLSX.utils.sheet_add_aoa(worksheet, [["Created by leeasy.id"]], { origin: { r: footerRow, c: 0 } });
+    if (!worksheet["!merges"]) worksheet["!merges"] = [];
+    worksheet["!merges"].push({ s: { r: footerRow, c: 0 }, e: { r: footerRow, c: 22 } });
+    const footerRef = XLSX.utils.encode_cell({ r: footerRow, c: 0 });
+    if (!worksheet[footerRef]) worksheet[footerRef] = { t: 's', v: "Created by leeasy.id" };
+    worksheet[footerRef].s = {
+      font: { italic: true, sz: 10, color: { rgb: "555555" } },
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    // Update range
+    const rangeRef = XLSX.utils.decode_range(worksheet['!ref'] as string);
+    rangeRef.e.r = footerRow;
+    worksheet['!ref'] = XLSX.utils.encode_range(rangeRef);
 
     // Row Heights
     worksheet['!rows'] = [
