@@ -14,9 +14,8 @@ interface WarehouseTransactionPayload {
   outlet_id: string;
   note?: string;
   items: WarehouseTransactionItemPayload[];
+  warehouse_sale_bank_accounts_id?: string | null;
 }
-
-const AUTO_VERIFY_SETTING_KEY = "AUTO_VERIFIED_WAREHOUSE_SALE";
 
 // POST /api/warehouse-transaction
 // Body: { outlet_id, note?, items: [{ item_id, qty, unit_price, unit_id?, warehouse_item_id? }] }
@@ -36,7 +35,7 @@ export async function POST(req: Request) {
     }
 
     const body = (await req.json()) as WarehouseTransactionPayload;
-    const { outlet_id, note, items } = body;
+    const { outlet_id, note, items, warehouse_sale_bank_accounts_id } = body;
 
     if (!outlet_id) {
       return NextResponse.json(
@@ -84,24 +83,9 @@ export async function POST(req: Request) {
       totalAmount += qty * price;
     }
 
-    // Tentukan status verifikasi awal berdasarkan setting
-    // - true  => diverifikasi
-    // - false => pending (default)
+    // Status verifikasi awal selalu "pending".
+    // Akan berubah menjadi "diverifikasi" hanya melalui proses verifikasi oleh outlet.
     let verificationStatus: "pending" | "diverifikasi" = "pending";
-    const settingRes = await client.query(
-      `SELECT "value"
-         FROM setting
-        WHERE "key" = $1
-          AND COALESCE(archived, FALSE) = FALSE
-        LIMIT 1`,
-      [AUTO_VERIFY_SETTING_KEY]
-    );
-    const settingValueRaw = String(settingRes.rows[0]?.value ?? "false")
-      .trim()
-      .toLowerCase();
-    if (settingValueRaw === "true") {
-      verificationStatus = "diverifikasi";
-    }
 
     // Insert ke warehouse_sale (sumber utama tampilan transaksi ke outlet)
     const saleInsert = await client.query(
@@ -110,10 +94,18 @@ export async function POST(req: Request) {
         outlet_id,
         total_amount,
         note,
-        verification_status
-      ) VALUES ($1, $2, $3, $4, $5)
+        verification_status,
+        warehouse_sale_bank_accounts_id
+      ) VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING id`,
-      [warehouseId, outlet_id, totalAmount, note || null, verificationStatus]
+      [
+        warehouseId,
+        outlet_id,
+        totalAmount,
+        note || null,
+        verificationStatus,
+        warehouse_sale_bank_accounts_id || null,
+      ]
     );
 
     const warehouseSaleId: string | undefined = saleInsert.rows[0]?.id;
