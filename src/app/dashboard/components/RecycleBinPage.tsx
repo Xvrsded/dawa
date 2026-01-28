@@ -43,6 +43,7 @@ interface RecycleBinData {
   supplier: DeletedItem[];
   menu_category: DeletedItem[];
   item_category: DeletedItem[];
+  topup_history: DeletedItem[];
 }
 
 export default function RecycleBinPage() {
@@ -78,6 +79,7 @@ export default function RecycleBinPage() {
     { key: 'customer' as const, label: 'Pelanggan', icon: '👥' },
     { key: 'supplier' as const, label: 'Supplier', icon: '🚚' },
     { key: 'menu_category' as const, label: 'Kategori Produk', icon: '📂' },
+    { key: 'topup_history' as const, label: 'Riwayat Topup', icon: '💸' },
     // Item Category moved to Warehouse Recycle Bin
   ];
 
@@ -223,6 +225,14 @@ export default function RecycleBinPage() {
           { label: 'Transaksi Penjualan Terkait', count: 999 },
         ],
         deleteOrder: '1. Transaksi, Resep, Promo → 2. Produk → 3. Kategori Produk',
+      },
+      topup_history: {
+        type: 'Riwayat Topup',
+        icon: '💸',
+        items: [
+             { label: 'Mutasi Saldo (Credit)', count: 1 }
+        ],
+        deleteOrder: '1. Mutasi Saldo → 2. Riwayat Topup',
       },
       // item_category moved to warehouse recycle bin
     };

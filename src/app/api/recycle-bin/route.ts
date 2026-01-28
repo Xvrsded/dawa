@@ -80,14 +80,32 @@ async function getDeletedData(type: string) {
       FROM item_category WHERE archived = TRUE
       ORDER BY updated_at DESC
     `,
+    topup_history: `
+      SELECT 
+        id, 
+        ('Topup Rp ' || amount || ' - ' || COALESCE(description, '-')) as name, 
+        created_at, 
+        created_at as updated_at, 
+        archived,
+        'topup_history' as data_type,
+        0 as dependency_count
+      FROM maintenance_operational_topups WHERE archived = TRUE
+      ORDER BY created_at DESC
+    `,
   };
 
   if (!queries[type]) {
     return [];
   }
 
-  const result = await pool.query(queries[type]);
-  return result.rows;
+  try {
+    const result = await pool.query(queries[type]);
+    return result.rows;
+  } catch (error: any) {
+    // If error occurs (e.g. table/column missing), return empty array so other tabs still work
+    console.warn(`[RecycleBin] Warning: Failed to fetch data for type '${type}'.`, error.message);
+    return [];
+  }
 }
 
 // GET: Fetch all deleted data
@@ -108,6 +126,7 @@ export async function GET(req: NextRequest) {
         suppliers,
         menuCategories,
         itemCategories,
+        topupHistories,
       ] = await Promise.all([
         getDeletedData('menu'),
         getDeletedData('recipe'),
@@ -118,6 +137,7 @@ export async function GET(req: NextRequest) {
         getDeletedData('supplier'),
         getDeletedData('menu_category'),
         getDeletedData('item_category'),
+        getDeletedData('topup_history'),
       ]);
 
       return NextResponse.json({
@@ -132,6 +152,7 @@ export async function GET(req: NextRequest) {
           supplier: suppliers,
           menu_category: menuCategories,
           item_category: itemCategories,
+          topup_history: topupHistories,
         },
       });
     } else {
@@ -459,6 +480,11 @@ export async function DELETE(req: NextRequest) {
           [catId]
         );
       },
+
+      topup_history: async (id: string) => {
+        await client.query(`DELETE FROM maintenance_operational_balance_mutations WHERE topup_id = $1`, [id]);
+        await client.query(`DELETE FROM maintenance_operational_topups WHERE id = $1`, [id]);
+      },
     };
 
     const strategy = deleteStrategies[type];
@@ -708,6 +734,10 @@ export async function PUT(req: NextRequest) {
            WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
           [catId]
         );
+      },
+
+      topup_history: async (id: string) => {
+        await client.query(`UPDATE maintenance_operational_topups SET archived = FALSE WHERE id = $1`, [id]);
       },
     };
 
