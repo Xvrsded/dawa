@@ -2,6 +2,43 @@ import { NextRequest, NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import bcrypt from 'bcrypt';
 
+// Helper function to safely parse and validate coordinates
+function parseCoordinate(value: any, type: 'latitude' | 'longitude'): number | null {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+
+  // Convert to string first, then parse
+  const strValue = String(value).trim();
+  if (!strValue) return null;
+
+  // Try to parse as float
+  const parsed = parseFloat(strValue);
+
+  // Check if it's a valid number
+  if (isNaN(parsed) || !isFinite(parsed)) {
+    return null;
+  }
+
+  // Validate range
+  if (type === 'latitude') {
+    // Latitude must be between -90 and 90
+    if (parsed < -90 || parsed > 90) {
+      console.warn(`Invalid latitude value: ${parsed}. Must be between -90 and 90.`);
+      return null;
+    }
+  } else {
+    // Longitude must be between -180 and 180
+    if (parsed < -180 || parsed > 180) {
+      console.warn(`Invalid longitude value: ${parsed}. Must be between -180 and 180.`);
+      return null;
+    }
+  }
+
+  // Round to 8 decimal places (sufficient precision for GPS coordinates)
+  return Math.round(parsed * 100000000) / 100000000;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -138,6 +175,13 @@ export async function POST(request: NextRequest) {
 
     const finalScheduleIn = schedule_in ?? scheduleIn ?? null;
     const finalScheduleOut = schedule_out ?? scheduleOut ?? null;
+    const finalTechnicianId = technician_pic_id || null;
+    const finalCode = code || null;
+    const finalMessAddress = mess_adress || null;
+
+    // Parse and validate coordinates
+    const finalLatitude = parseCoordinate(latitude, 'latitude');
+    const finalLongitude = parseCoordinate(longitude, 'longitude');
 
     // Validate required fields
     if (!name) {
@@ -172,14 +216,14 @@ export async function POST(request: NextRequest) {
       `;
 
       const result = await client.query(insertOutletQuery, [
-        code,
+        finalCode,
         name,
         address,
         phone,
-        mess_adress,
-        latitude,
-        longitude,
-        technician_pic_id,
+        finalMessAddress,
+        finalLatitude,
+        finalLongitude,
+        finalTechnicianId,
         finalScheduleIn,
         finalScheduleOut,
       ]);
@@ -219,7 +263,7 @@ export async function POST(request: NextRequest) {
       const keeperPhoneFinal = keeperPhone ? String(keeperPhone).trim() : null;
       const keeperPasswordFinal = keeperPassword ? String(keeperPassword).trim() : null;
 
-      if (keeperUsernameFinal || keeperEmailFinal || keeperPhoneFinal || keeperPasswordFinal) {
+      if (keeperUsernameFinal) {
         // Ambil role_id untuk role "penjaga outlet" (wajib ada)
         const roleRes = await client.query(
           `SELECT id FROM role WHERE LOWER(name) = LOWER('penjaga outlet') LIMIT 1`
@@ -229,25 +273,37 @@ export async function POST(request: NextRequest) {
         }
         const keeperRoleId = roleRes.rows[0].id as string;
 
-        // Hash password sebelum disimpan ke tabel "user"
-        const hashedPass = keeperPasswordFinal
-          ? await bcrypt.hash(keeperPasswordFinal, 10)
-          : await bcrypt.hash('', 10);
-
-        const userRes = await client.query(
-          `INSERT INTO "user" (id, username, full_name, email, phone, password, role_id, is_active, created_at, updated_at)
-           VALUES (uuid_generate_v4(), $1, $2, $3, $4, $5, $6, TRUE, NOW(), NOW())
-           RETURNING id`,
-          [
-            keeperUsernameFinal,
-            keeperFullNameFinal,
-            keeperEmailFinal,
-            keeperPhoneFinal,
-            hashedPass,
-            keeperRoleId,
-          ]
+        // Cek apakah user sudah ada based on username
+        const existingUserRes = await client.query(
+          `SELECT id FROM "user" WHERE username = $1`,
+          [keeperUsernameFinal]
         );
-        keeperUserId = userRes.rows[0]?.id ?? null;
+
+        if ((existingUserRes.rowCount || 0) > 0) {
+          // User sudah ada, gunakan ID-nya (Link to existing user)
+          keeperUserId = existingUserRes.rows[0].id;
+        } else {
+          // User belum ada, buat baru
+          // Hash password sebelum disimpan ke tabel "user"
+          const hashedPass = keeperPasswordFinal
+            ? await bcrypt.hash(keeperPasswordFinal, 10)
+            : await bcrypt.hash('', 10);
+
+          const userRes = await client.query(
+            `INSERT INTO "user" (id, username, full_name, email, phone, password, role_id, is_active, created_at, updated_at)
+               VALUES (uuid_generate_v4(), $1, $2, $3, $4, $5, $6, TRUE, NOW(), NOW())
+               RETURNING id`,
+            [
+              keeperUsernameFinal,
+              keeperFullNameFinal,
+              keeperEmailFinal,
+              keeperPhoneFinal,
+              hashedPass,
+              keeperRoleId,
+            ]
+          );
+          keeperUserId = userRes.rows[0]?.id ?? null;
+        }
       }
 
       // 4) Insert outlet_keeper dan tautkan ke user penjaga jika ada
@@ -350,6 +406,10 @@ export async function PUT(request: NextRequest) {
       );
     }
 
+    // Parse and validate coordinates
+    const finalLatitude = parseCoordinate(latitude, 'latitude');
+    const finalLongitude = parseCoordinate(longitude, 'longitude');
+
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -378,8 +438,8 @@ export async function PUT(request: NextRequest) {
         address,
         phone,
         mess_adress,
-        latitude,
-        longitude,
+        finalLatitude,
+        finalLongitude,
         technician_pic_id,
         schedule_in,
         schedule_out,
