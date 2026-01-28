@@ -191,6 +191,7 @@ export async function POST(req: Request) {
       special_category_id,
       opname_date,
       status,
+      report_number,
     } = body;
 
     // Resolve outlet_id from logged-in user via helper auth
@@ -206,14 +207,14 @@ export async function POST(req: Request) {
     const outlet_id = await getOutletIdForUser(user.id);
     const outlet_keeper_id = await getOutletKeeperIdForUser(user.id);
 
-    // console.log("📥 Received stock opname data:", {
-    //   outlet_id,
-    //   outlet_keeper_id,
-    //   user_id: user.id,
-    //   stock_opname_date_id,
-    //   so_category,
-    //   items_count: items?.length || 0,
-    // });
+    console.log("📥 Received stock opname data:", {
+      outlet_id,
+      outlet_keeper_id,
+      user_id: user.id,
+      stock_opname_date_id,
+      so_category,
+      items_count: items?.length || 0,
+    });
 
     if (!outlet_id || !stock_opname_date_id || !so_category) {
       return NextResponse.json(
@@ -237,7 +238,7 @@ export async function POST(req: Request) {
 
     // Cek foreign key untuk so_category (master_stock_opname_category)
     const categoryCheck = await client.query(
-      "SELECT id, code FROM master_stock_opname_category WHERE code = $1 LIMIT 1",
+      "SELECT id, code FROM master_stock_opname_category WHERE id = $1 LIMIT 1",
       [so_category]
     );
     if (categoryCheck.rowCount === 0) {
@@ -247,6 +248,7 @@ export async function POST(req: Request) {
       );
     }
     const soCategoryId = categoryCheck.rows[0].id;
+    const soCategoryCode = categoryCheck.rows[0].code; // Dapatkan code untuk validasi
 
     // Cek foreign key untuk stock_opname_date
     const dateCheck = await client.query(
@@ -278,7 +280,7 @@ export async function POST(req: Request) {
 
     // special_category_id hanya relevan untuk besar_khusus, selain itu NULL
     const specialCategoryIdForInsert =
-      so_category === "besar_khusus" && special_category_id
+      soCategoryCode === "besar_khusus" && special_category_id
         ? String(special_category_id).trim() || null
         : null;
 
@@ -286,7 +288,7 @@ export async function POST(req: Request) {
     // untuk outlet + so_category + stock_opname_date_id ini.
     // Catatan: untuk kategori "besar_khusus" tidak dibatasi jumlah laporan,
     // jadi pengecekan ini hanya berlaku untuk kategori lain.
-    if (statusValue === "success" && so_category !== "besar_khusus") {
+    if (statusValue === "success" && soCategoryCode !== "besar_khusus") {
       const existing = await client.query(
         `
         SELECT 1
@@ -333,8 +335,7 @@ export async function POST(req: Request) {
         SELECT irs.item_id, i.name as item_name
         FROM item_required_so irs
         JOIN item i ON i.id = irs.item_id
-        JOIN master_stock_opname_category msoc ON msoc.id = irs.so_category
-        WHERE irs.item_id = $1 AND msoc.code = $2
+        WHERE irs.item_id = $1 AND irs.so_category = $2
         LIMIT 1
       `;
       
@@ -388,9 +389,10 @@ export async function POST(req: Request) {
         status,
         special_category_id,
         note,
+        report_number,
         created_at
       )
-      VALUES ($1, $2, NULL, $3, $4, $5, NULL, $6, $7, $8, $9, NOW());
+      VALUES ($1, $2, NULL, $3, $4, $5, NULL, $6, $7, $8, $9, $10, NOW());
       `,
       [
         stockOpnameId,
@@ -402,6 +404,7 @@ export async function POST(req: Request) {
         statusValue,
         specialCategoryIdForInsert,
         note || "",
+        report_number || null,
       ]
     );
 
@@ -456,7 +459,7 @@ export async function POST(req: Request) {
     await client.query("COMMIT");
 
     // 🔄 Khusus untuk besar_rutin: handle stock_monthly_summary
-    if (so_category === 'besar_rutin' && statusValue === 'success') {
+    if (soCategoryCode === 'besar_rutin' && statusValue === 'success') {
       try {
         await handleStockMonthlySummary(client, outlet_id, items, opnameDateValue);
       } catch (summaryError) {
@@ -516,6 +519,7 @@ export async function PUT(req: Request) {
       special_category_id,
       opname_date,
       status,
+      report_number,
     } = body;
 
     // Auth user
@@ -581,8 +585,15 @@ export async function PUT(req: Request) {
     const sessionId = existingRes.rows[0].stock_opname_session_id as string;
     const soCategory = existingRes.rows[0].so_category as string;
 
+    // Dapatkan code dari so_category untuk validasi
+    const categoryCodeRes = await client.query(
+      "SELECT code FROM master_stock_opname_category WHERE id = $1 LIMIT 1",
+      [soCategory]
+    );
+    const soCategoryCode = categoryCodeRes.rows[0]?.code || "";
+
     const specialCategoryIdForUpdate =
-      soCategory === "besar_khusus" && special_category_id
+      soCategoryCode === "besar_khusus" && special_category_id
         ? String(special_category_id).trim() || null
         : null;
 
@@ -615,8 +626,7 @@ export async function PUT(req: Request) {
         SELECT irs.item_id, i.name as item_name
         FROM item_required_so irs
         JOIN item i ON i.id = irs.item_id
-        JOIN master_stock_opname_category msoc ON msoc.id = irs.so_category
-        WHERE irs.item_id = $1 AND msoc.code = $2
+        WHERE irs.item_id = $1 AND irs.so_category = $2
         LIMIT 1
       `;
       
@@ -655,10 +665,11 @@ export async function PUT(req: Request) {
       SET status = $1,
           special_category_id = $2,
           note = $3,
+          report_number = $4,
           updated_at = NOW()
-      WHERE id = $4;
+      WHERE id = $5;
       `,
-      [statusValue, specialCategoryIdForUpdate, note || "", id]
+      [statusValue, specialCategoryIdForUpdate, note || "", report_number || null, id]
     );
 
     // Hapus semua item lama lalu insert ulang
@@ -844,6 +855,7 @@ export async function GET(req: Request) {
     const statusFilter = url.searchParams.get("status") || "success";
     const allowedStatus = statusFilter === "draft" ? "draft" : "success";
     const soCategoryFilter = url.searchParams.get("so_category");
+    const specialCategoryCodeFilter = url.searchParams.get("special_category_code");
     const fromDateFilter = url.searchParams.get("from_date");
     const userIdFilter = url.searchParams.get("user_id");
 
@@ -894,6 +906,13 @@ export async function GET(req: Request) {
     if (soCategoryFilter) {
       whereConditions.push(`AND msc.code = $${paramIndex}`);
       queryParams.push(soCategoryFilter);
+      paramIndex++;
+    }
+
+    // Add special_category_code filter if provided
+    if (specialCategoryCodeFilter) {
+      whereConditions.push(`AND sc.code = $${paramIndex}`);
+      queryParams.push(specialCategoryCodeFilter);
       paramIndex++;
     }
 

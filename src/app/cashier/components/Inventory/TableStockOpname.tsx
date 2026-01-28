@@ -38,10 +38,18 @@ export default function TableStockOpname({
   config,
   onCellChange,
   onRowAction,
+  onBlur,
+  complaintData,
 }: {
   config: TableConfig;
   onCellChange?: (rowIndex: number, columnKey: string, value: any) => void;
   onRowAction?: (rowIndex: number, action: string) => void;
+  onBlur?: (rowIndex: number, columnKey: string, value: any) => void;
+  complaintData?: Array<{
+    complaint_item_id: string;
+    item_id: string;
+    qty_problem: number;
+  }>;
 }) {
   const {
     columns,
@@ -201,6 +209,11 @@ export default function TableStockOpname({
             if (inputValue === '' || (/^\d*\.?\d*$/.test(inputValue) && parseFloat(inputValue) >= 0)) {
               onCellChange?.(rowIndex, column.key, inputValue);
             }
+          }}
+          onBlur={(e) => {
+            const inputValue = e.target.value;
+            // Call onBlur handler for auto-restore logic
+            onBlur?.(rowIndex, column.key, inputValue);
           }}
           onKeyPress={(e) => {
             // Prevent entering 'e', '-', '+', and other non-numeric characters
