@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend, AreaChart, Area, XAxis, YAxis, CartesianGrid } from "recharts";
 import ExcelJS from 'exceljs';
@@ -38,6 +38,91 @@ type Tx = {
 };
 
 
+
+interface SearchableSelectProps {
+  options: { id: string; name: string }[];
+  value: string;
+  onChange: (val: string) => void;
+  placeholder?: string;
+}
+
+const SearchableSelect = ({ options, value, onChange, placeholder = "Pilih..." }: SearchableSelectProps) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const selectedOption = options.find((o) => o.id === value);
+  const filteredOptions = options.filter((o) =>
+    o.name.toLowerCase().includes(search.toLowerCase())
+  );
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  return (
+    <div className="relative w-full" ref={containerRef}>
+      <div
+        className="w-full h-10 px-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] flex items-center justify-between cursor-pointer focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        <span className="truncate">{value === "all" ? "Semua" : (selectedOption ? selectedOption.name : placeholder)}</span>
+        <span className="text-gray-400 text-xs flex items-center justify-center w-4 h-4">▼</span>
+      </div>
+
+      {isOpen && (
+        <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+          <div className="p-2 sticky top-0 bg-white border-b border-gray-100">
+            <input
+              type="text"
+              className="w-full p-1.5 text-xs border border-gray-300 rounded bg-gray-50 outline-none focus:border-blue-500 text-gray-700"
+              placeholder="Cari..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              autoFocus
+              onClick={(e) => e.stopPropagation()} 
+            />
+          </div>
+          <div className="py-1">
+            <div
+              className={`px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 ${value === "all" ? "bg-blue-50 text-blue-600 font-medium" : "text-gray-700"}`}
+              onClick={() => {
+                onChange("all");
+                setIsOpen(false);
+                setSearch("");
+              }}
+            >
+              Semua
+            </div>
+            {filteredOptions.length > 0 ? (
+              filteredOptions.map((opt) => (
+                <div
+                  key={opt.id}
+                  className={`px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 ${value === opt.id ? "bg-blue-50 text-blue-600 font-medium" : "text-gray-700"}`}
+                  onClick={() => {
+                    onChange(opt.id);
+                    setIsOpen(false);
+                    setSearch("");
+                  }}
+                >
+                  {opt.name}
+                </div>
+              ))
+            ) : (
+              <div className="px-3 py-2 text-xs text-gray-500 text-center">Tidak ditemukan</div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export default function TransactionPage() {
   const [loading, setLoading] = useState(true);
@@ -319,6 +404,9 @@ export default function TransactionPage() {
     const run = async () => {
       setLoading(true);
       setError(null);
+      
+
+
       try {
         const url = new URL(typeof window !== 'undefined' ? window.location.origin + "/api/transaction" : "http://localhost/api/transaction");
         if (selectedOutlet !== "all") url.searchParams.set("outlet_id", selectedOutlet);
@@ -746,16 +834,12 @@ export default function TransactionPage() {
             {/* Outlet */}
             <div>
               <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Outlet</label>
-              <select
-                className="w-full h-10 px-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+              <SearchableSelect
+                options={outlets}
                 value={selectedOutlet}
-                onChange={(e) => setSelectedOutlet(e.target.value)}
-              >
-                <option value="all">Semua</option>
-                {outlets.map((o) => (
-                  <option key={o.id} value={o.id}>{o.name}</option>
-                ))}
-              </select>
+                onChange={setSelectedOutlet}
+                placeholder="Semua"
+              />
             </div>
 
             {/* Status */}
