@@ -31,6 +31,13 @@ export default function MasterBarangOutletPage() {
     Record<string, { opname_date: string | null } | null>
   >({});
 
+  type SortField = "kode" | "namaBarang" | "satuan" | "limitStok";
+  type SortDirection = "none" | "asc" | "desc";
+
+  const [sortStateByOutlet, setSortStateByOutlet] = useState<
+    Record<string, { field: SortField | null; direction: SortDirection }>
+  >({});
+
   const formatDateID = (value?: string | Date | null) => {
     if (!value) return "-";
 
@@ -214,6 +221,107 @@ export default function MasterBarangOutletPage() {
     const base = ["Bahan Baku", "Peralatan"];
     return base;
   }, []);
+
+  const toggleSort = (outletId: string, field: SortField) => {
+    setSortStateByOutlet((prev) => {
+      const current =
+        prev[outletId] || ({ field: null, direction: "none" } as const);
+
+      // Jika ganti field, mulai dari ascending
+      if (current.field !== field) {
+        return {
+          ...prev,
+          [outletId]: { field, direction: "asc" },
+        };
+      }
+
+      // Siklus direction: none -> asc -> desc -> none
+      const nextDirection: SortDirection =
+        current.direction === "none"
+          ? "asc"
+          : current.direction === "asc"
+          ? "desc"
+          : "none";
+
+      return {
+        ...prev,
+        [outletId]: {
+          field: nextDirection === "none" ? null : field,
+          direction: nextDirection,
+        },
+      };
+    });
+  };
+
+  const renderSortIcon = (outletId: string, field: SortField) => {
+    const state =
+      sortStateByOutlet[outletId] || ({ field: null, direction: "none" } as const);
+    const mode: SortDirection = state.field === field ? state.direction : "none";
+
+    if (mode === "asc") {
+      return (
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 6l7 0" />
+          <path d="M4 12l7 0" />
+          <path d="M4 18l9 0" />
+          <path d="M15 9l3 -3l3 3" />
+          <path d="M18 6l0 12" />
+        </svg>
+      );
+    }
+
+    if (mode === "desc") {
+      return (
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 6l9 0" />
+          <path d="M4 12l7 0" />
+          <path d="M4 18l7 0" />
+          <path d="M15 15l3 3l3 -3" />
+          <path d="M18 6l0 12" />
+        </svg>
+      );
+    }
+
+    return (
+      <svg
+        aria-hidden="true"
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#000000"
+        strokeWidth="1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 9l4 -4l4 4m-4 -4v14" />
+        <path d="M21 15l-4 4l-4 -4m4 4v-14" />
+      </svg>
+    );
+  };
 
   const startEdit = (item: OutletItem) => {
     setEditingId(item.id);
@@ -480,24 +588,67 @@ export default function MasterBarangOutletPage() {
               const outletItems: OutletItem[] = itemsByOutlet[outletId] || [];
               const filteredOutletItems: OutletItem[] = (() => {
                 const q = itemSearch.trim().toLowerCase();
+
                 const bySearch = !q
                   ? outletItems
                   : outletItems.filter((it) => {
-                    const kode = (it.kode || "").toLowerCase();
-                    const nama = (it.namaBarang || "").toLowerCase();
-                    const satuan = (it.satuan || "").toLowerCase();
-                    return (
-                      kode.includes(q) ||
-                      nama.includes(q) ||
-                      satuan.includes(q)
+                      const kode = (it.kode || "").toLowerCase();
+                      const nama = (it.namaBarang || "").toLowerCase();
+                      const satuan = (it.satuan || "").toLowerCase();
+                      return (
+                        kode.includes(q) ||
+                        nama.includes(q) ||
+                        satuan.includes(q)
+                      );
+                    });
+
+                const byCategory = !selectedCategory
+                  ? bySearch
+                  : bySearch.filter(
+                      (it) => (it.kategori || "").trim() === selectedCategory
                     );
-                  });
+                const outletSortState =
+                  sortStateByOutlet[outletId] ||
+                  ({ field: null, direction: "none" } as const);
+                const sortField = outletSortState.field;
+                const sortDirection = outletSortState.direction;
 
-                if (!selectedCategory) return bySearch;
+                if (!sortField || sortDirection === "none") return byCategory;
 
-                return bySearch.filter(
-                  (it) => (it.kategori || "").trim() === selectedCategory
-                );
+                const sorted = [...byCategory].sort((a, b) => {
+                  let av: string | number = "";
+                  let bv: string | number = "";
+
+                  if (sortField === "kode") {
+                    av = (a.kode || "").toString();
+                    bv = (b.kode || "").toString();
+                  } else if (sortField === "namaBarang") {
+                    av = (a.namaBarang || "").toString();
+                    bv = (b.namaBarang || "").toString();
+                  } else if (sortField === "satuan") {
+                    av = (a.satuan || "").toString();
+                    bv = (b.satuan || "").toString();
+                  } else if (sortField === "limitStok") {
+                    av = Number(a.limitStok || 0);
+                    bv = Number(b.limitStok || 0);
+                  }
+
+                  if (typeof av === "string" && typeof bv === "string") {
+                    const aLower = av.toLowerCase();
+                    const bLower = bv.toLowerCase();
+                    if (aLower < bLower) return sortDirection === "asc" ? -1 : 1;
+                    if (aLower > bLower) return sortDirection === "asc" ? 1 : -1;
+                    return 0;
+                  }
+
+                  const aNum = Number(av) || 0;
+                  const bNum = Number(bv) || 0;
+                  if (aNum < bNum) return sortDirection === "asc" ? -1 : 1;
+                  if (aNum > bNum) return sortDirection === "asc" ? 1 : -1;
+                  return 0;
+                });
+
+                return sorted;
               })();
               const outletLoading = !!loadingByOutlet[outletId];
               const latestSO = latestSOMap[outletId] || null;
@@ -526,13 +677,50 @@ export default function MasterBarangOutletPage() {
                       <thead className="text-xs sm:text-sm text-neutral-600 bg-stone-200 border-b border-neutral-300">
                         <tr>
                           <th className="px-3 py-2 text-center w-12">No</th>
-                          <th className="px-3 py-2 w-28">Kode</th>
-                          <th className="px-3 py-2">Nama Barang</th>
-                          <th className="px-3 py-2 w-24">Satuan</th>
-                          <th className="px-3 py-2 text-center w-32">Limit Stok</th>
+                          <th className="px-3 py-2 w-28">
+                            <button
+                              type="button"
+                              onClick={() => toggleSort(outletId, "kode")}
+                              className="inline-flex items-center gap-1 cursor-pointer select-none"
+                            >
+                              <span>Kode</span>
+                              {renderSortIcon(outletId, "kode")}
+                            </button>
+                          </th>
+                          <th className="px-3 py-2">
+                            <button
+                              type="button"
+                              onClick={() => toggleSort(outletId, "namaBarang")}
+                              className="inline-flex items-center gap-1 cursor-pointer select-none"
+                            >
+                              <span>Nama Barang</span>
+                              {renderSortIcon(outletId, "namaBarang")}
+                            </button>
+                          </th>
+                          <th className="px-3 py-2 w-24">
+                            <button
+                              type="button"
+                              onClick={() => toggleSort(outletId, "satuan")}
+                              className="inline-flex items-center gap-1 cursor-pointer select-none"
+                            >
+                              <span>Satuan</span>
+                              {renderSortIcon(outletId, "satuan")}
+                            </button>
+                          </th>
+                          <th className="px-3 py-2 text-center w-32">
+                            <button
+                              type="button"
+                              onClick={() => toggleSort(outletId, "limitStok")}
+                              className="inline-flex items-center justify-center gap-1 cursor-pointer select-none w-full"
+                            >
+                              <span>Limit Stok</span>
+                              {renderSortIcon(outletId, "limitStok")}
+                            </button>
+                          </th>
                           <th className="px-3 py-2 text-center w-28">Aksi</th>
                         </tr>
                       </thead>
+
                       <tbody>
                         {filteredOutletItems.length === 0 && !outletLoading && (
                           <tr>

@@ -39,6 +39,10 @@ export default function CashFlowPage() {
   const [saveCashError, setSaveCashError] = useState<string | undefined>();
   const [isClient, setIsClient] = useState(false);
   const [outletName, setOutletName] = useState<string | null>(null);
+  
+  // Filter states
+  const [timeFilter, setTimeFilter] = useState<"today" | "all">("today");
+  const [typeFilter, setTypeFilter] = useState<"all" | "in" | "out">("all");
 
   // Guard refs to prevent duplicate fetches in React StrictMode
   const historyFetchedRef = useRef(false);
@@ -110,6 +114,14 @@ export default function CashFlowPage() {
 
   // State for loading
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  
+  // Refetch data when filters change
+  useEffect(() => {
+    if (isClient) {
+      fetchCashLedgerHistory();
+    }
+  }, [timeFilter, typeFilter, isClient]);
+  
   useEffect(() => {
     setIsClient(true);
   }, []);
@@ -118,7 +130,26 @@ export default function CashFlowPage() {
   const fetchCashLedgerHistory = async () => {
     setIsLoadingHistory(true);
     try {
-      const res = await fetch("/api/cash-ledger");
+      // Build query parameters based on filters
+      const params = new URLSearchParams();
+      
+      // Add type filter if not "all"
+      if (typeFilter !== "all") {
+        params.append("type", typeFilter);
+      }
+      
+      // Add date filter if "today" - use local timezone
+      if (timeFilter === "today") {
+        const today = new Date();
+        // Format as YYYY-MM-DD using local timezone
+        const todayString = today.getFullYear() + '-' + 
+          String(today.getMonth() + 1).padStart(2, '0') + '-' + 
+          String(today.getDate()).padStart(2, '0');
+        params.append("date", todayString);
+      }
+
+      const url = `/api/cash-ledger${params.toString() ? `?${params.toString()}` : ''}`;
+      const res = await fetch(url);
       const json = await res.json();
 
       if (res.ok && json.success && Array.isArray(json.data)) {
@@ -329,7 +360,59 @@ export default function CashFlowPage() {
 
   return (
     <>
-      <div className="min-h-screen bg-gray-50 flex">
+      <div className="min-h-screen bg-gray-50 flex flex-col">
+
+        {/* Filter Section */}
+        <div className="w-full bg-blue-500 border-b border-gray-200 px-4 py-3">
+          <div className="flex flex-wrap gap-4 items-center justify-between">
+            <div className="flex flex-wrap gap-4 items-center">
+              {/* Time Filter */}
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-white font-semibold">Waktu:</span>
+                <select
+                  value={timeFilter}
+                  onChange={(e) => setTimeFilter(e.target.value as "today" | "all")}
+                  disabled={isLoadingHistory}
+                  className="px-3 py-1.5 text-sm text-gray-700 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white disabled:bg-gray-100 disabled:cursor-not-allowed shadow-sm"
+                >
+                  <option value="today">Hari Ini</option>
+                  <option value="all">Semua</option>
+                </select>
+              </div>
+              
+              {/* Type Filter */}
+              <div className="flex items-center gap-2">
+                <span className="text-sm  text-white font-semibold">Tipe:</span>
+                <select
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value as "all" | "in" | "out")}
+                  disabled={isLoadingHistory}
+                  className="px-3 py-1.5 text-sm text-gray-700 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white disabled:bg-gray-100 disabled:cursor-not-allowed shadow-sm"
+                >
+                  <option value="all">Semua</option>
+                  <option value="in">Kas Masuk</option>
+                  <option value="out">Kas Keluar</option>
+                </select>
+              </div>
+              
+              {/* Loading indicator */}
+              {isLoadingHistory && (
+                <div className="flex items-center gap-2 text-sm text-white font-medium">
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                  <span>Memuat...</span>
+                </div>
+              )}
+            </div>
+            
+            {/* Data count */}
+            {!isLoadingHistory && (
+              <div className="text-sm  text-white font-semibold">
+                <span>{kasTransactions.length}</span> Laporan
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* Main Content Area */}
         <div className="flex-1 bg-white">
           {/* Riwayat Cash-flow */}
@@ -447,7 +530,7 @@ export default function CashFlowPage() {
 
         {/* Bottom Footer */}
         <div
-          className={`fixed bottom-0 left-0 right-0 z-50 w-full bg-gray-100 border-t border-blue-200 ${
+          className={`fixed bottom-0 left-0 right-0 z-50 w-full bg-gray-100 border-t border-blue-200 transition-all duration-300 ease-in-out ${
             sidebarOpen ? "left-80" : "sm:left-16 left-0"
           }`}
         >
@@ -485,7 +568,7 @@ export default function CashFlowPage() {
               </div>
               <button
                 onClick={() => setShowMenuModal(true)}
-                className={`w-12 h-12 sm:w-14 sm:h-14 bg-[#1283e3] rounded-full flex items-center justify-center hover:bg-[#0f6bb8] transition-colors shadow-lg cursor-pointer ${
+                className={`w-12 h-12 sm:w-14 sm:h-14 bg-[#1283e3] rounded-full flex items-center justify-center hover:bg-[#0f6bb8]  transition-all duration-300 ease-in-out shadow-lg cursor-pointer ${
                   sidebarOpen ? "mr-80" : "sm:mr-16 mr-0"
                 }`}
               >

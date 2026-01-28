@@ -5,10 +5,20 @@ import { useRouter, usePathname } from "next/navigation";
 import { useCashierState } from "./StateContext";
 import SidebarUser from "./SidebarUser";
 import ResetFitur from "../ResetFitur/ResetFitur";
+import { createPortal } from "react-dom";
+import { useAuth } from "../contexts/AuthContext";
+import { 
+  CheckCircleIcon, 
+  LockIcon, 
+  EyeIcon, 
+  EyeSlashIcon,
+  AlertTriangleIcon 
+} from "../components/Icons";
 
 type MenuItem = { name: string; icon: React.ReactNode };
 
 export default function CashierSidebar() {
+  const { user, reloadUser } = useAuth();
   const {
     sidebarOpen,
     setSidebarOpen,
@@ -34,6 +44,16 @@ export default function CashierSidebar() {
     setShowLogoutConfirm,
     setIsLogoutOpening,
   } = useCashierState();
+
+  // Password Change State
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordSubmitting, setPasswordSubmitting] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+  const [showPasswords, setShowPasswords] = useState(false);
+
   const router = useRouter();
   const pathname = usePathname();
 
@@ -45,7 +65,7 @@ export default function CashierSidebar() {
       // Stok Masuk & Transfer Stok sekarang dianggap bagian dari Inventori
       if (
         pathname.includes("/stok-masuk") ||
-        pathname.includes("/transfer-stok") ||
+        //pathname.includes("/transfer-stok") ||
         pathname.includes("/inventory")
       ) {
         setActiveMenu("Inventori");
@@ -53,10 +73,13 @@ export default function CashierSidebar() {
         // Semua halaman di bawah monitoring-outlet (termasuk master-barang-outlet baru)
         // dianggap bagian dari menu "Monitoring Outlet" di sidebar.
         setActiveMenu("Monitoring Outlet");
-      } else if (pathname.includes("/master-barang")) {
-        setActiveMenu("Master Barang");
-      } else if (pathname.includes("/master-supplier")) {
-        setActiveMenu("Master Supplier");
+      } else if (
+        pathname.includes("/master-barang") ||
+        pathname.includes("/master-supplier") ||
+        pathname.includes("/data-master/")
+      ) {
+        setActiveMenu("Data Master");
+        setDataMasterOpen(true);
       } else if (pathname.includes("/info-bantuan")) {
         setActiveMenu("Info & Bantuan");
       }
@@ -102,6 +125,46 @@ export default function CashierSidebar() {
     fetchTanggal();
   }, []);
 
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passwordSubmitting) return;
+
+    if (!newPassword || newPassword.length < 4) {
+      setPasswordError("Password baru minimal 4 karakter");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("Konfirmasi password tidak cocok");
+      return;
+    }
+
+    setPasswordSubmitting(true);
+    setPasswordError(null);
+
+    try {
+      const res = await fetch("/api/user/password", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newPassword }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        setPasswordSuccess("Password berhasil diubah");
+        setNewPassword("");
+        setConfirmPassword("");
+        await reloadUser();
+      } else {
+        setPasswordError(data.error || "Gagal mengubah password");
+      }
+    } catch (err) {
+      setPasswordError("Terjadi kesalahan sistem");
+    } finally {
+      setPasswordSubmitting(false);
+    }
+  };
+
   // Helper function to check if warning is acknowledged for current date
   const isAcknowledgedForCurrentDate = (type: "bahan" | "alat" | "besar") => {
     const now = new Date();
@@ -139,24 +202,6 @@ export default function CashierSidebar() {
   // Variabel Menu Warehouse (diambil dari page.tsx)
   const menuItems: MenuItem[] = [
     {
-      name: "Transaksi",
-      icon: (<svg aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#000000"
-      stroke-width="1"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M7 9m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z" />
-      <path d="M14 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
-      <path d="M17 9v-2a2 2 0 0 0 -2 -2h-10a2 2 0 0 0 -2 2v6a2 2 0 0 0 2 2h2" />
-    </svg>),
-    },
-    {
       name: "Forecasting Pengiriman",
       icon: (<svg aria-hidden="true"
       xmlns="http://www.w3.org/2000/svg"
@@ -178,7 +223,7 @@ export default function CashierSidebar() {
     ),
     },
     {
-      name: "Master Barang",
+      name: "Transaksi",
       icon: (<svg aria-hidden="true"
       xmlns="http://www.w3.org/2000/svg"
       width="32"
@@ -190,31 +235,10 @@ export default function CashierSidebar() {
       stroke-linecap="round"
       stroke-linejoin="round"
     >
-      <path d="M3 21v-13l9 -4l9 4v13" />
-      <path d="M13 13h4v8h-10v-6h6" />
-      <path d="M13 21v-9a1 1 0 0 0 -1 -1h-2a1 1 0 0 0 -1 1v3" />
-    </svg>
-    ),
-    },
-    {
-      name: "Master Supplier",
-      icon: (<svg aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#000000"
-      stroke-width="1"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M7 5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
-      <path d="M5 22v-5l-1 -1v-4a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4l-1 1v5" />
-      <path d="M17 5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
-      <path d="M15 22v-4h-2l2 -6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1l2 6h-2v4" />
-    </svg>
-    ),
+      <path d="M7 9m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z" />
+      <path d="M14 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+      <path d="M17 9v-2a2 2 0 0 0 -2 -2h-10a2 2 0 0 0 -2 2v6a2 2 0 0 0 2 2h2" />
+    </svg>),
     },
     {
       name: "Riwayat Transaksi ke Outlet",
@@ -238,25 +262,25 @@ export default function CashierSidebar() {
     ),
     },
     {
-      name: "Monitoring Outlet",
-      icon: (<svg aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#000000"
-      stroke-width="1"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M3 21l18 0" />
-      <path d="M3 7v1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1h-18l2 -4h14l2 4" />
-      <path d="M5 21l0 -10.15" />
-      <path d="M19 21l0 -10.15" />
-      <path d="M9 21v-4a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4" />
-    </svg>
-    ),
+      name: "Data Master",
+      icon: (
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="32"
+          height="32"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 4h16v6H4z" />
+          <path d="M4 14h16v6H4z" />
+          <path d="M4 10h16" />
+        </svg>
+      ),
     },
     {
       name: "Inventori",
@@ -284,6 +308,27 @@ export default function CashierSidebar() {
     ),
     },
     {
+      name: "Monitoring Outlet",
+      icon: (<svg aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+      width="32"
+      height="32"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#000000"
+      stroke-width="1"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M3 21l18 0" />
+      <path d="M3 7v1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1h-18l2 -4h14l2 4" />
+      <path d="M5 21l0 -10.15" />
+      <path d="M19 21l0 -10.15" />
+      <path d="M9 21v-4a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4" />
+    </svg>
+    ),
+    },
+    {
       name: "Info & Bantuan",
       icon: "❓",
     },
@@ -291,6 +336,33 @@ export default function CashierSidebar() {
       // name: "Ganti Operator",
       // icon: "👤",
     // },
+    {
+      name: "Ubah Password",
+      icon: <LockIcon className="w-6 h-6" />,
+    },
+    {
+      name: "Recycle Bin",
+      icon: (
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="32"
+          height="32"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 7l16 0" />
+          <path d="M10 11l0 6" />
+          <path d="M14 11l0 6" />
+          <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+          <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+        </svg>
+      ),
+    },
   ];
 
   const monitoringOutletSubmenuItems: MenuItem[] = [
@@ -339,10 +411,6 @@ export default function CashierSidebar() {
         target = "/central-kitchen-warehouse/forecasting-warehouse";
       else if (menuName === "Transaksi")
         target = "/central-kitchen-warehouse/transaksi";
-      else if (menuName === "Master Barang")
-        target = "/central-kitchen-warehouse/master-barang";
-      else if (menuName === "Master Supplier")
-        target = "/central-kitchen-warehouse/master-supplier";
       else if (menuName === "Riwayat Transaksi ke Outlet")
         target = "/central-kitchen-warehouse/transaksi-outlet";
       else if (menuName === "Monitoring Outlet")
@@ -351,8 +419,11 @@ export default function CashierSidebar() {
         target = "/central-kitchen-warehouse/inventory";
       else if (menuName === "Info & Bantuan")
         target = "/central-kitchen-warehouse/info-bantuan";
-      // else if (menuName === "Ganti Operator")
-        // target = "/central-kitchen-warehouse/ganti-operator";
+      else if (menuName === "Recycle Bin")
+        target = "/central-kitchen-warehouse/recycle-bin";
+      else if (menuName === "Ubah Password") {
+        target = "/central-kitchen-warehouse/ubah-password";
+      }
       else if (menuName !== "Master Barang") target = `/central-kitchen-warehouse?section=${encodeURIComponent(menuName)}`;
       router.push(target);
     } catch {}
@@ -424,6 +495,13 @@ export default function CashierSidebar() {
                       // Saat membuka Monitoring Outlet, pastikan submenu Inventori tertutup
                       setInventoryOpen(false);
                       setMonitoringOutletOpen(willOpen);
+                    } else if (item.name === "Data Master") {
+                      setActiveMenu("Data Master");
+                      const willOpen = !dataMasterOpen;
+                      // Tutup dropdown lain saat Data Master dibuka
+                      setInventoryOpen(false);
+                      setMonitoringOutletOpen(false);
+                      setDataMasterOpen(willOpen);
                     } else {
                       onMenuClick(item.name);
                     }
@@ -479,10 +557,7 @@ export default function CashierSidebar() {
                         e.stopPropagation();
                         setActiveMenu("Inventori");
                         const willOpen = !inventoryOpen;
-                        if (willOpen) {
-                          // Tutup Data Master jika Inventory dibuka
-                          setDataMasterOpen(false);
-                        }
+                        if (willOpen) setDataMasterOpen(false);
                         setInventoryOpen(willOpen);
                       }}
                       onKeyDown={(e) => {
@@ -500,6 +575,32 @@ export default function CashierSidebar() {
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  )}
+                  {item.name === "Data Master" && (
+                    <svg
+                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${
+                        dataMasterOpen ? "rotate-180" : ""
+                      } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveMenu("Data Master");
+                        const willOpen = !dataMasterOpen;
+                        // Tutup dropdown lain saat Data Master dibuka
+                        setInventoryOpen(false);
+                        setMonitoringOutletOpen(false);
+                        setDataMasterOpen(willOpen);
+                      }}
                     >
                       <path
                         strokeLinecap="round"
@@ -636,38 +737,33 @@ export default function CashierSidebar() {
                       </div>
                     </button>
 
-                    {/* Transfer Stok - submenu Inventori */}
+                    {/* Transfer Stok - submenu Inventori (LOCKED) */}
                     <button
                       type="button"
-                      onClick={() => {
-                        try {
-                          router.push(
-                            "/central-kitchen-warehouse/inventory/transfer-stok"
-                          );
-                        } catch {}
-                      }}
+                      // Locked: tidak bisa diklik / dinavigasi
                       className={`w-full flex items-center ${
                         sidebarOpen
                           ? "justify-between px-3"
                           : "justify-center px-0"
-                      } py-2 mt-1 rounded-lg text-gray-700 hover:bg-gray-50 transition-all duration-300 ease-smooth cursor-pointer`}
-                      title={!sidebarOpen ? "Transfer Stok" : undefined}
+                      } py-2 mt-1 rounded-lg text-gray-400 bg-gray-50 cursor-not-allowed`}
+                      title={!sidebarOpen ? "Transfer Stok (Terkunci)" : "Transfer Stok (Terkunci)"}
                     >
                       <div
                         className={`flex items-center ${
                           sidebarOpen ? "space-x-2" : ""
                         }`}
                       >
-                        <svg aria-hidden="true"
+                        <svg
+                          aria-hidden="true"
                           xmlns="http://www.w3.org/2000/svg"
                           width="32"
                           height="32"
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="#000000"
-                          stroke-width="1"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
+                          strokeWidth="1"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
                         >
                           <path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
                           <path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
@@ -682,6 +778,20 @@ export default function CashierSidebar() {
                           Transfer Stok
                         </span>
                       </div>
+                      {sidebarOpen && (
+                        <span className="ml-2 text-gray-400">
+                          <svg
+                            aria-hidden="true"
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                          >
+                            <path d="M12 2a5 5 0 0 1 5 5v3a3 3 0 0 1 3 3v6a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-6a3 3 0 0 1 3 -3v-3a5 5 0 0 1 5 -5m0 12a2 2 0 0 0 -1.995 1.85l-.005 .15a2 2 0 1 0 2 -2m0 -10a3 3 0 0 0 -3 3v3h6v-3a3 3 0 0 0 -3 -3" />
+                          </svg>
+                        </span>
+                      )}
                     </button>
 
                     {/* Riwayat - Direct Navigation */}
@@ -1119,119 +1229,138 @@ export default function CashierSidebar() {
                           !sidebarOpen ? "dropdown-collapsed-box" : ""
                         }`}
                       >
-                        {/* User */}
+                        {/* Master Supplier */}
                         <div className="relative">
                           <button
                             onClick={() => {
                               try {
-                                router.push("/central-kitchen-warehouse/data-master/user");
+                                router.push(
+                                  "/central-kitchen-warehouse/data-master/master-supplier"
+                                );
                               } catch {}
                             }}
                             className={`w-full ${
                               sidebarOpen ? "text-left px-3" : "text-center"
                             } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
-                            title={!sidebarOpen ? "User" : undefined}
+                            title={!sidebarOpen ? "Master Supplier" : undefined}
                           >
                             {sidebarOpen ? (
-                              <div
-                                className={`flex items-center ${
-                                  sidebarOpen ? "space-x-2" : ""
-                                }`}
-                              >
-                                👥
+                              <div className={`flex items-center ${sidebarOpen ? "space-x-2" : ""}`}>
+                                <span>
+                                  <svg
+                                    aria-hidden="true"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="24"
+                                    height="24"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="#000000"
+                                    strokeWidth="1"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  >
+                                    <path d="M7 5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+                                    <path d="M5 22v-5l-1 -1v-4a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4l-1 1v5" />
+                                    <path d="M17 5m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+                                    <path d="M15 22v-4h-2l2 -6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1l2 6h-2v4" />
+                                  </svg>
+                                </span>
                                 <span className="ml-2 text-sm lg:text-[15px] font-semibold">
-                                  User
+                                  Master Supplier
                                 </span>
                               </div>
                             ) : (
-                              "👥"
+                              <span>MS</span>
                             )}
                           </button>
                         </div>
-                        {/* Roles */}
+                        {/* Master Barang */}
                         <div className="relative">
                           <button
                             onClick={() => {
                               try {
-                                router.push("/central-kitchen-warehouse/data-master/roles");
+                                router.push(
+                                  "/central-kitchen-warehouse/data-master/master-barang"
+                                );
                               } catch {}
                             }}
                             className={`w-full ${
                               sidebarOpen ? "text-left px-3" : "text-center"
                             } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
-                            title={!sidebarOpen ? "Roles" : undefined}
+                            title={!sidebarOpen ? "Master Barang" : undefined}
                           >
                             {sidebarOpen ? (
-                              <div
-                                className={`flex items-center ${
-                                  sidebarOpen ? "space-x-2" : ""
-                                }`}
-                              >
-                                🧩
+                              <div className={`flex items-center ${sidebarOpen ? "space-x-2" : ""}`}>
+                                <span>
+                                  <svg
+                                    aria-hidden="true"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="24"
+                                    height="24"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="#000000"
+                                    strokeWidth="1"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  >
+                                    <path d="M3 21v-13l9 -4l9 4v13" />
+                                    <path d="M13 13h4v8h-10v-6h6" />
+                                    <path d="M13 21v-9a1 1 0 0 0 -1 -1h-2a1 1 0 0 0 -1 1v3" />
+                                  </svg>
+                                </span>
                                 <span className="ml-2 text-sm lg:text-[15px] font-semibold">
-                                  Roles
+                                  Master Barang
                                 </span>
                               </div>
                             ) : (
-                              "🧩"
+                              <span>MB</span>
                             )}
                           </button>
                         </div>
-                        {/* Permissions */}
+                        {/* Master Surat Jalan */}
                         <div className="relative">
                           <button
                             onClick={() => {
                               try {
-                                router.push("/central-kitchen-warehouse/data-master/permissions");
+                                router.push(
+                                  "/central-kitchen-warehouse/data-master/master-surat-jalan"
+                                );
                               } catch {}
                             }}
                             className={`w-full ${
                               sidebarOpen ? "text-left px-3" : "text-center"
                             } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
-                            title={!sidebarOpen ? "Permissions" : undefined}
+                            title={!sidebarOpen ? "Master Surat Jalan" : undefined}
                           >
                             {sidebarOpen ? (
-                              <div
-                                className={`flex items-center ${
-                                  sidebarOpen ? "space-x-2" : ""
-                                }`}
-                              >
-                                🔐
+                              <div className={`flex items-center ${sidebarOpen ? "space-x-2" : ""}`}>
+                                <span>
+                                  <svg
+                                    aria-hidden="true"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="24"
+                                    height="24"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="#000000"
+                                    strokeWidth="1"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  >
+                                    <path d="M4 7h16" />
+                                    <path d="M10 11v6" />
+                                    <path d="M14 11v6" />
+                                    <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                                    <path d="M9 7V4a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+                                  </svg>
+                                </span>
                                 <span className="ml-2 text-sm lg:text-[15px] font-semibold">
-                                  Permissions
+                                  Master Surat Jalan
                                 </span>
                               </div>
                             ) : (
-                              "🔐"
-                            )}
-                          </button>
-                        </div>
-                        {/* Tenant */}
-                        <div className="relative">
-                          <button
-                            onClick={() => {
-                              try {
-                                router.push("/central-kitchen-warehouse/data-master/tenant");
-                              } catch {}
-                            }}
-                            className={`w-full ${
-                              sidebarOpen ? "text-left px-3" : "text-center"
-                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
-                            title={!sidebarOpen ? "Tenant" : undefined}
-                          >
-                            {sidebarOpen ? (
-                              <div
-                                className={`flex items-center ${
-                                  sidebarOpen ? "space-x-2" : ""
-                                }`}
-                              >
-                                🏢
-                                <span className="ml-2 text-sm lg:text-[15px] font-semibold">
-                                  Tenant
-                                </span>
-                              </div>
-                            ) : (
-                              "🏢"
+                              <span>MSJ</span>
                             )}
                           </button>
                         </div>
@@ -1242,46 +1371,14 @@ export default function CashierSidebar() {
             ))}
           </div>
 
-          {/* Footer actions: Logout + ResetFitur (version) */}
+          {/* Footer actions: ResetFitur (version) */}
           <div className=" px-3 pt-3 pb-2 space-y-2 bg-white">
-            <button
-              type="button"
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs sm:text-sm text-red-600 hover:bg-red-50 rounded-md text-left"
-              onClick={() => {
-                // Gunakan alur logout yang sama seperti di SidebarUser
-                setIsLogoutOpening(true);
-                setTimeout(() => {
-                  setShowLogoutConfirm(true);
-                  setIsLogoutOpening(false);
-                }, 150);
-              }}
-            >
-              {sidebarOpen ? (
-                <span className="text-base font-medium">Logout</span>
-              ) : (
-                <span className="text-lg" aria-label="Logout" title="Logout">
-                  <svg aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="32"
-                    height="32"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="#000000"
-                    stroke-width="1"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2" />
-                    <path d="M9 12h12l-3 -3" />
-                    <path d="M18 15l3 -3" />
-                  </svg>
-                </span>
-              )}
-            </button>
             <ResetFitur compact={!sidebarOpen} />
           </div>
+
         </div>
       </div>
+
     </div>
   );
 }

@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import SaveOpnameProgressModal from "../../components/SaveOpnameProgressModal";
 
 // Helper: generate SO date label (copied from inventory page implementation)
 const generateSODate = (type: string): string => {
@@ -80,6 +79,22 @@ export default function RiwayatPage() {
   const [saveSoError, setSaveSoError] = useState<string | undefined>(undefined);
   const [filterMonth, setFilterMonth] = useState<string>("current");
   const [filterType, setFilterType] = useState<string>("all");
+  const [stockOpnameCategories, setStockOpnameCategories] = useState<any[]>([]);
+
+  const fetchStockOpnameCategories = async () => {
+    try {
+      const res = await fetch("/api/stock-opname-category");
+      const json = await res.json();
+
+      if (res.ok && json.success && Array.isArray(json.data)) {
+        setStockOpnameCategories(json.data);
+      } else {
+        console.error("Failed to fetch stock opname categories:", json.message);
+      }
+    } catch (error) {
+      console.error("Error fetching stock opname categories:", error);
+    }
+  };
 
   const fetchStockOpnameHistory = async () => {
     setIsLoadingHistory(true);
@@ -254,6 +269,7 @@ export default function RiwayatPage() {
 
   useEffect(() => {
     fetchStockOpnameHistory();
+    fetchStockOpnameCategories();
   }, []);
 
   // Hitung data yang sudah difilter (2 bulan ini + filter bulan & tipe)
@@ -264,21 +280,23 @@ export default function RiwayatPage() {
     const prevMonth = currentMonth === 0 ? 11 : currentMonth - 1;
     const prevYear = currentMonth === 0 ? currentYear - 1 : currentYear;
 
+    // Build dynamic filter mapping from API categories
     const mapFilterTypeToLocal: Record<string, string | null> = {
       all: null,
-      bahan_baku: "bahan",
-      peralatan: "alat",
-      besar_rutin: "besar-rutin",
-      besar_khusus: "besar-khusus",
     };
+
+    // Add dynamic categories from API
+    stockOpnameCategories.forEach((category: any) => {
+      mapFilterTypeToLocal[category.code] = category.code;
+    });
 
     const targetType = mapFilterTypeToLocal[filterType] ?? null;
 
     const filtered = stockOpnameHistory
       .slice()
       .filter((h: any) => {
-        // Filter tipe
-        if (targetType && h.type !== targetType) return false;
+        // Filter tipe - menggunakan category_code dari API response
+        if (targetType && h.category_code !== targetType) return false;
 
         // Filter bulan (berdasarkan opname_date jika ada, fallback createdAt)
         const baseDateStr = h.opname_date || h.createdAt;
@@ -378,10 +396,11 @@ export default function RiwayatPage() {
             onChange={(e) => setFilterType(e.target.value)}
           >
             <option value="all">Semua</option>
-            <option value="bahan_baku">Bahan Baku</option>
-            <option value="peralatan">Peralatan</option>
-            <option value="besar_rutin">Besar Rutin</option>
-            <option value="besar_khusus">Besar Khusus</option>
+            {stockOpnameCategories.map((category: any) => (
+              <option key={category.code} value={category.code}>
+                {category.name}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -409,13 +428,13 @@ export default function RiwayatPage() {
                   <div
                     key={h.id}
                     className={`border rounded p-2 sm:p-3 ${
-                      h.type === "bahan"
+                      h.category_code === "BHN_BAKU"
                         ? "border-l-4 border-l-green-600"
-                        : h.type === "alat"
+                        : h.category_code === "PERALATAN"
                         ? "border-l-4 border-l-blue-600"
-                        : h.type === "besar-rutin"
+                        : h.category_code === "BESAR_RUTIN"
                         ? "border-l-4 border-l-orange-600"
-                        : h.type === "besar-khusus"
+                        : h.category_code === "BESAR_KHUSUS"
                         ? "border-l-4 border-l-red-600"
                         : "border-l-4 border-l-purple-600"
                     }`}
@@ -423,15 +442,7 @@ export default function RiwayatPage() {
                     <div className="flex items-center justify-between text-sm text-gray-700">
                       <div>
                         <div className="text-xs sm:text-sm font-semibold text-gray-800">
-                          {h.type === "bahan"
-                            ? "Stock Opname Bahan Baku"
-                            : h.type === "alat"
-                            ? "Stock Opname Peralatan"
-                            : h.type === "besar-rutin"
-                            ? "Stock Opname Besar - Rutin"
-                            : h.type === "besar-khusus"
-                            ? "Stock Opname Besar - Khusus"
-                            : "Stock Opname Besar"}
+                          {h.category_name || "Stock Opname"}
                         </div>
                         <div className="text-xs sm:text-sm font-medium text-gray-800">
                           <span className="font-semibold">Periode:</span>{" "}
@@ -809,13 +820,6 @@ export default function RiwayatPage() {
                     </table>
                   </div>
                 )}
-                <SaveOpnameProgressModal
-                  show={showSaveSoModal}
-                  status={saveSoStatus}
-                  jenis={saveSoJenis}
-                  error={saveSoError}
-                  onClose={() => setShowSaveSoModal(false)}
-                />
               </div>
             </div>
           </div>

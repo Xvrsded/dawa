@@ -866,7 +866,7 @@ export default function POSPage() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
   const [showCashPayment, setShowCashPayment] = useState(false);
-  const [cashPaymentMethod, setCashPaymentMethod] = useState<"CASH" | "QRIS">(
+  const [cashPaymentMethod, setCashPaymentMethod] = useState<"CASH" | "QRIS" | "GOFOOD">(
     "CASH"
   );
   const [lastPaymentStep, setLastPaymentStep] = useState<
@@ -1247,7 +1247,25 @@ export default function POSPage() {
       const data = await response.json();
       
       if (data.success) {
-        setPaymentMethods(data.data);
+        // Sort payment methods: active & oldest created_at first, then by API order
+        const sortedMethods = data.data.sort((a: any, b: any) => {
+          // Active methods always come first
+          if (a.is_active !== b.is_active) {
+            return b.is_active ? 1 : -1;
+          }
+          
+          // If both active or both inactive, sort by created_at (oldest first)
+          if (a.is_active && b.is_active) {
+            const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
+            const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
+            return dateA - dateB;
+          }
+          
+          // If both inactive, maintain API order (by category priority)
+          return 0;
+        });
+        
+        setPaymentMethods(sortedMethods);
       } else {
         console.error("Error fetching payment methods:", data.message);
         setPaymentMethods([]);
@@ -1375,7 +1393,7 @@ export default function POSPage() {
     try {
 
     // Generate order number with outlet ID for draft
-    const draftOrderNumber = await generateOrderNumberTransaction(outletId, 'draft');
+    const draftOrderNumber = await generateOrderNumberTransaction(outletId, 'draft', selectedPaymentMethod);
     
     // Calculate totals
     const { subtotalAll, sumPromoAfterAll, totalAll } = getCartTotalsWithDiscount();
@@ -2998,7 +3016,7 @@ export default function POSPage() {
         setSaveTxError(undefined);
 
         // Generate order number for cancelled transaction
-        const cancelOrderNumber = await generateOrderNumberTransaction(outletId, 'cancelled');
+        const cancelOrderNumber = await generateOrderNumberTransaction(outletId, 'cancelled', selectedPaymentMethod);
 
         // Hitung subtotal & diskon seperti di tampilan, untuk dikirim ke backend
         const { subtotalAll, sumPromoAfterAll, totalAll } = getCartTotalsWithDiscount();
@@ -3457,8 +3475,8 @@ export default function POSPage() {
     const selectPaymentMethod = async (method: string) => {
       setSelectedPaymentMethod(method);
 
-      if (method === "CASH" || method === "QRIS") {
-        setCashPaymentMethod(method as "CASH" | "QRIS");
+      if (method === "CASH" || method === "QRIS" || method === "GOFOOD") {
+        setCashPaymentMethod(method as "CASH" | "QRIS" | "GOFOOD");
         setShowCashPayment(true);
         setShowPaymentModal(false);
         setLastPaymentStep("cash");
@@ -3498,7 +3516,7 @@ export default function POSPage() {
       );
 
       // Generate order number with outlet ID
-      const generatedOrderNumber = await generateOrderNumberTransaction(outletId, 'success');
+      const generatedOrderNumber = await generateOrderNumberTransaction(outletId, 'success', method);
       setOrderNumber(generatedOrderNumber);
 
       const { subtotalAll, sumPromoAfterAll, totalAll } =

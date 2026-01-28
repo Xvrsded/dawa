@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { motion } from "framer-motion";
 
 export default function MasterSettingSOPage() {
   const [showAturModal, setShowAturModal] = useState(false);
@@ -20,16 +21,27 @@ export default function MasterSettingSOPage() {
   const [barangSearch, setBarangSearch] = useState("");
   const [selectedBarangIds, setSelectedBarangIds] = useState<string[]>([]);
   const [soItemsByKategori, setSoItemsByKategori] = useState<Record<string, any[]>>({});
+  // Snapshot item per kategori yang sedang DITAMPILKAN di tabel Barang (terkait tombol Tampilkan)
+  const [viewSoItemsByKategori, setViewSoItemsByKategori] = useState<Record<string, any[]>>({});
   const [showKategoriMenu, setShowKategoriMenu] = useState(false);
   const [showAturModeMenu, setShowAturModeMenu] = useState(false);
   const [aturBarangWarning, setAturBarangWarning] = useState("");
   const [leftSaveSuccess, setLeftSaveSuccess] = useState(false);
   const [kategoriMain, setKategoriMain] = useState<"Bahan Baku" | "Peralatan" | "Besar" | "">("");
   const [kategoriSub, setKategoriSub] = useState<"Rutin" | "Khusus" | "">("");
+  const [selectedKategoriOption, setSelectedKategoriOption] = useState<string>("");
+  const [categories, setCategories] = useState<
+    { id: string; code: string; name: string; default_frequency: string }[]
+  >([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [leftKategoriFilter, setLeftKategoriFilter] = useState<
     "" | "Bahan Baku" | "Peralatan" | "Besar Rutin" | "Besar Khusus"
   >("");
+  // Tipe jadwal yang sedang DIPILIH di header Waktu
   const [leftScheduleType, setLeftScheduleType] =
+    useState<"harian" | "tanggal" | "akhir_bulan">("harian");
+  // Tipe jadwal yang dipakai untuk MENAMPILKAN tabel jadwal (commit ketika Tampilkan diklik)
+  const [viewScheduleType, setViewScheduleType] =
     useState<"harian" | "tanggal" | "akhir_bulan">("harian");
   const [soSchedules, setSoSchedules] = useState<
     {
@@ -39,6 +51,7 @@ export default function MasterSettingSOPage() {
       tanggalDisplay: string;
       scheduleType: "harian" | "tanggal" | "akhir_bulan";
       isActive: boolean;
+      soCategoryCode: string;
     }[]
   >([]);
   const [leftScheduleDirty, setLeftScheduleDirty] = useState(false);
@@ -46,9 +59,110 @@ export default function MasterSettingSOPage() {
   const [showLeftScheduleMenu, setShowLeftScheduleMenu] = useState(false);
   const isLeftPanelLocked = false;
   const isRightPanelLocked = false;
+  const [activeResultTab, setActiveResultTab] = useState<"jadwal" | "barang">("barang");
+  const [pageLoading, setPageLoading] = useState<boolean>(true);
+  const [saving, setSaving] = useState<boolean>(false);
+  const [showSaveConfirm, setShowSaveConfirm] = useState<boolean>(false);
+  // hasShown: apakah hasil untuk kategori saat ini sudah diminta tampil?
+  // hasShownOnce: apakah user sudah pernah menekan Tampilkan minimal sekali (kategori apa pun)?
+  const [hasShown, setHasShown] = useState(false);
+  const [hasShownOnce, setHasShownOnce] = useState(false);
+
+  // State kategori yang sedang DITAMPILKAN di tabel hasil (bisa berbeda dengan pilihan dropdown saat user mengganti kategori).
+  const [viewKategoriMain, setViewKategoriMain] = useState<string>("");
+  const [viewKategoriSub, setViewKategoriSub] = useState<string>("");
+  const [viewSelectedKategoriOption, setViewSelectedKategoriOption] = useState<string | null>(null);
+  const [itemsReloadToken, setItemsReloadToken] = useState(0);
   const kategoriWrapperRef = useRef<HTMLDivElement | null>(null);
   const aturModeWrapperRef = useRef<HTMLDivElement | null>(null);
   const leftKategoriHeaderRef = useRef<HTMLTableCellElement | null>(null);
+
+  const renderTableRows = () => {
+  const key = getViewKategoriKey();
+  
+  // LOGIKA TAB BARANG
+  if (activeResultTab === "barang") {
+    const items = (key && viewSoItemsByKategori[key]) || [];
+    
+    if (items.length === 0) {
+      return (
+        <tr className="bg-white">
+          <td colSpan={3} className="px-4 py-8 text-center text-gray-400 italic">
+            Belum ada barang yang dipilih untuk kategori ini
+          </td>
+        </tr>
+      );
+    }
+
+    return items.map((item: any, idx: number) => (
+      <tr key={item.id ?? item.item_id ?? idx} className="hover:bg-blue-50/30 transition-colors">
+        <td className="px-4 py-3 text-center text-gray-500 font-medium">{idx + 1}</td>
+        <td className="px-4 py-3 text-gray-800">{item.name || item.item_name || "-"}</td>
+        <td className="px-4 py-3 text-gray-700">
+          {item.category_label || item.category_name || "-"}
+        </td>
+        <td className="px-4 py-3 text-center text-gray-600">{item.unit_name || item.unit || "-"}</td>
+      </tr>
+    ));
+  }
+
+  // LOGIKA TAB JADWAL
+  const currentKategoriLabel = (() => {
+    if (viewKategoriMain === "Bahan Baku") return "Bahan Baku";
+    if (viewKategoriMain === "Peralatan") return "Peralatan";
+    if (viewKategoriMain === "Besar" && viewKategoriSub === "Rutin") return "Besar Rutin";
+    if (viewKategoriMain === "Besar" && viewKategoriSub === "Khusus") return "Besar Khusus";
+    return "";
+  })();
+
+  const currentSoCategoryCode = (() => {
+    if (!viewSelectedKategoriOption) return null;
+    const label = viewSelectedKategoriOption;
+    if (label === "Bahan Baku Harian") return "bahan_baku_harian";
+    if (label === "Bahan Baku Mingguan") return "bahan_baku_mingguan";
+    if (label === "Peralatan") return "peralatan";
+    if (label === "Besar Rutin") return "besar_rutin";
+    if (label === "Besar Khusus") return "besar_khusus";
+    return null;
+  })();
+
+    const filteredSchedules = soSchedules.filter((r) => {
+      if (currentKategoriLabel && r.kategori !== currentKategoriLabel) return false;
+      if (r.scheduleType !== viewScheduleType) return false;
+      if (currentSoCategoryCode && r.soCategoryCode !== currentSoCategoryCode) return false;
+      return true;
+    });
+
+    if (filteredSchedules.length === 0) {
+      return (
+        <tr>
+          <td colSpan={3} className="px-4 py-8 text-center text-gray-400 italic">
+            Jadwal tidak ditemukan untuk kriteria ini
+          </td>
+        </tr>
+      );
+    }
+
+    return filteredSchedules.map((row, idx) => (
+      <tr key={row.id} className="hover:bg-blue-50/30 transition-colors">
+        <td className="px-4 py-3 text-center text-gray-500 font-medium">{idx + 1}</td>
+        <td className="px-4 py-3 text-center text-gray-800 font-medium">{row.tanggalDisplay || "-"}</td>
+        <td className="px-4 py-3 text-center">
+          <input
+            type="checkbox"
+            checked={row.isActive}
+            onChange={() => {
+              setSoSchedules((prev) =>
+                prev.map((r) => (r.id === row.id ? { ...r, isActive: !row.isActive } : r))
+              );
+              setLeftScheduleDirty(true);
+            }}
+            className="h-4 w-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500 cursor-pointer"
+          />
+        </td>
+      </tr>
+    ));
+  };
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -98,6 +212,35 @@ export default function MasterSettingSOPage() {
     };
   }, [showLeftKategoriMenu]);
 
+  // Load master_stock_opname_category once for mapping label -> id
+  useEffect(() => {
+    const loadCategories = async () => {
+      try {
+        const res = await fetch("/api/warehouse/so-category", { cache: "no-store" });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.success && Array.isArray(json.data)) {
+          setCategories(
+            json.data.map((row: any) => ({
+              id: String(row.id),
+              code: String(row.code),
+              name: String(row.name),
+              default_frequency: String(row.default_frequency),
+            }))
+          );
+        } else {
+          setCategories([]);
+        }
+      } catch (e) {
+        console.error("Error fetching master_stock_opname_category:", e);
+        setCategories([]);
+      } finally {
+        setPageLoading(false);
+      }
+    };
+
+    loadCategories();
+  }, []);
+
   // Load jadwal SO awal dari tabel stock_opname_date lewat API /api/warehouse/so-date
   useEffect(() => {
     const loadInitialSchedules = async () => {
@@ -136,19 +279,16 @@ export default function MasterSettingSOPage() {
 
         const mapped = (json.data as any[])
           .map((row) => {
+            // Gunakan so_category_code dari API untuk menentukan label kategori jadwal
+            const code = String(row.so_category_code || row.so_category || "").toLowerCase();
             const kategori = (() => {
-              switch (row.so_category) {
-                case "bahan_baku":
-                  return "Bahan Baku" as const;
-                case "peralatan":
-                  return "Peralatan" as const;
-                case "besar_rutin":
-                  return "Besar Rutin" as const;
-                case "besar_khusus":
-                  return "Besar Khusus" as const;
-                default:
-                  return "";
+              if (code === "bahan_baku_harian" || code === "bahan_baku_mingguan") {
+                return "Bahan Baku" as const;
               }
+              if (code === "peralatan") return "Peralatan" as const;
+              if (code === "besar_rutin") return "Besar Rutin" as const;
+              if (code === "besar_khusus") return "Besar Khusus" as const;
+              return "";
             })();
 
             if (!kategori) return null;
@@ -165,6 +305,7 @@ export default function MasterSettingSOPage() {
               id: String(row.id),
               nama,
               kategori,
+              soCategoryCode: code,
               tanggalDisplay: buildTanggalDisplay(row),
               scheduleType: (row.schedule_type as "harian" | "tanggal" | "akhir_bulan") || "harian",
               isActive: row.is_active === true,
@@ -177,6 +318,7 @@ export default function MasterSettingSOPage() {
           tanggalDisplay: string;
           scheduleType: "harian" | "tanggal" | "akhir_bulan";
           isActive: boolean;
+          soCategoryCode: string;
         }[];
 
         // Terapkan default jadwal aktif per kategori hanya jika kategori tsb belum punya jadwal aktif
@@ -263,6 +405,8 @@ export default function MasterSettingSOPage() {
         }
       } catch (e) {
         console.error("Error loading initial SO schedules from /api/warehouse/so-date:", e);
+      } finally {
+        setPageLoading(false);
       }
     };
 
@@ -274,14 +418,15 @@ export default function MasterSettingSOPage() {
     if (leftScheduleType !== "tanggal") return;
 
     setSoSchedules((prev) => {
-      // Cari semua jadwal harian aktif untuk Bahan Baku & Peralatan (bisa lebih dari satu hari)
+      // Cari semua jadwal harian aktif hanya untuk kategori yang memang butuh turunan ke tanggal
+      // yaitu: bahan_baku_mingguan dan peralatan. Jangan sentuh bahan_baku_harian.
       const activeHarianByKategori: Record<string, string[]> = {};
 
       prev.forEach((row) => {
         if (
           row.scheduleType === "harian" &&
           row.isActive &&
-          (row.kategori === "Bahan Baku" || row.kategori === "Peralatan") &&
+          (row.soCategoryCode === "bahan_baku_mingguan" || row.soCategoryCode === "peralatan") &&
           row.tanggalDisplay &&
           row.tanggalDisplay.trim()
         ) {
@@ -329,9 +474,14 @@ export default function MasterSettingSOPage() {
 
       const next = prev.map((row) => {
         // Hanya pengaruhi jadwal bertipe 'tanggal' untuk kategori yang punya harian aktif
+        // dan hanya untuk soCategoryCode yang memang menggunakan rule turunan tanggal dari harian.
         if (
           row.scheduleType !== "tanggal" ||
-          !(row.kategori in allowedDatesByKategori)
+          !(row.kategori in allowedDatesByKategori) ||
+          !(
+            row.soCategoryCode === "bahan_baku_mingguan" ||
+            row.soCategoryCode === "peralatan"
+          )
         ) {
           return row;
         }
@@ -392,12 +542,37 @@ export default function MasterSettingSOPage() {
     kategoriMain === "Peralatan" ||
     (kategoriMain === "Besar" && !!kategoriSub);
 
+  // Kontrol kanan (Waktu & + Atur Item) baru boleh dipakai setelah hasil kategori
+  // dikomit lewat tombol Tampilkan (hasShown true & viewSelectedKategoriOption terisi).
+  const canUseRightControls = hasKategoriSelected && hasShown && !!viewSelectedKategoriOption;
+
   const getCurrentKategoriKey = () => {
     if (kategoriMain === "Bahan Baku") return "BAHAN_BAKU";
     if (kategoriMain === "Peralatan") return "PERALATAN";
     if (kategoriMain === "Besar" && kategoriSub === "Rutin") return "BESAR_RUTIN";
     if (kategoriMain === "Besar" && kategoriSub === "Khusus") return "BESAR_KHUSUS";
     return "";
+  };
+
+  // Kategori key untuk hasil tampilan (mengacu ke viewKategoriMain/Sub)
+  const getViewKategoriKey = () => {
+    if (viewKategoriMain === "Bahan Baku") return "BAHAN_BAKU";
+    if (viewKategoriMain === "Peralatan") return "PERALATAN";
+    if (viewKategoriMain === "Besar" && viewKategoriSub === "Rutin") return "BESAR_RUTIN";
+    if (viewKategoriMain === "Besar" && viewKategoriSub === "Khusus") return "BESAR_KHUSUS";
+    return "";
+  };
+
+  // Mapping label kategori UI -> so_category code untuk API jadwal (so-date, so-schedule-set)
+  const getScheduleSoCategoryCode = (): string | null => {
+    if (!selectedKategoriOption) return null;
+    const label = selectedKategoriOption;
+    if (label === "Bahan Baku Harian") return "bahan_baku_harian";
+    if (label === "Bahan Baku Mingguan") return "bahan_baku_mingguan";
+    if (label === "Peralatan") return "peralatan";
+    if (label === "Besar Rutin") return "besar_rutin";
+    if (label === "Besar Khusus") return "besar_khusus";
+    return null;
   };
 
   // Bersihkan warning Atur Barang begitu kategori sudah dipilih.
@@ -419,26 +594,35 @@ export default function MasterSettingSOPage() {
   }, [leftSaveSuccess]);
 
   // Default:
-  // - Bahan Baku  -> Harian
-  // - Peralatan   -> Harian
-  // - Besar Rutin -> Tanggal
-  // - Besar Khusus-> Tanggal
+  // Default filter & tipe jadwal kiri per kombinasi kategori:
+  // - Bahan Baku Harian   -> Tanggal
+  // - Bahan Baku Mingguan -> Harian
+  // - Peralatan           -> Akhir Bulan
+  // - Besar Rutin         -> Akhir Bulan
+  // - Besar Khusus        -> Tanggal
   useEffect(() => {
     if (kategoriMain === "Bahan Baku") {
       setLeftKategoriFilter("Bahan Baku");
-      setLeftScheduleType("harian");
+
+      // Bedakan antara sub-kategori Bahan Baku Harian vs Mingguan berdasarkan label kategori yang dipilih
+      if (selectedKategoriOption === "Bahan Baku Mingguan") {
+        setLeftScheduleType("harian");
+      } else {
+        // Default untuk Bahan Baku Harian (atau jika belum jelas): tanggal
+        setLeftScheduleType("tanggal");
+      }
       return;
     }
 
     if (kategoriMain === "Peralatan") {
       setLeftKategoriFilter("Peralatan");
-      setLeftScheduleType("harian");
+      setLeftScheduleType("akhir_bulan");
       return;
     }
 
     if (kategoriMain === "Besar" && kategoriSub === "Rutin") {
       setLeftKategoriFilter("Besar Rutin");
-      setLeftScheduleType("tanggal");
+      setLeftScheduleType("akhir_bulan");
       return;
     }
 
@@ -447,9 +631,10 @@ export default function MasterSettingSOPage() {
       setLeftScheduleType("tanggal");
       return;
     }
-  }, [kategoriMain, kategoriSub]);
+  }, [kategoriMain, kategoriSub, selectedKategoriOption]);
 
-  const handleSaveLeftSchedules = async () => {
+  const performSaveLeftSchedules = async () => {
+    setSaving(true);
     try {
       // Hanya kirim baris yang sudah tersimpan di database (id UUID valid).
       // Baris baru yang dibuat lewat modal jadwal akan mendapatkan UUID setelah
@@ -476,20 +661,31 @@ export default function MasterSettingSOPage() {
       setLeftSaveSuccess(true);
     } catch (err) {
       console.error("Gagal menyimpan status aktif jadwal SO:", err);
+    } finally {
+      setSaving(false);
     }
   };
 
-  // Load item wajib SO untuk panel kanan berdasarkan kategori yang dipilih,
-  // menggunakan API /api/warehouse/item-required-so beserta join tabelnya.
+  const handleSaveLeftSchedules = () => {
+    setShowSaveConfirm(true);
+  };
+
+  // Load item wajib SO untuk panel kanan berdasarkan kategori YANG DITAMPILKAN (view),
+  // dan hanya setelah user menekan Tampilkan. Hasilnya disimpan ke viewSoItemsByKategori
+  // agar daftar di tabel Barang hanya berubah setelah Tampilkan.
   useEffect(() => {
-    const key = getCurrentKategoriKey();
+    if (!hasShown || !viewSelectedKategoriOption) return;
+
+    const key = getViewKategoriKey();
     if (!key) return;
 
     const loadRequiredItems = async () => {
       try {
         // Helper kecil untuk fetch by so_category
         const fetchByCategory = async (soCategory: string) => {
-          const res = await fetch(`/api/warehouse/item-required-so?so_category=${encodeURIComponent(soCategory)}`);
+          const res = await fetch(
+            `/api/warehouse/item-required-so?so_category=${encodeURIComponent(soCategory)}`
+          );
           const json = await res.json().catch(() => null);
           if (!res.ok || !json?.success || !Array.isArray(json.data)) return [] as any[];
           return json.data as any[];
@@ -497,25 +693,27 @@ export default function MasterSettingSOPage() {
 
         let merged: any[] = [];
 
+        // Tentukan so_category berdasar kategori VIEW yang dikomit
         if (key === "BAHAN_BAKU") {
-          merged = await fetchByCategory("bahan_baku");
+          const label = viewSelectedKategoriOption;
+          const code = label === "Bahan Baku Mingguan" ? "bahan_baku_mingguan" : "bahan_baku_harian";
+          merged = await fetchByCategory(code);
         } else if (key === "PERALATAN") {
           merged = await fetchByCategory("peralatan");
         } else if (key === "BESAR_RUTIN") {
-          const [bb, alat] = await Promise.all([
-            fetchByCategory("besar_rutin_bahan_baku"),
-            fetchByCategory("besar_rutin_peralatan"),
-          ]);
-          merged = [...bb, ...alat];
+          merged = await fetchByCategory("besar_rutin");
         } else if (key === "BESAR_KHUSUS") {
-          const [bb, alat] = await Promise.all([
-            fetchByCategory("besar_khusus_bahan_baku"),
-            fetchByCategory("besar_khusus_peralatan"),
-          ]);
-          merged = [...bb, ...alat];
+          merged = await fetchByCategory("besar_khusus");
         }
 
+        // Simpan sebagai data master per kategori
         setSoItemsByKategori((prev) => ({
+          ...prev,
+          [key]: merged,
+        }));
+
+        // Dan sebagai snapshot tampilan untuk tabel Barang
+        setViewSoItemsByKategori((prev) => ({
           ...prev,
           [key]: merged,
         }));
@@ -525,7 +723,7 @@ export default function MasterSettingSOPage() {
     };
 
     loadRequiredItems();
-  }, [kategoriMain, kategoriSub]);
+  }, [hasShown, viewKategoriMain, viewKategoriSub, viewSelectedKategoriOption, itemsReloadToken]);
 
   const getDatesForDayNameThisMonth = (dayName: string): string => {
     const map: Record<string, number> = {
@@ -565,659 +763,393 @@ export default function MasterSettingSOPage() {
           Master Setting SO
         </h1>
       </div>
+      <div className="mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Kiri: Kategori & Waktu */}
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Tombol Kategori */}
+            <div className="relative" ref={kategoriWrapperRef}>
+              <button
+                type="button"
+                disabled={isRightPanelLocked}
+                onClick={() => setShowKategoriMenu((p) => !p)}
+                className="px-4 py-2 rounded-md bg-stone-200 hover:bg-stone-300 text-xs sm:text-sm font-semibold text-black"
+              >
+                {selectedKategoriOption || "Kategori"}
+              </button>
 
-      <div className="flex-1 flex flex-col lg:flex-row gap-4">
-        {/* Panel kiri: daftar jenis SO */}
-        <div className="flex-1 bg-white rounded-lg border shadow-sm p-3 sm:p-5">
-          <p className="text-sm text-gray-700 mb-3">
-            Daftar jadwal Stock Opname.
-          </p>
-
-          <div className="relative overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-xl border border-neutral-200">
-            <table className="w-full text-xs sm:text-sm text-left rtl:text-right text-body">
-            <thead className="text-xs sm:text-sm text-body bg-stone-200 border-b rounded-base border-default">
-              <tr>
-                <th scope="col" className="px-2 sm:px-6 py-2 sm:py-3 font-medium text-neutral-600 text-center whitespace-nowrap">
-                  No
-                </th>
-                <th scope="col" className="px-2 sm:px-6 py-2 sm:py-3 font-medium text-neutral-600 text-center whitespace-nowrap">
-                  Nama SO
-                </th>
-                <th
-                  scope="col"
-                  ref={leftKategoriHeaderRef}
-                  onClick={() => {
-                    if (isLeftPanelLocked) return;
-                    setShowLeftKategoriMenu((prev) => !prev);
-                    // Tutup menu schedule saat kategori dibuka
-                    setShowLeftScheduleMenu(false);
-                  }}
-                  className="px-2 sm:px-6 py-2 sm:py-3 font-medium text-neutral-600 text-center relative select-none whitespace-nowrap cursor-pointer"
-                >
-                  Kategori
-                  <span className="ml-1 text-[10px] align-middle">▼</span>
-                  {!isLeftPanelLocked && showLeftKategoriMenu && (
-                    <div className="absolute left-1/2 -translate-x-1/2 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-30 min-w-[140px] text-left">
-                      <div className="py-1">
-                        {["Bahan Baku", "Peralatan", "Besar Rutin", "Besar Khusus"].map(
-                          (opt) => (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setLeftKategoriFilter(opt as any);
-                                if (opt === "Bahan Baku" || opt === "Peralatan") {
-                                  setLeftScheduleType("harian");
-                                } else if (opt === "Besar Rutin" || opt === "Besar Khusus") {
-                                  setLeftScheduleType("tanggal");
-                                }
-                                setShowLeftKategoriMenu(false);
-                              }}
-                              className={`block w-full px-3 py-1.5 text-left text-xs hover:bg-gray-100 ${
-                                leftKategoriFilter === opt ? " font-semibold" : " text-neutral-600"
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          )
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </th>
-                <th
-                  scope="col"
-                  onClick={() => {
-                    if (isLeftPanelLocked) return;
-                    setShowLeftScheduleMenu((prev) => !prev);
-                    // Tutup menu kategori saat schedule dibuka
-                    setShowLeftKategoriMenu(false);
-                  }}
-                  className="px-6 py-3 font-medium text-neutral-600 text-center relative select-none cursor-pointer"
-                >
-                  {leftScheduleType === "harian"  
-                    ? "Harian"
-                    : leftScheduleType === "tanggal"
-                    ? "Tanggal"
-                    : "Akhir Bulan"}
-                  <span className="ml-1 text-[10px] align-middle">▼</span>
-                  {!isLeftPanelLocked && showLeftScheduleMenu && (
-                    <div className="absolute left-1/2 -translate-x-1/2 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-30 min-w-[120px] text-left">
-                      <div className="p y-1">
-                        {["harian", "tanggal", "akhir_bulan"].map((opt) => (
-                          <button
-                            key={opt}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setLeftScheduleType(opt as "harian" | "tanggal" | "akhir_bulan");
-                              setShowLeftScheduleMenu(false);
-                            }}
-                            className={`block w-full px-3 py-1.5 text-left text-xs hover:bg-gray-100 ${
-                              leftScheduleType === opt ? " font-semibold" : " text-neutral-600"
-                            }`}
-                          >
-                            {opt === "harian" ? "Harian" : opt === "tanggal" ? "Tanggal" : "Akhir Bulan"}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </th>
-                <th
-                  scope="col"
-                  className="px-2 sm:px-6 py-2 sm:py-3 font-medium text-neutral-600 text-center whitespace-nowrap"
-                >
-                  Aksi
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {(() => {
-                const byKategori = leftKategoriFilter
-                  ? soSchedules.filter((row) => row.kategori === leftKategoriFilter)
-                  : soSchedules;
-
-                // Filter tambahan berdasarkan header Harian/Tanggal (schedule_type)
-                const filtered = byKategori.filter((row) => {
-                  if (leftScheduleType === "tanggal") {
-                    // Di mode Tanggal: hanya tampilkan schedule_type = 'tanggal'
-                    return row.scheduleType === "tanggal";
-                  }
-
-                  if (leftScheduleType === "harian") {
-                    // Di mode Harian: hanya tampilkan jadwal harian
-                    // untuk kategori Bahan Baku & Peralatan.
-                    return (
-                      row.scheduleType === "harian" &&
-                      (row.kategori === "Bahan Baku" || row.kategori === "Peralatan")
-                    );
-                  }
-
-                  // Mode lain (akhir_bulan) tetap seperti biasa
-                  return row.scheduleType === leftScheduleType;
-                });
-
-                if (filtered.length === 0) {
-                  return (
-                    <tr className="bg-neutral-primary border-b border-default">
-                      <td className="px-6 py-4 text-center text-neutral-600" colSpan={5}>
-                        Belum ada jadwal.
-                      </td>
-                    </tr>
-                  );
-                }
-
-                return filtered.map((row, idx) => (
-                  <tr
-                    key={row.id}
-                    className="bg-neutral-primary border-b border-default last:border-b-0 cursor-pointer hover:bg-neutral-100"
-                    onClick={() => {
-                      if (row.kategori === "Bahan Baku") {
-                        setKategoriMain("Bahan Baku");
-                        setKategoriSub("");
-                      } else if (row.kategori === "Peralatan") {
-                        setKategoriMain("Peralatan");
-                        setKategoriSub("");
-                      } else if (row.kategori === "Besar Rutin") {
-                        setKategoriMain("Besar");
-                        setKategoriSub("Rutin");
-                      } else if (row.kategori === "Besar Khusus") {
-                        setKategoriMain("Besar");
-                        setKategoriSub("Khusus");
-                      }
-                    }}
-                  >
-                    <th
-                      scope="row"
-                      className="px-2 sm:px-6 py-3 font-medium text-neutral-600 text-heading whitespace-nowrap text-center"
-                    >
-                      {idx + 1}
-                    </th>
-                    <td className="px-2 sm:px-6 py-3 text-neutral-600">
-                      <span>{row.nama}</span>
-                    </td>
-                    <td className="px-2 sm:px-6 py-3 text-neutral-600 whitespace-nowrap">{row.kategori}</td>
-                    <td className="px-2 sm:px-6 py-3 text-neutral-600 whitespace-nowrap">
-                      {row.tanggalDisplay && row.tanggalDisplay.trim()
-                        ? row.tanggalDisplay
-                        : "-"}
-                    </td>
-                    <td className="px-2 sm:px-6 py-3 text-center">
-                      <input
-                        type="checkbox"
-                        checked={row.isActive}
-                        disabled={isLeftPanelLocked}
-                        onChange={
-                          isLeftPanelLocked
-                            ? undefined
-                            : () => {
-                                const newVal = !row.isActive;
-                                setSoSchedules((prev) =>
-                                  prev.map((r) =>
-                                    r.id === row.id
-                                      ? {
-                                          ...r,
-                                          isActive: newVal,
-                                        }
-                                      : r
-                                  )
-                                );
-                                setLeftScheduleDirty(true);
-                              }
+              {!isRightPanelLocked && showKategoriMenu && (
+                <div className="absolute z-40 mt-2 bg-white border rounded-md shadow">
+                  {[
+                    "Bahan Baku Harian",
+                    "Bahan Baku Mingguan",
+                    "Peralatan",
+                    "Besar Rutin",
+                    "Besar Khusus",
+                  ].map((opt) => (
+                    <button
+                      key={opt}
+                      className="block w-full px-4 py-2 text-left text-xs sm:text-sm hover:bg-gray-100 text-black"
+                      onClick={() => {
+                        // Jika sudah ada kategori terpilih tapi hasil belum pernah ditampilkan,
+                        // jangan izinkan pindah kategori dulu sampai user menekan Tampilkan.
+                        if (selectedKategoriOption && !hasShown && selectedKategoriOption !== opt) {
+                          return;
                         }
+
+                        // Ketika benar-benar mengganti kategori (atau memilih pertama kali),
+                        // tandai bahwa hasil belum ditampilkan untuk kategori baru.
+                        if (selectedKategoriOption !== opt) {
+                          setHasShown(false);
+                        }
+
+                        setSelectedKategoriOption(opt);
+
+                        // Mapping label -> kode kategori di master_stock_opname_category
+                        const labelToCode: Record<string, string> = {
+                          "Bahan Baku Harian": "bahan_baku_harian",
+                          "Bahan Baku Mingguan": "bahan_baku_mingguan",
+                          Peralatan: "peralatan",
+                          "Besar Rutin": "besar_rutin",
+                          "Besar Khusus": "besar_khusus",
+                        };
+                        const code = labelToCode[opt];
+                        if (code) {
+                          const cat = categories.find((c) => c.code === code);
+                          setSelectedCategoryId(cat ? cat.id : null);
+                        } else {
+                          setSelectedCategoryId(null);
+                        }
+
+                        // Set kategoriMain / kategoriSub untuk konfigurasi & panel kanan (pilihan user)
+                        if (opt === "Bahan Baku Harian" || opt === "Bahan Baku Mingguan") {
+                          setKategoriMain("Bahan Baku");
+                          setKategoriSub("");
+                        } else if (opt === "Peralatan") {
+                          setKategoriMain("Peralatan");
+                          setKategoriSub("");
+                        } else if (opt === "Besar Rutin") {
+                          setKategoriMain("Besar");
+                          setKategoriSub("Rutin");
+                        } else if (opt === "Besar Khusus") {
+                          setKategoriMain("Besar");
+                          setKategoriSub("Khusus");
+                        }
+
+                        // Default tipe jadwal per kategori (pilihan header Waktu)
+                        if (opt === "Bahan Baku Harian") {
+                          setLeftScheduleType("tanggal");
+                        } else if (opt === "Bahan Baku Mingguan") {
+                          setLeftScheduleType("harian");
+                        } else if (opt === "Peralatan" || opt === "Besar Rutin") {
+                          setLeftScheduleType("akhir_bulan");
+                        } else if (opt === "Besar Khusus") {
+                          setLeftScheduleType("tanggal");
+                        }
+
+                        setShowKategoriMenu(false);
+                      }}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Tombol Waktu */}
+            <div className="relative" ref={aturModeWrapperRef}>
+              <button
+                type="button"
+                disabled={!canUseRightControls || isRightPanelLocked}
+                onClick={() => {
+                  if (!canUseRightControls) {
+                    setAturBarangWarning("Tekan Tampilkan terlebih dahulu");
+                    return;
+                  }
+                  setShowAturModeMenu((p) => !p);
+                }}
+                className="px-4 py-2 rounded-md bg-stone-200 hover:bg-stone-300 text-xs sm:text-sm font-semibold text-black disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {leftScheduleType === "harian"
+                  ? "Mingguan"
+                  : leftScheduleType === "tanggal"
+                  ? "Harian"
+                  : "Bulanan"}
+                <span className="ml-1 text-[10px]">▼</span>
+              </button>
+
+              {!isRightPanelLocked && showAturModeMenu && (
+                <div className="absolute z-40 mt-2 bg-white border rounded-md shadow w-40 py-1">
+                  {(() => {
+                    // Jika kategori = Bahan Baku Harian atau Besar Khusus, hanya izinkan opsi 'tanggal'.
+                    const options: ("harian" | "tanggal" | "akhir_bulan")[] =
+                      selectedKategoriOption === "Bahan Baku Harian" ||
+                      selectedKategoriOption === "Besar Khusus"
+                        ? ["tanggal"]
+                        : ["harian", "tanggal", "akhir_bulan"];
+
+                    return options.map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={async () => {
+                          const soCategoryCode = getScheduleSoCategoryCode();
+                          setLeftScheduleType(opt as "harian" | "tanggal" | "akhir_bulan");
+                          setShowAturModeMenu(false);
+
+                          // Simpan pilihan jadwal aktif ke stock_opname_schedule_setting jika kategori valid
+                          if (!soCategoryCode) return;
+                          try {
+                            await fetch("/api/warehouse/so-schedule-set", {
+                              method: "POST",
+                              headers: {
+                                "Content-Type": "application/json",
+                              },
+                              body: JSON.stringify({
+                                so_category: soCategoryCode,
+                                active_schedule_type: opt,
+                              }),
+                            });
+                          } catch (e) {
+                            console.error("Error saving stock_opname_schedule_setting:", e);
+                          }
+                        }}
+                        className={`block w-full px-4 py-2 text-left text-xs sm:text-sm hover:bg-gray-100 text-black ${
+                          leftScheduleType === opt ? "bg-gray-100 font-semibold" : ""
+                        }`}
+                      >
+                        {opt === "harian" ? "Mingguan" : opt === "tanggal" ? "Harian" : "Bulanan"}
+                      </button>
+                    ));
+                  })()}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Kanan: + Atur Item, + Toleransi & Tampilkan */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={!canUseRightControls || isRightPanelLocked}
+              onClick={() => {
+                if (!canUseRightControls) {
+                  setAturBarangWarning("Tekan Tampilkan terlebih dahulu");
+                  return;
+                }
+                setAturBarangWarning("");
+
+                const key = getCurrentKategoriKey();
+                if (!key) return;
+                const existing = soItemsByKategori[key] || [];
+
+                const existingIds = existing
+                  .map((it: any) => {
+                    const raw = it.item_id ?? it.id ?? it.sku ?? "";
+                    return String(raw || "");
+                  })
+                  .filter((id: string) => id);
+                setSelectedBarangIds(existingIds);
+                setAturMode("barang");
+                setShowAturModal(true);
+              }}
+              className="px-4 py-2 rounded-md bg-blue-200 hover:bg-blue-300 text-xs sm:text-sm font-semibold text-black disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              + Atur Item
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                setAturMode("tolerance");
+                try {
+                  const res = await fetch("/api/warehouse/so-tolerance", {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                      Accept: "application/json",
+                    },
+                    body: JSON.stringify({}),
+                  });
+                  const json = await res.json().catch(() => null);
+                  if (res.ok && json?.success && json.data) {
+                    const days = json.data.tolerance_days;
+                    setToleranceDays(
+                      days === null || days === undefined
+                        ? "0"
+                        : String(days)
+                    );
+                    setToleranceNote(json.data.note ?? "");
+                  } else {
+                    setToleranceDays("0");
+                    setToleranceNote("");
+                  }
+                } catch {
+                  setToleranceDays("0");
+                  setToleranceNote("");
+                }
+                setShowAturModal(true);
+              }}
+              className="px-4 py-2 rounded-md bg-purple-200 hover:bg-purple-300 text-xs sm:text-sm font-semibold text-black"
+            >
+              + Toleransi
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                // Commit kategori terpilih menjadi kategori tampilan
+                setViewSelectedKategoriOption(selectedKategoriOption ?? null);
+                setViewKategoriMain(kategoriMain);
+                setViewKategoriSub(kategoriSub);
+
+                // Commit juga tipe jadwal yang sedang dipilih ke tampilan tabel jadwal
+                setViewScheduleType(leftScheduleType);
+
+                // Paksa reload daftar item untuk kategori view dari backend
+                setItemsReloadToken((prev) => prev + 1);
+
+                setHasShown(true);
+                setHasShownOnce(true);
+              }}
+              className="px-4 py-2 rounded-md bg-orange-500 text-white text-xs sm:text-sm font-semibold"
+            >
+              Tampilkan
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {(pageLoading || saving) && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 backdrop-blur-sm">
+          <div className="flex flex-col items-center justify-center bg-white/80 rounded-lg px-6 py-4 shadow-lg">
+            <div className="w-10 h-10 border-4 border-blue-200 border-t-blue-500 rounded-full animate-spin mb-3" />
+            <p className="text-xs font-semibold text-gray-700">
+              {pageLoading ? "Memuat data Master Setting SO..." : "Menyimpan perubahan..."}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {showSaveConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-sm mx-4 p-5">
+            <h3 className="text-sm font-semibold text-gray-900 mb-2">Konfirmasi Perubahan Jadwal</h3>
+            <p className="text-xs text-gray-600 mb-4">
+              Yakin dengan perubahannya?
+            </p>
+            <div className="flex justify-end gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setShowSaveConfirm(false)}
+                className="px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setShowSaveConfirm(false);
+                  await performSaveLeftSchedules();
+                }}
+                className="px-3 py-1.5 rounded-md bg-orange-500 text-white font-semibold hover:bg-orange-600"
+              >
+                Yakin
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="flex-1 flex flex-col gap-4">
+        <div className="flex-1 bg-white rounded-lg border shadow-sm flex flex-col overflow-hidden">
+          {/* 1. HEADER PANEL */}
+          <div className="px-5 py-4 border-b flex items-center justify-between bg-gray-50/50">
+            <div>
+              {/* <h2 className="text-lg font-bold text-gray-900">{selectedKategoriOption}</h2> */}
+            </div>
+
+            {/* Switcher Tab yang lebih tegas */}
+            {hasShown && kategoriMain && (
+              <div className="flex bg-gray-200 p-1 rounded-xl relative">
+                {["jadwal", "barang"].map((tab) => (
+                  <button
+                    key={tab}
+                    onClick={() => setActiveResultTab(tab as "jadwal" | "barang")}
+                    className={`relative z-10 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors duration-300 flex-1 sm:flex-none min-w-[80px] ${
+                      activeResultTab === tab ? "text-blue-600" : "text-gray-500 hover:text-gray-700"
+                    }`}
+                  >
+                    {/* Label Tab */}
+                    <span className="relative z-20 capitalize">{tab}</span>
+
+                    {/* Background Putih yang Sliding */}
+                    {activeResultTab === tab && (
+                      <motion.div
+                        layoutId="activeTab"
+                        className="absolute inset-0 bg-white rounded-lg shadow-sm z-10"
+                        transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
                       />
-                    </td>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 2. KONTEN UTAMA */}
+          <div className="flex-1 overflow-auto">
+            {!hasShownOnce ? (
+              <div className="h-full flex flex-col items-center justify-center text-center p-10">
+                <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-3">
+                  <span className="text-gray-400">?</span>
+                </div>
+                <p className="text-sm text-gray-500 max-w-[200px]">
+                  Pilih kategori dan atur jadwal, lalu tekan <span className="text-orange-500 font-semibold">Tampilkan</span>.
+                </p>
+              </div>
+            ) : (
+              <table className="w-full text-xs sm:text-sm text-left border-collapse">
+                {/* Header Tabel Sticky */}
+                <thead className="bg-gray-50 sticky top-0 z-10 border-b shadow-sm">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold text-gray-600 w-12 text-center">No</th>
+                    {activeResultTab === "barang" ? (
+                      <>
+                        <th className="px-4 py-3 font-semibold text-gray-600">Nama Item</th>
+                        <th className="px-4 py-3 font-semibold text-gray-600">Kategori</th>
+                        <th className="px-4 py-3 font-semibold text-gray-600 text-center">Satuan</th>
+                      </>
+                    ) : (
+                      <>
+                        <th className="px-4 py-3 font-semibold text-gray-600 text-center">Waktu Pelaksanaan</th>
+                        <th className="px-4 py-3 font-semibold text-gray-600 text-center">Status Aktif</th>
+                      </>
+                    )}
                   </tr>
-                ));
-              })()}
-            </tbody>
-          </table>
-          <div className="flex justify-end px-3 sm:px-6 py-2 sm:py-3 border-t bg-white">
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {/* Render Rows (Pindahkan logika filter ke function terpisah untuk kerapihan) */}
+                  {renderTableRows()}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {/* 3. FOOTER ACTION */}
+          <div className="p-4 border-t bg-gray-50 flex justify-between items-center">
+            <span className="text-[10px] text-gray-400 uppercase tracking-wider font-medium">
+              {leftScheduleDirty ? "" : ""}
+            </span>
             <button
               type="button"
               onClick={handleSaveLeftSchedules}
               disabled={!leftScheduleDirty}
-              className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-colors ${
-                leftScheduleDirty
-                  ? "bg-orange-500 text-white hover:bg-orange-600"
-                  : "bg-gray-300 text-white cursor-not-allowed"
-              }`}
+              className="px-6 py-2 rounded-md bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:bg-gray-200 disabled:text-gray-400 transition-all shadow-sm"
             >
-              Simpan
+              Simpan Perubahan
             </button>
-          </div>
-        </div>
-        </div>
-
-        {/* Panel kanan: layout putih untuk detail setting */}
-        <div className="flex-1 bg-white rounded-lg border shadow-sm p-4 sm:p-5 flex flex-col">
-          <div className="flex items-center justify-between mb-3 gap-3">
-            <h2 className="text-sm sm:text-base font-semibold text-gray-800">
-              Detail Setting
-            </h2>
-
-            <div className="flex items-center gap-2">
-              <div className="relative" ref={kategoriWrapperRef}>
-                <button
-                  type="button"
-                  onClick={
-                    isRightPanelLocked ? undefined : () => setShowKategoriMenu((prev) => !prev)
-                  }
-                  disabled={isRightPanelLocked}
-                  className="inline-flex items-center justify-center px-4 py-2 rounded-md border border-gray-300 text-xs sm:text-sm font-semibold text-gray-700 bg-stone-100 whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  Kategori
-                </button>
-
-                {!isRightPanelLocked && showKategoriMenu && (
-                  <>
-                    {/* Dropdown utama di bawah tombol */}
-                    <div className="absolute left-1/2 -translate-x-1/2 mt-2 bg-white border border-gray-200 rounded-md shadow-lg z-40 max-w-xs">
-                      <div className="py-1 min-w-[140px]">
-                        {["Bahan Baku", "Peralatan", "Besar"].map((opt) => (
-                          <button
-                            key={opt}
-                            type="button"
-                            onClick={() => {
-                              setKategoriMain(opt as "Bahan Baku" | "Peralatan" | "Besar");
-                              if (opt !== "Besar") {
-                                setKategoriSub("");
-                                setShowKategoriMenu(false);
-                              }
-                            }}
-                            className={`block w-full px-4 py-2 text-left text-xs sm:text-sm hover:bg-gray-100 text-neutral-500 ${
-                              kategoriMain === opt ? "bg-gray-100 font-semibold" : ""
-                            }`}
-                          >
-                            {opt}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Popup terpisah untuk sub-opsi Besar */}
-                    {kategoriMain === "Besar" && (
-                      <div className="absolute -translate-x-1/2 translate-x-[150px] ml-[-25px] mt-15 bg-white border border-gray-200 rounded-md shadow-lg z-40 min-w-[80px]">
-                        <div className="py-1">
-                          {["Rutin", "Khusus"].map((sub) => (
-                            <button
-                              key={sub}
-                              type="button"
-                              onClick={() => {
-                                setKategoriSub(sub as "Rutin" | "Khusus");
-                                setShowKategoriMenu(false);
-                              }}
-                              className={`block w-full px-4 py-2 text-left text-xs sm:text-sm hover:bg-gray-100 text-neutral-500 ${
-                                kategoriSub === sub ? "bg-gray-100 font-semibold" : ""
-                              }`}
-                            >
-                              {sub}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-              <div className="relative" ref={aturModeWrapperRef}>
-                <button
-                  type="button"
-                  onClick={
-                    isRightPanelLocked ? undefined : () => setShowAturModeMenu((prev) => !prev)
-                  }
-                  disabled={isRightPanelLocked}
-                  className="inline-flex items-center justify-center px-4 py-2 rounded-md bg-orange-500 text-white text-xs sm:text-sm font-semibold whitespace-nowrap disabled:bg-gray-300 disabled:cursor-not-allowed"
-                >
-                  Atur SO
-                </button>
-
-                {!isRightPanelLocked && showAturModeMenu && (
-                  <div className="absolute right-0 mt-2 bg-white border border-gray-200 rounded-md shadow-lg z-40 w-44 py-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!hasKategoriSelected) {
-                          setAturBarangWarning("Pilih Kategori Terlebih Dahulu");
-                          return;
-                        }
-                        setAturBarangWarning("");
-                        const key = getCurrentKategoriKey();
-                        if (!key) return;
-                        const existing = soItemsByKategori[key] || [];
-
-                        const existingIds = existing
-                          .map((it: any) => {
-                            const raw = it.item_id ?? it.id ?? it.sku ?? "";
-                            return String(raw || "");
-                          })
-                          .filter((id: string) => id); // buang yang kosong
-                        setSelectedBarangIds(existingIds);
-                        setAturMode("barang");
-                        setShowAturModeMenu(false);
-                        setShowAturModal(true);
-                      }}
-                      className={`block w-full px-4 py-2 text-left text-xs sm:text-sm hover:bg-gray-100 ${
-                        hasKategoriSelected ? "text-gray-700" : "text-gray-400"
-                      }`}
-                    >
-                      Atur Barang
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        // Mode toleransi waktu SO
-                        setAturMode("tolerance");
-                        setShowAturModeMenu(false);
-                        setShowAturModal(true);
-                      }}
-                      className="block w-full px-4 py-2 text-left text-xs sm:text-sm hover:bg-gray-100 text-gray-700"
-                    >
-                      + Waktu
-                    </button>
-                    {aturBarangWarning && (
-                      <div className="px-4 pt-1 pb-2 text-[11px] text-red-500">
-                        {aturBarangWarning}
-                      </div>
-                    )}                    
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-          {/* Konten detail sesuai kategori */}
-          <div className="mt-3 flex-1 overflow-auto">
-            {!kategoriMain && (
-              <p className="text-xs sm:text-sm text-gray-400">
-                Pilih kategori terlebih dahulu untuk melihat tabel Stock Opname.
-              </p>
-            )}
-
-            {kategoriMain === "Bahan Baku" && (
-              <div className="bg-neutral-primary-soft border border-neutral-200 rounded-lg p-3">
-                <h3 className="text-xs sm:text-sm font-semibold text-gray-800 mb-2">
-                  Stock Opname Bahan Baku
-                </h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs sm:text-sm text-left text-body">
-                    <thead className="bg-stone-200 text-neutral-600">
-                      <tr>
-                        <th className="px-3 py-2 text-center">No</th>
-                        <th className="px-3 py-2 text-center">Nama Barang</th>
-                        <th className="px-3 py-2 text-center">Satuan</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(soItemsByKategori["BAHAN_BAKU"] || []).length === 0 ? (
-                        <tr className="bg-white">
-                          <td className="px-3 py-2 text-center text-neutral-600">-</td>
-                          <td className="px-3 py-2 text-neutral-600">(belum ada barang dipilih)</td>
-                          <td className="px-3 py-2 text-center text-neutral-600">-</td>
-                        </tr>
-                      ) : (
-                        (soItemsByKategori["BAHAN_BAKU"] || []).map((item: any, idx: number) => (
-                          <tr key={String(item.id ?? item.item_id ?? idx)} className="bg-white">
-                            <td className="px-3 py-2 text-center text-neutral-600">{idx + 1}</td>
-                            <td className="px-3 py-2 text-neutral-600">
-                              {item.name || item.item_name || "(Tanpa nama)"}
-                            </td>
-                            <td className="px-3 py-2 text-center text-neutral-600">
-                              {item.unit_name || item.unit || "-"}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {kategoriMain === "Peralatan" && (
-              <div className="bg-neutral-primary-soft border border-neutral-200 rounded-lg p-3">
-                <h3 className="text-xs sm:text-sm font-semibold text-gray-800 mb-2">
-                  Stock Opname Peralatan
-                </h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs sm:text-sm text-left text-body">
-                    <thead className="bg-stone-200 text-neutral-600">
-                      <tr>
-                        <th className="px-3 py-2 text-center">No</th>
-                        <th className="px-3 py-2 text-center">Nama Barang</th>
-                        <th className="px-3 py-2 text-center">Satuan</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(soItemsByKategori["PERALATAN"] || []).length === 0 ? (
-                        <tr className="bg-white">
-                          <td className="px-3 py-2 text-center text-neutral-600">-</td>
-                          <td className="px-3 py-2 text-neutral-600">(belum ada barang dipilih)</td>
-                          <td className="px-3 py-2 text-center text-neutral-600">-</td>
-                        </tr>
-                      ) : (
-                        (soItemsByKategori["PERALATAN"] || []).map((item: any, idx: number) => (
-                          <tr key={String(item.id ?? item.item_id ?? idx)} className="bg-white">
-                            <td className="px-3 py-2 text-center text-neutral-600">{idx + 1}</td>
-                            <td className="px-3 py-2 text-neutral-600">
-                              {item.name || item.item_name || "(Tanpa nama)"}
-                            </td>
-                            <td className="px-3 py-2 text-center text-neutral-600">
-                              {item.unit_name || item.unit || "-"}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {kategoriMain === "Besar" && kategoriSub === "Rutin" && (
-              <div className="space-y-3">
-                <div className="bg-neutral-primary-soft border border-neutral-200 rounded-lg p-3">
-                  <h3 className="text-xs sm:text-sm font-semibold text-gray-800 mb-2">
-                    Stock Opname Besar Rutin - Bahan Baku
-                  </h3>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs sm:text-sm text-left text-body">
-                      <thead className="bg-stone-200 text-neutral-600">
-                        <tr>
-                          <th className="px-3 py-2 text-center">No</th>
-                          <th className="px-3 py-2 text-center">Nama Barang</th>
-                          <th className="px-3 py-2 text-center">Satuan</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(() => {
-                          const all = soItemsByKategori["BESAR_RUTIN"] || [];
-                          const filtered = all.filter(
-                            (it: any) =>
-                              (it.category_name || "").toString().toLowerCase() === "bahan baku"
-                          );
-                          if (filtered.length === 0) {
-                            return (
-                              <tr className="bg-white">
-                                <td className="px-3 py-2 text-center text-neutral-600">-</td>
-                                <td className="px-3 py-2 text-neutral-600">(belum ada barang dipilih)</td>
-                                <td className="px-3 py-2 text-center text-neutral-600">-</td>
-                              </tr>
-                            );
-                          }
-                          return filtered.map((item: any, idx: number) => (
-                            <tr
-                              key={String(item.id ?? item.item_id ?? idx)}
-                              className="bg-white"
-                            >
-                              <td className="px-3 py-2 text-center text-neutral-600">{idx + 1}</td>
-                              <td className="px-3 py-2 text-neutral-600 text-center">
-                                {item.name || item.item_name || "(Tanpa nama)"}
-                              </td>
-                              <td className="px-3 py-2 text-center text-neutral-600">
-                                {item.unit_name || item.unit || "-"}
-                              </td>
-                            </tr>
-                          ));
-                        })()}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <div className="bg-neutral-primary-soft border border-neutral-200 rounded-lg p-3">
-                  <h3 className="text-xs sm:text-sm font-semibold text-gray-800 mb-2">
-                    Stock Opname Besar Rutin - Peralatan
-                  </h3>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs sm:text-sm text-left text-body">
-                      <thead className="bg-stone-200 text-neutral-600">
-                        <tr>
-                          <th className="px-3 py-2 text-center">No</th>
-                          <th className="px-3 py-2 text-center">Nama Barang</th>
-                          <th className="px-3 py-2 text-center">Satuan</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(() => {
-                          const all = soItemsByKategori["BESAR_RUTIN"] || [];
-                          const filtered = all.filter(
-                            (it: any) =>
-                              (it.category_name || "").toString().toLowerCase() === "peralatan"
-                          );
-                          if (filtered.length === 0) {
-                            return (
-                              <tr className="bg-white">
-                                <td className="px-3 py-2 text-center text-gray-400">-</td>
-                                <td className="px-3 py-2 text-gray-400">(belum ada barang dipilih)</td>
-                                <td className="px-3 py-2 text-center text-gray-400">-</td>
-                              </tr>
-                            );
-                          }
-                          return filtered.map((item: any, idx: number) => (
-                            <tr
-                              key={String(item.id ?? item.item_id ?? idx)}
-                              className="bg-white"
-                            >
-                              <td className="px-3 py-2 text-center text-neutral-600">{idx + 1}</td>
-                              <td className="px-3 py-2 text-center text-neutral-600">
-                                {item.name || item.item_name || "(Tanpa nama)"}
-                              </td>
-                              <td className="px-3 py-2 text-center text-neutral-600">
-                                {item.unit_name || item.unit || "-"}
-                              </td>
-                            </tr>
-                          ));
-                        })()}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {kategoriMain === "Besar" && kategoriSub === "Khusus" && (
-              <div className="space-y-3">
-                <div className="bg-neutral-primary-soft border border-neutral-200 rounded-lg p-3">
-                  <h3 className="text-xs sm:text-sm font-semibold text-gray-800 mb-2">
-                    Stock Opname Besar Khusus - Bahan Baku
-                  </h3>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs sm:text-sm text-left text-body">
-                      <thead className="bg-stone-200 text-neutral-600">
-                        <tr>
-                          <th className="px-3 py-2 text-center">No</th>
-                          <th className="px-3 py-2">Nama Barang</th>
-                          <th className="px-3 py-2 text-center">Satuan</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(() => {
-                          const all = soItemsByKategori["BESAR_KHUSUS"] || [];
-                          const filtered = all.filter(
-                            (it: any) =>
-                              (it.category_name || "").toString().toLowerCase() === "bahan baku"
-                          );
-                          if (filtered.length === 0) {
-                            return (
-                              <tr className="bg-white">
-                                <td className="px-3 py-2 text-center text-neutral-600">-</td>
-                                <td className="px-3 py-2 text-neutral-600">(belum ada barang dipilih)</td>
-                                <td className="px-3 py-2 text-center text-neutral-600">-</td>
-                              </tr>
-                            );
-                          }
-                          return filtered.map((item: any, idx: number) => (
-                            <tr
-                              key={String(item.id ?? item.item_id ?? idx)}
-                              className="bg-white"
-                            >
-                              <td className="px-3 py-2 text-center text-neutral-600">{idx + 1}</td>
-                              <td className="px-3 py-2 text-neutral-600">
-                                {item.name || item.item_name || "(Tanpa nama)"}
-                              </td>
-                              <td className="px-3 py-2 text-center text-neutral-600">
-                                {item.unit_name || item.unit || "-"}
-                              </td>
-                            </tr>
-                          ));
-                        })()}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <div className="bg-neutral-primary-soft border border-neutral-200 rounded-lg p-3">
-                  <h3 className="text-xs sm:text-sm font-semibold text-gray-800 mb-2">
-                    Stock Opname Besar Khusus - Peralatan
-                  </h3>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs sm:text-sm text-left text-body">
-                      <thead className="bg-stone-200 text-neutral-600">
-                        <tr>
-                          <th className="px-3 py-2 text-center">No</th>
-                          <th className="px-3 py-2">Nama Barang</th>
-                          <th className="px-3 py-2 text-center">Satuan</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(() => {
-                          const all = soItemsByKategori["BESAR_KHUSUS"] || [];
-                          const filtered = all.filter(
-                            (it: any) =>
-                              (it.category_name || "").toString().toLowerCase() === "peralatan"
-                          );
-                          if (filtered.length === 0) {
-                            return (
-                              <tr className="bg-white">
-                                <td className="px-3 py-2 text-center text-neutral-600">-</td>
-                                <td className="px-3 py-2 text-neutral-600">(belum ada barang dipilih)</td>
-                                <td className="px-3 py-2 text-center text-neutral-600">-</td>
-                              </tr>
-                            );
-                          }
-                          return filtered.map((item: any, idx: number) => (
-                            <tr
-                              key={String(item.id ?? item.item_id ?? idx)}
-                              className="bg-white"
-                            >
-                              <td className="px-3 py-2 text-center text-neutral-600">{idx + 1}</td>
-                              <td className="px-3 py-2 text-neutral-600">
-                                {item.name || item.item_name || "(Tanpa nama)"}
-                              </td>
-                              <td className="px-3 py-2 text-center text-neutral-600">
-                                {item.unit_name || item.unit || "-"}
-                              </td>
-                            </tr>
-                          ));
-                        })()}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </div>
@@ -1227,7 +1159,11 @@ export default function MasterSettingSOPage() {
           <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-5">
             <div className="mb-4 flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-gray-900">
-                {aturMode === "barang" ? "Atur Barang" : "Atur Jadwal"}
+                {aturMode === "barang"
+                  ? "Atur Barang"
+                  : aturMode === "tolerance"
+                  ? "Atur Toleransi"
+                  : "Atur Jadwal"}
               </h3>
             </div>
 
@@ -1641,7 +1577,7 @@ export default function MasterSettingSOPage() {
                       try {
                         // Helper untuk kirim satu kategori detail ke API
                         const sendForCategory = async (
-                          soCategory: string,
+                          soCategoryCode: string,
                           itemsForCategory: any[]
                         ) => {
                           const itemIds = itemsForCategory
@@ -1654,46 +1590,26 @@ export default function MasterSettingSOPage() {
                               Accept: "application/json",
                             },
                             body: JSON.stringify({
-                              so_category: soCategory,
+                              // so_category sekarang di-backend dianggap sebagai master_stock_opname_category.code
+                              so_category: soCategoryCode,
                               item_ids: itemIds,
                             }),
                           }).catch(() => undefined);
                         };
 
                         if (key === "BAHAN_BAKU") {
-                          await sendForCategory("bahan_baku", selected);
+                          // Ikuti pilihan kategori: Harian vs Mingguan
+                          const code =
+                            selectedKategoriOption === "Bahan Baku Mingguan"
+                              ? "bahan_baku_mingguan"
+                              : "bahan_baku_harian";
+                          await sendForCategory(code, selected);
                         } else if (key === "PERALATAN") {
                           await sendForCategory("peralatan", selected);
                         } else if (key === "BESAR_RUTIN") {
-                          const bb = selected.filter(
-                            (it: any) =>
-                              (it.category_name || "").toString().toLowerCase() === "bahan baku"
-                          );
-                          const alat = selected.filter(
-                            (it: any) =>
-                              (it.category_name || "").toString().toLowerCase() === "peralatan"
-                          );
-                          if (bb.length > 0) {
-                            await sendForCategory("besar_rutin_bahan_baku", bb);
-                          }
-                          if (alat.length > 0) {
-                            await sendForCategory("besar_rutin_peralatan", alat);
-                          }
+                          await sendForCategory("besar_rutin", selected);
                         } else if (key === "BESAR_KHUSUS") {
-                          const bb = selected.filter(
-                            (it: any) =>
-                              (it.category_name || "").toString().toLowerCase() === "bahan baku"
-                          );
-                          const alat = selected.filter(
-                            (it: any) =>
-                              (it.category_name || "").toString().toLowerCase() === "peralatan"
-                          );
-                          if (bb.length > 0) {
-                            await sendForCategory("besar_khusus_bahan_baku", bb);
-                          }
-                          if (alat.length > 0) {
-                            await sendForCategory("besar_khusus_peralatan", alat);
-                          }
+                          await sendForCategory("besar_khusus", selected);
                         }
                       } catch (err) {
                         console.error("Gagal menyimpan item wajib SO ke server:", err);
@@ -1760,7 +1676,9 @@ export default function MasterSettingSOPage() {
                         });
                       }
 
-                      // Jika belum ada, tambahkan baris baru
+                      // Jika belum ada, tambahkan baris baru.
+                      // soCategoryCode tidak diketahui untuk baris yang baru dibuat manual di modal ini,
+                      // sehingga diisi string kosong agar tidak mengganggu logika yang memakai soCategoryCode.
                       const newRow = {
                         id:
                           prev.length > 0
@@ -1771,6 +1689,7 @@ export default function MasterSettingSOPage() {
                         tanggalDisplay: tanggalDisplay || "-",
                         scheduleType: leftScheduleType,
                         isActive: true,
+                        soCategoryCode: "",
                       };
                       return [...prev, newRow];
                     });

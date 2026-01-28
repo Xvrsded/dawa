@@ -47,7 +47,7 @@ export default function RiwayatLaporanPenjualanWHPage() {
         const outData = await outRes.json();
         setWarehouses(Array.isArray(whData) ? whData : whData.data || []);
         setOutlets(outData?.data || []);
-      } catch {}
+      } catch { }
     };
     loadRefs();
   }, []);
@@ -108,6 +108,21 @@ export default function RiwayatLaporanPenjualanWHPage() {
           Catatan: r.note || "",
         }))
       );
+
+      // Add Footer
+      const range = XLSX.utils.decode_range(ws['!ref'] || "A1");
+      const footerRow = range.e.r + 2;
+      const footerAddr = XLSX.utils.encode_cell({ r: footerRow, c: 0 });
+      ws[footerAddr] = { t: 's', v: "Created by leeasy.id" };
+
+      // Merge
+      if (!ws['!merges']) ws['!merges'] = [];
+      ws['!merges'].push({ s: { r: footerRow, c: 0 }, e: { r: footerRow, c: 7 } }); // 8 columns total (0-7)
+
+      // Update range
+      range.e.r = footerRow;
+      ws['!ref'] = XLSX.utils.encode_range(range);
+
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Penjualan WH");
       XLSX.writeFile(wb, `penjualan_wh_${Date.now()}.xlsx`);

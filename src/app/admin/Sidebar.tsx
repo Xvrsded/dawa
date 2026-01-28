@@ -17,6 +17,8 @@ type MenuItemCfg = {
     | "inventoryOpen"
     | "riwayatOpen"
     | "dataMasterOpen"
+    | "resetDataOpen"
+    | "pengaturanOpen"
     | "laporanOpen"
     | "besarOpen";
   children?: MenuItemCfg[];
@@ -30,6 +32,10 @@ export default function CashierSidebar() {
     setActiveMenu,
     dataMasterOpen,
     setDataMasterOpen,
+    resetDataOpen,
+    setResetDataOpen,
+    pengaturanOpen,
+    setPengaturanOpen,
     setIsPageLoading,
   } = useCashierState();
   const router = useRouter();
@@ -55,6 +61,10 @@ export default function CashierSidebar() {
   const expandState = {
     dataMasterOpen,
     setDataMasterOpen,
+    resetDataOpen,
+    setResetDataOpen,
+    pengaturanOpen,
+    setPengaturanOpen,
   } as const;
 
   // Konfigurasi Sidebar via variable menuItems (flexibel & nested)
@@ -69,9 +79,40 @@ export default function CashierSidebar() {
         { id: "dm-roles", name: "Roles", icon: "🧩", route: "/admin/data-master/roles" },
         { id: "dm-permissions", name: "Permissions", icon: "🔐", route: "/admin/data-master/permissions" },
         { id: "dm-tenant", name: "Tenant", icon: "🏢", route: "/admin/data-master/tenant" },
-        { id: "dm-hapus-saldo-teknisi", name: "Reset Petty Cash", icon: "🧹", route: "/admin/hapus-saldo-teknisi" },
-        { id: "dm-reset-db-tiket-maintenance", name: "Reset Tiket Maintenance", icon: "🛠️", route: "/admin/reset-db-tiket-maintenance" },
-        { id: "dm-reset-db-history-saldo-teknisi", name: "Reset History Petty Cash", icon: "📜", route: "/admin/reset-db-history-saldo-teknisi" },
+      ],
+    },
+    {
+      id: "pengaturan",
+      name: "Pengaturan",
+      icon: "⚙️",
+      expandKey: "pengaturanOpen",
+      children: [
+        {
+          id: "pengaturan-warehouse",
+          name: "Pengaturan Warehouse",
+          icon: "🏬",
+          route: "/admin/pengaturan/warehouse",
+        },
+      ],
+    },
+    {
+      id: "reset-data",
+      name: "Reset Data",
+      icon: "🧹",
+      expandKey: "resetDataOpen",
+      children: [
+        { id: "rd-hapus-saldo-teknisi", name: "Reset Petty Cash", icon: "🧹", route: "/admin/hapus-saldo-teknisi" },
+        { id: "rd-reset-db-tiket-maintenance", name: "Reset Tiket Maintenance", icon: "🛠️", route: "/admin/reset-db-tiket-maintenance" },
+        { id: "rd-reset-db-history-saldo-teknisi", name: "Reset History Petty Cash", icon: "📜", route: "/admin/reset-db-history-saldo-teknisi" },
+        { id: "rd-hapus-histori-transaksi-wh", name: "Reset History WH Transaction", icon: "🧾", route: "/admin/hapus-histori-transaksi-wh" },
+        { id: "rd-reset-db-history-transaksi-outlet", name: "Reset History Transaksi", icon: "🛒", route: "/admin/reset-db-history-transaksi-outlet" },
+        { id: "rd-reset-kas-masuk-outlet", name: "Reset Kas Masuk Outlet", icon: "💰", route: "/admin/reset-kas-masuk-outlet" },
+        { id: "rd-reset-kas-keluar-outlet", name: "Reset Kas Keluar Outlet", icon: "💸", route: "/admin/reset-kas-keluar-outlet" },
+        { id: "rd-reset-data-absen", name: "Reset Data Absen", icon: "🕒", route: "/admin/reset-data-absen" },
+        { id: "rd-reset-stock-opname", name: "Reset Stock Opname", icon: "📦", route: "/admin/reset-stock-opname" },
+        { id: "rd-reset-data-customer", name: "Reset Data Customer", icon: "🧑", route: "/admin/reset-data-customer" },
+        { id: "rd-reset-warehouse-sale-complaint", name: "Reset WH Sale Complain", icon: "🧯", route: "/admin/reset-warehouse-sale-complaint" },
+        { id: "rd-reset-produk", name: "Reset Data Produk", icon: "📦", route: "/admin/reset-produk" },
       ],
     },
     {
@@ -208,7 +249,7 @@ export default function CashierSidebar() {
     <div
       className={`${
         sidebarOpen ? "w-80" : "w-16"
-      } fixed left-0 top-0 z-50 transition-all duration-300 ease-smooth bg-white shadow-lg lg:z-auto h-screen overflow-hidden ${
+      } fixed left-0 top-0 z-50 transition-all duration-300 ease-smooth bg-white shadow-lg lg:z-auto h-screen overflow-y-auto overflow-x-hidden ${
         !sidebarOpen ? "hidden sm:block" : ""
       }`}
     >

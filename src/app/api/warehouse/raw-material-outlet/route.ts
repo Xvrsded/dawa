@@ -22,6 +22,30 @@ export async function GET(req: NextRequest) {
     }
 
     const pool = getPool();
+
+    const whRes = await pool.query(
+      `SELECT w.id
+         FROM warehouse_admin wa
+         JOIN warehouse w ON w.id = wa.warehouse_id
+        WHERE wa.user_id = $1
+          AND COALESCE(wa.archived, FALSE) = FALSE
+        ORDER BY w.created_at ASC
+        LIMIT 1`,
+      [user.id]
+    );
+
+    const warehouseId: string | undefined = whRes.rows[0]?.id;
+    if (!warehouseId) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Warehouse tidak ditemukan untuk user ini. Pastikan user terdaftar sebagai warehouse_admin.",
+        },
+        { status: 400 }
+      );
+    }
+
     const result = await pool.query(
       `
       SELECT
@@ -39,14 +63,20 @@ export async function GET(req: NextRequest) {
         i.created_at,
         i.updated_at
       FROM item i
+      JOIN warehouse_item wi
+        ON wi.item_id = i.id AND wi.warehouse_id = $1
       LEFT JOIN item_category ic ON i.item_category_id = ic.id
       LEFT JOIN unit u ON i.unit_id = u.id
       LEFT JOIN item_outlet_safety_stock ios
-        ON ios.item_id = i.id AND ios.outlet_id = $1
-      WHERE ic.name ILIKE 'bahan baku'
+        ON ios.item_id = i.id AND ios.outlet_id = $2
+      WHERE COALESCE(i.archived, FALSE) = FALSE
+        AND (
+          ic.name ILIKE 'bahan baku'
+          OR ic.name ILIKE 'peralatan'
+        )
       ORDER BY ic.name NULLS LAST, i.name
     `,
-      [outletId]
+      [warehouseId, outletId]
     );
 
     return NextResponse.json({

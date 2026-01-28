@@ -17,6 +17,7 @@ export default function UserPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [roleId, setRoleId] = useState("");
+  const [warehouseId, setWarehouseId] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [roles, setRoles] = useState<any[]>([]);
   const [rolesLoading, setRolesLoading] = useState(false);
@@ -58,6 +59,12 @@ export default function UserPage() {
   const [showClearRoleModal, setShowClearRoleModal] = useState(false);
   const [selectedRoleToClear, setSelectedRoleToClear] = useState<{ id: string, name: string } | null>(null);
   const [rolePassword, setRolePassword] = useState("");
+
+  const [warehouses, setWarehouses] = useState<any[]>([]);
+  const [warehousesLoading, setWarehousesLoading] = useState(false);
+
+  const selectedRoleName = (roles.find((r) => r.id === roleId)?.name || "").toString().trim().toLowerCase();
+  const isWarehouseRole = selectedRoleName === "warehouse";
 
   const handleImportExcel = async (e: any) => {
     const file = e.target?.files?.[0] || (e.dataTransfer && e.dataTransfer.files[0]);
@@ -174,6 +181,7 @@ export default function UserPage() {
         !!email ||
         !!password ||
         !!roleId ||
+        (isWarehouseRole && !!warehouseId) ||
         !isActive; // isActive default true, so if false it's a change
       setIsDirty(dirty);
     } else if (showEdit && originalEditData) {
@@ -197,6 +205,8 @@ export default function UserPage() {
     email,
     password,
     roleId,
+    warehouseId,
+    isWarehouseRole,
     isActive,
     showAdd,
     showEdit,
@@ -318,6 +328,7 @@ export default function UserPage() {
     setEmail("");
     setPassword("");
     setRoleId("");
+    setWarehouseId("");
     setIsActive(true);
     localStorage.removeItem("adminUserFormDirty");
   };
@@ -432,6 +443,30 @@ export default function UserPage() {
     };
   }, [searchTerm, roleFilter, page, entriesPerPage, reloadFlag]);
 
+  // Fetch warehouses (for WAREHOUSE role selection)
+  useEffect(() => {
+    let ignore = false;
+    const loadWarehouses = async () => {
+      try {
+        setWarehousesLoading(true);
+        const res = await fetch(`/api/warehouse`, { cache: "no-store" });
+        const json = await res.json();
+        if (!ignore) {
+          const data = Array.isArray(json) ? json : (Array.isArray(json?.data) ? json.data : []);
+          setWarehouses(data);
+        }
+      } catch (e) {
+        if (!ignore) setWarehouses([]);
+      } finally {
+        if (!ignore) setWarehousesLoading(false);
+      }
+    };
+    loadWarehouses();
+    return () => {
+      ignore = true;
+    };
+  }, [reloadFlag]);
+
   useEffect(() => {
     let ignore = false;
     const resetViewState = () => {
@@ -488,6 +523,7 @@ export default function UserPage() {
       "Email",
       "Role",
       "Status",
+      "Dibuat Pada",
     ];
 
     const rows = users.map((u, index) => [
@@ -497,6 +533,7 @@ export default function UserPage() {
       u.email || "-",
       u.role_name || "-",
       u.is_active !== false ? "Aktif" : "Nonaktif",
+      u.created_at ? new Date(u.created_at).toLocaleString('id-ID') : "-",
     ]);
 
     const csv = [headers, ...rows]
@@ -530,6 +567,7 @@ export default function UserPage() {
       "Email",
       "Role",
       "Status",
+      "Dibuat Pada",
     ];
 
     const data = [
@@ -541,6 +579,7 @@ export default function UserPage() {
         u.email || "-",
         u.role_name || "-",
         u.is_active !== false ? "Aktif" : "Nonaktif",
+        u.created_at ? new Date(u.created_at).toLocaleString('id-ID') : "-",
       ]),
     ];
 
@@ -554,6 +593,7 @@ export default function UserPage() {
       { wch: 28 },
       { wch: 16 },
       { wch: 12 },
+      { wch: 20 },
     ];
 
     XLSX.utils.book_append_sheet(wb, ws, "Data User");
@@ -573,6 +613,7 @@ export default function UserPage() {
       .map((u, index) => {
         const no = (page - 1) * entriesPerPage + index + 1;
         const status = u.is_active !== false ? "Aktif" : "Nonaktif";
+        const created = u.created_at ? new Date(u.created_at).toLocaleString('id-ID') : "-";
         return `
         <tr>
           <td style="padding:6px;border:1px solid #e6eef7">${no}</td>
@@ -585,6 +626,7 @@ export default function UserPage() {
           <td style="padding:6px;border:1px solid #e6eef7">${u.role_name || "-"
           }</td>
           <td style="padding:6px;border:1px solid #e6eef7">${status}</td>
+          <td style="padding:6px;border:1px solid #e6eef7">${created}</td>
         </tr>`;
       })
       .join("");
@@ -611,6 +653,7 @@ export default function UserPage() {
                 <th>Email</th>
                 <th>Role</th>
                 <th>Status</th>
+                <th>Dibuat Pada</th>
               </tr>
             </thead>
             <tbody>
@@ -796,6 +839,9 @@ export default function UserPage() {
                     <th className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 hover:bg-blue-600">
                       <div className="flex items-center gap-1">Status</div>
                     </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 hover:bg-blue-600">
+                      <div className="flex items-center gap-1">Dibuat Pada</div>
+                    </th>
                     <th className="px-4 py-3 text-center text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 hover:bg-blue-600">
                       Aksi
                     </th>
@@ -850,6 +896,15 @@ export default function UserPage() {
                           >
                             {u.is_active !== false ? "Aktif" : "Nonaktif"}
                           </span>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                           {u.created_at ? new Date(u.created_at).toLocaleString('id-ID', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit'
+                           }) : "-"}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm">
                           <div className="flex items-center gap-2 justify-center">
@@ -1034,7 +1089,10 @@ export default function UserPage() {
                       <label className="text-sm font-semibold text-gray-800">Pilih Role:</label>
                       <select
                         value={roleId}
-                        onChange={(e) => setRoleId(e.target.value)}
+                        onChange={(e) => {
+                          setRoleId(e.target.value);
+                          setWarehouseId("");
+                        }}
                         className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer"
                       >
                         <option value="">Pilih Role</option>
@@ -1047,6 +1105,38 @@ export default function UserPage() {
                           );
                         })}
                       </select>
+                    </div>
+
+                    {isWarehouseRole && (
+                      <div className="space-y-1">
+                        <label className="text-sm font-semibold text-gray-800">Pilih Warehouse:</label>
+                        <select
+                          value={warehouseId}
+                          onChange={(e) => setWarehouseId(e.target.value)}
+                          disabled={warehousesLoading}
+                          className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer"
+                        >
+                          <option value="">{warehousesLoading ? "Memuat warehouse..." : "Pilih Warehouse"}</option>
+                          {warehouses.map((w) => (
+                            <option key={w.id} value={w.id}>
+                              {(w.name || "-").toString().toUpperCase()}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    <div className="space-y-1">
+                      <label className="text-sm font-semibold text-gray-800">Status Aktif:</label>
+                      <div className="flex items-center gap-3 py-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsActive(!isActive)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isActive ? 'bg-green-500' : 'bg-gray-200'}`}
+                        >
+                          <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isActive ? 'translate-x-5' : 'translate-x-0'}`} />
+                        </button>
+                        <span className="text-sm text-gray-700">{isActive ? 'Aktif' : 'Nonaktif'}</span>
+                      </div>
                     </div>
                   </div>
                 ) : (
@@ -1128,6 +1218,7 @@ export default function UserPage() {
                         if (!username) { alert("Username wajib diisi"); return; }
                         if (!password) { alert("Password wajib diisi"); return; }
                         if (!roleId) { alert("Pilih role"); return; }
+                        if (isWarehouseRole && !warehouseId) { alert("Pilih warehouse"); return; }
 
                         // LOGIC GUARD: Cek Kuota Role (Tambah User Baru)
                         const selectedRoleObj = roles.find((r) => r.id === roleId);
@@ -1146,7 +1237,8 @@ export default function UserPage() {
                           !!phone ||
                           !!email ||
                           !!roleId ||
-                          !!password;
+                          !!password ||
+                          (isWarehouseRole && !!warehouseId);
 
                         if (!changed) {
                           alert("Data tidak boleh kosong.");
@@ -1278,23 +1370,41 @@ export default function UserPage() {
                       </button>
                     </div>
                   </div>
-                  {/* <div className="space-y-1">
+                  <div className="space-y-1">
                     <label className="text-sm font-semibold text-gray-800">
                       Pilih Role:
                     </label>
                     <select
                       value={roleId}
                       onChange={(e) => setRoleId(e.target.value)}
-                      className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                      className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer"
                     >
                       <option value="">Pilih Role</option>
-                      {roles.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))}
+                      {roles.map((r) => {
+                        const isFull = r.max_users > 0 && Number(r.user_count) >= r.max_users && r.id !== originalEditData?.roleId;
+                        return (
+                          <option key={r.id} value={r.id} disabled={isFull} className={isFull ? "text-red-400 bg-gray-50" : ""}>
+                            {r.name.toUpperCase()} {r.max_users > 0 ? ` (${r.user_count}/${r.max_users})` : " (Unlimited)"}
+                          </option>
+                        );
+                      })}
                     </select>
-                  </div> */}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-sm font-semibold text-gray-800">
+                      Status Akun:
+                    </label>
+                    <div className="flex items-center gap-3 py-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsActive(!isActive)}
+                        className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isActive ? 'bg-green-500' : 'bg-gray-200'}`}
+                      >
+                        <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isActive ? 'translate-x-5' : 'translate-x-0'}`} />
+                      </button>
+                      <span className="text-sm text-gray-700">{isActive ? 'Aktif' : 'Nonaktif'}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div className="px-6 py-4 flex items-center justify-end gap-2 bg-gray-50 rounded-b-2xl">
@@ -1318,6 +1428,17 @@ export default function UserPage() {
                     if (!roleId) {
                       alert("Pilih role");
                       return;
+                    }
+
+                    // LOGIC GUARD: Cek Kuota Role (Jika Role Berubah)
+                    if (roleId !== originalEditData?.roleId) {
+                      const selectedRoleObj = roles.find((r) => r.id === roleId);
+                      if (selectedRoleObj && selectedRoleObj.max_users > 0) {
+                        if (Number(selectedRoleObj.user_count) >= selectedRoleObj.max_users) {
+                          alert(`Gagal: Kuota untuk role ${selectedRoleObj.name} sudah penuh (Maks: ${selectedRoleObj.max_users} user).`);
+                          return;
+                        }
+                      }
                     }
                     // cek apakah ada perubahan dibanding data awal
                     const changed =
@@ -1529,6 +1650,7 @@ export default function UserPage() {
                             phone,
                             password,
                             role_id: roleId,
+                            warehouse_id: isWarehouseRole ? warehouseId : undefined,
                             is_active: isActive,
                           }),
                         });

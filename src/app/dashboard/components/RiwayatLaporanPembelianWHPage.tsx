@@ -56,7 +56,7 @@ export default function RiwayatLaporanPembelianWHPage() {
         const supData = await supRes.json();
         setWarehouses(Array.isArray(whData) ? whData : whData.data || []);
         setSuppliers(supData?.data || []);
-      } catch {}
+      } catch { }
     };
     loadRefs();
   }, []);
@@ -141,6 +141,21 @@ export default function RiwayatLaporanPembelianWHPage() {
           Catatan: r.note || "",
         }))
       );
+
+      // Add Footer
+      const range = XLSX.utils.decode_range(ws['!ref'] || "A1");
+      const footerRow = range.e.r + 2;
+      const footerAddr = XLSX.utils.encode_cell({ r: footerRow, c: 0 });
+      ws[footerAddr] = { t: 's', v: "Created by leeasy.id" };
+
+      // Merge
+      if (!ws['!merges']) ws['!merges'] = [];
+      ws['!merges'].push({ s: { r: footerRow, c: 0 }, e: { r: footerRow, c: 8 } }); // 9 columns (0-8)
+
+      // Update range
+      range.e.r = footerRow;
+      ws['!ref'] = XLSX.utils.encode_range(range);
+
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Pembelian WH");
       XLSX.writeFile(wb, `pembelian_wh_${Date.now()}.xlsx`);

@@ -229,7 +229,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.setItem("blocked_role", "technician");
           localStorage.setItem(
             "blocked_role_redirect",
-            "https://dawa-kring.leeasy.id"
+            "https://beta-kring-dawa.leeasy.id/"
           );
         } catch {}
         return false;

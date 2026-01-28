@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/database";
 import { v4 as uuidv4 } from "uuid";
@@ -27,7 +29,8 @@ export async function GET(req: NextRequest) {
     const url = new URL(req.url);
     const startDateParam = url.searchParams.get("start_date");
     const endDateParam = url.searchParams.get("end_date");
-    const outletIdParam = url.searchParams.get("outlet_id");
+    let outletIdParam = url.searchParams.get("outlet_id");
+    if (outletIdParam) outletIdParam = outletIdParam.trim();
 
     // Resolve outlet yang terkait dengan user yang login (opsional)
     // Urutan prioritas:
@@ -35,6 +38,9 @@ export async function GET(req: NextRequest) {
     // 2. Jika tidak, fallback ke mapping outlet_keeper (getOutletIdForUser)
     // 3. Jika tetap tidak ada -> jangan filter by outlet (lihat semua outlet)
     let resolvedOutletId: string | null = outletIdParam;
+
+    if (resolvedOutletId === "all") resolvedOutletId = null;
+
     if (!resolvedOutletId) {
       resolvedOutletId = await getOutletIdForUser(user.id);
     }
@@ -101,8 +107,7 @@ export async function GET(req: NextRequest) {
     if (startDateParam && endDateParam) {
       finalQuery = finalQuery.replace(
         "/*DATE_FILTER*/",
-        `AND t.created_at >= $${params.length + 1} AND t.created_at < ($${
-          params.length + 2
+        `AND t.created_at >= $${params.length + 1} AND t.created_at < ($${params.length + 2
         }::timestamp + INTERVAL '1 day')`
       );
       params.push(startDateParam, endDateParam);
@@ -115,8 +120,7 @@ export async function GET(req: NextRequest) {
     } else if (endDateParam) {
       finalQuery = finalQuery.replace(
         "/*DATE_FILTER*/",
-        `AND t.created_at < ($${
-          params.length + 1
+        `AND t.created_at < ($${params.length + 1
         }::timestamp + INTERVAL '1 day')`
       );
       params.push(endDateParam);
@@ -124,11 +128,11 @@ export async function GET(req: NextRequest) {
       finalQuery = finalQuery.replace("/*DATE_FILTER*/", "");
     }
 
-    // Filter berdasarkan outlet jika tersedia
+    // Filter berdasarkan outlet NAME (untuk handle duplikat ID outlet dengan nama sama)
     if (resolvedOutletId) {
       finalQuery = finalQuery.replace(
         "/*OUTLET_FILTER*/",
-        ` AND t.outlet_id = $${params.length + 1}`
+        ` AND o.name = (SELECT name FROM outlet WHERE id = $${params.length + 1} LIMIT 1)`
       );
       params.push(resolvedOutletId);
     } else {
@@ -139,6 +143,7 @@ export async function GET(req: NextRequest) {
 
     // Fallback: if no rows, try without joins (just transaction table)
     if (result.rowCount === 0) {
+      console.log("[API/Transaction] No rows found in primary query. Attempting fallback...");
       let q = `
         SELECT
           t.id AS transaction_id,
@@ -167,8 +172,7 @@ export async function GET(req: NextRequest) {
       if (startDateParam && endDateParam) {
         q = q.replace(
           "/*DATE_FILTER*/",
-          `AND t.created_at >= $${p.length + 1} AND t.created_at < ($${
-            p.length + 2
+          `AND t.created_at >= $${p.length + 1} AND t.created_at < ($${p.length + 2
           }::timestamp + INTERVAL '1 day')`
         );
         p.push(startDateParam, endDateParam);
@@ -189,15 +193,19 @@ export async function GET(req: NextRequest) {
       }
       // Filter berdasarkan outlet jika tersedia
       if (resolvedOutletId) {
+        // Fallback query doesn't join outlet table, so we need a subquery comparison
         q = q.replace(
           "/*OUTLET_FILTER*/",
-          ` AND t.outlet_id = $${p.length + 1}`
+          ` AND (SELECT name FROM outlet WHERE id = t.outlet_id) = (SELECT name FROM outlet WHERE id = $${p.length + 1} LIMIT 1)`
         );
         p.push(resolvedOutletId);
       } else {
         q = q.replace("/*OUTLET_FILTER*/", "");
       }
+
+      console.log("[API/Transaction] Fallback Query:", { q, p });
       result = await pool.query(q, p);
+      console.log("[API/Transaction] Fallback Result:", { rowCount: result.rowCount });
     }
 
     // 🔄 Kelompokkan item berdasarkan transaksi
@@ -208,33 +216,33 @@ export async function GET(req: NextRequest) {
 
       if (!transactions[txId]) {
         transactions[txId] = {
-            id: txId,
-            order_number: row.order_number,
-            total_amount: row.total_amount,
-            total_cost: row.total_cost,
-            discount_amount: row.discount_amount,
-            paid_amount: row.paid_amount,
-            change_amount: row.change_amount,
-            payment_method_id: row.payment_method_id,
-            payment_method_name: row.payment_method_name,
-            payment_method_code: row.payment_method_code,
-            reciept_url: row.reciept_url,
-            note: row.note,
-            status: row.status,
-            created_at: row.created_at,
-            updated_at: row.updated_at,
-            full_name: userFullName, // Add full_name to response
-            customer: {
-              id: row.customer_id,
-              name: row.customer_name,
-              wa_number: row.customer_wa,
-            },
-            outlet: {
-              id: row.outlet_id,
-              name: row.outlet_name,
-            },
-            items: [],
-          };
+          id: txId,
+          order_number: row.order_number,
+          total_amount: row.total_amount,
+          total_cost: row.total_cost,
+          discount_amount: row.discount_amount,
+          paid_amount: row.paid_amount,
+          change_amount: row.change_amount,
+          payment_method_id: row.payment_method_id,
+          payment_method_name: row.payment_method_name,
+          payment_method_code: row.payment_method_code,
+          reciept_url: row.reciept_url,
+          note: row.note,
+          status: row.status,
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+          full_name: userFullName, // Add full_name to response
+          customer: {
+            id: row.customer_id,
+            name: row.customer_name,
+            wa_number: row.customer_wa,
+          },
+          outlet: {
+            id: row.outlet_id,
+            name: row.outlet_name,
+          },
+          items: [],
+        };
       }
 
       if (row.item_id) {
@@ -359,7 +367,7 @@ export async function PUT(request: NextRequest) {
             unit_price: it?.unit_price,
           })),
         });
-      } catch {}
+      } catch { }
       const exhaustedItems: {
         menu_id: string;
         requested_qty: number;
@@ -1202,8 +1210,8 @@ export async function POST(request: NextRequest) {
 
     // 3️⃣ Simpan transaction utama
     const transactionId = uuidv4();
-    
-    
+
+
     // Normalisasi status agar selalu sesuai dengan constraint kolom
     const rawStatus = (status || "").toString().toLowerCase();
     if (rawStatus === "success" || rawStatus === "sukses") {
@@ -1225,8 +1233,8 @@ export async function POST(request: NextRequest) {
     const effectiveDiscountAmount = skipPromo
       ? 0
       : Number.isFinite(discountFromClient)
-      ? discountFromClient
-      : 0;
+        ? discountFromClient
+        : 0;
 
     // Debug: Log INSERT statement dan values
     // console.log("=== DEBUG TRANSACTION INSERT ===");
@@ -1252,62 +1260,62 @@ export async function POST(request: NextRequest) {
     // console.log("===================");
 
     try {
-    const result = await client.query(
-      `INSERT INTO transaction (
+      const result = await client.query(
+        `INSERT INTO transaction (
          id, outlet_id, customer_id, order_number, total_amount, total_cost,
          discount_amount, paid_amount, change_amount,
          payment_method_id, reciept_url, note, status, created_at, updated_at
        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-      [
-        transactionId,
-        outlet_id,
-        customerId,
-        order_number, // Gunakan orderNumber yang sudah digenerate
-        total_amount,
-        totalCost,
-        effectiveDiscountAmount,
-        paid_amount || totalCost, // Default to total_cost if not provided
-        change_amount || 0, // Default to 0 if not provided
-        payment_method_id,
-        null, // reciept_url sementara selalu NULL
-        note,
-        normalizedStatus,
-        new Date(), // created_at
-        new Date(), // updated_at
-      ]
-    );
-    
-  } catch (transactionError) {
-    console.error("Transaction insert error:", transactionError);
-    
-    // Return detailed error to frontend
-    return NextResponse.json({
-      success: false,
-      message: "Gagal menyimpan transaksi",
-      error: (transactionError as any)?.message || String(transactionError),
-      debug: {
-        type: "TRANSACTION_INSERT_ERROR",
-        data: {
+        [
           transactionId,
           outlet_id,
           customerId,
-          order_number,
+          order_number, // Gunakan orderNumber yang sudah digenerate
           total_amount,
           totalCost,
           effectiveDiscountAmount,
-          paid_amount,
-          change_amount,
+          paid_amount || totalCost, // Default to total_cost if not provided
+          change_amount || 0, // Default to 0 if not provided
           payment_method_id,
+          null, // reciept_url sementara selalu NULL
           note,
-          normalizedStatus
+          normalizedStatus,
+          new Date(), // created_at
+          new Date(), // updated_at
+        ]
+      );
+
+    } catch (transactionError) {
+      console.error("Transaction insert error:", transactionError);
+
+      // Return detailed error to frontend
+      return NextResponse.json({
+        success: false,
+        message: "Gagal menyimpan transaksi",
+        error: (transactionError as any)?.message || String(transactionError),
+        debug: {
+          type: "TRANSACTION_INSERT_ERROR",
+          data: {
+            transactionId,
+            outlet_id,
+            customerId,
+            order_number,
+            total_amount,
+            totalCost,
+            effectiveDiscountAmount,
+            paid_amount,
+            change_amount,
+            payment_method_id,
+            note,
+            normalizedStatus
+          }
         }
-      }
-    }, { status: 500 });
-  }
+      }, { status: 500 });
+    }
 
     // 4️⃣ Simpan semua item transaksi
     const transactionItemsData: any[] = []; // Store item data for receipt
-    
+
     // Auto-create columns if they don't exist (one-time operation)
     try {
       await client.query(`
@@ -1328,7 +1336,7 @@ export async function POST(request: NextRequest) {
     } catch (columnError) {
       console.log("Column check failed (might already exist):", columnError);
     }
-    
+
     for (const item of Array.isArray(items) ? items : []) {
       const qty = Number(item?.qty || 0);
       const unit_price = Number(item?.unit_price || 0);
@@ -1339,9 +1347,9 @@ export async function POST(request: NextRequest) {
       const line_cost = unit_cost_per_product * qty; // total modal per baris
       const order_type = item?.order_type || 'DINE_IN';
       // Normalize order_type values
-      const normalizedOrderType = order_type === 'DINE' ? 'DINE_IN' : 
-                                 order_type === 'TAKE' ? 'TAKE_AWAY' : 
-                                 order_type;
+      const normalizedOrderType = order_type === 'DINE' ? 'DINE_IN' :
+        order_type === 'TAKE' ? 'TAKE_AWAY' :
+          order_type;
       const item_type = item?.item_type || 'NORMAL';
 
       // Store item data for receipt
@@ -1358,52 +1366,52 @@ export async function POST(request: NextRequest) {
       });
 
       try {
-      await client.query(
-        `INSERT INTO transaction_item (
+        await client.query(
+          `INSERT INTO transaction_item (
            id, transaction_id, menu_id, order_type, item_type, qty, unit_price, discount, unit_cost, line_total, note, created_at, updated_at
          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-        [
-          uuidv4(),
-          transactionId,
-          item?.menu_id || null,
-          normalizedOrderType,
-          item_type,
-          qty,
-          unit_price,
-          discount,
-          unit_cost_per_product,
-          line_total,
-          item?.note || null,
-          new Date(),
-          new Date(),
-        ]
-      );
-      
-      // console.log("Transaction item inserted with order_type:", normalizedOrderType, "item_type:", item_type);
-    } catch (itemError) {
-      console.error("Transaction item insert error:", itemError);
-      
-      // Return detailed error to frontend
-      return NextResponse.json({
-        success: false,
-        message: "Gagal menyimpan transaksi",
-        error: (itemError as any)?.message || String(itemError),
-        debug: {
-          type: "TRANSACTION_ITEM_INSERT_ERROR",
-          data: {
-            item,
-            rawOrderType: order_type,
-            order_type: normalizedOrderType,
+          [
+            uuidv4(),
+            transactionId,
+            item?.menu_id || null,
+            normalizedOrderType,
             item_type,
             qty,
             unit_price,
             discount,
             unit_cost_per_product,
-            line_total
+            line_total,
+            item?.note || null,
+            new Date(),
+            new Date(),
+          ]
+        );
+
+        // console.log("Transaction item inserted with order_type:", normalizedOrderType, "item_type:", item_type);
+      } catch (itemError) {
+        console.error("Transaction item insert error:", itemError);
+
+        // Return detailed error to frontend
+        return NextResponse.json({
+          success: false,
+          message: "Gagal menyimpan transaksi",
+          error: (itemError as any)?.message || String(itemError),
+          debug: {
+            type: "TRANSACTION_ITEM_INSERT_ERROR",
+            data: {
+              item,
+              rawOrderType: order_type,
+              order_type: normalizedOrderType,
+              item_type,
+              qty,
+              unit_price,
+              discount,
+              unit_cost_per_product,
+              line_total
+            }
           }
-        }
-      }, { status: 500 });
-    }
+        }, { status: 500 });
+      }
     }
 
     // 6️⃣ Commit transaksi utama (tanpa menunggu update stok)
@@ -1412,8 +1420,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message: "Transaksi berhasil disimpan",
-      data: { 
-        transaction_id: transactionId, 
+      data: {
+        transaction_id: transactionId,
         customer_id: customerId,
         items_data: transactionItemsData // Include item data for receipt
       },

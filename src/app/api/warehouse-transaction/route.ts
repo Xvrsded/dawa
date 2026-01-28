@@ -14,6 +14,7 @@ interface WarehouseTransactionPayload {
   outlet_id: string;
   note?: string;
   items: WarehouseTransactionItemPayload[];
+  warehouse_sale_bank_accounts_id?: string | null;
 }
 
 // POST /api/warehouse-transaction
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
     }
 
     const body = (await req.json()) as WarehouseTransactionPayload;
-    const { outlet_id, note, items } = body;
+    const { outlet_id, note, items, warehouse_sale_bank_accounts_id } = body;
 
     if (!outlet_id) {
       return NextResponse.json(
@@ -82,16 +83,29 @@ export async function POST(req: Request) {
       totalAmount += qty * price;
     }
 
+    // Status verifikasi awal selalu "pending".
+    // Akan berubah menjadi "diverifikasi" hanya melalui proses verifikasi oleh outlet.
+    let verificationStatus: "pending" | "diverifikasi" = "pending";
+
     // Insert ke warehouse_sale (sumber utama tampilan transaksi ke outlet)
     const saleInsert = await client.query(
       `INSERT INTO warehouse_sale (
         warehouse_id,
         outlet_id,
         total_amount,
-        note
-      ) VALUES ($1, $2, $3, $4)
+        note,
+        verification_status,
+        warehouse_sale_bank_accounts_id
+      ) VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING id`,
-      [warehouseId, outlet_id, totalAmount, note || null]
+      [
+        warehouseId,
+        outlet_id,
+        totalAmount,
+        note || null,
+        verificationStatus,
+        warehouse_sale_bank_accounts_id || null,
+      ]
     );
 
     const warehouseSaleId: string | undefined = saleInsert.rows[0]?.id;
@@ -103,6 +117,134 @@ export async function POST(req: Request) {
         { status: 500 }
       );
     }
+
+    // Generate dan set order_number untuk warehouse_sale yang baru dibuat
+    // Format awal mengikuti TICKET ID WH: A-WH-CC-DDMMYY-XXXXX
+    // Di sini status awal kita set sebagai Draft (D); bisa diubah ke S/C saat proses verifikasi nanti.
+    const outletRes = await client.query(
+      `SELECT code FROM outlet WHERE id = $1`,
+      [outlet_id]
+    );
+    const outletCode: string = (outletRes.rows[0]?.code || "").toString().trim();
+
+    const now = new Date();
+    const day = String(now.getDate()).padStart(2, "0");
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const yearShort = String(now.getFullYear()).slice(-2);
+    const datePart = `${day}${month}${yearShort}`; // DDMMYY
+
+    const statusCode = "D"; // awalnya draft/pending
+
+    // =============================
+    // Generate sequence untuk order_number per outlet per hari
+    // Menggunakan tabel warehouse_order_sequence sebagai sumber urutan
+    // =============================
+
+    const orderDate = now.toISOString().slice(0, 10); // YYYY-MM-DD
+
+    const orderSeqRes = await client.query(
+      `SELECT last_number
+         FROM warehouse_order_sequence
+        WHERE outlet_id = $1
+          AND order_date = $2
+        FOR UPDATE`,
+      [outlet_id, orderDate]
+    );
+
+    let nextSeqNumber = 1;
+    if (orderSeqRes.rowCount === 0) {
+      // Belum ada sequence untuk outlet + tanggal ini
+      await client.query(
+        `INSERT INTO warehouse_order_sequence (
+           outlet_id,
+           order_date,
+           last_number,
+           created_at,
+           updated_at,
+           archived
+         ) VALUES ($1, $2, $3, NOW(), NOW(), FALSE)`,
+        [outlet_id, orderDate, nextSeqNumber]
+      );
+    } else {
+      const current = Number(orderSeqRes.rows[0].last_number || 0);
+      nextSeqNumber = current + 1;
+      await client.query(
+        `UPDATE warehouse_order_sequence
+           SET last_number = $3,
+               updated_at = NOW()
+         WHERE outlet_id = $1
+           AND order_date = $2`,
+        [outlet_id, orderDate, nextSeqNumber]
+      );
+    }
+
+    const sequence = String(nextSeqNumber).padStart(5, "0");
+
+    const orderNumber = `${statusCode}-WH-${outletCode}-${datePart}-${sequence}`;
+
+    await client.query(
+      `UPDATE warehouse_sale
+         SET order_number = $1,
+             updated_at = NOW()
+       WHERE id = $2`,
+      [orderNumber, warehouseSaleId]
+    );
+
+    // =============================
+    // Generate invoice_number per outlet per hari
+    // Format: INV/<outlet_code>/<DDMMYY>/<XXXX>
+    // Menggunakan tabel warehouse_invoice_sequence sebagai sumber urutan
+    // =============================
+
+    const invoiceDate = now.toISOString().slice(0, 10); // YYYY-MM-DD
+
+    const invSeqRes = await client.query(
+      `SELECT last_number
+         FROM warehouse_invoice_sequence
+        WHERE outlet_id = $1
+          AND invoice_date = $2
+        FOR UPDATE`,
+      [outlet_id, invoiceDate]
+    );
+
+    let nextInvoiceNumber = 1;
+    if (invSeqRes.rowCount === 0) {
+      // Belum ada sequence untuk outlet + tanggal ini
+      await client.query(
+        `INSERT INTO warehouse_invoice_sequence (
+           outlet_id,
+           invoice_date,
+           last_number,
+           created_at,
+           updated_at,
+           archived
+         ) VALUES ($1, $2, $3, NOW(), NOW(), FALSE)`,
+        [outlet_id, invoiceDate, nextInvoiceNumber]
+      );
+    } else {
+      const current = Number(invSeqRes.rows[0].last_number || 0);
+      nextInvoiceNumber = current + 1;
+      await client.query(
+        `UPDATE warehouse_invoice_sequence
+           SET last_number = $3,
+               updated_at = NOW()
+         WHERE outlet_id = $1
+           AND invoice_date = $2`,
+        [outlet_id, invoiceDate, nextInvoiceNumber]
+      );
+    }
+
+    const invoiceSeqStr = String(nextInvoiceNumber).padStart(4, "0");
+    const invoiceNumber = `INV/${outletCode}/${datePart}/${invoiceSeqStr}`;
+
+    // Simpan nomor invoice ke warehouse_sale.delivery_note_number
+    await client.query(
+      `UPDATE warehouse_sale
+         SET delivery_note_number = $1,
+             updated_at = NOW()
+       WHERE id = $2`,
+      [invoiceNumber, warehouseSaleId]
+    );
 
     // Buat juga catatan goods_issue sebagai tracking internal perpindahan stok
     // (tidak dipakai langsung sebagai sumber tampilan untuk halaman transaksi outlet)
@@ -127,6 +269,10 @@ export async function POST(req: Request) {
         { status: 500 }
       );
     }
+
+    // Kumpulkan error stok per item untuk dikirim ke frontend
+    const stockZeroItems: any[] = [];
+    const stockInsufficientItems: any[] = [];
 
     // Insert ke warehouse_sale_item
     for (const item of items) {
@@ -175,45 +321,80 @@ export async function POST(req: Request) {
       );
 
       const currentQty = Number(stockRes.rows[0]?.qty || 0);
-      const newQtyRaw = currentQty - qty;
-      const newQty = newQtyRaw < 0 ? 0 : newQtyRaw;
 
-      if (stockRes.rows.length > 0) {
-        await client.query(
-          `UPDATE warehouse_stock
-           SET qty = $1, updated_at = NOW()
-           WHERE id = $2`,
-          [newQty, stockRes.rows[0].id]
-        );
-      } else {
-        await client.query(
-          `INSERT INTO warehouse_stock (
-             warehouse_id,
-             item_id,
-             qty
-           ) VALUES ($1, $2, $3)`,
-          [warehouseId, item.item_id, newQty]
-        );
+      // Ambil nama barang untuk ditampilkan di frontend saat error stok
+      const itemNameRes = await client.query(
+        `SELECT name FROM item WHERE id = $1`,
+        [item.item_id]
+      );
+      const itemName: string = itemNameRes.rows[0]?.name || "";
+
+      // Jika belum ada stok sama sekali ATAU stok 0 -> anggap stok 0 (barang belum tersedia di gudang).
+      if (stockRes.rows.length === 0 || currentQty <= 0) {
+        stockZeroItems.push({
+          item_id: item.item_id,
+          item_name: itemName,
+          requested_qty: qty,
+          current_qty: currentQty,
+        });
+        continue;
       }
 
-      // Catat pergerakan stok di stock_audit (delta negatif = barang keluar)
-      await client.query(
-        `INSERT INTO stock_audit (
-           warehouse_id,
-           item_id,
-           outlet_id,
-           delta,
-           reason
-         ) VALUES ($1, $2, NULL, $3, $4)`,
-        [warehouseId, item.item_id, -qty, "warehouse_sale"]
+      // Jika stok ada tetapi kurang dari qty yang diminta -> stok tidak mencukupi.
+      if (qty > currentQty) {
+        stockInsufficientItems.push({
+          item_id: item.item_id,
+          item_name: itemName,
+          requested_qty: qty,
+          current_qty: currentQty,
+        });
+        continue;
+      }
+
+      // Jika stok mencukupi, lanjut (saat ini stok gudang belum dikurangi di sini).
+    }
+
+    // Jika ada error stok pada salah satu / beberapa item, batalkan transaksi dan kirim semua detail item error
+    if (stockZeroItems.length > 0 || stockInsufficientItems.length > 0) {
+      await client.query("ROLLBACK");
+
+      const itemsError = [...stockZeroItems, ...stockInsufficientItems];
+      const hasZero = stockZeroItems.length > 0;
+      const hasInsufficient = stockInsufficientItems.length > 0;
+
+      const errorCode: "STOCK_ZERO" | "STOCK_INSUFFICIENT" = hasZero
+        ? "STOCK_ZERO"
+        : "STOCK_INSUFFICIENT";
+
+      const message = hasZero && hasInsufficient
+        ? "Ada barang yang mempunyai stok 0 dan ada yang melebihi stok tersedia. Kurangi jumlah atau lakukan stok masuk / stock opname."
+        : hasZero
+        ? "Ada barang yang mempunyai stok 0. Silakan lakukan stok masuk atau stock opname terlebih dahulu."
+        : "Ada barang yang melebihi stok tersedia. Kurangi jumlah atau lakukan stok masuk / stock opname.";
+
+      return NextResponse.json(
+        {
+          success: false,
+          errorCode,
+          message,
+          items: itemsError,
+        },
+        { status: 400 }
       );
     }
 
     await client.query("COMMIT");
 
+    // Kembalikan juga order_number dan invoice_number yang baru saja digenerate
     return NextResponse.json({
       success: true,
-      data: { id: warehouseSaleId, warehouse_id: warehouseId, outlet_id },
+      data: {
+        id: warehouseSaleId,
+        warehouse_id: warehouseId,
+        outlet_id,
+        order_number: orderNumber,
+        invoice_number: invoiceNumber,
+      },
     });
   } catch (e: any) {
     await client.query("ROLLBACK");

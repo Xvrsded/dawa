@@ -85,6 +85,7 @@ export async function GET(req: Request) {
         ws.id AS warehouse_sale_id,
         ws.warehouse_id,
         ws.outlet_id,
+        ws.order_number,
         ws.sale_date,
         ws.total_amount,
         ws.note,
@@ -95,6 +96,9 @@ export async function GET(req: Request) {
         ws.updated_at,
 
         w.name AS warehouse_name,
+        o.name AS outlet_name,
+        o.code AS outlet_code,
+        COALESCE(ok.full_name, u_keeper.full_name, '') AS outlet_keeper_name,
 
         i.id AS item_id,
         i.name AS item_name,
@@ -105,17 +109,32 @@ export async function GET(req: Request) {
         u.name AS unit_name,
         wsi.warehouse_item_id,
 
-        wi.transfer_price
+        wi.transfer_price,
+
+        -- Attachment data
+        wsa.id AS attachment_id,
+        wsa.warehouse_sale_id AS attachment_warehouse_sale_id,
+        wsa.warehouse_sale_item_id AS attachment_warehouse_sale_item_id,
+        wsa.file_url AS attachment_file_url,
+        wsa.file_name AS attachment_file_name,
+        wsa.note AS attachment_note,
+        wsa.created_at AS attachment_created_at,
+        wsa.updated_at AS attachment_updated_at
 
       FROM warehouse_sale ws
       LEFT JOIN warehouse w ON w.id = ws.warehouse_id
+      LEFT JOIN outlet o ON o.id = ws.outlet_id
+      LEFT JOIN outlet_keeper ok ON ok.outlet_id = o.id AND COALESCE(ok.archived, FALSE) = FALSE
+      LEFT JOIN "user" u_keeper ON u_keeper.id = ok.user_id
       LEFT JOIN warehouse_sale_item wsi ON wsi.warehouse_sale_id = ws.id
       LEFT JOIN item i ON i.id = wsi.item_id
       -- Ambil satuan dari master item (i.unit_id), bukan dari wsi.unit_id
       LEFT JOIN unit u ON u.id = i.unit_id
       LEFT JOIN warehouse_item wi ON wi.id = wsi.warehouse_item_id
+      -- Join dengan attachment table untuk warehouse_sale
+      LEFT JOIN warehouse_sale_attachment wsa ON wsa.warehouse_sale_id = ws.id AND COALESCE(wsa.archived, FALSE) = TRUE
       ${whereClause}
-      ORDER BY ws.sale_date DESC, wsi.created_at ASC;
+      ORDER BY ws.sale_date DESC, wsi.created_at ASC, wsa.created_at ASC;
     `;
 
     const result = await pool.query(query, params);
@@ -132,6 +151,10 @@ export async function GET(req: Request) {
           warehouse_id: row.warehouse_id,
           warehouse_name: row.warehouse_name,
           outlet_id: row.outlet_id,
+          outlet_name: row.outlet_name,
+          order_number: row.order_number,
+          outlet_code: row.outlet_code,
+          outlet_keeper_name: row.outlet_keeper_name,
           sale_date: row.sale_date,
           total_amount: row.total_amount,
           note: row.note,
@@ -141,9 +164,11 @@ export async function GET(req: Request) {
           created_at: row.created_at,
           updated_at: row.updated_at,
           items: [],
+          attachments: [], // Add attachments array
         };
       }
 
+      // Add item data
       if (row.item_id) {
         saleMap[row.warehouse_sale_id].items.push({
           item_id: row.item_id,
@@ -155,6 +180,20 @@ export async function GET(req: Request) {
           total_price: row.total_price,
           warehouse_item_id: row.warehouse_item_id,
           transfer_price: row.transfer_price,
+        });
+      }
+
+      // Add attachment data
+      if (row.attachment_id) {
+        saleMap[row.warehouse_sale_id].attachments.push({
+          id: row.attachment_id,
+          warehouse_sale_id: row.attachment_warehouse_sale_id,
+          warehouse_sale_item_id: row.attachment_warehouse_sale_item_id,
+          file_url: row.attachment_file_url,
+          file_name: row.attachment_file_name,
+          note: row.attachment_note,
+          created_at: row.attachment_created_at,
+          updated_at: row.attachment_updated_at,
         });
       }
     }
