@@ -73,6 +73,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!/^[0-9]+$/.test(account_number)) {
+      return NextResponse.json(
+        { error: "account_number hanya boleh angka" },
+        { status: 400 }
+      );
+    }
+
     const sql = `
       INSERT INTO maintenance_operational_bank_accounts
         (id, bank_name, account_number, account_name, created_at, updated_at, archived)
@@ -130,6 +137,13 @@ export async function PUT(req: NextRequest) {
     if (!bank_name || !account_number || !account_name) {
       return NextResponse.json(
         { error: "bank_name, account_number, account_name are required" },
+        { status: 400 }
+      );
+    }
+
+    if (!/^[0-9]+$/.test(account_number)) {
+      return NextResponse.json(
+        { error: "account_number hanya boleh angka" },
         { status: 400 }
       );
     }
