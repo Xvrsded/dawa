@@ -189,9 +189,21 @@ export default function TransactionPage() {
       { wch: 30 }  // Keterangan
     ];
 
+    // 6. Footer Credit
+    currentRow += dataRows.length + 1; // Move past data
+    XLSX.utils.sheet_add_aoa(ws, [["Created by leeasy.id"]], { origin: { r: currentRow, c: 0 } });
+    if (!ws["!merges"]) ws["!merges"] = [];
+    ws["!merges"].push({ s: { r: currentRow, c: 0 }, e: { r: currentRow, c: headers.length - 1 } });
+    const footerRef = XLSX.utils.encode_cell({ r: currentRow, c: 0 });
+    if (!ws[footerRef]) ws[footerRef] = { t: 's', v: "Created by leeasy.id" }; // Safety init
+    ws[footerRef].s = {
+      font: { italic: true, sz: 10, color: { rgb: "555555" } },
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
     // Finalize
     // Calculate range manually since we built it piece by piece
-    const range = { s: { c: 0, r: 0 }, e: { c: headers.length - 1, r: currentRow + dataRows.length } };
+    const range = { s: { c: 0, r: 0 }, e: { c: headers.length - 1, r: currentRow } };
     ws['!ref'] = XLSX.utils.encode_range(range);
 
     XLSX.utils.book_append_sheet(wb, ws, "Data Transaksi");

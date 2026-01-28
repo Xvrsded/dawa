@@ -3,8 +3,8 @@
 import { useState, useEffect } from "react";
 import * as XLSX from 'xlsx';
 
-import { 
-  SearchIcon, 
+import {
+  SearchIcon,
   BuildingIcon,
   UserIcon,
   CheckIcon,
@@ -63,7 +63,7 @@ export default function LaporanLabaRugiPage() {
     stokAwal: "",
     pembelianBahanBaku: "",
     stokAkhir: "",
-    
+
     // Pengeluaran
     bebanPerlengkapanDapur: "",
     bebanPerlengkapanKasir: "",
@@ -71,7 +71,7 @@ export default function LaporanLabaRugiPage() {
     bebanGaji: "",
     bebanLainLain: "",
     biayaUtilitas: "",
-    
+
     // Arus Kas
     kasAwal: "",
     persediaanBaru: "",
@@ -417,32 +417,32 @@ export default function LaporanLabaRugiPage() {
 
   const handleFormSubmit = async () => {
     setIsGenerating(true);
-    
+
     try {
       // Calculate values based on Excel structure
       const penjualan = parseInt(formData.penjualan || "0");
       const stokAwal = parseInt(formData.stokAwal || "0");
       const pembelianBahanBaku = parseInt(formData.pembelianBahanBaku || "0");
       const stokAkhir = parseInt(formData.stokAkhir || "0");
-      
+
       const bahanBakuTersedia = stokAwal + pembelianBahanBaku;
       const stokTerpakai = bahanBakuTersedia - stokAkhir;
       const labaKotor = penjualan - stokTerpakai;
-      
-      const totalPengeluaran = 
+
+      const totalPengeluaran =
         parseInt(formData.bebanPerlengkapanDapur || "0") +
         parseInt(formData.bebanPerlengkapanKasir || "0") +
         parseInt(formData.biayaSewa || "0") +
         parseInt(formData.bebanGaji || "0") +
         parseInt(formData.bebanLainLain || "0") +
         parseInt(formData.biayaUtilitas || "0");
-      
+
       const labaBersih = labaKotor - totalPengeluaran;
-      
+
       const kasAwal = parseInt(formData.kasAwal || "0");
       const persediaanBaru = parseInt(formData.persediaanBaru || "0");
       const peralatan = parseInt(formData.peralatan || "0");
-      
+
       const sisaKas = kasAwal + labaBersih - persediaanBaru - peralatan;
 
       // Create variables array
@@ -572,9 +572,23 @@ export default function LaporanLabaRugiPage() {
         setAmountNextToLabel('Total', kasAwal + labaBersih);
         setAmountNextToLabel('Sisa kas', sisaKas);
 
+        // Add Footer Credit
+        const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+        const footerRow = range.e.r + 2;
+        const footerAddr = XLSX.utils.encode_cell({ r: footerRow, c: 0 });
+        ws[footerAddr] = { t: 's', v: "Created by leeasy.id" };
+
+        // Merge footer (approx 4 columns wide based on report usually)
+        if (!ws['!merges']) ws['!merges'] = [];
+        ws['!merges'].push({ s: { r: footerRow, c: 0 }, e: { r: footerRow, c: 4 } });
+
+        // Update range
+        range.e.r = footerRow;
+        ws['!ref'] = XLSX.utils.encode_range(range);
+
         // Write file preserving template formatting
         XLSX.writeFile(wb, `laporan_laba_rugi_${new Date().toISOString().split('T')[0]}.xlsx`);
-        
+
         // Reset form
         setFormData({
           penjualan: "",
@@ -591,7 +605,7 @@ export default function LaporanLabaRugiPage() {
           persediaanBaru: "",
           peralatan: ""
         });
-        
+
         setShowForm(false);
         setShowDataCheck(false);
         setSelectedOutlet("");
@@ -658,11 +672,10 @@ export default function LaporanLabaRugiPage() {
                   peralatan: "",
                 });
               }}
-              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
-                reportType === "management"
+              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${reportType === "management"
                   ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
                   : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
-              }`}
+                }`}
             >
               Laporan Laba Rugi Management
             </button>
@@ -692,17 +705,16 @@ export default function LaporanLabaRugiPage() {
                   peralatan: "",
                 });
               }}
-              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
-                reportType === "warehouse"
+              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${reportType === "warehouse"
                   ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
                   : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
-              }`}
+                }`}
             >
               Laporan Laba Rugi Warehouse
             </button>
           </div>
         </div>
-        
+
         {/* Step 1: Select Outlet / Warehouse */}
         <div className="mb-6">
           <label className="block text-sm font-medium text-[#1d2430] mb-2">
@@ -786,15 +798,14 @@ export default function LaporanLabaRugiPage() {
               {(reportType === 'management'
                 ? admins
                 : warehouseAdmins.filter((wa) => wa.warehouse_id === selectedWarehouse)
-               ).map((admin: any) => (
+              ).map((admin: any) => (
                 <button
                   key={reportType === 'management' ? admin.id : admin.warehouse_admin_id}
                   onClick={() => handleAdminSelect(admin.full_name)}
-                  className={`p-3 rounded-lg border text-left transition-colors ${
-                    selectedAdmin === admin.full_name
+                  className={`p-3 rounded-lg border text-left transition-colors ${selectedAdmin === admin.full_name
                       ? 'border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]'
                       : 'border-[#e6eef7] hover:border-[#1283e3] hover:bg-[#f8fafc]'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-3">
                     <UserIcon className="w-5 h-5" />
@@ -818,7 +829,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.penjualan}
                     readOnly
-                    onChange={() => {}}
+                    onChange={() => { }}
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent bg-gray-100 cursor-not-allowed"
                     placeholder="0"
                   />
@@ -845,7 +856,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.pembelianBahanBaku}
                     readOnly
-                    onChange={() => {}}
+                    onChange={() => { }}
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent bg-gray-100 cursor-not-allowed"
                     placeholder="0"
                   />
