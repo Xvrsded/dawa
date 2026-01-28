@@ -83,7 +83,7 @@ async function getDeletedData(type: string) {
     topup_history: `
       SELECT 
         id, 
-        ('Topup Rp ' || amount || ' - ' || COALESCE(description, '-')) as name, 
+        ('Topup Rp ' || amount::text || ' - ' || COALESCE(description, '-')) as name, 
         created_at, 
         created_at as updated_at, 
         archived,
@@ -107,7 +107,7 @@ async function getDeletedData(type: string) {
     warehouse_sale: `
       SELECT 
         ws.id, 
-        ('Sale WH: ' || ws.sale_date) as name, 
+        ('Sale WH: ' || ws.sale_date::text) as name, 
         ws.created_at, 
         ws.updated_at, 
         ws.archived,
@@ -131,7 +131,7 @@ async function getDeletedData(type: string) {
     cash_ledger: `
       SELECT 
         cl.id, 
-        ('Expense Outlet: ' || cl.amount || ' (' || COALESCE(cl.description, '-') || ')') as name, 
+        ('Expense Outlet: ' || cl.amount::text || ' (' || COALESCE(cl.description, '-') || ')') as name, 
         cl.created_at, 
         cl.updated_at, 
         cl.archived,

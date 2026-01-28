@@ -42,7 +42,7 @@ export async function GET(req: Request) {
     let params: any[] = [];
 
     if (OUTLET_ID) {
-      whereClause = "WHERE ws.outlet_id = $1";
+      whereClause = "WHERE ws.outlet_id = $1 AND COALESCE(ws.archived, FALSE) = FALSE";
       params = [OUTLET_ID];
     } else {
       const whRes = await pool.query(
@@ -58,7 +58,7 @@ export async function GET(req: Request) {
       const warehouseId: string | undefined = whRes.rows[0]?.id;
       
       if (warehouseId) {
-        whereClause = "WHERE ws.warehouse_id = $1";
+        whereClause = "WHERE ws.warehouse_id = $1 AND COALESCE(ws.archived, FALSE) = FALSE";
         params = [warehouseId];
       } else {
         /**
@@ -132,7 +132,7 @@ export async function GET(req: Request) {
       LEFT JOIN unit u ON u.id = i.unit_id
       LEFT JOIN warehouse_item wi ON wi.id = wsi.warehouse_item_id
       -- Join dengan attachment table untuk warehouse_sale
-      LEFT JOIN warehouse_sale_attachment wsa ON wsa.warehouse_sale_id = ws.id AND COALESCE(wsa.archived, FALSE) = TRUE
+      LEFT JOIN warehouse_sale_attachment wsa ON wsa.warehouse_sale_id = ws.id AND COALESCE(wsa.archived, FALSE) = FALSE
       ${whereClause}
       ORDER BY ws.sale_date DESC, wsi.created_at ASC, wsa.created_at ASC;
     `;
