@@ -10,8 +10,13 @@ export async function GET(request: NextRequest) {
     const offset = (page - 1) * limit;
     const search = searchParams.get('search');
 
-    // Build query conditions (selalu exclude outlet yang sudah di-archive)
-    let whereConditions = ['o.archived = FALSE'];
+    const includeArchived = searchParams.get('include_archived') === 'true';
+
+    // Build query conditions
+    let whereConditions: string[] = [];
+    if (!includeArchived) {
+      whereConditions.push('o.archived = FALSE');
+    }
 
     let queryParams = [];
     let paramIndex = 1;
@@ -105,11 +110,11 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    const { 
-      code, 
-      name, 
-      address, 
-      phone, 
+    const {
+      code,
+      name,
+      address,
+      phone,
       mess_adress,
       latitude,
       longitude,
@@ -249,8 +254,8 @@ export async function POST(request: NextRequest) {
       const keeperNameFinal = keeperDisplayName
         ? String(keeperDisplayName).trim()
         : keeperFullNameFinal
-        ? keeperFullNameFinal
-        : null;
+          ? keeperFullNameFinal
+          : null;
       const keeperWaFinal = keeperWa ? String(keeperWa).trim() : null;
 
       if (keeperNameFinal || keeperWaFinal || keeperUserId) {
@@ -272,7 +277,7 @@ export async function POST(request: NextRequest) {
     } catch (err) {
       try {
         await client.query('ROLLBACK');
-      } catch {}
+      } catch { }
       console.error('Error creating outlet (transaction):', err);
       const errAny = err as any;
       const devMessage =
@@ -464,8 +469,8 @@ export async function PUT(request: NextRequest) {
             keeperDisplayName
               ? String(keeperDisplayName).trim()
               : keeperFullName
-              ? String(keeperFullName).trim()
-              : null,
+                ? String(keeperFullName).trim()
+                : null,
             keeperWa ? String(keeperWa).trim() : null,
             keeperRow.id,
           ]
@@ -481,7 +486,7 @@ export async function PUT(request: NextRequest) {
     } catch (err) {
       try {
         await client.query('ROLLBACK');
-      } catch {}
+      } catch { }
       console.error('Error updating outlet (transaction):', err);
       return NextResponse.json(
         { success: false, error: 'Failed to update outlet' },
@@ -550,7 +555,7 @@ export async function DELETE(request: NextRequest) {
     } catch (err) {
       try {
         await client.query('ROLLBACK');
-      } catch {}
+      } catch { }
       console.error('Error deleting outlet (transaction):', err);
       return NextResponse.json(
         { success: false, error: 'Failed to delete outlet' },

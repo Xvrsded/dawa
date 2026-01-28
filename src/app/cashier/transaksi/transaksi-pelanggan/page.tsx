@@ -192,7 +192,7 @@ export default function TransaksiPage() {
         "success",
         "Laporan transaksi berhasil dibuat dalam bentuk PDF"
       );
-      
+
       // Auto download file dengan nama: Rekapan Transaksi {OutletName} {DD-MM-YYYY}.pdf
       try {
         const outletName =
@@ -236,7 +236,7 @@ export default function TransaksiPage() {
     if (!canPrint) return;
     setShowReceiptTypeOverlay(true);
   };
-  
+
   const formatRp = (n: any) =>
     `Rp. ${(Number(n) || 0).toLocaleString("id-ID")}`;
 
@@ -348,7 +348,7 @@ export default function TransaksiPage() {
           outletAddress = outletData.address || outletData.alamat || "";
           outletPhone = outletData.phone || outletData.whatsapp || "";
         }
-      } catch {}
+      } catch { }
 
       const fullName = (user as any)?.full_name || user?.username || "Kasir";
       const cashierFirstName = String(fullName).trim().split(" ")[0] || "Kasir";
@@ -359,10 +359,10 @@ export default function TransaksiPage() {
 
       const subtotalValue = Number(
         detailTx?.subtotal ??
-          detailTx?.raw?.subtotal ??
-          detailTx?.raw?.total_amount ??
-          detailTx?.total ??
-          0
+        detailTx?.raw?.subtotal ??
+        detailTx?.raw?.total_amount ??
+        detailTx?.total ??
+        0
       );
       const discountValue = Number(
         detailTx?.discount ?? detailTx?.raw?.discount_amount ?? 0
@@ -382,16 +382,16 @@ export default function TransaksiPage() {
           const unitPrice = Number(it.unit_price || it.price || 0);
           const discount = Number(it.discount || 0);
           const lineTotal = Number(it.line_total || 0);
-          
+
           // Calculate unit discount for promo items
           let unitDiscount = 0;
           let calculatedPrice = unitPrice;
-          
+
           if (discount > 0) {
             unitDiscount = Math.round(discount / qty);
             calculatedPrice = unitPrice - unitDiscount;
           }
-          
+
           return {
             name: it.menu_name || it.name || "Unknown Item",
             qty: qty,
@@ -487,7 +487,7 @@ export default function TransaksiPage() {
             const feedBytes = new Uint8Array([0x0a, 0x0a, 0x0a, 0x0a]);
             await printUint8ArrayData(feedBytes, printerSettings);
           }
-        } catch {}
+        } catch { }
       }
     } finally {
       setIsPrintingReceipt(false);
@@ -524,10 +524,10 @@ export default function TransaksiPage() {
 
       const subtotalValue = Number(
         detailTx?.subtotal ??
-          detailTx?.raw?.subtotal ??
-          detailTx?.raw?.total_amount ??
-          detailTx?.total ??
-          0
+        detailTx?.raw?.subtotal ??
+        detailTx?.raw?.total_amount ??
+        detailTx?.total ??
+        0
       );
       const discountValue = Number(
         detailTx?.discount ?? detailTx?.raw?.discount_amount ?? 0
@@ -553,34 +553,34 @@ export default function TransaksiPage() {
           createdAt: detailTx.createdAt,
           items: Array.isArray(detailTx?.raw?.items)
             ? detailTx.raw.items.map((it: any) => {
-                const qty = Number(it.qty || it.quantity || 0);
-                const unitPrice = Number(it.unit_price || it.price || 0);
-                const discount = Number(it.discount || 0);
-                const lineTotal = Number(it.line_total || 0);
-                
-                // Calculate unit discount for promo items
-                let unitDiscount = 0;
-                let calculatedPrice = unitPrice;
-                
-                if (discount > 0) {
-                  unitDiscount = Math.round(discount / qty);
-                  calculatedPrice = unitPrice - unitDiscount;
-                }
-                
-                return {
-                  name: it.menu_name || it.name || "Item",
-                  qty: qty,
-                  price: calculatedPrice, // Use calculated price after discount
-                  total: lineTotal,
-                  normal_unit_price: unitPrice,
-                  promo_unit_price: calculatedPrice,
-                  order_type: it.order_type || 'DINE_IN',
-                  item_type: it.item_type || 'NORMAL',
-                  discount: discount,
-                  unitDiscount: unitDiscount, // Add unit discount for PDF calculation
-                  unit_cost: Number(it.unit_cost || 0),
-                };
-              })
+              const qty = Number(it.qty || it.quantity || 0);
+              const unitPrice = Number(it.unit_price || it.price || 0);
+              const discount = Number(it.discount || 0);
+              const lineTotal = Number(it.line_total || 0);
+
+              // Calculate unit discount for promo items
+              let unitDiscount = 0;
+              let calculatedPrice = unitPrice;
+
+              if (discount > 0) {
+                unitDiscount = Math.round(discount / qty);
+                calculatedPrice = unitPrice - unitDiscount;
+              }
+
+              return {
+                name: it.menu_name || it.name || "Item",
+                qty: qty,
+                price: calculatedPrice, // Use calculated price after discount
+                total: lineTotal,
+                normal_unit_price: unitPrice,
+                promo_unit_price: calculatedPrice,
+                order_type: it.order_type || 'DINE_IN',
+                item_type: it.item_type || 'NORMAL',
+                discount: discount,
+                unitDiscount: unitDiscount, // Add unit discount for PDF calculation
+                unit_cost: Number(it.unit_cost || 0),
+              };
+            })
             : [],
         },
         outlet: {
@@ -1007,250 +1007,343 @@ export default function TransaksiPage() {
               <h2 className="text-lg sm:text-xl font-semibold text-gray-900">
                 Transaksi Pelanggan
               </h2>
-        </div>
-
-        {/* Filter Box */}
-        <div>
-          <div className="bg-white border rounded-lg p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
-            <div className="flex-1 min-w-0">
-              <p className="text-sm sm:text-base font-semibold text-gray-800 text-center sm:text-left">
-                Cari Transaksi
-              </p>
-              <p className="text-xs text-gray-500 hidden sm:block">
-                Pilih transaksi yang mau ditampilkan berdasarkan Status, Waktu, dan Metode Pembayaran.
-              </p>
             </div>
-            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto justify-end">
-              <button
-                type="button"
-                onClick={() => setIsFilterOpen((prev) => !prev)}
-                className="w-full sm:w-auto flex items-center justify-center px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-blue-400 bg-gray-50 hover:bg-gray-100 text-gray-800 cursor-pointer"
-              >
-                {isFilterOpen ? "Tutup" : "Pilih Filter"}
-              </button>
-              <button
-                type="button"
-                onClick={handleExportTransactionsPdf}
-                disabled={filteredTransactions.length === 0}
-                className={`w-full sm:w-auto flex items-center justify-center px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-red-500 text-red-700 cursor-pointer bg-red-50 hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-red-50`}
-              >
-                Export PDF
-              </button>
-            </div>
-          </div>
 
-          {isFilterOpen && (
-            <div className="mt-2 bg-white border rounded-lg p-3 sm:p-4 space-y-4">
-              {/* Filter Status */}
-              <div>
-                <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-2">
-                  Status Transaksi
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    {
-                      key: "all" as const,
-                      name: "Semua",
-                      color: "gray",
-                    },
-                    {
-                      key: "success" as const,
-                      name: "Sukses",
-                      color: "green",
-                    },
-                    {
-                      key: "failed" as const,
-                      name: "Gagal",
-                      color: "orange",
-                    },
-                    {
-                      key: "cancelled" as const,
-                      name: "Batal",
-                      color: "red",
-                    },
-                  ].map((t) => (
-                    <button
-                      key={t.key}
-                      onClick={() => setStatusFilter(t.key)}
-                      className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
-                        t.color === "green"
-                          ? "bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
-                          : t.color === "red"
-                          ? "bg-red-50 border-red-200 text-red-700 hover:bg-red-100"
-                          : t.color === "orange"
-                          ? "bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100"
-                          : "bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100"
-                      } ${
-                        statusFilter === t.key
-                          ? "ring-2 ring-offset-1 ring-[#1283e3]"
-                          : ""
-                      } cursor-pointer`}
-                    >
-                      {t.name}
-                    </button>
-                  ))}
+            {/* Filter Box */}
+            <div>
+              <div className="bg-white border rounded-lg p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm sm:text-base font-semibold text-gray-800 text-center sm:text-left">
+                    Cari Transaksi
+                  </p>
+                  <p className="text-xs text-gray-500 hidden sm:block">
+                    Pilih transaksi yang mau ditampilkan berdasarkan Status, Waktu, dan Metode Pembayaran.
+                  </p>
                 </div>
-              </div>
-
-              <hr className="my-3 w-full border border-gray-300"/>
-
-              {/* Filter Waktu */}
-              <div>
-                <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-2">
-                  Tanggal Transaksi
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    { key: "all" as const, label: "Semua" },
-                    { key: "today" as const, label: "Hari Ini" },
-                    { key: "yesterday" as const, label: "Kemarin" },
-                  ].map((opt) => (
-                    <button
-                      key={opt.key}
-                      onClick={() => setTimeFilter(opt.key)}
-                      className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border border-blue-400 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap bg-blue-100 hover:bg-blue-200 text-gray-700 ${
-                        timeFilter === opt.key
-                          ? "ring-2 ring-offset-1 ring-[#1283e3]"
-                          : ""
-                      } cursor-pointer`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <hr className="my-3 w-full border border-gray-300"/>
-
-              {/* Filter Metode Pembayaran */}
-              <div>
-                <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-2">
-                  Metode Pembayaran
-                </p>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto justify-end">
                   <button
-                    key="all"
-                    onClick={() => setPaymentFilter("all")}
-                    className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap bg-blue-100 hover:bg-blue-200 text-gray-700 ${
-                      paymentFilter === "all"
-                        ? "ring-2 ring-offset-1 ring-[#1283e3]"
-                        : ""
-                    } cursor-pointer`}
+                    type="button"
+                    onClick={() => setIsFilterOpen((prev) => !prev)}
+                    className="w-full sm:w-auto flex items-center justify-center px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-blue-400 bg-gray-50 hover:bg-gray-100 text-gray-800 cursor-pointer"
                   >
-                    Semua
+                    {isFilterOpen ? "Tutup" : "Pilih Filter"}
                   </button>
-                  {paymentMethods.filter((method: any) => method.is_active).map((method: any) => (
-                    <button
-                      key={method.code}
-                      onClick={() => setPaymentFilter(method.code)}
-                      className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap bg-blue-100 hover:bg-blue-200 text-gray-700 ${
-                        paymentFilter === method.code
-                          ? "ring-2 ring-offset-1 ring-[#1283e3]"
-                          : ""
-                      } cursor-pointer`}
-                    >
-                      {method.name}
-                    </button>
-                  ))}
                 </div>
               </div>
 
-              <hr className="my-3 w-full border border-gray-300"/>
+              {isFilterOpen && (
+                <div className="mt-2 bg-white border rounded-lg p-3 sm:p-4 space-y-4">
+                  {/* Filter Status */}
+                  <div>
+                    <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-2">
+                      Status Transaksi
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        {
+                          key: "all" as const,
+                          name: "Semua",
+                          color: "gray",
+                        },
+                        {
+                          key: "success" as const,
+                          name: "Sukses",
+                          color: "green",
+                        },
+                        {
+                          key: "failed" as const,
+                          name: "Gagal",
+                          color: "orange",
+                        },
+                        {
+                          key: "cancelled" as const,
+                          name: "Batal",
+                          color: "red",
+                        },
+                      ].map((t) => (
+                        <button
+                          key={t.key}
+                          onClick={() => setStatusFilter(t.key)}
+                          className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${t.color === "green"
+                              ? "bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
+                              : t.color === "red"
+                                ? "bg-red-50 border-red-200 text-red-700 hover:bg-red-100"
+                                : t.color === "orange"
+                                  ? "bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100"
+                                  : "bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100"
+                            } ${statusFilter === t.key
+                              ? "ring-2 ring-offset-1 ring-[#1283e3]"
+                              : ""
+                            } cursor-pointer`}
+                        >
+                          {t.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-              {/* Filter Kode/Order Number */}
-              <div>
-                <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-2">
-                  Filter Kode Transaksi
-                </p>
-                <input
-                  type="text"
-                  value={orderNumberFilter}
-                  onChange={(e) => setOrderNumberFilter(e.target.value)}
-                  placeholder="Masukkan Kode Transaksi..."
-                  className="w-full px-3 py-2 text-gray-700 border-2 border-gray-400 rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-sm"
-                />
-              </div>
+                  <hr className="my-3 w-full border border-gray-300" />
+
+                  {/* Filter Waktu */}
+                  <div>
+                    <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-2">
+                      Tanggal Transaksi
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { key: "all" as const, label: "Semua" },
+                        { key: "today" as const, label: "Hari Ini" },
+                        { key: "yesterday" as const, label: "Kemarin" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.key}
+                          onClick={() => setTimeFilter(opt.key)}
+                          className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border border-blue-400 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap bg-blue-100 hover:bg-blue-200 text-gray-700 ${timeFilter === opt.key
+                              ? "ring-2 ring-offset-1 ring-[#1283e3]"
+                              : ""
+                            } cursor-pointer`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <hr className="my-3 w-full border border-gray-300" />
+
+                  {/* Filter Metode Pembayaran */}
+                  <div>
+                    <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-2">
+                      Metode Pembayaran
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        key="all"
+                        onClick={() => setPaymentFilter("all")}
+                        className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap bg-blue-100 hover:bg-blue-200 text-gray-700 ${paymentFilter === "all"
+                            ? "ring-2 ring-offset-1 ring-[#1283e3]"
+                            : ""
+                          } cursor-pointer`}
+                      >
+                        Semua
+                      </button>
+                      {paymentMethods.filter((method: any) => method.is_active).map((method: any) => (
+                        <button
+                          key={method.code}
+                          onClick={() => setPaymentFilter(method.code)}
+                          className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap bg-blue-100 hover:bg-blue-200 text-gray-700 ${paymentFilter === method.code
+                              ? "ring-2 ring-offset-1 ring-[#1283e3]"
+                              : ""
+                            } cursor-pointer`}
+                        >
+                          {method.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <hr className="my-3 w-full border border-gray-300" />
+
+                  {/* Filter Kode/Order Number */}
+                  <div>
+                    <p className="text-xs sm:text-sm font-semibold text-gray-700 mb-2">
+                      Filter Kode Transaksi
+                    </p>
+                    <input
+                      type="text"
+                      value={orderNumberFilter}
+                      onChange={(e) => setOrderNumberFilter(e.target.value)}
+                      placeholder="Masukkan Kode Transaksi..."
+                      className="w-full px-3 py-2 text-gray-700 border-2 border-gray-400 rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-sm"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        {/* Table - Mobile responsive */}
-        <div className="bg-white rounded-lg border shadow-sm overflow-x-auto">
-          {/* Desktop Table */}
-          <div className="hidden lg:block">
-            <table className="w-full min-w-[900px]">
-              <thead>
-                <tr className="bg-gray-50">
-                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '5%'}}>No.</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '15%'}}>ID</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '18%'}}>Waktu</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '12%'}}>Kasir</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '10%'}}>Metode</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '8%'}}>Status</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '20%'}}>Keterangan</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{width: '12%'}}>Total</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600" style={{width: '5%'}}>Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
+            {/* Table - Mobile responsive */}
+            <div className="bg-white rounded-lg border shadow-sm overflow-x-auto">
+              {/* Desktop Table */}
+              <div className="hidden lg:block">
+                <table className="w-full min-w-[900px]">
+                  <thead>
+                    <tr className="bg-gray-50">
+                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{ width: '5%' }}>No.</th>
+                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{ width: '15%' }}>ID</th>
+                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{ width: '18%' }}>Waktu</th>
+                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{ width: '12%' }}>Kasir</th>
+                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{ width: '10%' }}>Metode</th>
+                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{ width: '8%' }}>Status</th>
+                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{ width: '20%' }}>Keterangan</th>
+                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-600" style={{ width: '12%' }}>Total</th>
+                      <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600" style={{ width: '5%' }}>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredTransactions.length > 0 ? (
+                      filteredTransactions.map((transaction, index) => (
+                        <tr
+                          key={`${transaction.id}-${index}`}
+                          className={`border-b text-sm ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
+                            }`}
+                        >
+                          <td className="px-4 py-3 text-center font-semibold text-gray-600">{index + 1}</td>
+                          <td className="px-4 py-3">
+                            <div
+                              className="font-medium text-gray-900 text-center overflow-hidden"
+                              title={transaction.order_number || "-"}
+                              style={{
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap'
+                              }}
+                            >
+                              {transaction.order_number || "-"}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-center text-gray-600">{transaction.waktu}</td>
+                          <td className="px-4 py-3 text-center text-gray-600">{transaction.kasir}</td>
+                          <td className="px-4 py-3 text-center text-gray-600">
+                            {transaction.payment_method_name || transaction.metode || "-"}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div
+                              className={`w-16 py-1 text-center flex items-center justify-center rounded-lg text-xs font-semibold mx-auto ${transaction.status === "cancelled"
+                                  ? "bg-red-50 text-red-700 border border-red-200"
+                                  : transaction.status === "Sukses"
+                                    ? "bg-green-50 text-green-700 border border-green-200"
+                                    : transaction.status === "failed"
+                                      ? "bg-orange-50 text-orange-700 border border-orange-200"
+                                      : "bg-gray-50 text-gray-700 border border-gray-200"
+                                }`}
+                            >
+                              {transaction.status}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div
+                              className="text-gray-600 text-[17px] text-center overflow-hidden text-ellipsis"
+                              style={{
+                                display: "-webkit-box",
+                                WebkitLineClamp: 1,
+                                WebkitBoxOrient: "vertical" as const,
+                              }}
+                            >
+                              {transaction.keterangan || ""}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <div className="font-medium text-gray-900 text-[16px]">
+                              {Number(transaction.discount || 0) > 0 ? (
+                                <div className="flex flex-col items-center">
+                                  <span className="text-xs text-gray-500 line-through">
+                                    {formatRp(transaction.subtotal)}
+                                  </span>
+                                  <span>{formatRp(transaction.total)}</span>
+                                </div>
+                              ) : (
+                                <span>{formatRp(transaction.total)}</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              onClick={() => {
+                                setDetailTx(transaction);
+                                setShowDetail(true);
+                              }}
+                              className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs hover:bg-blue-700 cursor-pointer"
+                            >
+                              Detail
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={9} className="p-6 text-center text-gray-500 text-sm">
+                          Belum ada Transaksi 2 Hari Terakhir
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile/Tablet Cards */}
+              <div className="lg:hidden">
                 {filteredTransactions.length > 0 ? (
                   filteredTransactions.map((transaction, index) => (
-                    <tr
+                    <div
                       key={`${transaction.id}-${index}`}
-                      className={`border-b text-sm ${
-                        index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
-                      }`}
+                      className="p-3 sm:p-4 border-b border-gray-100 space-y-2"
                     >
-                      <td className="px-4 py-3 text-center font-semibold text-gray-600">{index + 1}</td>
-                      <td className="px-4 py-3">
-                        <div
-                          className="font-medium text-gray-900 text-center overflow-hidden"
-                          title={transaction.order_number || "-"}
-                          style={{
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap'
-                          }}
-                        >
-                          {transaction.order_number || "-"}
+                      {/* Header with ID and Status */}
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1 min-w-0">
+                          <div
+                            className="font-medium text-gray-900 text-sm truncate"
+                            title={transaction.order_number || "-"}
+                          >
+                            <span className="font-semibold">ID:</span>{" "}
+                            {transaction.order_number || transaction.id}
+                          </div>
+                          <div className="text-sm text-gray-500 mt-1">
+                            <span className="font-semibold">Waktu:</span>{" "}
+                            {transaction.waktu}
+                          </div>
                         </div>
-                      </td>
-                      <td className="px-4 py-3 text-center text-gray-600">{transaction.waktu}</td>
-                      <td className="px-4 py-3 text-center text-gray-600">{transaction.kasir}</td>
-                      <td className="px-4 py-3 text-center text-gray-600">
-                        {transaction.payment_method_name || transaction.metode || "-"}
-                      </td>
-                      <td className="px-4 py-3">
                         <div
-                          className={`w-16 py-1 text-center flex items-center justify-center rounded-lg text-xs font-semibold mx-auto ${
-                            transaction.status === "cancelled"
+                          className={`px-2 py-1 rounded text-xs font-semibold ml-2 ${transaction.status === "cancelled"
                               ? "bg-red-50 text-red-700 border border-red-200"
                               : transaction.status === "Sukses"
-                              ? "bg-green-50 text-green-700 border border-green-200"
-                              : transaction.status === "failed"
-                              ? "bg-orange-50 text-orange-700 border border-orange-200"
-                              : "bg-gray-50 text-gray-700 border border-gray-200"
-                          }`}
+                                ? "bg-green-50 text-green-700 border border-green-200"
+                                : transaction.status === "failed"
+                                  ? "bg-orange-50 text-orange-700 border border-orange-200"
+                                  : "bg-gray-50 text-gray-700 border border-gray-200"
+                            }`}
                         >
                           {transaction.status}
                         </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div
-                          className="text-gray-600 text-[17px] text-center overflow-hidden text-ellipsis"
-                          style={{
-                            display: "-webkit-box",
-                            WebkitLineClamp: 1,
-                            WebkitBoxOrient: "vertical" as const,
-                          }}
-                        >
-                          {transaction.keterangan || ""}
+                      </div>
+
+                      {/* Details Grid */}
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div>
+                          <span className="text-gray-500 font-semibold">
+                            Kasir:
+                          </span>
+                          <div className="font-medium text-gray-900">
+                            {transaction.kasir}
+                          </div>
                         </div>
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <div className="font-medium text-gray-900 text-[16px]">
+                        <div>
+                          <span className="text-gray-500 font-semibold">
+                            Metode:
+                          </span>
+                          <div className="font-medium text-gray-900">
+                            {transaction.payment_method_name || transaction.metode || "-"}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Keterangan */}
+                      {transaction.keterangan && (
+                        <div className="text-sm">
+                          <span className="text-gray-500 font-semibold">
+                            Keterangan:
+                          </span>
+                          <div className="text-gray-900 mt-1">
+                            {transaction.keterangan}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Total */}
+                      <div className="flex justify-end">
+                        <div className="text-sm font-bold text-gray-900">
                           {Number(transaction.discount || 0) > 0 ? (
-                            <div className="flex flex-col items-center">
-                              <span className="text-xs text-gray-500 line-through">
+                            <div className="flex flex-col items-end">
+                              <span className="text-[11px] text-gray-500 line-through">
                                 {formatRp(transaction.subtotal)}
                               </span>
                               <span>{formatRp(transaction.total)}</span>
@@ -1259,136 +1352,27 @@ export default function TransaksiPage() {
                             <span>{formatRp(transaction.total)}</span>
                           )}
                         </div>
-                      </td>
-                      <td className="px-4 py-3 text-right">
+                      </div>
+                      <div className="mt-2 text-right">
                         <button
                           onClick={() => {
                             setDetailTx(transaction);
                             setShowDetail(true);
                           }}
-                          className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs hover:bg-blue-700 cursor-pointer"
+                          className="px-2 py-1 rounded bg-blue-600 text-white text-sm hover:bg-blue-700 cursor-pointer"
                         >
                           Detail
                         </button>
-                      </td>
-                    </tr>
+                      </div>
+                    </div>
                   ))
                 ) : (
-                  <tr>
-                    <td colSpan={9} className="p-6 text-center text-gray-500 text-sm">
-                      Belum ada Transaksi 2 Hari Terakhir
-                    </td>
-                  </tr>
+                  <div className="p-6 text-center text-gray-500 text-sm">
+                    Belum ada transaksi
+                  </div>
                 )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile/Tablet Cards */}
-          <div className="lg:hidden">
-            {filteredTransactions.length > 0 ? (
-              filteredTransactions.map((transaction, index) => (
-                <div
-                  key={`${transaction.id}-${index}`}
-                  className="p-3 sm:p-4 border-b border-gray-100 space-y-2"
-                >
-                  {/* Header with ID and Status */}
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1 min-w-0">
-                      <div
-                        className="font-medium text-gray-900 text-sm truncate"
-                        title={transaction.order_number || "-"}
-                      >
-                        <span className="font-semibold">ID:</span>{" "}
-                        {transaction.order_number || transaction.id}
-                      </div>
-                      <div className="text-sm text-gray-500 mt-1">
-                        <span className="font-semibold">Waktu:</span>{" "}
-                        {transaction.waktu}
-                      </div>
-                    </div>
-                    <div
-                      className={`px-2 py-1 rounded text-xs font-semibold ml-2 ${
-                        transaction.status === "cancelled"
-                          ? "bg-red-50 text-red-700 border border-red-200"
-                          : transaction.status === "Sukses"
-                          ? "bg-green-50 text-green-700 border border-green-200"
-                          : transaction.status === "failed"
-                          ? "bg-orange-50 text-orange-700 border border-orange-200"
-                          : "bg-gray-50 text-gray-700 border border-gray-200"
-                      }`}
-                    >
-                      {transaction.status}
-                    </div>
-                  </div>
-
-                  {/* Details Grid */}
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div>
-                      <span className="text-gray-500 font-semibold">
-                        Kasir:
-                      </span>
-                      <div className="font-medium text-gray-900">
-                        {transaction.kasir}
-                      </div>
-                    </div>
-                    <div>
-                      <span className="text-gray-500 font-semibold">
-                        Metode:
-                      </span>
-                      <div className="font-medium text-gray-900">
-                        {transaction.payment_method_name || transaction.metode || "-"}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Keterangan */}
-                  {transaction.keterangan && (
-                    <div className="text-sm">
-                      <span className="text-gray-500 font-semibold">
-                        Keterangan:
-                      </span>
-                      <div className="text-gray-900 mt-1">
-                        {transaction.keterangan}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Total */}
-                  <div className="flex justify-end">
-                    <div className="text-sm font-bold text-gray-900">
-                      {Number(transaction.discount || 0) > 0 ? (
-                        <div className="flex flex-col items-end">
-                          <span className="text-[11px] text-gray-500 line-through">
-                            {formatRp(transaction.subtotal)}
-                          </span>
-                          <span>{formatRp(transaction.total)}</span>
-                        </div>
-                      ) : (
-                        <span>{formatRp(transaction.total)}</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="mt-2 text-right">
-                    <button
-                      onClick={() => {
-                        setDetailTx(transaction);
-                        setShowDetail(true);
-                      }}
-                      className="px-2 py-1 rounded bg-blue-600 text-white text-sm hover:bg-blue-700 cursor-pointer"
-                    >
-                      Detail
-                    </button>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="p-6 text-center text-gray-500 text-sm">
-                Belum ada transaksi
               </div>
-            )}
-          </div>
-        </div>
+            </div>
 
             {/* Summary Cards - mengikuti hasil filter */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
@@ -1407,11 +1391,11 @@ export default function TransaksiPage() {
                 <div className="text-lg sm:text-2xl font-bold text-gray-900">
                   {filteredTransactions.length > 0
                     ? `Rp ${Math.round(
-                        filteredTransactions.reduce(
-                          (sum, t) => sum + (t.total || 0),
-                          0
-                        ) / filteredTransactions.length
-                      ).toLocaleString("id-ID")}`
+                      filteredTransactions.reduce(
+                        (sum, t) => sum + (t.total || 0),
+                        0
+                      ) / filteredTransactions.length
+                    ).toLocaleString("id-ID")}`
                     : "0"}
                 </div>
               </div>
@@ -1469,13 +1453,12 @@ export default function TransaksiPage() {
               <div>
                 <span className="font-semibold">Status Pembayaran:</span>
                 <span
-                  className={`ml-2 px-2 py-0.5 rounded text-xs font-semibold shadow-sm transition-all duration-150 ${
-                    detailTx?.status === "Sukses"
+                  className={`ml-2 px-2 py-0.5 rounded text-xs font-semibold shadow-sm transition-all duration-150 ${detailTx?.status === "Sukses"
                       ? "bg-green-50 text-green-700 border border-green-200"
                       : detailTx?.status === "Batal"
-                      ? "bg-red-50 text-red-700 border border-red-200"
-                      : "bg-orange-50 text-orange-700 border border-orange-200"
-                  }`}
+                        ? "bg-red-50 text-red-700 border border-red-200"
+                        : "bg-orange-50 text-orange-700 border border-orange-200"
+                    }`}
                 >
                   {detailTx?.status || "Gagal"}
                 </span>
@@ -1514,16 +1497,16 @@ export default function TransaksiPage() {
               <h4 className="font-semibold text-gray-900 mb-2">
                 Pembelian Produk:
               </h4>
-              
+
               {/* Group items by order_type */}
               {(() => {
                 const items = detailTx?.raw?.items || [];
                 const dineInItems = items.filter((it: any) => it.order_type === 'DINE_IN');
                 const takeAwayItems = items.filter((it: any) => it.order_type === 'TAKE_AWAY');
-                
+
                 const renderProductTable = (tableItems: any[], title: string, bgColor: string) => {
                   if (tableItems.length === 0) return null;
-                  
+
                   return (
                     <div className="mb-4">
                       <h5 className="font-semibold text-gray-800 mb-2 flex items-center gap-2">
@@ -1558,11 +1541,10 @@ export default function TransaksiPage() {
                                   {it.menu_name || "-"}
                                 </td>
                                 <td className="p-2 border text-center">
-                                  <span className={`px-2 py-1 rounded text-xs font-semibold ${
-                                    it.item_type === 'PROMO' 
+                                  <span className={`px-2 py-1 rounded text-xs font-semibold ${it.item_type === 'PROMO'
                                       ? 'bg-purple-100 text-purple-700 border border-purple-200'
                                       : 'bg-blue-100 text-blue-700 border border-blue-200'
-                                  }`}>
+                                    }`}>
                                     {it.item_type || 'NORMAL'}
                                   </span>
                                 </td>
@@ -1579,7 +1561,7 @@ export default function TransaksiPage() {
                                       <span className="text-xs text-gray-500 line-through">
                                         {formatRp(
                                           Number(it.unit_price || 0) *
-                                            Number(it.qty || 0)
+                                          Number(it.qty || 0)
                                         )}
                                       </span>
                                       <span>{formatRp(it.line_total)}</span>
@@ -1596,12 +1578,12 @@ export default function TransaksiPage() {
                     </div>
                   );
                 };
-                
+
                 return (
                   <>
                     {renderProductTable(dineInItems, '🍽️ Dine In', 'bg-green-100 text-green-700')}
                     {renderProductTable(takeAwayItems, '🥡 Take Away', 'bg-orange-100 text-orange-700')}
-                    
+
                     {dineInItems.length === 0 && takeAwayItems.length === 0 && (
                       <div className="text-center text-gray-500 py-4 bg-gray-50 rounded-lg border border-gray-100">
                         Memuat data produk...
@@ -1685,11 +1667,10 @@ export default function TransaksiPage() {
                         <button
                           onClick={canPrint ? handlePrintReceiptFromDetailClick : undefined}
                           disabled={!canPrint}
-                          className={`w-full text-sm sm:text-[16px] font-semibold py-2.5 px-4 rounded-lg transition-colors ${
-                            canPrint
+                          className={`w-full text-sm sm:text-[16px] font-semibold py-2.5 px-4 rounded-lg transition-colors ${canPrint
                               ? "bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
                               : "bg-gray-300 text-gray-500 cursor-not-allowed"
-                          }`}
+                            }`}
                         >
                           🖨️ Cetak Struk
                         </button>
@@ -1722,7 +1703,7 @@ export default function TransaksiPage() {
           </div>
         </div>
       )}
-      
+
       {showPrintProgress && (
         <PrintProgressModal
           show={showPrintProgress}
