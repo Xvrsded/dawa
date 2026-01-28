@@ -6,6 +6,7 @@ import CashierSidebar from "./sidebar";
 import Navigation from "./navigation";
 import { CashierStateProvider, useCashierState } from "./StateContext";
 import { useAuth } from "../contexts/AuthContext";
+import WarehouseGuard from "./components/WarehouseGuard";
 
 export default function CashierLayout({ children }: { children: ReactNode }) {
   return (
@@ -155,7 +156,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
         <Suspense fallback={<LoadingOverlay />}>
           <Navigation />
         </Suspense>
-        {children}
+        <WarehouseGuard>{children}</WarehouseGuard>
       </div>
     </>
   );
