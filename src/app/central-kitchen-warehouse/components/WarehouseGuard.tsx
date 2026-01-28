@@ -103,7 +103,7 @@ export default function WarehouseGuard({ children }: WarehouseGuardProps) {
       if (!hasShownRef.current && isToleranceExpired(data)) {
         hasShownRef.current = true;
 
-        toast.warning("waktu toleransi so sudah habis", {
+        toast.warning("Toleransi SO sudah melewati batas", {
           position: "top-right",
           action: {
             label: "Reset",
