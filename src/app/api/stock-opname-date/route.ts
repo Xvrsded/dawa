@@ -31,10 +31,34 @@ function formatLabel(dateString: string, isTolerance: boolean = false, tolerance
 }
 
 // GET: ambil jadwal SO berdasarkan code dari master_stock_opname_category
+
+function normalizeSoCategoryCode(raw: string | null): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+
+  const lower = trimmed.toLowerCase();
+
+  // Mapping kode lama dari frontend ke kode baru di master_stock_opname_category
+  if (lower === "bahan_baku") {
+    return "bahan_baku_harian";
+  }
+  if (lower === "peralatan") {
+    return "peralatan_bulanan";
+  }
+
+  return trimmed;
+}
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
-    const code = url.searchParams.get("code");
+    // Dukungan param lama: beberapa frontend masih kirim so_category / type
+    const rawCode =
+      url.searchParams.get("code") ||
+      url.searchParams.get("so_category") ||
+      url.searchParams.get("type");
+
+    const code = normalizeSoCategoryCode(rawCode);
 
     if (!code) {
       return NextResponse.json(

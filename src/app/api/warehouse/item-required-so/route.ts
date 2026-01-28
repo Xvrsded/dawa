@@ -6,6 +6,20 @@ import { getPool } from "@/lib/database";
 // - POST /api/warehouse/item-required-so
 //        { so_category: string, item_ids: string[] }      (so_category = master code)
 
+
+function normalizeSoCategoryCode(raw: string | null): string {
+  if (!raw) return "";
+  const code = raw.trim();
+  if (!code) return "";
+
+  const lower = code.toLowerCase();
+  if (lower === "peralatan") {
+    return "peralatan_bulanan";
+  }
+
+  return code;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -16,11 +30,12 @@ export async function GET(req: NextRequest) {
     let result;
     if (rawCategory) {
       // so_category dianggap sebagai code di master_stock_opname_category
-      const code = String(rawCategory).trim().toLowerCase();
+      const code = normalizeSoCategoryCode(String(rawCategory));
+      const lowered = code.toLowerCase();
 
       const catRes = await pool.query(
         `SELECT id FROM master_stock_opname_category WHERE LOWER(code) = $1 AND archived = FALSE LIMIT 1`,
-        [code]
+        [lowered]
       );
 
       if (catRes.rowCount === 0) {
@@ -99,7 +114,9 @@ export async function POST(req: NextRequest) {
     } = body || {};
 
     // so_category dianggap sebagai master_stock_opname_category.code
-    const catCode = typeof so_category === "string" ? so_category.trim() : "";
+    const catCode = normalizeSoCategoryCode(
+      typeof so_category === "string" ? so_category : ""
+    );
     if (!catCode) {
       return NextResponse.json(
         { success: false, message: "so_category tidak valid" },
@@ -134,12 +151,20 @@ export async function POST(req: NextRequest) {
       await pool.query(`DELETE FROM item_required_so WHERE so_category = $1`, [soCategoryId]);
 
       if (itemsArray.length > 0) {
-        // Insert sekaligus mengisi item_category_id dari tabel item
+        // Insert item wajib SO untuk kategori ini.
+        // category_item_required_so_id diisi berdasarkan item_category_id dari item.
         await pool.query(
-          `INSERT INTO item_required_so (item_id, so_category, item_category_id)
-           SELECT i.id AS item_id, $2 AS so_category, i.item_category_id
+          `INSERT INTO item_required_so (item_id, so_category, category_item_required_so_id)
+           SELECT DISTINCT ON (i.id)
+             i.id AS item_id,
+             $2 AS so_category,
+             cirs.id AS category_item_required_so_id
            FROM UNNEST($1::uuid[]) AS t(item_id)
-           JOIN item i ON i.id = t.item_id`,
+           JOIN item i ON i.id = t.item_id
+           JOIN category_item_required_so cirs
+             ON cirs.item_category_id = i.item_category_id
+            AND cirs.archived = FALSE
+           ORDER BY i.id, cirs.created_at DESC`,
           [itemsArray, soCategoryId]
         );
       }
