@@ -1,6 +1,8 @@
 // Notification utilities for sound and vibration
 // Supports all devices (mobile, tablet, laptop, desktop)
 
+import { emitToast } from "@/app/components/ToastProvider";
+
 export type NotificationType = 'success' | 'error' | 'warning' | 'info';
 
 export interface NotificationSettings {
@@ -129,14 +131,15 @@ export const showAlert = async (
   message: string,
   title?: string
 ): Promise<boolean> => {
-  // Show browser alert as fallback
-  const fullMessage = title ? `${title}\n\n${message}` : message;
-  
   // Play notification
   await notifyWithVibration(type, message);
-  
-  // Show alert
-  alert(fullMessage);
+
+  // Show toast UI
+  emitToast({
+    type,
+    message,
+    title,
+  });
   
   return true;
 };

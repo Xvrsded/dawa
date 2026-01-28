@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import * as XLSX from 'xlsx';
+import * as XLSX from 'xlsx-js-style';
 
 import { 
   SearchIcon, 
@@ -457,22 +457,20 @@ export default function LaporanLabaRugiPage() {
         { variable_name: "Beban Gaji", variable_type: "expense", amount: parseInt(formData.bebanGaji || "0") },
         { variable_name: "Beban Lain-Lain", variable_type: "expense", amount: parseInt(formData.bebanLainLain || "0") },
         { variable_name: "Biaya Utilitas", variable_type: "expense", amount: parseInt(formData.biayaUtilitas || "0") },
-        { variable_name: "Kas Awal", variable_type: "cash", amount: kasAwal },
-        { variable_name: "Persediaan Baru", variable_type: "cash", amount: persediaanBaru },
-        { variable_name: "Peralatan", variable_type: "cash", amount: peralatan }
       ];
 
       // Create profit loss report
       const reportData = {
-        outlet_id: selectedOutlet,
+        outlet_id: reportType === 'management' ? selectedOutlet : null,
+        warehouse_id: reportType === 'warehouse' ? selectedWarehouse : null,
         report_month: new Date().getMonth() + 1,
         report_year: new Date().getFullYear(),
         total_revenue: penjualan,
         total_expense: totalPengeluaran,
         gross_profit: labaKotor,
         net_profit: labaBersih,
-        variables: variables,
-        report_type: reportType,
+        generated_excel_url: null,
+        variables,
       };
 
       const response = await fetch('/api/laporan-laba-rugi', {
@@ -488,11 +486,13 @@ export default function LaporanLabaRugiPage() {
       if (result.success) {
         // Load template and fill in values
         const periodText = new Date().toLocaleString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase();
-        const templateUrl = '/images/templates/Template Laba Rugi.xlsx';
+        const templateUrl = reportType === 'warehouse'
+          ? '/images/templates/Template Laba Rugi Warehouse.xlsx'
+          : '/images/templates/Template Laba Rugi.xlsx';
 
         const tmplResp = await fetch(templateUrl);
         const tmplBuffer = await tmplResp.arrayBuffer();
-        const wb = XLSX.read(tmplBuffer, { type: 'array' });
+        const wb = XLSX.read(tmplBuffer, { type: 'array', cellStyles: true });
         const sheetName = wb.SheetNames[0];
         const ws = wb.Sheets[sheetName];
 
@@ -512,15 +512,46 @@ export default function LaporanLabaRugiPage() {
         };
 
         // Helper: write number to column next to label (assumes amount is in the next column)
+        // Keep existing cell styles/number formats from the template.
         const setAmountNextToLabel = (label: string, amount: number) => {
           const pos = findCellByValue(label);
-          if (pos) {
+          if (!pos) return;
+
+          const labelAddr = XLSX.utils.encode_cell({ r: pos.r, c: pos.c });
+          const targetAddr = XLSX.utils.encode_cell({ r: pos.r, c: pos.c + 1 });
+          const existing = ws[targetAddr] as any;
+          if (existing) {
+            existing.t = 'n';
+            existing.v = amount;
+            ws[targetAddr] = existing;
+          } else {
+            const fallbackStyle = (ws[labelAddr] as any)?.s;
+            ws[targetAddr] = { t: 'n', v: amount, s: fallbackStyle } as any;
+          }
+        };
+
+        const setAmountNextToAnyLabel = (labels: string[], amount: number) => {
+          for (const label of labels) {
+            const pos = findCellByValue(label);
+            if (!pos) continue;
+
+            const labelAddr = XLSX.utils.encode_cell({ r: pos.r, c: pos.c });
             const targetAddr = XLSX.utils.encode_cell({ r: pos.r, c: pos.c + 1 });
-            ws[targetAddr] = { t: 'n', v: amount } as any;
+            const existing = ws[targetAddr] as any;
+            if (existing) {
+              existing.t = 'n';
+              existing.v = amount;
+              ws[targetAddr] = existing;
+            } else {
+              const fallbackStyle = (ws[labelAddr] as any)?.s;
+              ws[targetAddr] = { t: 'n', v: amount, s: fallbackStyle } as any;
+            }
+            return;
           }
         };
 
         // Helper: replace placeholder text anywhere in sheet
+        // Keep existing cell styles from the template.
         const replacePlaceholder = (placeholder: string, text: string) => {
           const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
           for (let R = range.s.r; R <= range.e.r; R++) {
@@ -528,7 +559,28 @@ export default function LaporanLabaRugiPage() {
               const addr = XLSX.utils.encode_cell({ r: R, c: C });
               const cell = ws[addr];
               if (cell && typeof cell.v === 'string' && cell.v.includes(placeholder)) {
-                ws[addr] = { t: 's', v: cell.v.replace(placeholder, text) } as any;
+                const next = { ...(cell as any) };
+                next.t = 's';
+                next.v = (cell.v as string).replace(placeholder, text);
+                ws[addr] = next;
+              }
+            }
+          }
+        };
+
+        // Some templates already contain a fixed 'PERIODE <MONTH YEAR>' string.
+        // Force it to match the export date.
+        const replacePeriodLine = (periodLine: string) => {
+          const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+          for (let R = range.s.r; R <= range.e.r; R++) {
+            for (let C = range.s.c; C <= range.e.c; C++) {
+              const addr = XLSX.utils.encode_cell({ r: R, c: C });
+              const cell = ws[addr];
+              if (cell && typeof cell.v === 'string' && cell.v.trim().toUpperCase().startsWith('PERIODE ')) {
+                const next = { ...(cell as any) };
+                next.t = 's';
+                next.v = periodLine;
+                ws[addr] = next;
               }
             }
           }
@@ -542,28 +594,30 @@ export default function LaporanLabaRugiPage() {
         );
         replacePlaceholder('{{ADMIN}}',
           reportType === 'management'
-            ? admins.find(a => a.id === selectedAdmin)?.full_name || ''
+            ? admins.find(a => a.full_name === selectedAdmin)?.full_name || ''
             : warehouseAdmins.find(a => a.full_name === selectedAdmin)?.full_name || ''
         );
         replacePlaceholder('{{PERIODE}}', periodText);
+        replacePeriodLine(`PERIODE ${periodText}`);
 
         // Map and fill main Profit & Loss numbers by label
-        setAmountNextToLabel('Penjualan', penjualan);
-        setAmountNextToLabel('Stok Awal', stokAwal);
-        setAmountNextToLabel('Pembelian Bahan Baku', pembelianBahanBaku);
-        setAmountNextToLabel('Stok Akhir', stokAkhir);
-        setAmountNextToLabel('Stok yang terpakai', stokTerpakai);
-        setAmountNextToLabel('Laba Kotor', labaKotor);
+        setAmountNextToAnyLabel(['Penjualan'], penjualan);
+        setAmountNextToAnyLabel(['Stok Awal', 'Bahan Baku Awal'], stokAwal);
+        setAmountNextToAnyLabel(['Pembelian Bahan Baku'], pembelianBahanBaku);
+        setAmountNextToAnyLabel(['Bahan Baku Yang Tersedia'], stokAwal + pembelianBahanBaku);
+        setAmountNextToAnyLabel(['Stok Akhir', 'Bahan Baku Akhir'], stokAkhir);
+        setAmountNextToAnyLabel(['Stok yang terpakai', 'Bahan Baku Terpakai'], stokTerpakai);
+        setAmountNextToAnyLabel(['Laba Kotor'], labaKotor);
 
         // Expenses
-        setAmountNextToLabel('Beban Perlengkapan Dapur', parseInt(formData.bebanPerlengkapanDapur || '0'));
-        setAmountNextToLabel('Beban Perlengkapan Kasir', parseInt(formData.bebanPerlengkapanKasir || '0'));
-        setAmountNextToLabel('Biaya Sewa', parseInt(formData.biayaSewa || '0'));
-        setAmountNextToLabel('Beban Gaji', parseInt(formData.bebanGaji || '0'));
-        setAmountNextToLabel('Beban Lain-Lain', parseInt(formData.bebanLainLain || '0'));
-        setAmountNextToLabel('Biaya Utilitas', parseInt(formData.biayaUtilitas || '0'));
-        setAmountNextToLabel('Total Pengeluaran', totalPengeluaran);
-        setAmountNextToLabel('Laba Bersih', labaBersih);
+        setAmountNextToAnyLabel(['Beban Perlengkapan Dapur'], parseInt(formData.bebanPerlengkapanDapur || '0'));
+        setAmountNextToAnyLabel(['Beban Perlengkapan Kasir'], parseInt(formData.bebanPerlengkapanKasir || '0'));
+        setAmountNextToAnyLabel(['Biaya Sewa'], parseInt(formData.biayaSewa || '0'));
+        setAmountNextToAnyLabel(['Beban Gaji'], parseInt(formData.bebanGaji || '0'));
+        setAmountNextToAnyLabel(['Beban Lain-Lain', 'Beban Lain-Lain '], parseInt(formData.bebanLainLain || '0'));
+        setAmountNextToAnyLabel(['Biaya Utilitas'], parseInt(formData.biayaUtilitas || '0'));
+        setAmountNextToAnyLabel(['Total Pengeluaran'], totalPengeluaran);
+        setAmountNextToAnyLabel(['Laba Bersih'], labaBersih);
 
         // Cash Flow
         setAmountNextToLabel('Kas Awal', kasAwal);
@@ -573,7 +627,11 @@ export default function LaporanLabaRugiPage() {
         setAmountNextToLabel('Sisa kas', sisaKas);
 
         // Write file preserving template formatting
-        XLSX.writeFile(wb, `laporan_laba_rugi_${new Date().toISOString().split('T')[0]}.xlsx`);
+        XLSX.writeFile(
+          wb,
+          `laporan_laba_rugi_${new Date().toISOString().split('T')[0]}.xlsx`,
+          { cellStyles: true }
+        );
         
         // Reset form
         setFormData({

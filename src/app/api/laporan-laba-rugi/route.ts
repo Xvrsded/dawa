@@ -101,6 +101,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { 
       outlet_id, 
+      warehouse_id,
       report_month, 
       report_year, 
       total_revenue, 
@@ -112,7 +113,7 @@ export async function POST(request: NextRequest) {
     } = body;
 
     // Validate required fields
-    if (!outlet_id || !report_month || !report_year || !variables || variables.length === 0) {
+    if ((!outlet_id && !warehouse_id) || !report_month || !report_year || !variables || variables.length === 0) {
       return NextResponse.json(
         { success: false, error: 'Missing required fields' },
         { status: 400 }
@@ -134,7 +135,7 @@ export async function POST(request: NextRequest) {
       `;
       
       const reportResult = await pool.query(reportQuery, [
-        outlet_id,
+        outlet_id || null,
         report_month,
         report_year,
         total_revenue,
