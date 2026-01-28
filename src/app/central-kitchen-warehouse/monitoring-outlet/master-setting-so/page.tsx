@@ -77,6 +77,12 @@ export default function MasterSettingSOPage() {
   const aturModeWrapperRef = useRef<HTMLDivElement | null>(null);
   const leftKategoriHeaderRef = useRef<HTMLTableCellElement | null>(null);
 
+  const now = new Date();
+  const currentMonthYearLabel = now.toLocaleDateString("id-ID", {
+    month: "long",
+    year: "numeric",
+  });
+
   const renderTableRows = () => {
   const key = getViewKategoriKey();
   
@@ -1067,7 +1073,9 @@ export default function MasterSettingSOPage() {
           {/* 1. HEADER PANEL */}
           <div className="px-5 py-4 border-b flex items-center justify-between bg-gray-50/50">
             <div>
-              {/* <h2 className="text-lg font-bold text-gray-900">{selectedKategoriOption}</h2> */}
+              <span className="text-md sm:text-md font-semibold text-gray-800">
+                {currentMonthYearLabel}
+              </span>
             </div>
 
             {/* Switcher Tab yang lebih tegas */}
