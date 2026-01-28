@@ -92,6 +92,54 @@ async function getDeletedData(type: string) {
       FROM maintenance_operational_topups WHERE archived = TRUE
       ORDER BY created_at DESC
     `,
+    goods_receipt: `
+      SELECT 
+        gr.id, 
+        ('Purchase WH: ' || COALESCE(gr.invoice_number, '-')) as name, 
+        gr.received_at as created_at, 
+        gr.updated_at, 
+        gr.archived,
+        'goods_receipt' as data_type,
+        (SELECT COUNT(*) FROM goods_receipt_item WHERE goods_receipt_id = gr.id) as dependency_count
+      FROM goods_receipt gr WHERE archived = TRUE
+      ORDER BY updated_at DESC
+    `,
+    warehouse_sale: `
+      SELECT 
+        ws.id, 
+        ('Sale WH: ' || ws.sale_date) as name, 
+        ws.created_at, 
+        ws.updated_at, 
+        ws.archived,
+        'warehouse_sale' as data_type,
+        (SELECT COUNT(*) FROM warehouse_sale_item WHERE warehouse_sale_id = ws.id) as dependency_count
+      FROM warehouse_sale ws WHERE archived = TRUE
+      ORDER BY updated_at DESC
+    `,
+    transaction: `
+      SELECT 
+        t.id, 
+        ('Sale Outlet: ' || COALESCE(t.order_number, '-')) as name, 
+        t.created_at, 
+        t.updated_at, 
+        t.archived,
+        'transaction' as data_type,
+        (SELECT COUNT(*) FROM transaction_item WHERE transaction_id = t.id) as dependency_count
+      FROM transaction t WHERE archived = TRUE
+      ORDER BY updated_at DESC
+    `,
+    cash_ledger: `
+      SELECT 
+        cl.id, 
+        ('Expense Outlet: ' || cl.amount || ' (' || COALESCE(cl.description, '-') || ')') as name, 
+        cl.created_at, 
+        cl.updated_at, 
+        cl.archived,
+        'cash_ledger' as data_type,
+        0 as dependency_count
+      FROM cash_ledger cl WHERE archived = TRUE
+      ORDER BY updated_at DESC
+    `,
   };
 
   if (!queries[type]) {
@@ -127,6 +175,10 @@ export async function GET(req: NextRequest) {
         menuCategories,
         itemCategories,
         topupHistories,
+        goodsReceipts,
+        warehouseSales,
+        transactions,
+        cashLedgers,
       ] = await Promise.all([
         getDeletedData('menu'),
         getDeletedData('recipe'),
@@ -138,6 +190,10 @@ export async function GET(req: NextRequest) {
         getDeletedData('menu_category'),
         getDeletedData('item_category'),
         getDeletedData('topup_history'),
+        getDeletedData('goods_receipt'),
+        getDeletedData('warehouse_sale'),
+        getDeletedData('transaction'),
+        getDeletedData('cash_ledger'),
       ]);
 
       return NextResponse.json({
@@ -153,6 +209,10 @@ export async function GET(req: NextRequest) {
           menu_category: menuCategories,
           item_category: itemCategories,
           topup_history: topupHistories,
+          goods_receipt: goodsReceipts,
+          warehouse_sale: warehouseSales,
+          transaction: transactions,
+          cash_ledger: cashLedgers,
         },
       });
     } else {
@@ -485,6 +545,27 @@ export async function DELETE(req: NextRequest) {
         await client.query(`DELETE FROM maintenance_operational_balance_mutations WHERE topup_id = $1`, [id]);
         await client.query(`DELETE FROM maintenance_operational_topups WHERE id = $1`, [id]);
       },
+
+      goods_receipt: async (id: string) => {
+        await client.query(`DELETE FROM goods_receipt_item WHERE goods_receipt_id = $1`, [id]);
+        await client.query(`DELETE FROM goods_receipt WHERE id = $1`, [id]);
+      },
+
+      warehouse_sale: async (id: string) => {
+        await client.query(`DELETE FROM warehouse_sale_item WHERE warehouse_sale_id = $1`, [id]);
+        await client.query(`DELETE FROM warehouse_sale_complaint WHERE warehouse_sale_id = $1`, [id]);
+        await client.query(`DELETE FROM warehouse_sale_attachment WHERE warehouse_sale_id = $1`, [id]);
+        await client.query(`DELETE FROM warehouse_sale WHERE id = $1`, [id]);
+      },
+
+      transaction: async (id: string) => {
+        await client.query(`DELETE FROM transaction_item WHERE transaction_id = $1`, [id]);
+        await client.query(`DELETE FROM transaction WHERE id = $1`, [id]);
+      },
+
+      cash_ledger: async (id: string) => {
+        await client.query(`DELETE FROM cash_ledger WHERE id = $1`, [id]);
+      },
     };
 
     const strategy = deleteStrategies[type];
@@ -738,6 +819,22 @@ export async function PUT(req: NextRequest) {
 
       topup_history: async (id: string) => {
         await client.query(`UPDATE maintenance_operational_topups SET archived = FALSE WHERE id = $1`, [id]);
+      },
+
+      goods_receipt: async (id: string) => {
+        await client.query(`UPDATE goods_receipt SET archived = FALSE, updated_at = NOW() WHERE id = $1`, [id]);
+      },
+
+      warehouse_sale: async (id: string) => {
+        await client.query(`UPDATE warehouse_sale SET archived = FALSE, updated_at = NOW() WHERE id = $1`, [id]);
+      },
+
+      transaction: async (id: string) => {
+        await client.query(`UPDATE transaction SET archived = FALSE, updated_at = NOW() WHERE id = $1`, [id]);
+      },
+
+      cash_ledger: async (id: string) => {
+        await client.query(`UPDATE cash_ledger SET archived = FALSE, updated_at = NOW() WHERE id = $1`, [id]);
       },
     };
 

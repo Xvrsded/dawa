@@ -44,6 +44,10 @@ interface RecycleBinData {
   menu_category: DeletedItem[];
   item_category: DeletedItem[];
   topup_history: DeletedItem[];
+  goods_receipt: DeletedItem[];
+  warehouse_sale: DeletedItem[];
+  transaction: DeletedItem[];
+  cash_ledger: DeletedItem[];
 }
 
 export default function RecycleBinPage() {
@@ -80,6 +84,10 @@ export default function RecycleBinPage() {
     { key: 'supplier' as const, label: 'Supplier', icon: '🚚' },
     { key: 'menu_category' as const, label: 'Kategori Produk', icon: '📂' },
     { key: 'topup_history' as const, label: 'Riwayat Topup', icon: '💸' },
+    { key: 'goods_receipt' as const, label: 'Pembelian WH', icon: '📥' },
+    { key: 'warehouse_sale' as const, label: 'Penjualan WH', icon: '📤' },
+    { key: 'transaction' as const, label: 'Penjualan Outlet', icon: '🛍️' },
+    { key: 'cash_ledger' as const, label: 'Pembelian Outlet', icon: '💸' },
     // Item Category moved to Warehouse Recycle Bin
   ];
 
@@ -233,6 +241,30 @@ export default function RecycleBinPage() {
              { label: 'Mutasi Saldo (Credit)', count: 1 }
         ],
         deleteOrder: '1. Mutasi Saldo → 2. Riwayat Topup',
+      },
+      goods_receipt: {
+        type: 'Pembelian WH',
+        icon: '📥',
+        items: [{ label: 'Item Pembelian', count: item.dependency_count || 0 }],
+        deleteOrder: '1. Item Pembelian → 2. Laporan',
+      },
+      warehouse_sale: {
+        type: 'Penjualan WH',
+        icon: '📤',
+        items: [{ label: 'Item Penjualan', count: item.dependency_count || 0 }],
+        deleteOrder: '1. Item Penjualan → 2. Laporan',
+      },
+      transaction: {
+        type: 'Penjualan Outlet',
+        icon: '🛍️',
+        items: [{ label: 'Item Penjualan', count: item.dependency_count || 0 }],
+        deleteOrder: '1. Item Penjualan → 2. Laporan',
+      },
+      cash_ledger: {
+        type: 'Pembelian Outlet',
+        icon: '💸',
+        items: [],
+        deleteOrder: 'Langsung dihapus',
       },
       // item_category moved to warehouse recycle bin
     };

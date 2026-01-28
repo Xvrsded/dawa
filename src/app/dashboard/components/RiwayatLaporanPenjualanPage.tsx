@@ -11,6 +11,7 @@ import {
   BuildingIcon,
   ShoppingBagIcon,
   TrendingUpIcon,
+  TrashIcon,
   InfoIcon
 } from "../../components/Icons";
 
@@ -78,53 +79,80 @@ export default function RiwayatLaporanPenjualanPage() {
   }, []);
 
   // Fetch sales reports
-  useEffect(() => {
-    const fetchSalesReports = async () => {
-      setIsLoading(true);
-      try {
-        const params = new URLSearchParams();
-        if (selectedOutlet) params.append('outlet_id', selectedOutlet);
-        if (dateRange && dateRange !== 'all') {
-          const endDate = new Date();
-          const startDate = new Date();
-          startDate.setDate(endDate.getDate() - parseInt(dateRange));
-          params.append('start_date', startDate.toISOString().split('T')[0]);
-          params.append('end_date', endDate.toISOString().split('T')[0]);
-        }
-        params.append('page', '1');
-        params.append('limit', '50');
-
-        const response = await fetch(`/api/laporan-penjualan?${params}`, { credentials: 'include', cache: 'no-store' });
-        if (response.status === 401) {
-          router.push('/login');
-          return;
-        }
-        const data = await response.json();
-
-        if (data.success) {
-          setSalesReports(data.data);
-
-          // Calculate summary
-          const totalSales = data.data.reduce((sum: number, report: SalesReport) => sum + parseFloat(report.total_amount.toString()), 0);
-          const totalTransactions = data.data.length;
-          const uniqueOutlets = new Set(data.data.map((report: SalesReport) => report.outlet_name)).size;
-          const averagePerTransaction = data.data.length > 0 ? totalSales / data.data.length : 0;
-
-          setSummary({
-            totalSales,
-            totalTransactions,
-            activeOutlets: uniqueOutlets,
-            averagePerTransaction
-          });
-        }
-      } catch (error) {
-        console.error('Error fetching sales reports:', error);
-      } finally {
-        setIsLoading(false);
+  // Fetch sales reports
+  const loadReports = async () => {
+    setIsLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (selectedOutlet) params.append('outlet_id', selectedOutlet);
+      if (dateRange && dateRange !== 'all') {
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(endDate.getDate() - parseInt(dateRange));
+        params.append('start_date', startDate.toISOString().split('T')[0]);
+        params.append('end_date', endDate.toISOString().split('T')[0]);
       }
-    };
-    fetchSalesReports();
+      params.append('page', '1');
+      params.append('limit', '50');
+
+      const response = await fetch(`/api/laporan-penjualan?${params}`, { credentials: 'include', cache: 'no-store' });
+      if (response.status === 401) {
+        router.push('/login');
+        return;
+      }
+      const data = await response.json();
+
+      if (data.success) {
+        setSalesReports(data.data);
+
+        // Calculate summary
+        const totalSales = data.data.reduce((sum: number, report: SalesReport) => sum + parseFloat(report.total_amount.toString()), 0);
+        const totalTransactions = data.data.length;
+        const uniqueOutlets = new Set(data.data.map((report: SalesReport) => report.outlet_name)).size;
+        const averagePerTransaction = data.data.length > 0 ? totalSales / data.data.length : 0;
+
+        setSummary({
+          totalSales,
+          totalTransactions,
+          activeOutlets: uniqueOutlets,
+          averagePerTransaction
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching sales reports:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadReports();
   }, [selectedOutlet, dateRange]);
+
+  const handleDelete = async (report: SalesReport) => {
+    if (!confirm('Apakah Anda yakin ingin menghapus laporan ini? Data akan dipindahkan ke Recycle Bin.')) return;
+
+    try {
+      const params = new URLSearchParams({
+          id: report.id
+      });
+
+      const response = await fetch(`/api/laporan-penjualan?${params}`, {
+        method: 'DELETE',
+      });
+      const result = await response.json();
+
+      if (result.success) {
+        alert("Laporan berhasil dihapus");
+        loadReports();
+      } else {
+        alert("Gagal menghapus laporan: " + result.error);
+      }
+    } catch (error) {
+      console.error("Error deleting report:", error);
+      alert("Terjadi kesalahan saat menghapus laporan");
+    }
+  };
 
   // Derived data: apply client-side sort & search
   const sortedReports = [...salesReports].sort((a, b) => {
@@ -492,6 +520,13 @@ export default function RiwayatLaporanPenjualanPage() {
                           className="text-[#1283e3] hover:text-[#0f6bb8] text-sm"
                         >
                           Detail
+                        </button>
+                        <button
+                          onClick={() => handleDelete(report)}
+                          className="text-red-600 hover:text-red-700 text-sm"
+                          title="Hapus"
+                        >
+                          Hapus
                         </button>
                         <button
                           onClick={() => {
