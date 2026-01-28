@@ -373,15 +373,21 @@ export default function DashboardPage() {
     const confirmPin = managementPinConfirm.trim();
 
     if (!newPin || !confirmPin) {
-      setManagementPinError("PIN baru dan konfirmasi wajib diisi");
+      const msg = "PIN baru dan konfirmasi wajib diisi";
+      setManagementPinError(msg);
+      await showError(msg);
       return;
     }
     if (!/^\d{6}$/.test(newPin) || !/^\d{6}$/.test(confirmPin)) {
-      setManagementPinError("PIN harus 6 digit angka");
+      const msg = "PIN harus 6 digit angka";
+      setManagementPinError(msg);
+      await showError(msg);
       return;
     }
     if (newPin !== confirmPin) {
-      setManagementPinError("Konfirmasi PIN tidak sama");
+      const msg = "Konfirmasi PIN tidak sama";
+      setManagementPinError(msg);
+      await showError(msg);
       return;
     }
 
@@ -399,10 +405,13 @@ export default function DashboardPage() {
       }
 
       setManagementPinMessage("PIN berhasil disimpan");
+      await showSuccess("PIN berhasil disimpan");
       setManagementPinNew("");
       setManagementPinConfirm("");
     } catch (e: any) {
-      setManagementPinError(e?.message || "Gagal menyimpan PIN");
+      const msg = e?.message || "Gagal menyimpan PIN";
+      setManagementPinError(msg);
+      await showError(msg);
     } finally {
       setManagementPinSubmitting(false);
     }

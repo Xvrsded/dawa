@@ -13,6 +13,8 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState<"top10" | "all">("top10");
+  const [selectedOutlet, setSelectedOutlet] = useState<string>("all");
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: "", end: "" });
   const [customers, setCustomers] = useState<
     Array<{
       id: string;
@@ -228,32 +230,70 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
     };
   }, []);
 
-  // Data yang difilter untuk tabel (dipengaruhi search)
+  // Data yang difilter untuk tabel (dipengaruhi search, outlet, dan tanggal)
   const filteredTableCustomers = customers.filter((c) => {
     const q = search.toLowerCase();
-    if (!q) return true;
+    if (q) {
+      const name = (c.full_name || "").toLowerCase();
+      const wa = (c.wa_number || "").toLowerCase();
+      const agg = customerTotals[c.id];
+      const outletNameFromAgg = agg?.outlet_id ? outletMap[agg.outlet_id] : undefined;
+      const outletName = (
+        (c.outlet_name as string | undefined) ||
+        (c.registration_outlet_name as string | undefined) ||
+        outletNameFromAgg ||
+        ""
+      ).toLowerCase();
 
-    const name = (c.full_name || "").toLowerCase();
-    const wa = (c.wa_number || "").toLowerCase();
+      if (!(name.includes(q) || wa.includes(q) || outletName.includes(q))) {
+        return false;
+      }
+    }
 
-    const agg = customerTotals[c.id];
-    const outletNameFromAgg = agg?.outlet_id ? outletMap[agg.outlet_id] : undefined;
-    const outletName = (
-      (c.outlet_name as string | undefined) ||
-      (c.registration_outlet_name as string | undefined) ||
-      outletNameFromAgg ||
-      ""
-    ).toLowerCase();
+    // Filter outlet
+    if (selectedOutlet !== "all") {
+      const agg = customerTotals[c.id];
+      const outletNameFromAgg = agg?.outlet_id ? outletMap[agg.outlet_id] : undefined;
+      const outletName = (
+        (c.outlet_name as string | undefined) ||
+        (c.registration_outlet_name as string | undefined) ||
+        outletNameFromAgg ||
+        ""
+      );
+      
+      const customerOutletId = agg?.outlet_id || "";
+      if (customerOutletId !== selectedOutlet) {
+        return false;
+      }
+    }
 
-    return (
-      name.includes(q) ||
-      wa.includes(q) ||
-      outletName.includes(q)
-    );
+    // Filter tanggal
+    if (dateRange.start || dateRange.end) {
+      const joinDate = c.created_at ? new Date(c.created_at) : null;
+      if (!joinDate) return false;
+      
+      if (dateRange.start) {
+        const startDate = new Date(dateRange.start);
+        if (joinDate < startDate) return false;
+      }
+      
+      if (dateRange.end) {
+        const endDate = new Date(dateRange.end);
+        endDate.setHours(23, 59, 59, 999);
+        if (joinDate > endDate) return false;
+      }
+    }
+
+    return true;
   });
 
-  // Data untuk ranking Top 10 (tidak terpengaruh search)
+  // Data untuk ranking Top 10 (tidak terpengaruh search, outlet, dan tanggal)
+  // Filter out customers with empty names or dashes
   const rankedTop10 = [...customers]
+    .filter((c) => {
+      const name = (c.full_name || "").trim();
+      return name && name !== "-" && name !== "";
+    })
     .map((c) => {
       const agg = customerTotals[c.id];
       const totalBelanja = agg
@@ -415,23 +455,73 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
           </div>
         ) : (
           <div className="rounded-xl border border-[#e6eef7] bg-white overflow-hidden">
-            {/* Header Data Keseluruhan + Search */}
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 px-4 pt-4 pb-3 border-b border-[#e6eef7]">
-              <div className="flex items-center gap-2">
-                <span className="text-[#1283e3] text-lg">📋</span>
-                <div>
-                  <div className="text-sm font-semibold text-[#1d2430]">Data Keseluruhan</div>
-                  <div className="text-xs text-[#6e7787]">Daftar semua pelanggan terdaftar</div>
+            {/* Header Data Keseluruhan + Search + Filters */}
+            <div className="flex flex-col gap-4 px-4 pt-4 pb-3 border-b border-[#e6eef7]">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-[#1283e3] text-lg">📋</span>
+                  <div>
+                    <div className="text-sm font-semibold text-[#1d2430]">Data Keseluruhan</div>
+                    <div className="text-xs text-[#6e7787]">Daftar semua pelanggan terdaftar</div>
+                  </div>
+                </div>
+                <div className="w-full md:w-64 h-10 flex items-center rounded-md border border-[#dfe7f3] bg-white">
+                  <div className="px-3 text-[#97a1b2]">🔍</div>
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Cari nama, lokasi, atau nomor..."
+                    className="outline-none flex-1 h-full pr-3 text-xs md:text-sm"
+                  />
                 </div>
               </div>
-              <div className="w-full md:w-64 h-10 flex items-center rounded-md border border-[#dfe7f3] bg-white">
-                <div className="px-3 text-[#97a1b2]">🔍</div>
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari nama, lokasi, atau nomor..."
-                  className="outline-none flex-1 h-full pr-3 text-xs md:text-sm"
-                />
+              
+              {/* Filters */}
+              <div className="flex flex-col sm:flex-row gap-3">
+                {/* Outlet Filter */}
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-medium text-[#4a5260]">Outlet:</label>
+                  <select
+                    value={selectedOutlet}
+                    onChange={(e) => setSelectedOutlet(e.target.value)}
+                    className="px-3 py-2 text-xs border border-[#dfe7f3] rounded-md bg-white outline-none focus:border-[#1283e3]"
+                  >
+                    <option value="all">Semua Outlet</option>
+                    {Object.entries(outletMap).map(([id, name]) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                
+                {/* Date Range Filter */}
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-medium text-[#4a5260]">Tanggal:</label>
+                  <input
+                    type="date"
+                    value={dateRange.start}
+                    onChange={(e) => setDateRange(prev => ({ ...prev, start: e.target.value }))}
+                    className="px-3 py-2 text-xs border border-[#dfe7f3] rounded-md bg-white outline-none focus:border-[#1283e3]"
+                    placeholder="Dari"
+                  />
+                  <span className="text-xs text-[#6e7787]">s/d</span>
+                  <input
+                    type="date"
+                    value={dateRange.end}
+                    onChange={(e) => setDateRange(prev => ({ ...prev, end: e.target.value }))}
+                    className="px-3 py-2 text-xs border border-[#dfe7f3] rounded-md bg-white outline-none focus:border-[#1283e3]"
+                    placeholder="Sampai"
+                  />
+                  {(dateRange.start || dateRange.end) && (
+                    <button
+                      onClick={() => setDateRange({ start: "", end: "" })}
+                      className="px-2 py-1 text-xs bg-red-50 text-red-600 border border-red-200 rounded-md hover:bg-red-100"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
