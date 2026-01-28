@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend, AreaChart, Area, XAxis, YAxis, CartesianGrid } from "recharts";
-import * as XLSX from "xlsx-js-style";
+import ExcelJS from 'exceljs';
+import { toPng } from 'html-to-image';
+import { saveAs } from 'file-saver';
 
 type TxItem = {
   id: string;
@@ -57,158 +59,179 @@ export default function TransactionPage() {
   const formatRp = (n: number | string | null | undefined) =>
     `Rp ${Number(n || 0).toLocaleString("id-ID")}`;
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (filteredData.length === 0) {
       alert("Tidak ada data untuk diexport");
       return;
     }
 
-    const wb = XLSX.utils.book_new();
-    const ws: any = {};
+    try {
+      // 1. Capture Charts
+      const pieElement = document.getElementById('chart-pie-card');
+      const trendElement = document.getElementById('chart-trend-card');
 
-    // --- Helper Styles ---
-    const titleStyle = {
-      font: { bold: true, sz: 16, color: { rgb: "000000" } },
-      alignment: { horizontal: "center", vertical: "center" }
-    };
+      let pieImageId = -1;
+      let trendImageId = -1;
+      const workbook = new ExcelJS.Workbook();
 
-    const headerStyle = {
-      fill: { fgColor: { rgb: "2F75B5" } },
-      font: { bold: true, color: { rgb: "FFFFFF" } },
-      alignment: { horizontal: "center", vertical: "center", wrapText: true },
-      border: {
-        top: { style: "thin", color: { rgb: "000000" } },
-        bottom: { style: "thin", color: { rgb: "000000" } },
-        left: { style: "thin", color: { rgb: "000000" } },
-        right: { style: "thin", color: { rgb: "000000" } }
-      }
-    };
+      // Capture logic
+      // Capture logic
+      const captureChart = async (elementId: string) => {
+        const element = document.getElementById(elementId);
+        if (!element) return -1;
 
-    const cellStyle = {
-      alignment: { vertical: "center", wrapText: true },
-      border: {
-        top: { style: "thin", color: { rgb: "000000" } },
-        bottom: { style: "thin", color: { rgb: "000000" } },
-        left: { style: "thin", color: { rgb: "000000" } },
-        right: { style: "thin", color: { rgb: "000000" } }
-      }
-    };
+        try {
+          // Use html-to-image which handles modern CSS (like oklch/lab) better than html2canvas
+          const dataUrl = await toPng(element, {
+            cacheBust: true,
+            backgroundColor: '#ffffff',
+            pixelRatio: 2 // Better quality
+          });
 
-    const centerCellStyle = { ...cellStyle, alignment: { ...cellStyle.alignment, horizontal: "center" } };
-
-    // --- Data Prep ---
-    const headers = [
-      "No",
-      "No. Order",
-      "Waktu",
-      "Outlet",
-      "Pelanggan",
-      "Status",
-      "Metode Bayar",
-      "Total Nominal",
-      "Keterangan"
-    ];
-
-    let currentRow = 0;
-
-    // 1. Title Row
-    XLSX.utils.sheet_add_aoa(ws, [["LAPORAN TRANSAKSI"]], { origin: { r: currentRow, c: 0 } });
-    // Merge title across columns
-    if (!ws["!merges"]) ws["!merges"] = [];
-    ws["!merges"].push({ s: { r: currentRow, c: 0 }, e: { r: currentRow, c: headers.length - 1 } });
-    ws[XLSX.utils.encode_cell({ r: currentRow, c: 0 })].s = titleStyle;
-    currentRow += 2; // spasi
-
-    // 2. Info Rows (Filter Info)
-    const dateStr = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-    const infoRows = [
-      [`Tanggal Cetak: ${dateStr}`],
-      [`Filter Status: ${selectedStatus === 'all' ? 'Semua' : selectedStatus}`],
-      [`Filter Outlet: ${selectedOutlet === 'all' ? 'Semua' : outlets.find(o => o.id === selectedOutlet)?.name || '-'}`]
-    ];
-    XLSX.utils.sheet_add_aoa(ws, infoRows, { origin: { r: currentRow, c: 0 } });
-    currentRow += infoRows.length + 1;
-
-    // 3. Header Row
-    XLSX.utils.sheet_add_aoa(ws, [headers], { origin: { r: currentRow, c: 0 } });
-
-    // Apply Header Style
-    for (let c = 0; c < headers.length; c++) {
-      const cellRef = XLSX.utils.encode_cell({ r: currentRow, c: c });
-      if (!ws[cellRef]) continue;
-      ws[cellRef].s = headerStyle;
-    }
-    currentRow++;
-
-    // 4. Data Rows
-    const dataRows = filteredData.map((item, index) => [
-      index + 1,
-      item.order_number || "-",
-      new Date(item.created_at).toLocaleString("id-ID"),
-      item.outlet?.name || "-",
-      item.customer?.name || "Umum",
-      item.status || "-",
-      item.payment_method_name || "-",
-      Number(item.total_amount || 0),
-      item.note || "-"
-    ]);
-
-    XLSX.utils.sheet_add_aoa(ws, dataRows, { origin: { r: currentRow, c: 0 } });
-
-    // Apply Cell Styles
-    for (let r = 0; r < dataRows.length; r++) {
-      for (let c = 0; c < headers.length; c++) {
-        const cellRef = XLSX.utils.encode_cell({ r: currentRow + r, c: c });
-        if (!ws[cellRef]) continue;
-
-        // Center align for specific columns (No, Order, Status)
-        // Others left aligned default
-        if (c === 0 || c === 5 || c === 1) {
-          ws[cellRef].s = centerCellStyle;
-        } else {
-          ws[cellRef].s = cellStyle;
+          const buffer = dataUrl.replace(/^data:image\/png;base64,/, "");
+          return workbook.addImage({
+            base64: buffer,
+            extension: 'png',
+          });
+        } catch (err) {
+          console.error(`Failed to capture chart ${elementId}:`, err);
+          return -1;
         }
+      };
 
-        // Format Currency for Total (Column Index 7)
-        if (c === 7) {
-          ws[cellRef].z = '#,##0';
-        }
+      if (pieElement) {
+        pieImageId = await captureChart('chart-pie-card');
       }
+
+      if (trendElement) {
+        trendImageId = await captureChart('chart-trend-card');
+      }
+
+      // 2. Setup Sheet
+      const ws = workbook.addWorksheet('Data Transaksi');
+
+      // Styles
+      const titleFont = { name: 'Arial', family: 4, size: 16, bold: true };
+      const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '2F75B5' } } as ExcelJS.Fill;
+      const headerFont = { name: 'Arial', color: { argb: 'FFFFFF' }, bold: true };
+      const centerAlign = { vertical: 'middle', horizontal: 'center' } as Partial<ExcelJS.Alignment>;
+      const borderStyle = {
+        top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' }
+      } as Partial<ExcelJS.Borders>;
+
+      let currentRow = 1;
+
+      // Title
+      ws.mergeCells(`A${currentRow}:I${currentRow}`);
+      const titleCell = ws.getCell(`A${currentRow}`);
+      titleCell.value = "LAPORAN TRANSAKSI";
+      titleCell.font = titleFont;
+      titleCell.alignment = centerAlign;
+      currentRow += 2;
+
+      // Info
+      const dateStr = new Date().toLocaleDateString("id-ID", { day: 'numeric', month: 'long', year: 'numeric' });
+      ws.getCell(`A${currentRow}`).value = `Tanggal Cetak: ${dateStr}`;
+      currentRow++;
+      ws.getCell(`A${currentRow}`).value = `Filter Status: ${selectedStatus === 'all' ? 'Semua' : selectedStatus}`;
+      currentRow++;
+      ws.getCell(`A${currentRow}`).value = `Filter Outlet: ${selectedOutlet === 'all' ? 'Semua' : outlets.find(o => o.id === selectedOutlet)?.name || '-'}`;
+      currentRow += 2;
+
+      // Insert Images (AT THE TOP)
+      if (pieImageId !== -1) {
+        ws.addImage(pieImageId, {
+          tl: { col: 0, row: currentRow - 1 }, // A relative
+          ext: { width: 350, height: 250 }
+        });
+      }
+
+      if (trendImageId !== -1) {
+        ws.addImage(trendImageId, {
+          tl: { col: 4, row: currentRow - 1 }, // E relative
+          ext: { width: 500, height: 250 }
+        });
+      }
+
+      // Add spacer for images
+      if (pieImageId !== -1 || trendImageId !== -1) {
+        currentRow += 15; // Space for charts
+      }
+
+      // Headers
+      const headers = ["No", "No. Order", "Waktu", "Outlet", "Pelanggan", "Status", "Metode Bayar", "Total Nominal", "Keterangan"];
+      const headerRow = ws.getRow(currentRow);
+      headerRow.values = headers;
+
+      headers.forEach((h, i) => {
+        const cell = ws.getCell(currentRow, i + 1);
+        cell.fill = headerFill;
+        cell.font = headerFont;
+        cell.alignment = centerAlign;
+        cell.border = borderStyle;
+      });
+      currentRow++;
+
+      // Data
+      filteredData.forEach((item, index) => {
+        const rowValues = [
+          index + 1,
+          item.order_number || "-",
+          new Date(item.created_at).toLocaleString("id-ID"),
+          item.outlet?.name || "-",
+          item.customer?.name || "Umum",
+          item.status || "-",
+          item.payment_method_name || "-",
+          Number(item.total_amount || 0),
+          item.note || "-"
+        ];
+        const row = ws.getRow(currentRow);
+        row.values = rowValues;
+
+        // Styles for data row
+        row.eachCell((cell, colNumber) => {
+          cell.border = borderStyle;
+          cell.alignment = { vertical: 'middle', wrapText: true };
+          if (colNumber === 1 || colNumber === 6 || colNumber === 2) {
+            cell.alignment = { ...cell.alignment, horizontal: 'center' };
+          }
+          if (colNumber === 8) { // Total Nominal (H)
+            cell.numFmt = '#,##0';
+          }
+        });
+        currentRow++;
+      });
+
+      currentRow += 2;
+
+      // Column Widths
+      ws.getColumn(1).width = 5;
+      ws.getColumn(2).width = 20;
+      ws.getColumn(3).width = 22;
+      ws.getColumn(4).width = 20;
+      ws.getColumn(5).width = 20;
+      ws.getColumn(6).width = 15;
+      ws.getColumn(7).width = 20;
+      ws.getColumn(8).width = 15;
+      ws.getColumn(9).width = 30;
+
+      // Footer
+      ws.mergeCells(`A${currentRow}:I${currentRow}`);
+      const footerCell = ws.getCell(`A${currentRow}`);
+      footerCell.value = "Created by leeasy.id";
+      footerCell.font = { italic: true, color: { argb: '555555' }, size: 10 };
+      footerCell.alignment = centerAlign;
+
+      // Export
+      const buffer = await workbook.xlsx.writeBuffer();
+      const fileName = `Laporan_Transaksi_${dateStr.replace(/ /g, "_")}.xlsx`;
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      saveAs(blob, fileName);
+
+    } catch (e: any) {
+      console.error(e);
+      alert("Gagal export excel: " + e.message);
     }
-
-    // 5. Column Widths
-    ws["!cols"] = [
-      { wch: 5 },  // No
-      { wch: 20 }, // No. Order
-      { wch: 22 }, // Waktu
-      { wch: 20 }, // Outlet
-      { wch: 20 }, // Pelanggan
-      { wch: 15 }, // Status
-      { wch: 20 }, // Metode
-      { wch: 15 }, // Total
-      { wch: 30 }  // Keterangan
-    ];
-
-    // 6. Footer Credit
-    currentRow += dataRows.length + 1; // Move past data
-    XLSX.utils.sheet_add_aoa(ws, [["Created by leeasy.id"]], { origin: { r: currentRow, c: 0 } });
-    if (!ws["!merges"]) ws["!merges"] = [];
-    ws["!merges"].push({ s: { r: currentRow, c: 0 }, e: { r: currentRow, c: headers.length - 1 } });
-    const footerRef = XLSX.utils.encode_cell({ r: currentRow, c: 0 });
-    if (!ws[footerRef]) ws[footerRef] = { t: 's', v: "Created by leeasy.id" }; // Safety init
-    ws[footerRef].s = {
-      font: { italic: true, sz: 10, color: { rgb: "555555" } },
-      alignment: { horizontal: "center", vertical: "center" }
-    };
-
-    // Finalize
-    // Calculate range manually since we built it piece by piece
-    const range = { s: { c: 0, r: 0 }, e: { c: headers.length - 1, r: currentRow } };
-    ws['!ref'] = XLSX.utils.encode_range(range);
-
-    XLSX.utils.book_append_sheet(wb, ws, "Data Transaksi");
-    const fileName = `Laporan_Transaksi_${dateStr.replace(/ /g, "_")}.xlsx`;
-    XLSX.writeFile(wb, fileName);
   };
 
   const highlightText = (text: string, search: string) => {
@@ -435,7 +458,7 @@ export default function TransactionPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
         {/* Pie Chart Section */}
-        <div className="lg:col-span-1 bg-white rounded-xl border border-[#e6eef7] p-5 shadow-sm flex flex-col">
+        <div id="chart-pie-card" className="lg:col-span-1 bg-white rounded-xl border border-[#e6eef7] p-5 shadow-sm flex flex-col">
           <div className="text-sm font-semibold text-[#1d2430] mb-4 flex items-center gap-2">
             <span>📊</span> Distribusi Metode Bayar
           </div>
@@ -532,7 +555,7 @@ export default function TransactionPage() {
             Let's put filters in the remaining 2/3 on desktop or keep them separate.
         */}
         <div className="lg:col-span-2 flex flex-col gap-4">
-          <div className="bg-white border border-[#e6eef7] rounded-xl p-5 shadow-sm flex flex-col h-full w-full">
+          <div id="chart-trend-card" className="bg-white border border-[#e6eef7] rounded-xl p-5 shadow-sm flex flex-col h-full w-full">
             <div className="flex items-center justify-between mb-2">
               <div className="text-sm font-semibold text-[#1d2430] flex items-center gap-2">
                 <span className="text-lg">📈</span> Tren Pendapatan
