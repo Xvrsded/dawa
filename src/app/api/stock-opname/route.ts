@@ -191,6 +191,7 @@ export async function POST(req: Request) {
       special_category_id,
       opname_date,
       status,
+      report_number,
     } = body;
 
     // Resolve outlet_id from logged-in user via helper auth
@@ -388,9 +389,10 @@ export async function POST(req: Request) {
         status,
         special_category_id,
         note,
+        report_number,
         created_at
       )
-      VALUES ($1, $2, NULL, $3, $4, $5, NULL, $6, $7, $8, $9, NOW());
+      VALUES ($1, $2, NULL, $3, $4, $5, NULL, $6, $7, $8, $9, $10, NOW());
       `,
       [
         stockOpnameId,
@@ -402,6 +404,7 @@ export async function POST(req: Request) {
         statusValue,
         specialCategoryIdForInsert,
         note || "",
+        report_number || null,
       ]
     );
 
@@ -516,6 +519,7 @@ export async function PUT(req: Request) {
       special_category_id,
       opname_date,
       status,
+      report_number,
     } = body;
 
     // Auth user
@@ -661,10 +665,11 @@ export async function PUT(req: Request) {
       SET status = $1,
           special_category_id = $2,
           note = $3,
+          report_number = $4,
           updated_at = NOW()
-      WHERE id = $4;
+      WHERE id = $5;
       `,
-      [statusValue, specialCategoryIdForUpdate, note || "", id]
+      [statusValue, specialCategoryIdForUpdate, note || "", report_number || null, id]
     );
 
     // Hapus semua item lama lalu insert ulang
@@ -850,6 +855,7 @@ export async function GET(req: Request) {
     const statusFilter = url.searchParams.get("status") || "success";
     const allowedStatus = statusFilter === "draft" ? "draft" : "success";
     const soCategoryFilter = url.searchParams.get("so_category");
+    const specialCategoryCodeFilter = url.searchParams.get("special_category_code");
     const fromDateFilter = url.searchParams.get("from_date");
     const userIdFilter = url.searchParams.get("user_id");
 
@@ -900,6 +906,13 @@ export async function GET(req: Request) {
     if (soCategoryFilter) {
       whereConditions.push(`AND msc.code = $${paramIndex}`);
       queryParams.push(soCategoryFilter);
+      paramIndex++;
+    }
+
+    // Add special_category_code filter if provided
+    if (specialCategoryCodeFilter) {
+      whereConditions.push(`AND sc.code = $${paramIndex}`);
+      queryParams.push(specialCategoryCodeFilter);
       paramIndex++;
     }
 

@@ -33,7 +33,9 @@ export async function GET(req: Request) {
       SELECT
         c.id AS complaint_item_id,
         c.item_id,
-        c.qty_problem
+        c.qty_problem,
+        c.created_at,
+        c.updated_at
       FROM warehouse_sale_complaint_item c
       JOIN warehouse_sale_complaint wsc ON c.complaint_id = wsc.id
       JOIN warehouse_sale ws ON wsc.warehouse_sale_id = ws.id
