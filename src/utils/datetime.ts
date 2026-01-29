@@ -10,8 +10,8 @@
 export function formatDateTimeLengkap(date: Date | string): string {
   const dateObj = typeof date === 'string' ? new Date(date) : date;
   
-  // Convert to Jakarta timezone (UTC+7)
-  const jakartaTime = new Date(dateObj.getTime() + (dateObj.getTimezoneOffset() * 60000) + (7 * 60 * 60 * 1000));
+  // Use proper timezone conversion with toLocaleString
+  const jakartaTime = new Date(dateObj.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
   
   const day = jakartaTime.getDate();
   const month = jakartaTime.getMonth() + 1;
@@ -31,8 +31,8 @@ export function formatDateTimeLengkap(date: Date | string): string {
 export function formatTimeOnly(date: Date | string): string {
   const dateObj = typeof date === 'string' ? new Date(date) : date;
   
-  // Convert to Jakarta timezone (UTC+7)
-  const jakartaTime = new Date(dateObj.getTime() + (dateObj.getTimezoneOffset() * 60000) + (7 * 60 * 60 * 1000));
+  // Use proper timezone conversion with toLocaleString
+  const jakartaTime = new Date(dateObj.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
   
   const hours = String(jakartaTime.getHours()).padStart(2, '0');
   const minutes = String(jakartaTime.getMinutes()).padStart(2, '0');
@@ -49,8 +49,8 @@ export function formatTimeOnly(date: Date | string): string {
 export function formatDateOnly(date: Date | string): string {
   const dateObj = typeof date === 'string' ? new Date(date) : date;
   
-  // Convert to Jakarta timezone (UTC+7)
-  const jakartaTime = new Date(dateObj.getTime() + (dateObj.getTimezoneOffset() * 60000) + (7 * 60 * 60 * 1000));
+  // Use proper timezone conversion with toLocaleString
+  const jakartaTime = new Date(dateObj.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
   
   const day = jakartaTime.getDate();
   const month = jakartaTime.getMonth() + 1;

@@ -52,10 +52,10 @@ function MonitoringLowStockOutletInner() {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      const jakartaTime = new Date();
-      const utc = jakartaTime.getTime() + (jakartaTime.getTimezoneOffset() * 60000);
-      const jakartaOffset = 7 * 60 * 60 * 1000; // 7 hours for WIB
-      setCurrentTime(new Date(utc + jakartaOffset));
+      // Get current time in Jakarta timezone
+      const now = new Date();
+      const jakartaTime = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+      setCurrentTime(jakartaTime);
     }, 1000);
     return () => clearInterval(timer);
   }, []);

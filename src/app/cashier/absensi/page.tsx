@@ -53,10 +53,9 @@ export default function AbsensiPage() {
   useEffect(() => {
     const t = setInterval(() => {
       // Gunakan waktu Jakarta (WIB/UTC+7)
-      const jakartaTime = new Date();
-      const utc = jakartaTime.getTime() + (jakartaTime.getTimezoneOffset() * 60000);
-      const jakartaOffset = 7 * 60 * 60 * 1000; // 7 hours for WIB
-      setNow(new Date(utc + jakartaOffset));
+      const currentTime = new Date();
+      const jakartaTime = new Date(currentTime.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+      setNow(jakartaTime);
     }, 1000);
     return () => clearInterval(t);
   }, []);
@@ -342,9 +341,7 @@ export default function AbsensiPage() {
 
     const ts = new Date();
     // Konversi ke waktu Jakarta untuk timestamp foto
-    const utc = ts.getTime() + (ts.getTimezoneOffset() * 60000);
-    const jakartaOffset = 7 * 60 * 60 * 1000;
-    const jakartaTime = new Date(utc + jakartaOffset);
+    const jakartaTime = new Date(ts.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
     const tsText = jakartaTime.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" });
     const boxHeight = 32;
     ctx.fillStyle = "rgba(0,0,0,0.6)";

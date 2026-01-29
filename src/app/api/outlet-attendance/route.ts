@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
+import { formatDateTimeLengkap } from "@/utils/datetime";
 
 // GET /api/outlet-attendance?start=YYYY-MM-DD&end=YYYY-MM-DD&q=nama&outlet_id=uuid
 export async function GET(req: NextRequest) {
@@ -70,10 +71,13 @@ export async function GET(req: NextRequest) {
       // Format timestamp untuk display: DD/MM/YYYY, HH.MM.SS WIB
       let timestamp = "";
       if (r.tanggal && r.jam_masuk) {
-        const date = new Date(r.tanggal);
-        const dateStr = `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
-        const timeStr = r.jam_masuk.replace(/:/g, '.');
-        timestamp = `${dateStr}, ${timeStr} WIB`;
+        // Gabungkan tanggal dan jam untuk membuat datetime string
+        const dateStr = r.tanggal; // Format: YYYY-MM-DD
+        const timeStr = r.jam_masuk; // Format: HH:MM:SS
+        const dateTimeStr = `${dateStr}T${timeStr}`;
+        
+        // Gunakan utility function untuk format yang konsisten
+        timestamp = formatDateTimeLengkap(dateTimeStr);
       }
 
       return {
