@@ -160,18 +160,25 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
 
 
 
-  // Efek jam digital real-time
+  // Efek jam digital real-time dengan timezone Jakarta
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    const timer = setInterval(() => {
+      const jakartaTime = new Date();
+      const utc = jakartaTime.getTime() + (jakartaTime.getTimezoneOffset() * 60000);
+      const jakartaOffset = 7 * 60 * 60 * 1000; // 7 hours for WIB
+      setCurrentTime(new Date(utc + jakartaOffset));
+    }, 1000);
     return () => clearInterval(timer);
   }, []);
 
-  // Format tanggal dan waktu
+  // Format tanggal dan waktu dengan timezone Jakarta
   const formatTime = (date: Date) => {
     return date.toLocaleTimeString("id-ID", {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
+      timeZone: "Asia/Jakarta",
+      hour12: false
     });
   };
 
@@ -181,6 +188,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
       day: "numeric",
       month: "long",
       year: "numeric",
+      timeZone: "Asia/Jakarta"
     });
   };
 
@@ -231,8 +239,11 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
 
     const loadMaintenanceData = async () => {
       try {
-        const today = new Date();
-        const todayStr = today.toISOString().split("T")[0];
+        const todayJakarta = new Date();
+        const utc = todayJakarta.getTime() + (todayJakarta.getTimezoneOffset() * 60000);
+        const jakartaOffset = 7 * 60 * 60 * 1000;
+        const jakartaToday = new Date(utc + jakartaOffset);
+        const todayStr = jakartaToday.toISOString().split("T")[0];
 
         const [jobs, jobTechGroups, attendanceResp, txSummary, outletPerfResp] =
           await Promise.all([
@@ -306,12 +317,16 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
             const rawPriority = job.priority || "-";
             const normalizedPriority = mapPriority(rawPriority);
 
-            // Format timestamp dari created_at database (format: DD/M/YYYY, HH.MM.SS WIB)
+            // Format timestamp dari created_at database dengan timezone Jakarta
             let timestamp = "-";
             if (job.created_at) {
               const createdDate = new Date(job.created_at);
-              const dateStr = `${createdDate.getDate()}/${createdDate.getMonth() + 1}/${createdDate.getFullYear()}`;
-              const time = `${String(createdDate.getHours()).padStart(2, '0')}.${String(createdDate.getMinutes()).padStart(2, '0')}.${String(createdDate.getSeconds()).padStart(2, '0')}`;
+              // Konversi ke timezone Jakarta
+              const utc = createdDate.getTime() + (createdDate.getTimezoneOffset() * 60000);
+              const jakartaOffset = 7 * 60 * 60 * 1000;
+              const jakartaDate = new Date(utc + jakartaOffset);
+              const dateStr = `${jakartaDate.getDate()}/${jakartaDate.getMonth() + 1}/${jakartaDate.getFullYear()}`;
+              const time = `${String(jakartaDate.getHours()).padStart(2, '0')}.${String(jakartaDate.getMinutes()).padStart(2, '0')}.${String(jakartaDate.getSeconds()).padStart(2, '0')}`;
               timestamp = `${dateStr}, ${time} WIB`;
             }
 

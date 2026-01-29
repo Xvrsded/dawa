@@ -59,7 +59,15 @@ export async function GET(req: NextRequest) {
     const rows = await query(sql, params);
 
     const data = rows.map((r: any) => {
-      // Format timestamp sama seperti maintenance/teknisi: DD/MM/YYYY, HH.MM.SS WIB
+      // Format tanggal untuk filtering (YYYY-MM-DD)
+      let tanggal = "";
+      if (r.tanggal) {
+        // r.tanggal sudah dalam format date dari SQL query
+        const date = new Date(r.tanggal);
+        tanggal = date.toISOString().split('T')[0]; // YYYY-MM-DD
+      }
+
+      // Format timestamp untuk display: DD/MM/YYYY, HH.MM.SS WIB
       let timestamp = "";
       if (r.tanggal && r.jam_masuk) {
         const date = new Date(r.tanggal);
@@ -75,7 +83,8 @@ export async function GET(req: NextRequest) {
         outletKeeperId: r.outlet_keeper_id,
         userId: r.user_id,
         nama: r.nama || "",
-        tanggal: timestamp,
+        tanggal: tanggal, // YYYY-MM-DD untuk filtering
+        timestamp: timestamp, // DD/MM/YYYY, HH.MM.SS WIB untuk display
         jamMasuk: r.jam_masuk || "",
         jamPulang: r.jam_pulang || "",
         status: r.status || "",
