@@ -3,8 +3,7 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend, AreaChart, Area, XAxis, YAxis, CartesianGrid } from "recharts";
-import ExcelJS from 'exceljs';
-import { toPng } from 'html-to-image';
+import * as XLSX from 'xlsx-js-style';
 import { saveAs } from 'file-saver';
 
 type TxItem = {
@@ -151,223 +150,40 @@ export default function TransactionPage() {
     }
 
     try {
-      // 1. Capture Charts
-      const pieElement = document.getElementById('chart-pie-card');
-      const trendElement = document.getElementById('chart-trend-card');
-
-      let pieImageId = -1;
-      let trendImageId = -1;
-      const workbook = new ExcelJS.Workbook();
-
-      // Capture logic
-      // Capture logic
-      const captureChart = async (elementId: string) => {
-        const element = document.getElementById(elementId);
-        if (!element) return -1;
-
-        try {
-          // Use html-to-image which handles modern CSS (like oklch/lab) better than html2canvas
-          const dataUrl = await toPng(element, {
-            cacheBust: true,
-            backgroundColor: '#ffffff',
-            pixelRatio: 2 // Better quality
-          });
-
-          const buffer = dataUrl.replace(/^data:image\/png;base64,/, "");
-          return workbook.addImage({
-            base64: buffer,
-            extension: 'png',
-          });
-        } catch (err) {
-          console.error(`Failed to capture chart ${elementId}:`, err);
-          return -1;
-        }
-      };
-
-      if (pieElement) {
-        pieImageId = await captureChart('chart-pie-card');
-      }
-
-      if (trendElement) {
-        trendImageId = await captureChart('chart-trend-card');
-      }
-
-      // 2. Setup Sheet
-      const ws = workbook.addWorksheet('Data Transaksi');
-
-      // Styles
-      const titleFont = { name: 'Arial', family: 4, size: 16, bold: true };
-      const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '2F75B5' } } as ExcelJS.Fill;
-      const headerFont = { name: 'Arial', color: { argb: 'FFFFFF' }, bold: true };
-      const centerAlign = { vertical: 'middle', horizontal: 'center' } as Partial<ExcelJS.Alignment>;
-      const borderStyle = {
-        top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' }
-      } as Partial<ExcelJS.Borders>;
-
-      let currentRow = 1;
-
-      // Title
-      ws.mergeCells(`A${currentRow}:I${currentRow}`);
-      const titleCell = ws.getCell(`A${currentRow}`);
-      titleCell.value = "LAPORAN TRANSAKSI";
-      titleCell.font = titleFont;
-      titleCell.alignment = centerAlign;
-      currentRow += 2;
-
-      // Info
       const dateStr = new Date().toLocaleDateString("id-ID", { day: 'numeric', month: 'long', year: 'numeric' });
-      ws.getCell(`A${currentRow}`).value = `Tanggal Cetak: ${dateStr}`;
-      currentRow++;
-      ws.getCell(`A${currentRow}`).value = `Filter Status: ${selectedStatus === 'all' ? 'Semua' : selectedStatus}`;
-      currentRow++;
-      ws.getCell(`A${currentRow}`).value = `Filter Outlet: ${selectedOutlet === 'all' ? 'Semua' : outlets.find(o => o.id === selectedOutlet)?.name || '-'}`;
-      currentRow += 2;
+      const filterOutletStr = selectedOutlet === 'all' ? 'Semua' : outlets.find((o) => o.id === selectedOutlet)?.name || '-';
+      const filterStatusStr = selectedStatus === 'all' ? 'Semua' : selectedStatus;
 
-      // 1. Insert Images (Charts First)
-      if (pieImageId !== -1) {
-        ws.addImage(pieImageId, {
-          tl: { col: 0, row: currentRow - 1 }, // A relative
-          ext: { width: 350, height: 250 }
-        });
-      }
+      const headers = ["No", "No. Order", "Waktu", "Outlet", "Pelanggan", "Status", "Metode Bayar", "Total Nominal", "Keterangan"];
+      const rows = filteredData.map((item, index) => [
+        index + 1,
+        item.order_number || "-",
+        new Date(item.created_at).toLocaleString("id-ID"),
+        item.outlet?.name || "-",
+        item.customer?.name || "Umum",
+        item.status || "-",
+        item.payment_method_name || "-",
+        Number(item.total_amount || 0),
+        item.note || "-",
+      ]);
 
-      if (trendImageId !== -1) {
-        ws.addImage(trendImageId, {
-          tl: { col: 4, row: currentRow - 1 }, // E relative
-          ext: { width: 500, height: 250 }
-        });
-      }
-
-      // Add spacer for images
-      if (pieImageId !== -1 || trendImageId !== -1) {
-        currentRow += 15; // Space for charts
-      }
-
-      // 2. Summary Table (Cards)
-      const sumTotalTransaksi = filteredData.length;
-      const sumValidData = selectedStatus === "all" ? filteredData.filter((t) => t.status === "success") : filteredData;
-      const sumTotalNominal = sumValidData.reduce((s, t) => s + Number(t.total_amount || 0), 0);
-      const sumTotalItems = filteredData.reduce((s, t) => {
-        return s + (Array.isArray(t.items) ? t.items.length : 0);
-      }, 0);
-
-      const methodCounts: Record<string, number> = {};
-      filteredData.forEach((t) => {
-        const method = t.payment_method_name || "Tidak Diketahui";
-        methodCounts[method] = (methodCounts[method] || 0) + 1;
-      });
-      const topMethod = Object.entries(methodCounts).sort((a, b) => b[1] - a[1])[0];
-      const sumPangsaDominan = topMethod ? `${topMethod[0]} (${((topMethod[1] / (sumTotalTransaksi || 1)) * 100).toFixed(1)}%)` : "-";
-
-      const summaryHeaders = ["Total Transaksi", "Total Nominal", "Total Item Terjual", "Pangsa Dominan"];
-      const summaryValues = [
-        sumTotalTransaksi,
-        Number(sumTotalNominal),
-        sumTotalItems,
-        sumPangsaDominan
+      const aoa: any[][] = [
+        ["LAPORAN TRANSAKSI"],
+        [`Tanggal Cetak: ${dateStr}`],
+        [`Filter Status: ${filterStatusStr}`],
+        [`Filter Outlet: ${filterOutletStr}`],
+        [],
+        headers,
+        ...rows,
       ];
 
-      // Render Summary with Merged Cells to allow more width
-      // Pair 1: A-B, Pair 2: C-D, Pair 3: E-F, Pair 4: G-H
-      summaryHeaders.forEach((h, i) => {
-        const colStart = (i * 2); // 0, 2, 4, 6
-        const startCell = ws.getCell(currentRow, colStart + 1);
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Data Transaksi');
 
-        ws.mergeCells(currentRow, colStart + 1, currentRow, colStart + 2); // Merge 2 columns
-        startCell.value = h;
-        startCell.fill = headerFill;
-        startCell.font = headerFont;
-        startCell.alignment = centerAlign;
-        startCell.border = borderStyle;
-
-        // Apply style to the merged neighbor as well for border consistency
-        ws.getCell(currentRow, colStart + 2).border = borderStyle;
-      });
-      currentRow++;
-
-      summaryValues.forEach((v, i) => {
-        const colStart = (i * 2);
-        const startCell = ws.getCell(currentRow, colStart + 1);
-
-        ws.mergeCells(currentRow, colStart + 1, currentRow, colStart + 2);
-        startCell.value = v;
-        startCell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-        startCell.border = borderStyle;
-        startCell.font = { bold: true, size: 12 };
-        if (i === 1) startCell.numFmt = '#,##0';
-
-        ws.getCell(currentRow, colStart + 2).border = borderStyle;
-      });
-      currentRow += 2;
-
-      // 3. Main Data Headers
-      const headers = ["No", "No. Order", "Waktu", "Outlet", "Pelanggan", "Status", "Metode Bayar", "Total Nominal", "Keterangan"];
-      const headerRow = ws.getRow(currentRow);
-      headerRow.values = headers;
-
-      headers.forEach((h, i) => {
-        const cell = ws.getCell(currentRow, i + 1);
-        cell.fill = headerFill;
-        cell.font = headerFont;
-        cell.alignment = centerAlign;
-        cell.border = borderStyle;
-      });
-      currentRow++;
-
-      // Data
-      filteredData.forEach((item, index) => {
-        const rowValues = [
-          index + 1,
-          item.order_number || "-",
-          new Date(item.created_at).toLocaleString("id-ID"),
-          item.outlet?.name || "-",
-          item.customer?.name || "Umum",
-          item.status || "-",
-          item.payment_method_name || "-",
-          Number(item.total_amount || 0),
-          item.note || "-"
-        ];
-        const row = ws.getRow(currentRow);
-        row.values = rowValues;
-
-        // Styles for data row
-        row.eachCell((cell, colNumber) => {
-          cell.border = borderStyle;
-          cell.alignment = { vertical: 'middle', wrapText: true };
-          if (colNumber === 1 || colNumber === 6 || colNumber === 2) {
-            cell.alignment = { ...cell.alignment, horizontal: 'center' };
-          }
-          if (colNumber === 8) { // Total Nominal (H)
-            cell.numFmt = '#,##0';
-          }
-        });
-        currentRow++;
-      });
-
-      currentRow += 2;
-
-      // Column Widths
-      ws.getColumn(1).width = 5;
-      ws.getColumn(2).width = 20;
-      ws.getColumn(3).width = 22;
-      ws.getColumn(4).width = 20;
-      ws.getColumn(5).width = 20;
-      ws.getColumn(6).width = 15;
-      ws.getColumn(7).width = 20;
-      ws.getColumn(8).width = 15;
-      ws.getColumn(9).width = 30;
-
-      // Footer
-      ws.mergeCells(`A${currentRow}:I${currentRow}`);
-      const footerCell = ws.getCell(`A${currentRow}`);
-      footerCell.value = "Created by leeasy.id";
-      footerCell.font = { italic: true, color: { argb: '555555' }, size: 10 };
-      footerCell.alignment = centerAlign;
-
-      // Export
-      const buffer = await workbook.xlsx.writeBuffer();
+      const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
       const fileName = `Laporan_Transaksi_${dateStr.replace(/ /g, "_")}.xlsx`;
-      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       saveAs(blob, fileName);
 
     } catch (e: any) {
