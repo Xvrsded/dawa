@@ -80,10 +80,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Hitung window hari absensi berdasarkan jadwal masuk/pulang outlet.
-    // Gunakan NOW() dari database sebagai sumber waktu tunggal agar tidak terjadi mismatch
-    // timezone antara server aplikasi dan database.
-    let now: Date;
+    // Gunakan waktu Jakarta (WIB/UTC+7) sebagai sumber waktu tunggal
+    const nowJakarta = new Date();
+    const utc = nowJakarta.getTime() + (nowJakarta.getTimezoneOffset() * 60000);
+    const jakartaOffset = 7 * 60 * 60 * 1000; // 7 hours for WIB
+    const now = new Date(utc + jakartaOffset);
 
     // Ambil jadwal outlet (schedule_in & schedule_out) sekaligus nama outlet untuk penamaan foto
     let outletName: string | null = null;
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest) {
     let scheduleOutToday: Date;
     try {
       const outletRes = await client.query(
-        "SELECT name, schedule_in, schedule_out, NOW() as now_ts FROM outlet WHERE id = $1 LIMIT 1",
+        "SELECT name, schedule_in, schedule_out FROM outlet WHERE id = $1 LIMIT 1",
         [outletId]
       );
       if (outletRes.rowCount === 0) {
@@ -108,11 +109,8 @@ export async function POST(req: NextRequest) {
         name: string | null;
         schedule_in: string | null;
         schedule_out: string | null;
-        now_ts: string;
       };
 
-      // Gunakan waktu dari database sebagai "now" untuk seluruh validasi
-      now = new Date(row.now_ts);
 
       outletName = row.name || null;
 
@@ -316,8 +314,8 @@ export async function POST(req: NextRequest) {
           outletId,
           outletKeeperId,
           user.id,
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // WIB time
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // WIB time
+          now.toISOString(), // Jakarta time
+          now.toISOString(), // Jakarta time
         ]
       );
 
@@ -359,14 +357,14 @@ export async function POST(req: NextRequest) {
           outletId,
           outletKeeperId,
           user.id,
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // WIB time (UTC+7)
+          now.toISOString(), // Jakarta time
           savedPhotoUrl,
           latitude || null,
           longitude || null,
           status || "hadir",
           note || null,
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // created_at in WIB
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // updated_at in WIB
+          now.toISOString(), // created_at in Jakarta time
+          now.toISOString(), // updated_at in Jakarta time
         ]
       );
     }
@@ -411,11 +409,11 @@ export async function POST(req: NextRequest) {
           WHERE id = $7
         `,
         [
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // WIB time for check_out
+          now.toISOString(), // Jakarta time for check_out
           savedPhotoUrl, 
           latitude || null, 
           longitude || null, 
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // updated_at in WIB
+          now.toISOString(), // updated_at in Jakarta time
           note || null,
           attendanceId
         ]

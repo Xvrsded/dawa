@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
+import { formatDateTimeLengkap } from "@/utils/datetime";
 
 // GET /api/outlet-attendance?start=YYYY-MM-DD&end=YYYY-MM-DD&q=nama&outlet_id=uuid
 export async function GET(req: NextRequest) {
@@ -40,9 +41,9 @@ export async function GET(req: NextRequest) {
         oa.outlet_keeper_id,
         oa.user_id,
         COALESCE(ok.full_name, u.full_name, '') AS nama,
-        COALESCE((oa.check_in_time AT TIME ZONE 'UTC')::date, (oa.created_at AT TIME ZONE 'UTC')::date) AS tanggal,
-        to_char(oa.check_in_time, 'HH24:MI') AS jam_masuk,
-        to_char(oa.check_out_time, 'HH24:MI') AS jam_pulang,
+        COALESCE((oa.check_in_time AT TIME ZONE 'Asia/Jakarta')::date, (oa.created_at AT TIME ZONE 'Asia/Jakarta')::date) AS tanggal,
+        to_char(oa.check_in_time AT TIME ZONE 'Asia/Jakarta', 'HH24:MI:SS') AS jam_masuk,
+        to_char(oa.check_out_time AT TIME ZONE 'Asia/Jakarta', 'HH24:MI:SS') AS jam_pulang,
         oa.status,
         oa.note,
         oa.check_in_photo,
@@ -58,21 +59,44 @@ export async function GET(req: NextRequest) {
 
     const rows = await query(sql, params);
 
-    const data = rows.map((r: any) => ({
-      id: r.id,
-      outletId: r.outlet_id,
-      outletName: r.outlet_name || "",
-      outletKeeperId: r.outlet_keeper_id,
-      userId: r.user_id,
-      nama: r.nama || "",
-      tanggal: r.tanggal ? new Date(r.tanggal).toISOString().split("T")[0] : "",
-      jamMasuk: r.jam_masuk || "",
-      jamPulang: r.jam_pulang || "",
-      status: r.status || "",
-      note: r.note || null,
-      checkInPhoto: r.check_in_photo || null,
-      checkOutPhoto: r.check_out_photo || null,
-    }));
+    const data = rows.map((r: any) => {
+      // Format tanggal untuk filtering (YYYY-MM-DD)
+      let tanggal = "";
+      if (r.tanggal) {
+        // r.tanggal sudah dalam format date dari SQL query
+        const date = new Date(r.tanggal);
+        tanggal = date.toISOString().split('T')[0]; // YYYY-MM-DD
+      }
+
+      // Format timestamp untuk display: DD/MM/YYYY, HH.MM.SS WIB
+      let timestamp = "";
+      if (r.tanggal && r.jam_masuk) {
+        // Gabungkan tanggal dan jam untuk membuat datetime string
+        const dateStr = r.tanggal; // Format: YYYY-MM-DD
+        const timeStr = r.jam_masuk; // Format: HH:MM:SS
+        const dateTimeStr = `${dateStr}T${timeStr}`;
+        
+        // Gunakan utility function untuk format yang konsisten
+        timestamp = formatDateTimeLengkap(dateTimeStr);
+      }
+
+      return {
+        id: r.id,
+        outletId: r.outlet_id,
+        outletName: r.outlet_name || "",
+        outletKeeperId: r.outlet_keeper_id,
+        userId: r.user_id,
+        nama: r.nama || "",
+        tanggal: tanggal, // YYYY-MM-DD untuk filtering
+        timestamp: timestamp, // DD/MM/YYYY, HH.MM.SS WIB untuk display
+        jamMasuk: r.jam_masuk || "",
+        jamPulang: r.jam_pulang || "",
+        status: r.status || "",
+        note: r.note || null,
+        checkInPhoto: r.check_in_photo || null,
+        checkOutPhoto: r.check_out_photo || null,
+      };
+    });
 
     return NextResponse.json({ ok: true, data });
   } catch (error: any) {

@@ -39,6 +39,7 @@ import TopupApprovalPage from "./components/TopupApprovalPage";
 import TopupHistoryPage from "./components/TopupHistoryPage";
 import BankAccountsPage from "./components/BankAccountsPage";
 import WarehouseSaleBankAccountsPage from "./components/WarehouseSaleBankAccountsPage";
+import ApprovalManagementPage from "./components/ApprovalManagementPage";
 import {
   HomeIcon,
   PackageIcon,
@@ -373,15 +374,18 @@ export default function DashboardPage() {
     const confirmPin = managementPinConfirm.trim();
 
     if (!newPin || !confirmPin) {
-      setManagementPinError("PIN baru dan konfirmasi wajib diisi");
+      const msg = "PIN baru dan konfirmasi wajib diisi";
+      setManagementPinError(msg);
       return;
     }
     if (!/^\d{6}$/.test(newPin) || !/^\d{6}$/.test(confirmPin)) {
-      setManagementPinError("PIN harus 6 digit angka");
+      const msg = "PIN harus 6 digit angka";
+      setManagementPinError(msg);
       return;
     }
     if (newPin !== confirmPin) {
-      setManagementPinError("Konfirmasi PIN tidak sama");
+      const msg = "Konfirmasi PIN tidak sama";
+      setManagementPinError(msg);
       return;
     }
 
@@ -402,7 +406,8 @@ export default function DashboardPage() {
       setManagementPinNew("");
       setManagementPinConfirm("");
     } catch (e: any) {
-      setManagementPinError(e?.message || "Gagal menyimpan PIN");
+      const msg = e?.message || "Gagal menyimpan PIN";
+      setManagementPinError(msg);
     } finally {
       setManagementPinSubmitting(false);
     }
@@ -725,8 +730,8 @@ export default function DashboardPage() {
         title: "Laporan & Pembukuan",
         icon: <ReceiptIcon className="w-5 h-5" />,
         items: [
-          "Riwayat Laporan Pembelian Outlet",
-          "Riwayat Laporan Penjualan Outlet",
+          "Riwayat Kas Keluar Outlet",
+          "Riwayat Kas Masuk Outlet",
           "Riwayat Laporan Penjualan WH",
           "Riwayat Laporan Pembelian WH",
           "Laporan Laba Rugi",
@@ -737,13 +742,13 @@ export default function DashboardPage() {
         key: "operasional",
         title: "Maintenance/Teknisi Ops",
         icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash"],
+        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash", "Approval Management"],
       },
       {
         key: "warehouse",
         title: "Warehouse",
         icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: ["Rekening Bank Transaksi Warehouse"],
+        items: ["Rekening Bank Penjualan Warehouse"],
       },
       {
         key: "data-master",
@@ -852,11 +857,11 @@ export default function DashboardPage() {
             currentSubPage === "Kelola Outlet" &&
             "CRUD Akun Outlet / Kelola Outlet"}
           {currentPage === "laporan" &&
-            currentSubPage === "Riwayat Laporan Pembelian Outlet" &&
-            "Laporan & Pembukuan / Riwayat Laporan Pembelian Outlet"}
+            currentSubPage === "Riwayat Kas Keluar Outlet" &&
+            "Laporan & Pembukuan / Riwayat Kas Keluar Outlet"}
           {currentPage === "laporan" &&
-            currentSubPage === "Riwayat Laporan Penjualan Outlet" &&
-            "Laporan & Pembukuan / Riwayat Laporan Penjualan Outlet"}
+            currentSubPage === "Riwayat Kas Masuk Outlet" &&
+            "Laporan & Pembukuan / Riwayat Kas Masuk Outlet"}
           {currentPage === "laporan" &&
             currentSubPage === "Riwayat Laporan Penjualan WH" &&
             "Laporan & Pembukuan / Riwayat Laporan Penjualan WH"}
@@ -898,8 +903,8 @@ export default function DashboardPage() {
               ? "Maintenance/Teknisi Ops / Rekening Bank Petty Cash"
               : "Maintenance/Teknisi Ops")}
           {currentPage === "warehouse" &&
-            (currentSubPage === "Rekening Bank Transaksi Warehouse"
-              ? "Warehouse / Rekening Bank Transaksi Warehouse"
+            (currentSubPage === "Rekening Bank Penjualan Warehouse"
+              ? "Warehouse / Rekening Bank Penjualan Warehouse"
               : "Warehouse")}
           {currentPage === "inventory" &&
             "Inventory Management"}
@@ -1964,11 +1969,11 @@ export default function DashboardPage() {
           )}
         {/* Laporan routes */}
         {currentPage === "laporan" &&
-          currentSubPage === "Riwayat Laporan Pembelian Outlet" && (
+          currentSubPage === "Riwayat Kas Keluar Outlet" && (
             <RiwayatLaporanPembelianPage />
           )}
         {currentPage === "laporan" &&
-          currentSubPage === "Riwayat Laporan Penjualan Outlet" && (
+          currentSubPage === "Riwayat Kas Masuk Outlet" && (
             <RiwayatLaporanPenjualanPage />
           )}
         {currentPage === "laporan" &&
@@ -2152,6 +2157,8 @@ export default function DashboardPage() {
             <BankAccountsPage />
           ) : currentSubPage === "History Petty Cash" ? (
             <TopupHistoryPage />
+          ) : currentSubPage === "Approval Management" ? (
+            <ApprovalManagementPage />
           ) : (
             <OperasionalPage
               activeTab={currentSubPage || "cash-ledger"}
@@ -2159,7 +2166,7 @@ export default function DashboardPage() {
             />
           ))}
         {currentPage === "warehouse" &&
-          (currentSubPage === "Rekening Bank Transaksi Warehouse" ? (
+          (currentSubPage === "Rekening Bank Penjualan Warehouse" ? (
             <WarehouseSaleBankAccountsPage />
           ) : (
             <div className="bg-white rounded-lg border border-[#e6eef7] p-6 text-sm text-[#6e7787]">

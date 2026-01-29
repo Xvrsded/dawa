@@ -6,7 +6,8 @@ import * as XLSX from 'xlsx';
 type Attendance = {
   id: string;
   nama: string;
-  tanggal: string; // YYYY-MM-DD
+  tanggal: string; // YYYY-MM-DD untuk filtering
+  timestamp: string; // DD/MM/YYYY, HH.MM.SS WIB untuk display
   jamMasuk: string; // HH:mm
   jamPulang: string; // HH:mm
   status: "Hadir" | "Izin" | "Sakit" | "Alfa";
@@ -34,6 +35,85 @@ export default function AbsensiKaryawanPage() {
     url: string;
     title: string;
   } | null>(null);
+  const [selectedForDelete, setSelectedForDelete] = useState<Set<string>>(new Set());
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDelete = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    
+    if (!confirm(`Apakah Anda yakin ingin menghapus ${ids.length} data absensi? Data akan dipindahkan ke Recycle Bin.`)) {
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      const response = await fetch('/api/outlet-attendance/delete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ ids }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Gagal menghapus data');
+      }
+
+      // Refresh data
+      const controller = new AbortController();
+      const fetchData = async () => {
+        try {
+          setLoading(true);
+          setError(null);
+          const params = new URLSearchParams();
+          if (range.start) params.set("start", range.start);
+          if (range.end) params.set("end", range.end);
+          if (q) params.set("q", q);
+          const res = await fetch(`/api/outlet-attendance?${params.toString()}`, {
+            signal: controller.signal,
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          const apiRows = (json?.data || []) as any[];
+          const mapped: Attendance[] = apiRows.map((r) => ({
+            id: r.id,
+            nama: r.nama || "",
+            tanggal: r.tanggal || "",
+            timestamp: r.timestamp || "",
+            jamMasuk: r.jamMasuk || r.jam_masuk || "",
+            jamPulang: r.jamPulang || r.jam_pulang || "",
+            outletId: r.outletId || r.outlet_id || "",
+            outletName: r.outletName || r.outlet_name || "",
+            status:
+              (r.status || "").toLowerCase() === "present"
+                ? "Hadir"
+                : (r.status || "").toLowerCase() === "late"
+                ? "Hadir"
+                : (r.status || "").toLowerCase() === "absent"
+                ? "Alfa"
+                : (r.status || "").toLowerCase() === "outside_area"
+                ? "Izin"
+                : ((r.status || "Hadir") as Attendance["status"]),
+            checkInPhoto: r.checkInPhoto || r.check_in_photo || null,
+            checkOutPhoto: r.checkOutPhoto || r.check_out_photo || null,
+          }));
+          setRows(mapped);
+        } catch (e: any) {
+          if (e?.name !== "AbortError") setError(e?.message || "Gagal memuat data");
+        } finally {
+          setLoading(false);
+        }
+      };
+      fetchData();
+
+      // Clear selection
+      setSelectedForDelete(new Set());
+    } catch (error: any) {
+      setError(error.message || 'Gagal menghapus data');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,7 +135,8 @@ export default function AbsensiKaryawanPage() {
         const mapped: Attendance[] = apiRows.map((r) => ({
           id: r.id,
           nama: r.nama || "",
-          tanggal: r.tanggal || "",
+          tanggal: r.tanggal || "", // YYYY-MM-DD untuk filtering
+          timestamp: r.timestamp || "", // DD/MM/YYYY, HH.MM.SS WIB untuk display
           jamMasuk: r.jamMasuk || r.jam_masuk || "",
           jamPulang: r.jamPulang || r.jam_pulang || "",
           outletId: r.outletId || r.outlet_id || "",
@@ -159,7 +240,7 @@ export default function AbsensiKaryawanPage() {
             try {
               // Prepare data for Excel export (exclude photo columns)
               const exportData = filtered.map(row => ({
-                'Tanggal': row.tanggal,
+                'Tanggal': row.timestamp,
                 'Outlet': row.outletName || '-',
                 'Nama': row.nama,
                 'Jam Masuk': row.jamMasuk || '-',
@@ -187,10 +268,10 @@ export default function AbsensiKaryawanPage() {
                 // Skip header row (R = 0)
                 if (R === 0) continue;
                 
-                // Tanggal (Column A - index 0)
-                const cellTanggal = ws[XLSX.utils.encode_cell({ r: R, c: 0 })];
-                if (cellTanggal && !cellTanggal.s) {
-                  cellTanggal.s = { alignment: { horizontal: 'center' } };
+                // Timestamp (Column A - index 0)
+                const cellTimestamp = ws[XLSX.utils.encode_cell({ r: R, c: 0 })];
+                if (cellTimestamp && !cellTimestamp.s) {
+                  cellTimestamp.s = { alignment: { horizontal: 'center' } };
                 }
                 
                 // Jam Masuk (Column D - index 3)
@@ -229,12 +310,35 @@ export default function AbsensiKaryawanPage() {
         >
           Export ke Excel
         </button>
+        {selectedForDelete.size > 0 && (
+          <button
+            onClick={() => handleDelete(Array.from(selectedForDelete))}
+            disabled={isDeleting}
+            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+          >
+            {isDeleting ? 'Menghapus...' : `Hapus ${selectedForDelete.size} Data`}
+          </button>
+        )}
       </div>
 
       <div className="bg-white rounded-lg border border-[#e6eef7] overflow-auto">
         <table className="min-w-[680px] w-full text-sm">
           <thead>
             <tr className="bg-[#f6f7f9] text-[#1d2430]">
+              <th className="text-center px-4 py-2 border-b">
+                <input
+                  type="checkbox"
+                  checked={filtered.length > 0 && selectedForDelete.size === filtered.length}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setSelectedForDelete(new Set(filtered.map(row => row.id)));
+                    } else {
+                      setSelectedForDelete(new Set());
+                    }
+                  }}
+                  className="rounded border-gray-300"
+                />
+              </th>
               <th className="text-left px-4 py-2 border-b">Tanggal</th>
               <th className="text-left px-4 py-2 border-b">Outlet</th>
               <th className="text-left px-4 py-2 border-b">Nama</th>
@@ -248,22 +352,38 @@ export default function AbsensiKaryawanPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
+                <td colSpan={9} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
               </tr>
             ) : error ? (
               <tr>
-                <td colSpan={8} className="px-4 py-6 text-center text-red-600">{error}</td>
+                <td colSpan={9} className="px-4 py-6 text-center text-red-600">{error}</td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-6 text-center text-[#7a8190]">
+                <td colSpan={9} className="px-4 py-6 text-center text-[#7a8190]">
                   Tidak ada data
                 </td>
               </tr>
             ) : (
               filtered.map((row) => (
                 <tr key={row.id} className="hover:bg-[#fafcff]">
-                  <td className="px-4 py-2 border-b">{row.tanggal}</td>
+                  <td className="text-center px-4 py-2 border-b">
+                    <input
+                      type="checkbox"
+                      checked={selectedForDelete.has(row.id)}
+                      onChange={(e) => {
+                        const newSelected = new Set(selectedForDelete);
+                        if (e.target.checked) {
+                          newSelected.add(row.id);
+                        } else {
+                          newSelected.delete(row.id);
+                        }
+                        setSelectedForDelete(newSelected);
+                      }}
+                      className="rounded border-gray-300"
+                    />
+                  </td>
+                  <td className="px-4 py-2 border-b">{row.timestamp}</td>
                   <td className="px-4 py-2 border-b">{row.outletName || '-'}</td>
                   <td className="px-4 py-2 border-b">{row.nama}</td>
                   <td className="px-4 py-2 border-b">{row.jamMasuk || '-'}</td>
