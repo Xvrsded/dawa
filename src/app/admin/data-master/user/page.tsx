@@ -18,6 +18,12 @@ export default function UserPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [roleId, setRoleId] = useState("");
   const [warehouseId, setWarehouseId] = useState("");
+  const [warehouseAdminFullName, setWarehouseAdminFullName] = useState("");
+  const [warehouseAdminWaNumber, setWarehouseAdminWaNumber] = useState("");
+  const [managementAdminFullName, setManagementAdminFullName] = useState("");
+  const [managementAdminWaNumber, setManagementAdminWaNumber] = useState("");
+  const [technicianFullName, setTechnicianFullName] = useState("");
+  const [technicianWaNumber, setTechnicianWaNumber] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [roles, setRoles] = useState<any[]>([]);
   const [rolesLoading, setRolesLoading] = useState(false);
@@ -65,6 +71,8 @@ export default function UserPage() {
 
   const selectedRoleName = (roles.find((r) => r.id === roleId)?.name || "").toString().trim().toLowerCase();
   const isWarehouseRole = selectedRoleName === "warehouse";
+  const isManagementRole = selectedRoleName === "management";
+  const isTechnicianRole = selectedRoleName === "teknisi" || selectedRoleName === "technician";
 
   const handleImportExcel = async (e: any) => {
     const file = e.target?.files?.[0] || (e.dataTransfer && e.dataTransfer.files[0]);
@@ -181,7 +189,9 @@ export default function UserPage() {
         !!email ||
         !!password ||
         !!roleId ||
-        (isWarehouseRole && !!warehouseId) ||
+        (isWarehouseRole && (!!warehouseId || !!warehouseAdminFullName || !!warehouseAdminWaNumber)) ||
+        (isManagementRole && (!!managementAdminFullName || !!managementAdminWaNumber)) ||
+        (isTechnicianRole && (!!technicianFullName || !!technicianWaNumber)) ||
         !isActive; // isActive default true, so if false it's a change
       setIsDirty(dirty);
     } else if (showEdit && originalEditData) {
@@ -192,6 +202,13 @@ export default function UserPage() {
         originalEditData.phone !== phone ||
         originalEditData.email !== email ||
         originalEditData.roleId !== roleId ||
+        originalEditData.warehouseId !== warehouseId ||
+        originalEditData.warehouseAdminFullName !== warehouseAdminFullName ||
+        originalEditData.warehouseAdminWaNumber !== warehouseAdminWaNumber ||
+        originalEditData.managementAdminFullName !== managementAdminFullName ||
+        originalEditData.managementAdminWaNumber !== managementAdminWaNumber ||
+        originalEditData.technicianFullName !== technicianFullName ||
+        originalEditData.technicianWaNumber !== technicianWaNumber ||
         originalEditData.isActive !== isActive ||
         !!password; // password change is always dirty
       setIsDirty(dirty);
@@ -206,7 +223,15 @@ export default function UserPage() {
     password,
     roleId,
     warehouseId,
+    warehouseAdminFullName,
+    warehouseAdminWaNumber,
+    managementAdminFullName,
+    managementAdminWaNumber,
+    technicianFullName,
+    technicianWaNumber,
     isWarehouseRole,
+    isManagementRole,
+    isTechnicianRole,
     isActive,
     showAdd,
     showEdit,
@@ -329,6 +354,12 @@ export default function UserPage() {
     setPassword("");
     setRoleId("");
     setWarehouseId("");
+    setWarehouseAdminFullName("");
+    setWarehouseAdminWaNumber("");
+    setManagementAdminFullName("");
+    setManagementAdminWaNumber("");
+    setTechnicianFullName("");
+    setTechnicianWaNumber("");
     setIsActive(true);
     localStorage.removeItem("adminUserFormDirty");
   };
@@ -340,7 +371,7 @@ export default function UserPage() {
     setShowAdd(true);
   };
 
-  const openEditModal = (u: any) => {
+  const openEditModal = async (u: any) => {
     setSelectedUser(u);
     setUsername(u.username || "");
     setFullName(u.full_name || "");
@@ -348,6 +379,13 @@ export default function UserPage() {
     setEmail(u.email || "");
     setPassword("");
     setRoleId(u.role_id || "");
+    setWarehouseId("");
+    setWarehouseAdminFullName("");
+    setWarehouseAdminWaNumber("");
+    setManagementAdminFullName("");
+    setManagementAdminWaNumber("");
+    setTechnicianFullName("");
+    setTechnicianWaNumber("");
     setIsActive(u.is_active !== false); // Default true if null/undefined
     setOriginalEditData({
       username: u.username || "",
@@ -355,8 +393,49 @@ export default function UserPage() {
       phone: u.phone || "+62",
       email: u.email || "",
       roleId: u.role_id || "",
+      warehouseId: "",
+      warehouseAdminFullName: "",
+      warehouseAdminWaNumber: "",
+      managementAdminFullName: "",
+      managementAdminWaNumber: "",
+      technicianFullName: "",
+      technicianWaNumber: "",
       isActive: u.is_active !== false,
     });
+
+    try {
+      if (!u?.id) throw new Error("User tidak valid");
+      const res = await fetch(`/api/admin/user?id=${encodeURIComponent(u.id)}`, { cache: "no-store" });
+      const json = await res.json();
+      if (json?.success && json?.data) {
+        const d = json.data;
+        setWarehouseId(d.warehouse_id || "");
+        setWarehouseAdminFullName(d.warehouse_admin_full_name || "");
+        setWarehouseAdminWaNumber(d.warehouse_admin_wa_number || "");
+        setManagementAdminFullName(d.management_admin_full_name || "");
+        setManagementAdminWaNumber(d.management_admin_wa_number || "");
+        setTechnicianFullName(d.technician_full_name || "");
+        setTechnicianWaNumber(d.technician_wa_number || "");
+        setOriginalEditData({
+          username: u.username || "",
+          fullName: u.full_name || "",
+          phone: u.phone || "+62",
+          email: u.email || "",
+          roleId: u.role_id || "",
+          warehouseId: d.warehouse_id || "",
+          warehouseAdminFullName: d.warehouse_admin_full_name || "",
+          warehouseAdminWaNumber: d.warehouse_admin_wa_number || "",
+          managementAdminFullName: d.management_admin_full_name || "",
+          managementAdminWaNumber: d.management_admin_wa_number || "",
+          technicianFullName: d.technician_full_name || "",
+          technicianWaNumber: d.technician_wa_number || "",
+          isActive: u.is_active !== false,
+        });
+      }
+    } catch {
+      // ignore
+    }
+
     setShowEdit(true);
   };
 
@@ -1028,116 +1107,210 @@ export default function UserPage() {
               <div className="p-6">
                 {!isImportMode ? (
                   /* --- TAMPILAN 1: FORM MANUAL (DEFAULT) --- */
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 space-y-0">
-                    <div className="space-y-1">
-                      <label className="text-sm font-semibold text-gray-800">Username:</label>
-                      <input
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
-                        placeholder="Masukkan Username"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-sm font-semibold text-gray-800">Nama Lengkap:</label>
-                      <input
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
-                        placeholder="Masukkan Nama Lengkap"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-sm font-semibold text-gray-800">No Telepon (+62):</label>
-                      <input
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
-                        placeholder="+62xxxxxxxxxx"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-sm font-semibold text-gray-800">Email:</label>
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
-                        placeholder="Masukkan Email"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-sm font-semibold text-gray-800">Password:</label>
-                      <div className="relative">
-                        <input
-                          type={showPassword ? "text" : "password"}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
-                          placeholder="Masukkan Password"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500"
-                        >
-                          {showPassword ? "👁️" : "🙈"}
-                        </button>
+                  <div className="space-y-4">
+                    <div className="border border-gray-200 rounded-xl p-4 bg-gray-50">
+                      <div className="text-sm font-semibold text-gray-800 mb-3">
+                        Informasi Akun Pengguna
                       </div>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-sm font-semibold text-gray-800">Pilih Role:</label>
-                      <select
-                        value={roleId}
-                        onChange={(e) => {
-                          setRoleId(e.target.value);
-                          setWarehouseId("");
-                        }}
-                        className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer"
-                      >
-                        <option value="">Pilih Role</option>
-                        {roles.map((r) => {
-                          const isFull = r.max_users > 0 && Number(r.user_count) >= r.max_users;
-                          return (
-                            <option key={r.id} value={r.id} disabled={isFull} className={isFull ? "text-red-400 bg-gray-50" : ""}>
-                              {r.name.toUpperCase()} {r.max_users > 0 ? ` (${r.user_count}/${r.max_users})` : " (Unlimited)"}
-                            </option>
-                          );
-                        })}
-                      </select>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 space-y-0">
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">Username:</label>
+                          <input
+                            value={username}
+                            onChange={(e) => setUsername(e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                            placeholder="Masukkan Username"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">Nama Lengkap:</label>
+                          <input
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                            placeholder="Masukkan Nama Lengkap"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">No Telepon (+62):</label>
+                          <input
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                            placeholder="+62xxxxxxxxxx"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">Email:</label>
+                          <input
+                            type="email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                            placeholder="Masukkan Email"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">Password:</label>
+                          <div className="relative">
+                            <input
+                              type={showPassword ? "text" : "password"}
+                              value={password}
+                              onChange={(e) => setPassword(e.target.value)}
+                              className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                              placeholder="Masukkan Password"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword(!showPassword)}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500"
+                            >
+                              {showPassword ? "👁️" : "🙈"}
+                            </button>
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">Pilih Role:</label>
+                          <select
+                            value={roleId}
+                            onChange={(e) => {
+                              setRoleId(e.target.value);
+                              setWarehouseId("");
+                              setWarehouseAdminFullName("");
+                              setWarehouseAdminWaNumber("");
+                              setManagementAdminFullName("");
+                              setManagementAdminWaNumber("");
+                              setTechnicianFullName("");
+                              setTechnicianWaNumber("");
+                            }}
+                            className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer"
+                          >
+                            <option value="">Pilih Role</option>
+                            {roles.map((r) => {
+                              const isFull = r.max_users > 0 && Number(r.user_count) >= r.max_users;
+                              return (
+                                <option key={r.id} value={r.id} disabled={isFull} className={isFull ? "text-red-400 bg-gray-50" : ""}>
+                                  {r.name.toUpperCase()} {r.max_users > 0 ? ` (${r.user_count}/${r.max_users})` : " (Unlimited)"}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">Status Aktif:</label>
+                          <div className="flex items-center gap-3 py-2">
+                            <button
+                              type="button"
+                              onClick={() => setIsActive(!isActive)}
+                              className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isActive ? 'bg-green-500' : 'bg-gray-200'}`}
+                            >
+                              <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isActive ? 'translate-x-5' : 'translate-x-0'}`} />
+                            </button>
+                            <span className="text-sm text-gray-700">{isActive ? 'Aktif' : 'Nonaktif'}</span>
+                          </div>
+                        </div>
+                      </div>
                     </div>
 
                     {isWarehouseRole && (
-                      <div className="space-y-1">
-                        <label className="text-sm font-semibold text-gray-800">Pilih Warehouse:</label>
-                        <select
-                          value={warehouseId}
-                          onChange={(e) => setWarehouseId(e.target.value)}
-                          disabled={warehousesLoading}
-                          className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer"
-                        >
-                          <option value="">{warehousesLoading ? "Memuat warehouse..." : "Pilih Warehouse"}</option>
-                          {warehouses.map((w) => (
-                            <option key={w.id} value={w.id}>
-                              {(w.name || "-").toString().toUpperCase()}
-                            </option>
-                          ))}
-                        </select>
+                      <div className="border border-gray-200 rounded-xl p-4 bg-gray-50">
+                        <div className="text-sm font-semibold text-gray-800 mb-3">
+                          Informasi Admin Warehouse
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div className="space-y-1">
+                            <label className="text-sm font-semibold text-gray-800">Pilih Warehouse:</label>
+                            <select
+                              value={warehouseId}
+                              onChange={(e) => setWarehouseId(e.target.value)}
+                              disabled={warehousesLoading}
+                              className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer"
+                            >
+                              <option value="">{warehousesLoading ? "Memuat warehouse..." : "Pilih Warehouse"}</option>
+                              {warehouses.map((w) => (
+                                <option key={w.id} value={w.id}>
+                                  {(w.name || "-").toString().toUpperCase()}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-sm font-semibold text-gray-800">Nama Admin Warehouse:</label>
+                            <input
+                              value={warehouseAdminFullName}
+                              onChange={(e) => setWarehouseAdminFullName(e.target.value)}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                              placeholder="Masukkan Nama Admin Warehouse"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-sm font-semibold text-gray-800">No. WhatsApp Admin:</label>
+                            <input
+                              value={warehouseAdminWaNumber}
+                              onChange={(e) => setWarehouseAdminWaNumber(e.target.value)}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                              placeholder="Masukkan No WhatsApp"
+                            />
+                          </div>
+                        </div>
                       </div>
                     )}
-                    <div className="space-y-1">
-                      <label className="text-sm font-semibold text-gray-800">Status Aktif:</label>
-                      <div className="flex items-center gap-3 py-2">
-                        <button
-                          type="button"
-                          onClick={() => setIsActive(!isActive)}
-                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isActive ? 'bg-green-500' : 'bg-gray-200'}`}
-                        >
-                          <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isActive ? 'translate-x-5' : 'translate-x-0'}`} />
-                        </button>
-                        <span className="text-sm text-gray-700">{isActive ? 'Aktif' : 'Nonaktif'}</span>
+
+                    {isManagementRole && (
+                      <div className="border border-gray-200 rounded-xl p-4 bg-gray-50">
+                        <div className="text-sm font-semibold text-gray-800 mb-3">
+                          Informasi Admin Management
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div className="space-y-1">
+                            <label className="text-sm font-semibold text-gray-800">Nama Admin Management:</label>
+                            <input
+                              value={managementAdminFullName}
+                              onChange={(e) => setManagementAdminFullName(e.target.value)}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                              placeholder="Masukkan Nama Admin Management"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-sm font-semibold text-gray-800">No. WhatsApp Admin:</label>
+                            <input
+                              value={managementAdminWaNumber}
+                              onChange={(e) => setManagementAdminWaNumber(e.target.value)}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                              placeholder="Masukkan No WhatsApp"
+                            />
+                          </div>
+                        </div>
                       </div>
-                    </div>
+                    )}
+
+                    {isTechnicianRole && (
+                      <div className="border border-gray-200 rounded-xl p-4 bg-gray-50">
+                        <div className="text-sm font-semibold text-gray-800 mb-3">
+                          Informasi Teknisi
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div className="space-y-1">
+                            <label className="text-sm font-semibold text-gray-800">Nama Teknisi:</label>
+                            <input
+                              value={technicianFullName}
+                              onChange={(e) => setTechnicianFullName(e.target.value)}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                              placeholder="Masukkan Nama Teknisi"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-sm font-semibold text-gray-800">No. WhatsApp Teknisi:</label>
+                            <input
+                              value={technicianWaNumber}
+                              onChange={(e) => setTechnicianWaNumber(e.target.value)}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                              placeholder="Masukkan No WhatsApp"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   /* --- TAMPILAN 2: DRAG & DROP AREA --- */
@@ -1219,6 +1392,11 @@ export default function UserPage() {
                         if (!password) { alert("Password wajib diisi"); return; }
                         if (!roleId) { alert("Pilih role"); return; }
                         if (isWarehouseRole && !warehouseId) { alert("Pilih warehouse"); return; }
+                        if (isWarehouseRole && !warehouseAdminFullName.trim()) { alert("Nama Admin Warehouse wajib diisi"); return; }
+                        if (isWarehouseRole && !warehouseAdminWaNumber.trim()) { alert("No. WhatsApp Admin wajib diisi"); return; }
+                        if (isManagementRole && !managementAdminFullName.trim()) { alert("Nama Admin Management wajib diisi"); return; }
+                        if (isManagementRole && !managementAdminWaNumber.trim()) { alert("No. WhatsApp Admin wajib diisi"); return; }
+                        if (isTechnicianRole && !technicianFullName.trim()) { alert("Nama Teknisi wajib diisi"); return; }
 
                         // LOGIC GUARD: Cek Kuota Role (Tambah User Baru)
                         const selectedRoleObj = roles.find((r) => r.id === roleId);
@@ -1238,9 +1416,16 @@ export default function UserPage() {
                           !!email ||
                           !!roleId ||
                           !!password ||
-                          (isWarehouseRole && !!warehouseId);
+                          (isWarehouseRole && (!!warehouseId || !!warehouseAdminFullName || !!warehouseAdminWaNumber));
+                        const changedWithManagement =
+                          changed ||
+                          (isManagementRole && (!!managementAdminFullName || !!managementAdminWaNumber));
 
-                        if (!changed) {
+                        const changedWithRoleExtras =
+                          changedWithManagement ||
+                          (isTechnicianRole && (!!technicianFullName || !!technicianWaNumber));
+
+                        if (!changedWithRoleExtras) {
                           alert("Data tidak boleh kosong.");
                           return;
                         }
@@ -1277,134 +1462,250 @@ export default function UserPage() {
                 </button>
               </div>
               <div className={`p-6 space-y-6`}>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-sm font-semibold text-gray-800">
-                      Username:
-                    </label>
-                    <input
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
-                      placeholder="Masukkan Username"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-sm font-semibold text-gray-800">
-                      Nama Lengkap:
-                    </label>
-                    <input
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
-                      placeholder="Masukkan Nama Lengkap"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-sm font-semibold text-gray-800">
-                      No Telepon (+62):
-                    </label>
-                    <input
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
-                      placeholder="+62xxxxxxxxxx"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-sm font-semibold text-gray-800">
-                      Email:
-                    </label>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
-                      placeholder="Masukkan Email"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-sm font-semibold text-gray-800">
-                      Password Baru:
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
-                        placeholder="Masukkan Password Baru"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-800"
-                      >
-                        {showPassword ? (
-                          <svg
-                            className="w-5 h-5"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
+                <div className="space-y-4">
+                  <div className="border border-gray-200 rounded-xl p-4 bg-gray-50">
+                    <div className="text-sm font-semibold text-gray-800 mb-3">
+                      Informasi Akun Pengguna
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="space-y-1">
+                        <label className="text-sm font-semibold text-gray-800">
+                          Username:
+                        </label>
+                        <input
+                          value={username}
+                          onChange={(e) => setUsername(e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                          placeholder="Masukkan Username"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-sm font-semibold text-gray-800">
+                          Nama Lengkap:
+                        </label>
+                        <input
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                          placeholder="Masukkan Nama Lengkap"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-sm font-semibold text-gray-800">
+                          No Telepon (+62):
+                        </label>
+                        <input
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                          placeholder="+62xxxxxxxxxx"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-sm font-semibold text-gray-800">
+                          Email:
+                        </label>
+                        <input
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                          placeholder="Masukkan Email"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-sm font-semibold text-gray-800">
+                          Password Baru:
+                        </label>
+                        <div className="relative">
+                          <input
+                            type={showPassword ? "text" : "password"}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                            placeholder="Masukkan Password Baru"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword(!showPassword)}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-800"
                           >
-                            <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
-                            <path
-                              fillRule="evenodd"
-                              d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
-                        ) : (
-                          <svg
-                            className="w-5 h-5"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
+                            {showPassword ? (
+                              <svg
+                                className="w-5 h-5"
+                                fill="currentColor"
+                                viewBox="0 0 20 20"
+                              >
+                                <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
+                                <path
+                                  fillRule="evenodd"
+                                  d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z"
+                                  clipRule="evenodd"
+                                />
+                              </svg>
+                            ) : (
+                              <svg
+                                className="w-5 h-5"
+                                fill="currentColor"
+                                viewBox="0 0 20 20"
+                              >
+                                <path
+                                  fillRule="evenodd"
+                                  d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.943 14.478 3 10 3a9.958 9.958 0 00-4.512 1.074l-1.78-1.781zm4.261 4.26l1.514 1.515a2.003 2.003 0 012.45 2.45l1.514 1.514a4 4 0 00-5.478-5.478z"
+                                  clipRule="evenodd"
+                                />
+                                <path d="M12.454 16.697L9.75 13.992a4 4 0 01-3.742-3.741L2.335 6.578A9.98 9.98 0 00.458 10c1.274 4.057 5.065 7 9.542 7 .847 0 1.669-.105 2.454-.303z" />
+                              </svg>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-sm font-semibold text-gray-800">
+                          Pilih Role:
+                        </label>
+                        <select
+                          value={roleId}
+                          onChange={(e) => {
+                            setRoleId(e.target.value);
+                            setWarehouseId("");
+                            setWarehouseAdminFullName("");
+                            setWarehouseAdminWaNumber("");
+                            setManagementAdminFullName("");
+                            setManagementAdminWaNumber("");
+                            setTechnicianFullName("");
+                            setTechnicianWaNumber("");
+                          }}
+                          className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer"
+                        >
+                          <option value="">Pilih Role</option>
+                          {roles.map((r) => {
+                            const isFull = r.max_users > 0 && Number(r.user_count) >= r.max_users && r.id !== originalEditData?.roleId;
+                            return (
+                              <option key={r.id} value={r.id} disabled={isFull} className={isFull ? "text-red-400 bg-gray-50" : ""}>
+                                {r.name.toUpperCase()} {r.max_users > 0 ? ` (${r.user_count}/${r.max_users})` : " (Unlimited)"}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-sm font-semibold text-gray-800">
+                          Status Akun:
+                        </label>
+                        <div className="flex items-center gap-3 py-2">
+                          <button
+                            type="button"
+                            onClick={() => setIsActive(!isActive)}
+                            className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isActive ? 'bg-green-500' : 'bg-gray-200'}`}
                           >
-                            <path
-                              fillRule="evenodd"
-                              d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.943 14.478 3 10 3a9.958 9.958 0 00-4.512 1.074l-1.78-1.781zm4.261 4.26l1.514 1.515a2.003 2.003 0 012.45 2.45l1.514 1.514a4 4 0 00-5.478-5.478z"
-                              clipRule="evenodd"
-                            />
-                            <path d="M12.454 16.697L9.75 13.992a4 4 0 01-3.742-3.741L2.335 6.578A9.98 9.98 0 00.458 10c1.274 4.057 5.065 7 9.542 7 .847 0 1.669-.105 2.454-.303z" />
-                          </svg>
-                        )}
-                      </button>
+                            <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isActive ? 'translate-x-5' : 'translate-x-0'}`} />
+                          </button>
+                          <span className="text-sm text-gray-700">{isActive ? 'Aktif' : 'Nonaktif'}</span>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-sm font-semibold text-gray-800">
-                      Pilih Role:
-                    </label>
-                    <select
-                      value={roleId}
-                      onChange={(e) => setRoleId(e.target.value)}
-                      className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer"
-                    >
-                      <option value="">Pilih Role</option>
-                      {roles.map((r) => {
-                        const isFull = r.max_users > 0 && Number(r.user_count) >= r.max_users && r.id !== originalEditData?.roleId;
-                        return (
-                          <option key={r.id} value={r.id} disabled={isFull} className={isFull ? "text-red-400 bg-gray-50" : ""}>
-                            {r.name.toUpperCase()} {r.max_users > 0 ? ` (${r.user_count}/${r.max_users})` : " (Unlimited)"}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-sm font-semibold text-gray-800">
-                      Status Akun:
-                    </label>
-                    <div className="flex items-center gap-3 py-2">
-                      <button
-                        type="button"
-                        onClick={() => setIsActive(!isActive)}
-                        className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isActive ? 'bg-green-500' : 'bg-gray-200'}`}
-                      >
-                        <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isActive ? 'translate-x-5' : 'translate-x-0'}`} />
-                      </button>
-                      <span className="text-sm text-gray-700">{isActive ? 'Aktif' : 'Nonaktif'}</span>
+
+                  {isWarehouseRole && (
+                    <div className="border border-gray-200 rounded-xl p-4 bg-gray-50">
+                      <div className="text-sm font-semibold text-gray-800 mb-3">
+                        Informasi Admin Warehouse
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">Pilih Warehouse:</label>
+                          <select
+                            value={warehouseId}
+                            onChange={(e) => setWarehouseId(e.target.value)}
+                            disabled={warehousesLoading}
+                            className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer"
+                          >
+                            <option value="">{warehousesLoading ? "Memuat warehouse..." : "Pilih Warehouse"}</option>
+                            {warehouses.map((w) => (
+                              <option key={w.id} value={w.id}>
+                                {(w.name || "-").toString().toUpperCase()}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">Nama Admin Warehouse:</label>
+                          <input
+                            value={warehouseAdminFullName}
+                            onChange={(e) => setWarehouseAdminFullName(e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                            placeholder="Masukkan Nama Admin Warehouse"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">No. WhatsApp Admin:</label>
+                          <input
+                            value={warehouseAdminWaNumber}
+                            onChange={(e) => setWarehouseAdminWaNumber(e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                            placeholder="Masukkan No WhatsApp"
+                          />
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  )}
+
+                  {isManagementRole && (
+                    <div className="border border-gray-200 rounded-xl p-4 bg-gray-50">
+                      <div className="text-sm font-semibold text-gray-800 mb-3">
+                        Informasi Admin Management
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">Nama Admin Management:</label>
+                          <input
+                            value={managementAdminFullName}
+                            onChange={(e) => setManagementAdminFullName(e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                            placeholder="Masukkan Nama Admin Management"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">No. WhatsApp Admin:</label>
+                          <input
+                            value={managementAdminWaNumber}
+                            onChange={(e) => setManagementAdminWaNumber(e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                            placeholder="Masukkan No WhatsApp"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {isTechnicianRole && (
+                    <div className="border border-gray-200 rounded-xl p-4 bg-gray-50">
+                      <div className="text-sm font-semibold text-gray-800 mb-3">
+                        Informasi Teknisi
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">Nama Teknisi:</label>
+                          <input
+                            value={technicianFullName}
+                            onChange={(e) => setTechnicianFullName(e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                            placeholder="Masukkan Nama Teknisi"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-sm font-semibold text-gray-800">No. WhatsApp Teknisi:</label>
+                          <input
+                            value={technicianWaNumber}
+                            onChange={(e) => setTechnicianWaNumber(e.target.value)}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                            placeholder="Masukkan No WhatsApp"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="px-6 py-4 flex items-center justify-end gap-2 bg-gray-50 rounded-b-2xl">
@@ -1430,6 +1731,33 @@ export default function UserPage() {
                       return;
                     }
 
+                    if (isWarehouseRole && !warehouseId) {
+                      alert("Pilih warehouse");
+                      return;
+                    }
+                    if (isWarehouseRole && !warehouseAdminFullName.trim()) {
+                      alert("Nama Admin Warehouse wajib diisi");
+                      return;
+                    }
+                    if (isWarehouseRole && !warehouseAdminWaNumber.trim()) {
+                      alert("No. WhatsApp Admin wajib diisi");
+                      return;
+                    }
+
+                    if (isManagementRole && !managementAdminFullName.trim()) {
+                      alert("Nama Admin Management wajib diisi");
+                      return;
+                    }
+                    if (isManagementRole && !managementAdminWaNumber.trim()) {
+                      alert("No. WhatsApp Admin wajib diisi");
+                      return;
+                    }
+
+                    if (isTechnicianRole && !technicianFullName.trim()) {
+                      alert("Nama Teknisi wajib diisi");
+                      return;
+                    }
+
                     // LOGIC GUARD: Cek Kuota Role (Jika Role Berubah)
                     if (roleId !== originalEditData?.roleId) {
                       const selectedRoleObj = roles.find((r) => r.id === roleId);
@@ -1448,6 +1776,13 @@ export default function UserPage() {
                       originalEditData.phone !== phone ||
                       originalEditData.email !== email ||
                       originalEditData.roleId !== roleId ||
+                      originalEditData.warehouseId !== warehouseId ||
+                      originalEditData.warehouseAdminFullName !== warehouseAdminFullName ||
+                      originalEditData.warehouseAdminWaNumber !== warehouseAdminWaNumber ||
+                      originalEditData.managementAdminFullName !== managementAdminFullName ||
+                      originalEditData.managementAdminWaNumber !== managementAdminWaNumber ||
+                      originalEditData.technicianFullName !== technicianFullName ||
+                      originalEditData.technicianWaNumber !== technicianWaNumber ||
                       originalEditData.isActive !== isActive ||
                       !!password; // password diisi berarti perubahan
                     if (!changed) {
@@ -1651,6 +1986,12 @@ export default function UserPage() {
                             password,
                             role_id: roleId,
                             warehouse_id: isWarehouseRole ? warehouseId : undefined,
+                            warehouse_admin_full_name: isWarehouseRole ? warehouseAdminFullName : undefined,
+                            warehouse_admin_wa_number: isWarehouseRole ? warehouseAdminWaNumber : undefined,
+                            management_admin_full_name: isManagementRole ? managementAdminFullName : undefined,
+                            management_admin_wa_number: isManagementRole ? managementAdminWaNumber : undefined,
+                            technician_full_name: isTechnicianRole ? technicianFullName : undefined,
+                            technician_wa_number: isTechnicianRole ? technicianWaNumber : undefined,
                             is_active: isActive,
                           }),
                         });
@@ -1677,6 +2018,13 @@ export default function UserPage() {
                               phone,
                               password: password || undefined,
                               role_id: roleId,
+                              warehouse_id: isWarehouseRole ? warehouseId : undefined,
+                              warehouse_admin_full_name: isWarehouseRole ? warehouseAdminFullName : undefined,
+                              warehouse_admin_wa_number: isWarehouseRole ? warehouseAdminWaNumber : undefined,
+                              management_admin_full_name: isManagementRole ? managementAdminFullName : undefined,
+                              management_admin_wa_number: isManagementRole ? managementAdminWaNumber : undefined,
+                              technician_full_name: isTechnicianRole ? technicianFullName : undefined,
+                              technician_wa_number: isTechnicianRole ? technicianWaNumber : undefined,
                               is_active: isActive,
                             }),
                           }

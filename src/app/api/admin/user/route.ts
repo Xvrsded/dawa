@@ -36,7 +36,7 @@ export async function getAllUsers() {
 // ===============================
 export async function createUser(data: any) {
   const pool = getPool();
-  const { username, full_name, email, phone, password, role_id, warehouse_id, is_active } = data;
+  const { username, full_name, email, phone, password, role_id, warehouse_id, warehouse_admin_full_name, warehouse_admin_wa_number, management_admin_full_name, management_admin_wa_number, technician_full_name, technician_wa_number, is_active } = data;
 
   if (!username || !password) {
     throw new Error("Username dan password wajib diisi.");
@@ -46,6 +46,9 @@ export async function createUser(data: any) {
 
   const roleName = await getRoleNameById(role_id);
   const isWarehouseRole = normalizeRoleName(roleName) === "warehouse";
+  const isManagementRole = normalizeRoleName(roleName) === "management";
+  const roleNorm = normalizeRoleName(roleName);
+  const isTechnicianRole = roleNorm === "teknisi" || roleNorm === "technician";
   if (isWarehouseRole && !warehouse_id) {
     throw new Error("warehouse_id wajib diisi untuk role WAREHOUSE.");
   }
@@ -76,7 +79,33 @@ export async function createUser(data: any) {
         (user_id, warehouse_id, full_name, wa_number, created_at, updated_at, archived)
         VALUES ($1,$2,$3,$4,NOW(),NOW(),FALSE)
       `,
-        [userId, warehouse_id, full_name || null, phone || null]
+        [userId, warehouse_id, warehouse_admin_full_name || full_name || null, warehouse_admin_wa_number || phone || null]
+      );
+    }
+
+    if (isManagementRole) {
+      await client.query(
+        `
+        INSERT INTO management_admin
+        (user_id, full_name, wa_number, created_at, updated_at, archived)
+        VALUES ($1,$2,$3,NOW(),NOW(),FALSE)
+      `,
+        [userId, management_admin_full_name || full_name || null, management_admin_wa_number || phone || null]
+      );
+    }
+
+    if (isTechnicianRole) {
+      const techFullName = technician_full_name || full_name;
+      if (!techFullName) {
+        throw new Error("full_name teknisi wajib diisi untuk role TEKNISI.");
+      }
+      await client.query(
+        `
+        INSERT INTO technician
+        (user_id, full_name, wa_number, is_active, created_at, updated_at, archived)
+        VALUES ($1,$2,$3,COALESCE($4, TRUE),NOW(),NOW(),FALSE)
+      `,
+        [userId, techFullName, technician_wa_number || phone || null, is_active]
       );
     }
 
@@ -105,11 +134,40 @@ export async function getUserById(id: string) {
       u.phone,
       u.role_id,
       r.name AS role_name,
+      wa.warehouse_id,
+      wa.full_name AS warehouse_admin_full_name,
+      wa.wa_number AS warehouse_admin_wa_number,
+      ma.full_name AS management_admin_full_name,
+      ma.wa_number AS management_admin_wa_number,
+      t.full_name AS technician_full_name,
+      t.wa_number AS technician_wa_number,
+      t.is_active AS technician_is_active,
       u.is_active,
       u.created_at,
       u.updated_at 
     FROM "user" u
     LEFT JOIN role r ON r.id = u.role_id
+    LEFT JOIN LATERAL (
+      SELECT warehouse_id, full_name, wa_number
+      FROM warehouse_admin
+      WHERE user_id = u.id AND COALESCE(archived, FALSE) = FALSE
+      ORDER BY updated_at DESC NULLS LAST
+      LIMIT 1
+    ) wa ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT full_name, wa_number
+      FROM management_admin
+      WHERE user_id = u.id AND COALESCE(archived, FALSE) = FALSE
+      ORDER BY updated_at DESC NULLS LAST
+      LIMIT 1
+    ) ma ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT full_name, wa_number, is_active
+      FROM technician
+      WHERE user_id = u.id AND COALESCE(archived, FALSE) = FALSE
+      ORDER BY updated_at DESC NULLS LAST
+      LIMIT 1
+    ) t ON TRUE
     WHERE u.id = $1
     LIMIT 1
   `,
@@ -127,7 +185,7 @@ export async function getUserById(id: string) {
 export async function updateUser(id: string, data: any) {
   const pool = getPool();
 
-  const { username, full_name, email, phone, password, role_id, is_active } = data;
+  const { username, full_name, email, phone, password, role_id, warehouse_id, warehouse_admin_full_name, warehouse_admin_wa_number, management_admin_full_name, management_admin_wa_number, technician_full_name, technician_wa_number, is_active } = data;
 
   let hashedPass = null;
 
@@ -135,24 +193,173 @@ export async function updateUser(id: string, data: any) {
     hashedPass = await bcrypt.hash(password, 10);
   }
 
-  await pool.query(
-    `
-    UPDATE "user"
-    SET
-      username = COALESCE($1, username),
-      full_name = COALESCE($2, full_name),
-      email = COALESCE($3, email),
-      phone = COALESCE($4, phone),
-      password = COALESCE($5, password),
-      role_id = COALESCE($6, role_id),
-      is_active = COALESCE($7, is_active),
-      updated_at  = NOW()
-    WHERE id = $8
-  `,
-    [username, full_name, email, phone, hashedPass, role_id, is_active, id]
-  );
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
 
-  return { message: "User berhasil diperbarui" };
+    await client.query(
+      `
+      UPDATE "user"
+      SET
+        username = COALESCE($1, username),
+        full_name = COALESCE($2, full_name),
+        email = COALESCE($3, email),
+        phone = COALESCE($4, phone),
+        password = COALESCE($5, password),
+        role_id = COALESCE($6, role_id),
+        is_active = COALESCE($7, is_active),
+        updated_at  = NOW()
+      WHERE id = $8
+    `,
+      [username, full_name, email, phone, hashedPass, role_id, is_active, id]
+    );
+
+    const targetRoleName = await getRoleNameById(role_id);
+    const roleNorm = normalizeRoleName(targetRoleName);
+    const isWarehouseRole = roleNorm === "warehouse";
+    const isManagementRole = roleNorm === "management";
+    const isTechnicianRole = roleNorm === "teknisi" || roleNorm === "technician";
+
+    // warehouse_admin sync
+    if (isWarehouseRole) {
+      if (!warehouse_id) {
+        throw new Error("warehouse_id wajib diisi untuk role WAREHOUSE.");
+      }
+
+      const adminFullName = warehouse_admin_full_name || full_name || null;
+      const adminWaNumber = warehouse_admin_wa_number || phone || null;
+
+      const existing = await client.query(
+        `SELECT id FROM warehouse_admin WHERE user_id = $1 AND COALESCE(archived, FALSE) = FALSE ORDER BY updated_at DESC NULLS LAST LIMIT 1`,
+        [id]
+      );
+
+      if ((existing.rowCount || 0) > 0) {
+        const waId = existing.rows[0].id;
+        await client.query(
+          `
+          UPDATE warehouse_admin
+          SET
+            warehouse_id = $1,
+            full_name = $2,
+            wa_number = $3,
+            archived = FALSE,
+            updated_at = NOW()
+          WHERE id = $4
+        `,
+          [warehouse_id, adminFullName, adminWaNumber, waId]
+        );
+      } else {
+        await client.query(
+          `
+          INSERT INTO warehouse_admin
+          (user_id, warehouse_id, full_name, wa_number, created_at, updated_at, archived)
+          VALUES ($1,$2,$3,$4,NOW(),NOW(),FALSE)
+        `,
+          [id, warehouse_id, adminFullName, adminWaNumber]
+        );
+      }
+    } else {
+      await client.query(
+        `UPDATE warehouse_admin SET archived = TRUE, updated_at = NOW() WHERE user_id = $1 AND COALESCE(archived, FALSE) = FALSE`,
+        [id]
+      );
+    }
+
+    // management_admin sync
+    if (isManagementRole) {
+      const adminFullName = management_admin_full_name || full_name || null;
+      const adminWaNumber = management_admin_wa_number || phone || null;
+
+      const existing = await client.query(
+        `SELECT id FROM management_admin WHERE user_id = $1 AND COALESCE(archived, FALSE) = FALSE ORDER BY updated_at DESC NULLS LAST LIMIT 1`,
+        [id]
+      );
+
+      if ((existing.rowCount || 0) > 0) {
+        const maId = existing.rows[0].id;
+        await client.query(
+          `
+          UPDATE management_admin
+          SET
+            full_name = $1,
+            wa_number = $2,
+            archived = FALSE,
+            updated_at = NOW()
+          WHERE id = $3
+        `,
+          [adminFullName, adminWaNumber, maId]
+        );
+      } else {
+        await client.query(
+          `
+          INSERT INTO management_admin
+          (user_id, full_name, wa_number, created_at, updated_at, archived)
+          VALUES ($1,$2,$3,NOW(),NOW(),FALSE)
+        `,
+          [id, adminFullName, adminWaNumber]
+        );
+      }
+    } else {
+      await client.query(
+        `UPDATE management_admin SET archived = TRUE, updated_at = NOW() WHERE user_id = $1 AND COALESCE(archived, FALSE) = FALSE`,
+        [id]
+      );
+    }
+
+    // technician sync
+    if (isTechnicianRole) {
+      const techFullName = technician_full_name || full_name;
+      if (!techFullName) {
+        throw new Error("full_name teknisi wajib diisi untuk role TEKNISI.");
+      }
+      const techWa = technician_wa_number || phone || null;
+
+      const existing = await client.query(
+        `SELECT id FROM technician WHERE user_id = $1 AND COALESCE(archived, FALSE) = FALSE ORDER BY updated_at DESC NULLS LAST LIMIT 1`,
+        [id]
+      );
+
+      if ((existing.rowCount || 0) > 0) {
+        const techId = existing.rows[0].id;
+        await client.query(
+          `
+          UPDATE technician
+          SET
+            full_name = $1,
+            wa_number = $2,
+            is_active = COALESCE($3, is_active),
+            archived = FALSE,
+            updated_at = NOW()
+          WHERE id = $4
+        `,
+          [techFullName, techWa, is_active, techId]
+        );
+      } else {
+        await client.query(
+          `
+          INSERT INTO technician
+          (user_id, full_name, wa_number, is_active, created_at, updated_at, archived)
+          VALUES ($1,$2,$3,COALESCE($4, TRUE),NOW(),NOW(),FALSE)
+        `,
+          [id, techFullName, techWa, is_active]
+        );
+      }
+    } else {
+      await client.query(
+        `UPDATE technician SET archived = TRUE, updated_at = NOW() WHERE user_id = $1 AND COALESCE(archived, FALSE) = FALSE`,
+        [id]
+      );
+    }
+
+    await client.query("COMMIT");
+    return { message: "User berhasil diperbarui" };
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
 // ===============================
@@ -164,11 +371,46 @@ export async function deleteUser(id: string) {
   try {
     await client.query("BEGIN");
 
-    await client.query(`UPDATE technician SET user_id = NULL WHERE user_id = $1`, [id]);
-    await client.query(`UPDATE outlet_keeper SET user_id = NULL WHERE user_id = $1`, [id]);
-    await client.query(`UPDATE management_admin SET user_id = NULL WHERE user_id = $1`, [id]);
-    await client.query(`UPDATE warehouse_admin SET user_id = NULL WHERE user_id = $1`, [id]);
-    await client.query(`UPDATE stock_opname SET user_id = NULL WHERE user_id = $1`, [id]);
+    // Hapus data turunan outlet_keeper (jika user ini adalah penjaga outlet)
+    await client.query(
+      `
+      DELETE FROM stock_opname_item
+      WHERE stock_opname_id IN (
+        SELECT so.id
+        FROM stock_opname so
+        WHERE so.outlet_keeper_id IN (
+          SELECT ok.id FROM outlet_keeper ok WHERE ok.user_id = $1
+        )
+      )
+    `,
+      [id]
+    );
+    await client.query(
+      `
+      DELETE FROM warehouse_sale_complaint
+      WHERE outlet_keeper_id IN (
+        SELECT ok.id FROM outlet_keeper ok WHERE ok.user_id = $1
+      )
+    `,
+      [id]
+    );
+    await client.query(
+      `
+      DELETE FROM stock_opname
+      WHERE outlet_keeper_id IN (
+        SELECT ok.id FROM outlet_keeper ok WHERE ok.user_id = $1
+      )
+    `,
+      [id]
+    );
+
+    // Hapus record role-specific sesuai user
+    await client.query(`DELETE FROM technician WHERE user_id = $1`, [id]);
+    await client.query(`DELETE FROM management_admin WHERE user_id = $1`, [id]);
+    await client.query(`DELETE FROM warehouse_admin WHERE user_id = $1`, [id]);
+    await client.query(`DELETE FROM outlet_keeper WHERE user_id = $1`, [id]);
+
+    // Tetap lepaskan relasi log/histori lain agar tidak menghambat penghapusan user
     await client.query(`UPDATE stock_opname_warehouse SET user_id = NULL WHERE user_id = $1`, [id]);
     await client.query(`UPDATE outlet_attendance SET user_id = NULL WHERE user_id = $1`, [id]);
 
@@ -215,6 +457,14 @@ export async function GET(req: NextRequest) {
   try {
     const pool = getPool();
     const { searchParams } = new URL(req.url);
+    const id = (searchParams.get("id") || "").trim();
+    if (id) {
+      const data = await getUserById(id);
+      if (!data) {
+        return NextResponse.json({ success: false, message: "User tidak ditemukan" }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, data });
+    }
     const search = (searchParams.get("search") || "").trim();
     const roleId = (searchParams.get("role_id") || "").trim();
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
@@ -298,7 +548,7 @@ export async function POST(req: NextRequest) {
       );
 
     const body = await req.json();
-    const { username, full_name, email, phone, password, role_id, warehouse_id, is_active } = body || {};
+    const { username, full_name, email, phone, password, role_id, warehouse_id, warehouse_admin_full_name, warehouse_admin_wa_number, management_admin_full_name, management_admin_wa_number, technician_full_name, technician_wa_number, is_active } = body || {};
 
     if (!username || !password) {
       return NextResponse.json({ success: false, message: "Username dan password wajib diisi" }, { status: 400 });
@@ -315,7 +565,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    await createUser({ username, full_name, email, phone, password, role_id, warehouse_id, is_active });
+    await createUser({ username, full_name, email, phone, password, role_id, warehouse_id, warehouse_admin_full_name, warehouse_admin_wa_number, management_admin_full_name, management_admin_wa_number, technician_full_name, technician_wa_number, is_active });
     return NextResponse.json({ success: true, message: "User berhasil ditambahkan" });
   } catch (error: any) {
     console.error("POST /api/admin/user error", error);
