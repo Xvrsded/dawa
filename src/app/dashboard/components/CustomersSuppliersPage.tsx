@@ -15,6 +15,7 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
   const [viewMode, setViewMode] = useState<"top10" | "all">("top10");
   const [selectedOutlet, setSelectedOutlet] = useState<string>("all");
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: "", end: "" });
+  const useDummy = process.env.NEXT_PUBLIC_USE_DUMMY_CUSTOMERS === "1";
   const [customers, setCustomers] = useState<
     Array<{
       id: string;
@@ -29,10 +30,91 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
     }>
   >([]);
 
+  const [uniqueTransactions, setUniqueTransactions] = useState<
+    Array<{
+      transaction_id: string;
+      customer_id: string;
+      outlet_id?: string;
+      created_at?: string;
+      created_at_ms: number;
+      total_amount: number;
+    }>
+  >([]);
+
+  const [customerIdToGroupKey, setCustomerIdToGroupKey] = useState<Record<string, string>>({});
+
   const [customerTotals, setCustomerTotals] = useState<
     Record<string, { total: number; outlet_id?: string }>
   >({});
   const [outletMap, setOutletMap] = useState<Record<string, string>>({});
+
+  const OutletDropdown = ({
+    value,
+    onChange,
+  }: {
+    value: string;
+    onChange: (v: string) => void;
+  }) => {
+    const [open, setOpen] = useState(false);
+
+    const selectedLabel =
+      value === "all" ? "Semua Outlet" : outletMap[value] ? outletMap[value] : "-";
+
+    useEffect(() => {
+      if (!open) return;
+      const onDocClick = () => setOpen(false);
+      document.addEventListener("click", onDocClick);
+      return () => document.removeEventListener("click", onDocClick);
+    }, [open]);
+
+    return (
+      <div className="relative" onClick={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="min-w-[160px] px-3 py-2 text-xs border border-[#dfe7f3] rounded-md bg-white outline-none focus:border-[#1283e3] flex items-center justify-between gap-2"
+        >
+          <span className="truncate">{selectedLabel}</span>
+          <span className="text-[#6e7787]">▾</span>
+        </button>
+
+        {open && (
+          <div className="absolute z-50 mt-1 w-full rounded-md border border-[#dfe7f3] bg-white shadow-[0_8px_20px_rgba(15,23,42,0.10)]">
+            <div className="max-h-56 overflow-auto py-1">
+              <button
+                type="button"
+                onClick={() => {
+                  onChange("all");
+                  setOpen(false);
+                }}
+                className={`w-full text-left px-3 py-2 text-xs hover:bg-[#f3f6fc] ${
+                  value === "all" ? "bg-[#e9f6ff] text-[#1283e3]" : "text-[#1d2430]"
+                }`}
+              >
+                Semua Outlet
+              </button>
+
+              {Object.entries(outletMap).map(([id, name]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    onChange(id);
+                    setOpen(false);
+                  }}
+                  className={`w-full text-left px-3 py-2 text-xs hover:bg-[#f3f6fc] ${
+                    value === id ? "bg-[#e9f6ff] text-[#1283e3]" : "text-[#1d2430]"
+                  }`}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const makeCustomerGroupKey = (c: { wa_number?: string; full_name?: string; id?: string }) => {
     const wa = (c.wa_number || "").trim();
@@ -40,6 +122,13 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
     const name = (c.full_name || "").trim().toLowerCase();
     if (name) return `name:${name}`;
     return `id:${String(c.id || "")}`;
+  };
+
+  const isInvalidCustomerName = (name?: string) => {
+    const v = (name || "").trim();
+    if (!v) return true;
+    // nama yang hanya berisi tanda strip/dash
+    return /^[\-\–\—_\s]+$/.test(v);
   };
 
   const TabButton = ({ k, label, locked = false }: { k: typeof tab; label: string; locked?: boolean }) => (
@@ -64,6 +153,177 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
         setIsLoading(true);
         setError(null);
 
+        if (useDummy) {
+          const now = Date.now();
+
+          const outletMapLocal: Record<string, string> = {
+            o1: "Outlet 1",
+            o2: "Outlet 2",
+            o3: "Outlet 3",
+            o4: "Outlet 4",
+            o5: "Outlet 5",
+            o6: "Outlet 6",
+            o7: "Outlet 7",
+            o8: "Outlet 8",
+            o9: "Outlet 9",
+            o10: "Outlet 10",
+          };
+
+          const custRows: any[] = [
+            { id: "c1", full_name: "Tyo", wa_number: "081000000001", created_at: new Date(now - 12 * 86400000).toISOString() },
+            { id: "c2", full_name: "Susi", wa_number: "081000000002", created_at: new Date(now - 10 * 86400000).toISOString() },
+            { id: "c3", full_name: "Haidar", wa_number: "081000000003", created_at: new Date(now - 9 * 86400000).toISOString() },
+            { id: "c4", full_name: "Wendy", wa_number: "081000000004", created_at: new Date(now - 8 * 86400000).toISOString() },
+            { id: "c5", full_name: "Dicky", wa_number: "081000000005", created_at: new Date(now - 7 * 86400000).toISOString() },
+            { id: "c6", full_name: "Anty", wa_number: "081000000006", created_at: new Date(now - 6 * 86400000).toISOString() },
+            { id: "c7", full_name: "Budi", wa_number: "081000000007", created_at: new Date(now - 5 * 86400000).toISOString() },
+            { id: "c8", full_name: "Clara", wa_number: "081000000008", created_at: new Date(now - 4 * 86400000).toISOString() },
+            { id: "c9", full_name: "Dewi", wa_number: "081000000009", created_at: new Date(now - 3 * 86400000).toISOString() },
+            { id: "c10", full_name: "Eko", wa_number: "081000000010", created_at: new Date(now - 2 * 86400000).toISOString() },
+            { id: "c11", full_name: "-", wa_number: "081000000011", created_at: new Date(now - 2 * 86400000).toISOString() },
+            { id: "c12", full_name: "—", wa_number: "081000000012", created_at: new Date(now - 1 * 86400000).toISOString() },
+          ];
+
+          const trxRows: any[] = [
+            { id: "t1", transaction_id: "t1", customer_id: "c1", outlet_id: "o1", created_at: new Date(now - 2 * 86400000).toISOString(), total_amount: 997000 },
+            { id: "t2", transaction_id: "t2", customer_id: "c2", outlet_id: "o2", created_at: new Date(now - 2 * 86400000).toISOString(), total_amount: 95000 },
+            { id: "t3", transaction_id: "t3", customer_id: "c3", outlet_id: "o3", created_at: new Date(now - 1 * 86400000).toISOString(), total_amount: 450000 },
+            { id: "t4", transaction_id: "t4", customer_id: "c4", outlet_id: "o4", created_at: new Date(now - 1 * 86400000).toISOString(), total_amount: 350000 },
+            { id: "t5", transaction_id: "t5", customer_id: "c5", outlet_id: "o5", created_at: new Date(now - 6 * 3600000).toISOString(), total_amount: 250000 },
+            { id: "t6", transaction_id: "t6", customer_id: "c6", outlet_id: "o6", created_at: new Date(now - 4 * 3600000).toISOString(), total_amount: 150000 },
+            { id: "t7", transaction_id: "t7", customer_id: "c7", outlet_id: "o7", created_at: new Date(now - 3 * 3600000).toISOString(), total_amount: 120000 },
+            { id: "t8", transaction_id: "t8", customer_id: "c8", outlet_id: "o8", created_at: new Date(now - 2 * 3600000).toISOString(), total_amount: 110000 },
+            { id: "t9", transaction_id: "t9", customer_id: "c9", outlet_id: "o9", created_at: new Date(now - 90 * 60000).toISOString(), total_amount: 90000 },
+            { id: "t10", transaction_id: "t10", customer_id: "c10", outlet_id: "o10", created_at: new Date(now - 60 * 60000).toISOString(), total_amount: 80000 },
+            { id: "t11", transaction_id: "t11", customer_id: "c11", outlet_id: "o1", created_at: new Date(now - 2 * 86400000).toISOString(), total_amount: 999999 },
+          ];
+
+          let totals: Record<string, { total: number; outlet_id?: string; last_tx_at?: number }> = {};
+          let uniqueTxLocal: Array<{
+            transaction_id: string;
+            customer_id: string;
+            outlet_id?: string;
+            created_at?: string;
+            created_at_ms: number;
+            total_amount: number;
+          }> = [];
+
+          const seenTx = new Set<string>();
+          trxRows.forEach((tx) => {
+            const customerId = String(tx.customer_id || "");
+            if (!customerId) return;
+            const transactionId = String(tx.transaction_id ?? tx.id ?? "");
+            if (!transactionId) return;
+            const createdAtMs = tx.created_at ? new Date(tx.created_at).getTime() : 0;
+            const outletId = tx.outlet_id ? String(tx.outlet_id) : undefined;
+
+            if (!totals[customerId]) {
+              totals[customerId] = {
+                total: 0,
+                outlet_id: outletId,
+                last_tx_at: createdAtMs,
+              };
+            }
+
+            if (!seenTx.has(transactionId)) {
+              const amount = Number(tx.total_amount ?? 0);
+              totals[customerId].total += isNaN(amount) ? 0 : amount;
+              seenTx.add(transactionId);
+              uniqueTxLocal.push({
+                transaction_id: transactionId,
+                customer_id: String(customerId),
+                outlet_id: outletId,
+                created_at: tx.created_at ? String(tx.created_at) : undefined,
+                created_at_ms: createdAtMs,
+                total_amount: isNaN(amount) ? 0 : amount,
+              });
+            }
+
+            const prevMs = totals[customerId].last_tx_at ?? 0;
+            if (createdAtMs >= prevMs) {
+              totals[customerId].last_tx_at = createdAtMs;
+              if (outletId) totals[customerId].outlet_id = outletId;
+            }
+          });
+
+          const grouped = new Map<
+            string,
+            {
+              rep: any;
+              customerIds: Set<string>;
+              earliestCreatedAtMs: number;
+            }
+          >();
+
+          (custRows as any[]).forEach((c: any) => {
+            const key = makeCustomerGroupKey(c);
+            const createdAtMs = c?.created_at ? new Date(c.created_at).getTime() : Number.POSITIVE_INFINITY;
+            const customerId = String(c?.id ?? "");
+
+            if (!grouped.has(key)) {
+              const rep = { ...c, id: key };
+              const ids = new Set<string>();
+              if (customerId) ids.add(customerId);
+              grouped.set(key, {
+                rep,
+                customerIds: ids,
+                earliestCreatedAtMs: createdAtMs,
+              });
+              return;
+            }
+
+            const g = grouped.get(key)!;
+            if (customerId) g.customerIds.add(customerId);
+            if (createdAtMs < g.earliestCreatedAtMs) {
+              g.earliestCreatedAtMs = createdAtMs;
+              g.rep = { ...c, id: key };
+            }
+          });
+
+          const groupedCustomers = Array.from(grouped.values())
+            .sort((a, b) => a.earliestCreatedAtMs - b.earliestCreatedAtMs)
+            .map((g) => g.rep);
+
+          const cleanedTotals: Record<string, { total: number; outlet_id?: string }> = {};
+          const customerIdToGroupKeyLocal: Record<string, string> = {};
+
+          grouped.forEach((g, key) => {
+            g.customerIds.forEach((cid) => {
+              if (!cid) return;
+              customerIdToGroupKeyLocal[String(cid)] = key;
+            });
+          });
+
+          grouped.forEach((g, key) => {
+            let sum = 0;
+            let latestOutletId: string | undefined = undefined;
+            let latestMs = 0;
+
+            g.customerIds.forEach((cid) => {
+              const t = totals[cid];
+              if (!t) return;
+              sum += Number(t.total || 0);
+              const ms = Number(t.last_tx_at || 0);
+              if (ms >= latestMs) {
+                latestMs = ms;
+                if (t.outlet_id) latestOutletId = String(t.outlet_id);
+              }
+            });
+
+            cleanedTotals[key] = { total: sum, outlet_id: latestOutletId };
+          });
+
+          if (!stop) {
+            setCustomers(groupedCustomers);
+            setCustomerTotals(cleanedTotals);
+            setOutletMap(outletMapLocal);
+            setUniqueTransactions(uniqueTxLocal);
+            setCustomerIdToGroupKey(customerIdToGroupKeyLocal);
+          }
+
+          return;
+        }
+
         const [custRes, trxRes, outletRes] = await Promise.all([
           fetch(`/api/customer?page=1&limit=100`),
           fetch(`/api/transaction`),
@@ -78,6 +338,14 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
         // Note: /api/transaction mengembalikan 1 baris per item (karena join transaction_item).
         // Jadi perlu dedupe per transaction_id supaya total_amount tidak dobel.
         let totals: Record<string, { total: number; outlet_id?: string; last_tx_at?: number }> = {};
+        let uniqueTxLocal: Array<{
+          transaction_id: string;
+          customer_id: string;
+          outlet_id?: string;
+          created_at?: string;
+          created_at_ms: number;
+          total_amount: number;
+        }> = [];
         try {
           const trxJson = await trxRes.json();
           const trxRows = Array.isArray(trxJson?.data) ? trxJson.data : Array.isArray(trxJson) ? trxJson : [];
@@ -113,6 +381,15 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
               const amount = Number(tx.total_amount ?? 0);
               totals[customerId].total += isNaN(amount) ? 0 : amount;
               seenTx.add(transactionId);
+
+              uniqueTxLocal.push({
+                transaction_id: transactionId,
+                customer_id: String(customerId),
+                outlet_id: outletId ? String(outletId) : undefined,
+                created_at: tx.created_at ? String(tx.created_at) : undefined,
+                created_at_ms: createdAtMs,
+                total_amount: isNaN(amount) ? 0 : amount,
+              });
             }
 
             // outlet_id ambil dari transaksi terbaru untuk customer tsb
@@ -127,6 +404,7 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
         } catch (e) {
           // kalau gagal baca transaksi, biarkan totals kosong
           totals = {};
+          uniqueTxLocal = [];
         }
 
         // Outlet
@@ -194,6 +472,14 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
 
           const cleanedTotals: Record<string, { total: number; outlet_id?: string }> = {};
 
+          const customerIdToGroupKeyLocal: Record<string, string> = {};
+          grouped.forEach((g, key) => {
+            g.customerIds.forEach((cid) => {
+              if (!cid) return;
+              customerIdToGroupKeyLocal[String(cid)] = key;
+            });
+          });
+
           grouped.forEach((g, key) => {
             let sum = 0;
             let latestOutletId: string | undefined = undefined;
@@ -216,6 +502,8 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
           setCustomers(groupedCustomers);
           setCustomerTotals(cleanedTotals);
           setOutletMap(outletMapLocal);
+          setUniqueTransactions(uniqueTxLocal);
+          setCustomerIdToGroupKey(customerIdToGroupKeyLocal);
         }
       } catch (e: any) {
         if (!stop) setError("Gagal memuat pelanggan");
@@ -232,6 +520,8 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
 
   // Data yang difilter untuk tabel (dipengaruhi search, outlet, dan tanggal)
   const filteredTableCustomers = customers.filter((c) => {
+    if (isInvalidCustomerName(c.full_name)) return false;
+
     const q = search.toLowerCase();
     if (q) {
       const name = (c.full_name || "").toLowerCase();
@@ -289,32 +579,60 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
 
   // Data untuk ranking Top 10 (tidak terpengaruh search, outlet, dan tanggal)
   // Filter out customers with empty names or dashes
-  const rankedTop10 = [...customers]
-    .filter((c) => {
-      const name = (c.full_name || "").trim();
-      return name && name !== "-" && name !== "";
-    })
-    .map((c) => {
-      const agg = customerTotals[c.id];
-      const totalBelanja = agg
-        ? agg.total
-        : Number(
-            (c.total_spent as number | undefined) ??
-              (c.total_amount as number | undefined) ??
-              0
-          );
+  const rankedTop10 = (() => {
+    const startMs = dateRange.start ? new Date(dateRange.start).setHours(0, 0, 0, 0) : null;
+    const endMs = dateRange.end ? new Date(dateRange.end).setHours(23, 59, 59, 999) : null;
 
-      const outletNameFromAgg = agg?.outlet_id ? outletMap[agg.outlet_id] : undefined;
-      const outletName =
-        (c.outlet_name as string | undefined) ??
-        (c.registration_outlet_name as string | undefined) ??
-        outletNameFromAgg ??
-        "-";
+    const totalsByGroup: Record<string, { total: number; outlet_id?: string; last_tx_at?: number }> = {};
+    uniqueTransactions.forEach((tx) => {
+      if (selectedOutlet !== "all" && String(tx.outlet_id || "") !== selectedOutlet) return;
+      if (startMs !== null && tx.created_at_ms < startMs) return;
+      if (endMs !== null && tx.created_at_ms > endMs) return;
 
-      return { ...c, totalBelanja, outletName };
-    })
-    .sort((a, b) => b.totalBelanja - a.totalBelanja)
-    .slice(0, 10);
+      const gk = customerIdToGroupKey[tx.customer_id];
+      if (!gk) return;
+      if (!totalsByGroup[gk]) {
+        totalsByGroup[gk] = { total: 0, outlet_id: tx.outlet_id, last_tx_at: tx.created_at_ms };
+      }
+      totalsByGroup[gk].total += Number(tx.total_amount || 0);
+      const prevMs = totalsByGroup[gk].last_tx_at ?? 0;
+      if (tx.created_at_ms >= prevMs) {
+        totalsByGroup[gk].last_tx_at = tx.created_at_ms;
+        if (tx.outlet_id) totalsByGroup[gk].outlet_id = String(tx.outlet_id);
+      }
+    });
+
+    return [...customers]
+      .filter((c) => {
+        return !isInvalidCustomerName(c.full_name);
+      })
+      .map((c) => {
+        const aggFiltered = totalsByGroup[c.id];
+        const fallbackAgg = customerTotals[c.id];
+
+        const totalBelanja = aggFiltered
+          ? aggFiltered.total
+          : fallbackAgg
+          ? fallbackAgg.total
+          : Number(
+              (c.total_spent as number | undefined) ??
+                (c.total_amount as number | undefined) ??
+                0
+            );
+
+        const outletId = aggFiltered?.outlet_id ?? fallbackAgg?.outlet_id;
+        const outletNameFromAgg = outletId ? outletMap[outletId] : undefined;
+        const outletName =
+          (c.outlet_name as string | undefined) ??
+          (c.registration_outlet_name as string | undefined) ??
+          outletNameFromAgg ??
+          "-";
+
+        return { ...c, totalBelanja, outletName };
+      })
+      .sort((a, b) => b.totalBelanja - a.totalBelanja)
+      .slice(0, 10);
+  })();
 
   const maxTotalBelanja = rankedTop10.length
     ? Math.max(...rankedTop10.map((c) => Number(c.totalBelanja || 0)))
@@ -373,6 +691,43 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
           </div>
         ) : viewMode === "top10" ? (
           <div className="space-y-5">
+            {/* Filters */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              {/* Outlet Filter */}
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-[#4a5260]">Outlet:</label>
+                <OutletDropdown value={selectedOutlet} onChange={setSelectedOutlet} />
+              </div>
+
+              {/* Date Range Filter */}
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-[#4a5260]">Tanggal:</label>
+                <input
+                  type="date"
+                  value={dateRange.start}
+                  onChange={(e) => setDateRange((prev) => ({ ...prev, start: e.target.value }))}
+                  className="px-3 py-2 text-xs border border-[#dfe7f3] rounded-md bg-white outline-none focus:border-[#1283e3]"
+                  placeholder="Dari"
+                />
+                <span className="text-xs text-[#6e7787]">s/d</span>
+                <input
+                  type="date"
+                  value={dateRange.end}
+                  onChange={(e) => setDateRange((prev) => ({ ...prev, end: e.target.value }))}
+                  className="px-3 py-2 text-xs border border-[#dfe7f3] rounded-md bg-white outline-none focus:border-[#1283e3]"
+                  placeholder="Sampai"
+                />
+                {(dateRange.start || dateRange.end) && (
+                  <button
+                    onClick={() => setDateRange({ start: "", end: "" })}
+                    className="px-2 py-1 text-xs bg-red-50 text-red-600 border border-red-200 rounded-md hover:bg-red-100"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
+
             {/* Panel Bar Chart */}
             <div className="rounded-2xl border border-[#e6eef7] bg-[#f8fbff] p-5 md:p-6">
               <div className="flex items-center justify-between mb-4">
@@ -471,37 +826,25 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Cari nama, lokasi, atau nomor..."
-                    className="outline-none flex-1 h-full pr-3 text-xs md:text-sm"
+                    className="w-full h-full text-xs outline-none pr-3"
                   />
                 </div>
               </div>
-              
-              {/* Filters */}
+
               <div className="flex flex-col sm:flex-row gap-3">
                 {/* Outlet Filter */}
                 <div className="flex items-center gap-2">
                   <label className="text-xs font-medium text-[#4a5260]">Outlet:</label>
-                  <select
-                    value={selectedOutlet}
-                    onChange={(e) => setSelectedOutlet(e.target.value)}
-                    className="px-3 py-2 text-xs border border-[#dfe7f3] rounded-md bg-white outline-none focus:border-[#1283e3]"
-                  >
-                    <option value="all">Semua Outlet</option>
-                    {Object.entries(outletMap).map(([id, name]) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
+                  <OutletDropdown value={selectedOutlet} onChange={setSelectedOutlet} />
                 </div>
-                
+
                 {/* Date Range Filter */}
                 <div className="flex items-center gap-2">
                   <label className="text-xs font-medium text-[#4a5260]">Tanggal:</label>
                   <input
                     type="date"
                     value={dateRange.start}
-                    onChange={(e) => setDateRange(prev => ({ ...prev, start: e.target.value }))}
+                    onChange={(e) => setDateRange((prev) => ({ ...prev, start: e.target.value }))}
                     className="px-3 py-2 text-xs border border-[#dfe7f3] rounded-md bg-white outline-none focus:border-[#1283e3]"
                     placeholder="Dari"
                   />
@@ -509,7 +852,7 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
                   <input
                     type="date"
                     value={dateRange.end}
-                    onChange={(e) => setDateRange(prev => ({ ...prev, end: e.target.value }))}
+                    onChange={(e) => setDateRange((prev) => ({ ...prev, end: e.target.value }))}
                     className="px-3 py-2 text-xs border border-[#dfe7f3] rounded-md bg-white outline-none focus:border-[#1283e3]"
                     placeholder="Sampai"
                   />
