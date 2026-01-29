@@ -157,17 +157,11 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
           const now = Date.now();
 
           const outletMapLocal: Record<string, string> = {
-            o1: "Outlet 1",
-            o2: "Outlet 2",
-            o3: "Outlet 3",
-            o4: "Outlet 4",
-            o5: "Outlet 5",
-            o6: "Outlet 6",
-            o7: "Outlet 7",
-            o8: "Outlet 8",
-            o9: "Outlet 9",
-            o10: "Outlet 10",
           };
+
+          for (let i = 1; i <= 30; i++) {
+            outletMapLocal[`o${i}`] = `Outlet ${i}`;
+          }
 
           const custRows: any[] = [
             { id: "c1", full_name: "Tyo", wa_number: "081000000001", created_at: new Date(now - 12 * 86400000).toISOString() },
@@ -325,14 +319,32 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
         }
 
         const [custRes, trxRes, outletRes] = await Promise.all([
-          fetch(`/api/customer?page=1&limit=100`),
+          fetch(`/api/customer?page=1&limit=200`),
           fetch(`/api/transaction`),
-          fetch(`/api/outlet`),
+          fetch(`/api/outlet?page=1&limit=200`),
         ]);
 
-        // Pelanggan
-        const custJson = await custRes.json();
-        const custRows = Array.isArray(custJson?.data) ? custJson.data : Array.isArray(custJson) ? custJson : [];
+        // Pelanggan (ambil semua halaman, karena default API limit=10)
+        let custRows: any[] = [];
+        try {
+          const firstCustJson = await custRes.json();
+          const firstCustRows = Array.isArray(firstCustJson?.data)
+            ? firstCustJson.data
+            : Array.isArray(firstCustJson)
+            ? firstCustJson
+            : [];
+          custRows = [...firstCustRows];
+
+          const totalCustomerPages = Number(firstCustJson?.pagination?.totalPages || 1);
+          for (let page = 2; page <= totalCustomerPages; page++) {
+            const res = await fetch(`/api/customer?page=${page}&limit=200`);
+            const json = await res.json().catch(() => ({}));
+            const rows = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+            custRows.push(...rows);
+          }
+        } catch (e) {
+          custRows = [];
+        }
 
         // Transaksi
         // Note: /api/transaction mengembalikan 1 baris per item (karena join transaction_item).
@@ -346,6 +358,7 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
           created_at_ms: number;
           total_amount: number;
         }> = [];
+        let outletNameByIdFromTx: Record<string, string> = {};
         try {
           const trxJson = await trxRes.json();
           const trxRows = Array.isArray(trxJson?.data) ? trxJson.data : Array.isArray(trxJson) ? trxJson : [];
@@ -367,6 +380,11 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
               | string
               | null
               | undefined;
+
+            const outletNameFromTx = (tx.outlet_name ?? tx?.outlet?.name) as string | null | undefined;
+            if (outletId && outletNameFromTx) {
+              outletNameByIdFromTx[String(outletId)] = String(outletNameFromTx);
+            }
 
             if (!totals[customerId]) {
               totals[customerId] = {
@@ -405,26 +423,44 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
           // kalau gagal baca transaksi, biarkan totals kosong
           totals = {};
           uniqueTxLocal = [];
+          outletNameByIdFromTx = {};
         }
 
-        // Outlet
+        // Outlet (ambil semua halaman, karena default API limit=10)
         let outletMapLocal: Record<string, string> = {};
         try {
-          const outletJson = await outletRes.json();
-          const outletRows = Array.isArray(outletJson?.data)
-            ? outletJson.data
-            : Array.isArray(outletJson)
-            ? outletJson
+          const firstJson = await outletRes.json();
+          const firstRows = Array.isArray(firstJson?.data)
+            ? firstJson.data
+            : Array.isArray(firstJson)
+            ? firstJson
             : [];
 
-          outletRows.forEach((o: any) => {
+          firstRows.forEach((o: any) => {
             if (!o?.id) return;
             const name = (o.name as string | undefined) ?? (o.outlet_name as string | undefined) ?? "-";
             outletMapLocal[o.id] = name;
           });
+
+          const totalPages = Number(firstJson?.pagination?.totalPages || 1);
+          for (let page = 2; page <= totalPages; page++) {
+            const res = await fetch(`/api/outlet?page=${page}&limit=200`);
+            const json = await res.json().catch(() => ({}));
+            const rows = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+            rows.forEach((o: any) => {
+              if (!o?.id) return;
+              const name = (o.name as string | undefined) ?? (o.outlet_name as string | undefined) ?? "-";
+              outletMapLocal[o.id] = name;
+            });
+          }
         } catch (e) {
           outletMapLocal = {};
         }
+
+        // Merge fallback outlet name from transactions (covers outlets not returned by /api/outlet)
+        Object.entries(outletNameByIdFromTx).forEach(([id, name]) => {
+          if (!outletMapLocal[id] && name) outletMapLocal[id] = name;
+        });
 
         if (!stop) {
           // Gabungkan pelanggan yang duplikat (mis. nama/WA sama), supaya 1 pelanggan hanya 1 baris.
@@ -583,6 +619,9 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
     const startMs = dateRange.start ? new Date(dateRange.start).setHours(0, 0, 0, 0) : null;
     const endMs = dateRange.end ? new Date(dateRange.end).setHours(23, 59, 59, 999) : null;
 
+    const hasActiveFilter =
+      selectedOutlet !== "all" || Boolean(dateRange.start) || Boolean(dateRange.end);
+
     const totalsByGroup: Record<string, { total: number; outlet_id?: string; last_tx_at?: number }> = {};
     uniqueTransactions.forEach((tx) => {
       if (selectedOutlet !== "all" && String(tx.outlet_id || "") !== selectedOutlet) return;
@@ -610,7 +649,9 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
         const aggFiltered = totalsByGroup[c.id];
         const fallbackAgg = customerTotals[c.id];
 
-        const totalBelanja = aggFiltered
+        const totalBelanja = hasActiveFilter
+          ? Number(aggFiltered?.total || 0)
+          : aggFiltered
           ? aggFiltered.total
           : fallbackAgg
           ? fallbackAgg.total
@@ -629,6 +670,10 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
           "-";
 
         return { ...c, totalBelanja, outletName };
+      })
+      .filter((c) => {
+        if (!hasActiveFilter) return true;
+        return Number(c.totalBelanja || 0) > 0;
       })
       .sort((a, b) => b.totalBelanja - a.totalBelanja)
       .slice(0, 10);
