@@ -213,6 +213,7 @@ export async function GET(req: Request) {
 
     // Filter archived = false
     where.push("cl.archived = FALSE");
+    where.push("clc.archived = FALSE");
 
     // Filter tanggal
     // - Jika date diset, ambil tanggal itu
