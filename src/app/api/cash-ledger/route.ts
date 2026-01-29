@@ -19,6 +19,7 @@ export async function POST(req: Request) {
       description,
       file_attachment,
       source_type,
+      report_number,
     } = body;
 
     // console.log("📥 Received cash ledger data:", {
@@ -133,12 +134,13 @@ export async function POST(req: Request) {
         description,
         file_attachment,
         source_type,
+        report_number,
         created_at
       )
-      VALUES ($1, $2, $3, $4, $5, $6, NOW())
+      VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
       RETURNING id;
       `,
-      [OUTLET_ID, categoryId, amountValue, desc, fileAttach, sourceTypeForInsert]
+      [OUTLET_ID, categoryId, amountValue, desc, fileAttach, sourceTypeForInsert, report_number]
     );
 
     console.log("✅ Cash ledger saved:", result.rows[0].id);
@@ -209,6 +211,10 @@ export async function GET(req: Request) {
       where.push(`cl.outlet_id = $${values.length}`);
     }
 
+    // Filter archived = false
+    where.push("cl.archived = FALSE");
+    where.push("clc.archived = FALSE");
+
     // Filter tanggal
     // - Jika date diset, ambil tanggal itu
     // - Jika start/end diset, ambil rentang
@@ -219,7 +225,9 @@ export async function GET(req: Request) {
     } else if (startDateParam && endDateParam) {
       values.push(startDateParam);
       values.push(endDateParam);
-      where.push(`DATE(cl.created_at) BETWEEN $${values.length - 1} AND $${values.length}`);
+      where.push(
+        `DATE(cl.created_at) BETWEEN $${values.length - 1} AND $${values.length}`
+      );
     } else if (startDateParam) {
       values.push(startDateParam);
       where.push(`DATE(cl.created_at) >= $${values.length}`);
@@ -243,12 +251,14 @@ export async function GET(req: Request) {
       `
       SELECT 
         cl.id,
+        cl.report_number,
         cl.outlet_id,
         cl.cash_ledger_category_id,
         cl.amount,
         cl.description,
         cl.file_attachment,
         cl.source_type,
+        cl.archived,
         cl.created_at,
         cl.updated_at,
         o.name as outlet_name,

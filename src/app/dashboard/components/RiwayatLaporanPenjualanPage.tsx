@@ -56,7 +56,8 @@ export default function RiwayatLaporanPenjualanPage() {
   useEffect(() => {
     const fetchOutlets = async () => {
       try {
-        const response = await fetch('/api/outlet', { credentials: 'include', cache: 'no-store' });
+        // Fetch all outlets with a large limit to ensure we get all of them
+        const response = await fetch('/api/outlet?limit=1000', { credentials: 'include', cache: 'no-store' });
         if (response.status === 401) {
           router.push('/login');
           return;
@@ -136,7 +137,7 @@ export default function RiwayatLaporanPenjualanPage() {
 
     try {
       const params = new URLSearchParams({
-          id: report.id
+        id: report.id
       });
 
       const response = await fetch(`/api/laporan-penjualan?${params}`, {
@@ -358,7 +359,11 @@ export default function RiwayatLaporanPenjualanPage() {
             <select
               value={selectedOutlet}
               onChange={(e) => setSelectedOutlet(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none"
+              className="w-full pl-10 pr-4 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none max-h-60 overflow-y-auto"
+              style={{
+                maxHeight: '240px',
+                overflowY: 'auto'
+              }}
             >
               <option value="">Semua Outlet</option>
               {outlets.map((outlet) => (

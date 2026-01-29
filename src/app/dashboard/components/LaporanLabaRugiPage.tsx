@@ -117,7 +117,8 @@ export default function LaporanLabaRugiPage() {
   useEffect(() => {
     const fetchOutlets = async () => {
       try {
-        const response = await fetch('/api/outlet');
+        // Fetch all outlets with a large limit to ensure we get all of them
+        const response = await fetch('/api/outlet?limit=1000');
         const data = await response.json();
         if (data.success) {
           setOutlets(data.data);
@@ -133,10 +134,10 @@ export default function LaporanLabaRugiPage() {
   useEffect(() => {
     const fetchWarehouses = async () => {
       try {
-        const response = await fetch('/api/warehouse');
+        // Fetch all warehouses with a large limit to ensure we get all of them
+        const response = await fetch('/api/warehouse?limit=1000');
         const data = await response.json();
-        const rows = Array.isArray(data) ? data : data?.data || [];
-        setWarehouses(rows);
+        setWarehouses(data.data || []);
       } catch (error) {
         console.error('Error fetching warehouses:', error);
       }
@@ -727,8 +728,8 @@ export default function LaporanLabaRugiPage() {
                 });
               }}
               className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${reportType === "management"
-                  ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
-                  : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
+                ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
+                : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
                 }`}
             >
               Laporan Laba Rugi Management
@@ -760,8 +761,8 @@ export default function LaporanLabaRugiPage() {
                 });
               }}
               className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${reportType === "warehouse"
-                  ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
-                  : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
+                ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
+                : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
                 }`}
             >
               Laporan Laba Rugi Warehouse
@@ -779,7 +780,11 @@ export default function LaporanLabaRugiPage() {
               <select
                 value={selectedOutlet}
                 onChange={(e) => handleOutletSelect(e.target.value)}
-                className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none bg-white"
+                className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none bg-white max-h-60 overflow-y-auto"
+                style={{
+                  maxHeight: '240px',
+                  overflowY: 'auto'
+                }}
               >
                 <option value="">Pilih Outlet...</option>
                 {outlets.map((outlet) => (
@@ -792,7 +797,11 @@ export default function LaporanLabaRugiPage() {
               <select
                 value={selectedWarehouse}
                 onChange={(e) => handleWarehouseSelect(e.target.value)}
-                className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none bg-white"
+                className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none bg-white max-h-60 overflow-y-auto"
+                style={{
+                  maxHeight: '240px',
+                  overflowY: 'auto'
+                }}
               >
                 <option value="">Pilih Warehouse...</option>
                 {warehouses.map((wh) => (
@@ -857,8 +866,8 @@ export default function LaporanLabaRugiPage() {
                   key={reportType === 'management' ? admin.id : admin.warehouse_admin_id}
                   onClick={() => handleAdminSelect(admin.full_name)}
                   className={`p-3 rounded-lg border text-left transition-colors ${selectedAdmin === admin.full_name
-                      ? 'border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]'
-                      : 'border-[#e6eef7] hover:border-[#1283e3] hover:bg-[#f8fafc]'
+                    ? 'border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]'
+                    : 'border-[#e6eef7] hover:border-[#1283e3] hover:bg-[#f8fafc]'
                     }`}
                 >
                   <div className="flex items-center gap-3">

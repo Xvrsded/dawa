@@ -18,6 +18,7 @@ export interface TableColumn {
 export interface TableConfig {
   columns: TableColumn[];
   data: any[];
+  size?: "small" | "medium" | "large";
   theme?: {
     headerBg?: string;
     headerText?: string;
@@ -54,6 +55,7 @@ export default function TableStockOpname({
   const {
     columns,
     data,
+    size = "large",
     theme = {
       headerBg: "bg-green-200",
       headerText: "text-green-700",
@@ -65,6 +67,36 @@ export default function TableStockOpname({
     loading = false,
     emptyMessage = "Tidak ada data",
   } = config;
+
+  // Size configurations
+  const sizeConfig = {
+    small: {
+      padding: "px-1 py-1",
+      fontSize: "text-xs",
+      headerFontSize: "text-xs",
+      subHeaderFontSize: "text-[10px]",
+      iconSize: "w-3 h-3",
+      inputPadding: "px-1 py-1",
+    },
+    medium: {
+      padding: "px-2 py-1",
+      fontSize: "text-sm",
+      headerFontSize: "text-sm",
+      subHeaderFontSize: "text-xs",
+      iconSize: "w-4 h-4",
+      inputPadding: "px-2 py-1.5",
+    },
+    large: {
+      padding: "px-2 py-1 sm:py-2",
+      fontSize: "text-sm",
+      headerFontSize: "text-[13px] sm:text-[16px]",
+      subHeaderFontSize: "text-xs sm:text-sm",
+      iconSize: "w-4 sm:w-5 h-4 sm:h-5",
+      inputPadding: "px-2 py-2",
+    },
+  };
+
+  const currentSize = sizeConfig[size];
 
   // Group columns by rowSpan for complex headers
   const renderHeader = () => {
@@ -85,7 +117,7 @@ export default function TableStockOpname({
               <th
                 key={column.key}
                 colSpan={3} // Span across qty, rusak, keterangan
-                className={`px-2 py-1 sm:py-2 text-[13px] sm:text-[16px] text-center border ${theme.border} ${
+                className={`${currentSize.padding} ${currentSize.headerFontSize} text-center border ${theme.border} ${
                   column.width || ""
                 } ${
                   column.minWidth ? `min-w-[${column.minWidth}]` : ""
@@ -105,7 +137,7 @@ export default function TableStockOpname({
             <th
               key={column.key}
               rowSpan={column.rowSpan || 2} // Make it span 2 rows for main columns
-              className={`px-2 py-1 sm:py-2 text-[13px] sm:text-[16px] text-center border ${theme.border} ${
+              className={`${currentSize.padding} ${currentSize.headerFontSize} text-center border ${theme.border} ${
                 column.width || ""
               } ${
                 column.minWidth ? `min-w-[${column.minWidth}]` : ""
@@ -122,11 +154,11 @@ export default function TableStockOpname({
     const statusColumns = columns.filter(col => ['qty', 'rusak', 'keterangan'].includes(col.key));
     if (statusColumns.length > 0) {
       headers.push(
-        <tr key="sub-header" className={`text-left text-xs sm:text-sm ${theme.headerText} ${theme.headerBg}`}>
+        <tr key="sub-header" className={`text-left ${currentSize.subHeaderFontSize} ${theme.headerText} ${theme.headerBg}`}>
           {statusColumns.map((column) => (
             <th
               key={`${column.key}-sub`}
-              className={`px-2 py-1 sm:py-2 min-w-[80px] sm:min-w-[100px] text-center border ${theme.border} ${
+              className={`${currentSize.padding} min-w-[80px] sm:min-w-[100px] text-center border ${theme.border} ${
                 column.width || ""
               } ${
                 column.minWidth ? `min-w-[${column.minWidth}]` : ""
@@ -156,7 +188,7 @@ export default function TableStockOpname({
             title="Reset baris"
           >
             <svg
-              className={`w-4 sm:w-5 h-4 sm:h-5`}
+              className={`${currentSize.iconSize}`}
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -175,7 +207,7 @@ export default function TableStockOpname({
 
     if (column.type === "readonly") {
       return (
-        <div className={`w-full px-2 py-1 border rounded bg-gray-50 break-words whitespace-normal text-${textAlign}`}>
+        <div className={`w-full ${currentSize.inputPadding} border rounded bg-gray-50 break-words whitespace-normal text-${textAlign}`}>
           {value || column.placeholder || "-"}
         </div>
       );
@@ -186,7 +218,7 @@ export default function TableStockOpname({
         <select
           value={value || ""}
           onChange={(e) => onCellChange?.(rowIndex, column.key, e.target.value)}
-          className={`w-full px-2 py-1 border rounded bg-white text-${textAlign}`}
+          className={`w-full ${currentSize.inputPadding} border rounded bg-white text-${textAlign}`}
         >
           <option value="">{column.placeholder || "Pilih..."}</option>
           {column.options.map((option) => (
@@ -224,7 +256,7 @@ export default function TableStockOpname({
           placeholder={column.placeholder || ""}
           min="0"
           step="0.01"
-          className={`w-full px-2 py-1 border rounded bg-gray-50 text-${textAlign}`}
+          className={`w-full ${currentSize.inputPadding} border rounded bg-gray-50 text-${textAlign}`}
         />
       );
     }
@@ -236,7 +268,7 @@ export default function TableStockOpname({
         value={value || ""}
         onChange={(e) => onCellChange?.(rowIndex, column.key, e.target.value)}
         placeholder={column.placeholder || ""}
-        className={`w-full px-2 py-1 border rounded bg-gray-50 break-words whitespace-normal text-${textAlign}`}
+        className={`w-full ${currentSize.inputPadding} border rounded bg-gray-50 break-words whitespace-normal text-${textAlign}`}
       />
     );
   };
@@ -250,8 +282,8 @@ export default function TableStockOpname({
             {loading ? (
               <tr className={theme.hover}>
                 {columns.map((column, index) => (
-                  <td key={column.key} className="px-2 py-1 sm:py-2 text-sm sm:text-base">
-                    <div className="w-full px-2 py-1 border rounded bg-gray-50">
+                  <td key={column.key} className={`${currentSize.padding} ${currentSize.fontSize}`}>
+                    <div className={`w-full ${currentSize.inputPadding} border rounded bg-gray-50`}>
                       Memuat...
                     </div>
                   </td>
@@ -259,7 +291,7 @@ export default function TableStockOpname({
               </tr>
             ) : data.length === 0 ? (
               <tr className={theme.hover}>
-                <td colSpan={columns.length} className="px-2 py-4 text-center text-gray-500">
+                <td colSpan={columns.length} className={`${currentSize.padding} text-center text-gray-500`}>
                   {emptyMessage}
                 </td>
               </tr>
@@ -269,7 +301,7 @@ export default function TableStockOpname({
                   {columns.map((column) => (
                     <td
                       key={column.key}
-                      className={`px-2 py-1 sm:py-2 text-sm sm:text-base ${
+                      className={`${currentSize.padding} ${currentSize.fontSize} ${
                         column.width || ""
                       } ${
                         column.minWidth ? `min-w-[${column.minWidth}]` : ""

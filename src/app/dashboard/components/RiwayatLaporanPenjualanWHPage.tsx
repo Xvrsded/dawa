@@ -40,8 +40,10 @@ export default function RiwayatLaporanPenjualanWHPage() {
     const loadRefs = async () => {
       try {
         const [whRes, outRes] = await Promise.all([
-          fetch("/api/warehouse"),
-          fetch("/api/outlet"),
+          // Fetch all warehouses with a large limit to ensure we get all of them
+          fetch("/api/warehouse?limit=1000"),
+          // Fetch all outlets with a large limit to ensure we get all of them
+          fetch("/api/outlet?limit=1000"),
         ]);
         const whData = await whRes.json();
         const outData = await outRes.json();
@@ -184,13 +186,29 @@ export default function RiwayatLaporanPenjualanWHPage() {
           <SearchIcon className="w-4 h-4 text-gray-500" />
           <input className="w-full py-2 outline-none" placeholder="Cari..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
         </div>
-        <select className="border rounded-lg px-3 py-2" value={selectedWarehouse} onChange={(e) => setSelectedWarehouse(e.target.value)}>
+        <select
+          className="border rounded-lg px-3 py-2 max-h-60 overflow-y-auto"
+          style={{
+            maxHeight: '240px',
+            overflowY: 'auto'
+          }}
+          value={selectedWarehouse}
+          onChange={(e) => setSelectedWarehouse(e.target.value)}
+        >
           <option value="">Semua Gudang</option>
           {warehouses.map((w) => (
             <option key={w.id} value={w.id}>{w.name}</option>
           ))}
         </select>
-        <select className="border rounded-lg px-3 py-2" value={selectedOutlet} onChange={(e) => setSelectedOutlet(e.target.value)}>
+        <select
+          className="border rounded-lg px-3 py-2 max-h-60 overflow-y-auto"
+          style={{
+            maxHeight: '240px',
+            overflowY: 'auto'
+          }}
+          value={selectedOutlet}
+          onChange={(e) => setSelectedOutlet(e.target.value)}
+        >
           <option value="">Semua Outlet</option>
           {outlets.map((o) => (
             <option key={o.id} value={o.id}>{o.name}</option>
