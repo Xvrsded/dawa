@@ -74,76 +74,61 @@ export default function RiwayatLaporanPenjualanPage() {
 
   // Fetch sales reports
   useEffect(() => {
-    const fetchSalesReports = async () => {
+    const fetchSalesReports = async (): Promise<void> => {
       setIsLoading(true);
       try {
         const params = new URLSearchParams();
-        if (selectedOutlet) params.append('outlet_id', selectedOutlet);
-        if (dateRange && dateRange !== 'all') {
+        if (selectedOutlet) params.append("outlet_id", selectedOutlet);
+        if (dateRange && dateRange !== "all") {
           const endDate = new Date();
           const startDate = new Date();
           startDate.setDate(endDate.getDate() - parseInt(dateRange));
-          params.append('start_date', startDate.toISOString().split('T')[0]);
-          params.append('end_date', endDate.toISOString().split('T')[0]);
+          params.append("start_date", startDate.toISOString().split("T")[0]);
+          params.append("end_date", endDate.toISOString().split("T")[0]);
         }
-        params.append('type', 'in');
+        params.append("type", "in");
 
-        const response = await fetch(`/api/cash-ledger?${params}`, { credentials: 'include', cache: 'no-store' });
+        const response = await fetch(`/api/cash-ledger?${params.toString()}`, {
+          credentials: "include",
+          cache: "no-store",
+        });
         if (response.status === 401) {
-          router.push('/login');
+          setErrorMsg("Session habis. Silakan login kembali.");
+          router.push("/login");
           return;
         }
         const data = await response.json();
-        
+
         if (data.success) {
           const rows: CashLedgerRow[] = Array.isArray(data.data) ? data.data : [];
           setSalesReports(rows);
-          
+
           // Calculate summary
-          const totalSales = rows.reduce((sum: number, r: CashLedgerRow) => sum + Number(r.amount || 0), 0);
+          const totalSales = rows.reduce(
+            (sum: number, r: CashLedgerRow) => sum + Number(r.amount || 0),
+            0
+          );
           const totalTransactions = rows.length;
-          const uniqueOutlets = new Set(rows.map((r: CashLedgerRow) => r.outlet_name || '')).size;
+          const uniqueOutlets = new Set(
+            rows.map((r: CashLedgerRow) => r.outlet_name || "")
+          ).size;
           const averagePerTransaction = rows.length > 0 ? totalSales / rows.length : 0;
-          
+
           setSummary({
             totalSales,
             totalTransactions,
             activeOutlets: uniqueOutlets,
-            averagePerTransaction
+            averagePerTransaction,
           });
         }
       } catch (error) {
-        console.error('Error fetching cash ledger (in):', error);
+        console.error("Error fetching cash ledger (in):", error);
       } finally {
         setIsLoading(false);
       }
-      const data = await response.json();
+    };
 
-      if (data.success) {
-        setSalesReports(data.data);
-
-        // Calculate summary
-        const totalSales = data.data.reduce((sum: number, report: SalesReport) => sum + parseFloat(report.total_amount.toString()), 0);
-        const totalTransactions = data.data.length;
-        const uniqueOutlets = new Set(data.data.map((report: SalesReport) => report.outlet_name)).size;
-        const averagePerTransaction = data.data.length > 0 ? totalSales / data.data.length : 0;
-
-        setSummary({
-          totalSales,
-          totalTransactions,
-          activeOutlets: uniqueOutlets,
-          averagePerTransaction
-        });
-      }
-    } catch (error) {
-      console.error('Error fetching sales reports:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadReports();
+    void fetchSalesReports();
   }, [selectedOutlet, dateRange]);
 
   const handleDelete = async (report: SalesReport) => {

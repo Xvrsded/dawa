@@ -157,54 +157,53 @@ export default function RiwayatLaporanPembelianPage() {
 
   // Fetch purchase reports
   useEffect(() => {
-    const fetchPurchaseReports = async () => {
+    const fetchPurchaseReports = async (): Promise<void> => {
       setIsLoading(true);
       try {
         const params = new URLSearchParams();
-        if (selectedOutlet) params.append('outlet_id', selectedOutlet);
-        if (dateRange && dateRange !== 'all') {
+        if (selectedOutlet) params.append("outlet_id", selectedOutlet);
+        if (dateRange && dateRange !== "all") {
           const endDate = new Date();
           const startDate = new Date();
           startDate.setDate(endDate.getDate() - parseInt(dateRange));
-          params.append('start_date', startDate.toISOString().split('T')[0]);
-          params.append('end_date', endDate.toISOString().split('T')[0]);
+          params.append("start_date", startDate.toISOString().split("T")[0]);
+          params.append("end_date", endDate.toISOString().split("T")[0]);
         }
-        params.append('type', 'out');
+        params.append("type", "out");
 
-        const response = await fetch(`/api/cash-ledger?${params}`);
+        const response = await fetch(`/api/cash-ledger?${params.toString()}`);
         const data = await response.json();
-        
+
         if (data.success) {
-          setPurchaseReports(Array.isArray(data.data) ? data.data : []);
-          
-          // Calculate summary
           const rows: CashLedgerRow[] = Array.isArray(data.data) ? data.data : [];
-          const totalPurchase = rows.reduce((sum: number, r: CashLedgerRow) => sum + Number(r.amount || 0), 0);
+          setPurchaseReports(rows);
+
+          // Calculate summary
+          const totalPurchase = rows.reduce(
+            (sum: number, r: CashLedgerRow) => sum + Number(r.amount || 0),
+            0
+          );
           const totalItems = rows.length;
-          const uniqueOutlets = new Set(rows.map((r: CashLedgerRow) => r.outlet_name || '')).size;
+          const uniqueOutlets = new Set(
+            rows.map((r: CashLedgerRow) => r.outlet_name || "")
+          ).size;
           const averagePerTransaction = rows.length > 0 ? totalPurchase / rows.length : 0;
-          
+
           setSummary({
             totalPurchase,
             totalItems,
             activeOutlets: uniqueOutlets,
-            averagePerTransaction
+            averagePerTransaction,
           });
         }
       } catch (error) {
-        console.error('Error fetching cash ledger (out):', error);
+        console.error("Error fetching cash ledger (out):", error);
       } finally {
         setIsLoading(false);
       }
-    } catch (error) {
-      console.error('Error fetching purchase reports:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    };
 
-  useEffect(() => {
-    loadReports();
+    void fetchPurchaseReports();
   }, [selectedOutlet, dateRange]);
 
   const handleDelete = async (report: PurchaseReport) => {

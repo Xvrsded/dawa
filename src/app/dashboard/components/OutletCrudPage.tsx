@@ -120,6 +120,15 @@ export default function OutletCrudPage() {
     return "+" + digits;
   };
 
+  const validateKeeperPassword = (password: string) => {
+    const pw = String(password || "");
+    if (pw.length < 8) return "Password minimal 8 karakter.";
+    if (!/[A-Z]/.test(pw)) return "Password harus mengandung minimal 1 huruf kapital.";
+    if (!/[0-9]/.test(pw)) return "Password harus mengandung minimal 1 angka.";
+    if (!/[^A-Za-z0-9]/.test(pw)) return "Password harus mengandung minimal 1 simbol.";
+    return "";
+  };
+
   // Helpers: parse lat,lng from Google Maps URL ATAU teks koordinat langsung
   const parseLatLngFromUrl = (raw: string): { lat: string; lng: string } | null => {
     if (!raw) return null;
@@ -953,6 +962,11 @@ export default function OutletCrudPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.akunPenjagaPassword) {
+      const complexityError = validateKeeperPassword(formData.akunPenjagaPassword);
+      if (complexityError) {
+        setPasswordError(complexityError);
+        return;
+      }
       const confirm = (formData as any).akunPenjagaPasswordConfirm || "";
       if (formData.akunPenjagaPassword !== confirm) {
         setPasswordError("Password akun penjaga dan konfirmasi password tidak sama.");
@@ -2070,7 +2084,15 @@ export default function OutletCrudPage() {
                           <input
                             type={showKeeperPassword ? "text" : "password"}
                             value={formData.akunPenjagaPassword}
-                            onChange={(e) => setFormData(prev => ({ ...prev, akunPenjagaPassword: e.target.value }))}
+                            onChange={(e) => {
+                              const value = e.target.value;
+                              setFormData(prev => ({ ...prev, akunPenjagaPassword: value }));
+                              if (value) {
+                                setPasswordError(validateKeeperPassword(value));
+                              } else {
+                                setPasswordError("");
+                              }
+                            }}
                             placeholder={editingOutlet ? "Password Akun Penjaga Baru" : "Password akun penjaga"}
                             className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent pr-16"
                             required={!editingOutlet}
@@ -2083,6 +2105,9 @@ export default function OutletCrudPage() {
                             {showKeeperPassword ? "Sembunyikan" : "Tampilkan"}
                           </button>
                         </div>
+                        <p className="mt-1 text-xs text-[#7a8190]">
+                          Minimal 8 karakter, mengandung huruf kapital, angka, dan simbol.
+                        </p>
                         <button
                           type="button"
                           onClick={handleSetDefaultKeeperPassword}

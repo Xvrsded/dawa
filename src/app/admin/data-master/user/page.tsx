@@ -15,6 +15,7 @@ export default function UserPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string>("");
   const [showPassword, setShowPassword] = useState(false);
   const [roleId, setRoleId] = useState("");
   const [warehouseId, setWarehouseId] = useState("");
@@ -68,6 +69,15 @@ export default function UserPage() {
 
   const [warehouses, setWarehouses] = useState<any[]>([]);
   const [warehousesLoading, setWarehousesLoading] = useState(false);
+
+  const validateStrongPassword = (pwRaw: string) => {
+    const pw = String(pwRaw || "");
+    if (pw.length < 8) return "Password minimal 8 karakter.";
+    if (!/[A-Z]/.test(pw)) return "Password harus mengandung minimal 1 huruf kapital.";
+    if (!/[0-9]/.test(pw)) return "Password harus mengandung minimal 1 angka.";
+    if (!/[^A-Za-z0-9]/.test(pw)) return "Password harus mengandung minimal 1 simbol.";
+    return "";
+  };
 
   const selectedRoleName = (roles.find((r) => r.id === roleId)?.name || "").toString().trim().toLowerCase();
   const isWarehouseRole = selectedRoleName === "warehouse";
@@ -1156,7 +1166,15 @@ export default function UserPage() {
                             <input
                               type={showPassword ? "text" : "password"}
                               value={password}
-                              onChange={(e) => setPassword(e.target.value)}
+                              onChange={(e) => {
+                                const value = e.target.value;
+                                setPassword(value);
+                                if (!value) {
+                                  setPasswordError("");
+                                } else {
+                                  setPasswordError(validateStrongPassword(value));
+                                }
+                              }}
                               className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
                               placeholder="Masukkan Password"
                             />
@@ -1168,6 +1186,10 @@ export default function UserPage() {
                               {showPassword ? "👁️" : "🙈"}
                             </button>
                           </div>
+                          <p className="text-xs text-gray-500">Minimal 8 karakter, mengandung huruf kapital, angka, dan simbol.</p>
+                          {passwordError && (
+                            <p className="text-xs text-red-600">{passwordError}</p>
+                          )}
                         </div>
                         <div className="space-y-1">
                           <label className="text-sm font-semibold text-gray-800">Pilih Role:</label>
@@ -1390,6 +1412,12 @@ export default function UserPage() {
                         // Validasi Input Dasar
                         if (!username) { alert("Username wajib diisi"); return; }
                         if (!password) { alert("Password wajib diisi"); return; }
+                        const pwErr = validateStrongPassword(password);
+                        if (pwErr) {
+                          setPasswordError(pwErr);
+                          alert(pwErr);
+                          return;
+                        }
                         if (!roleId) { alert("Pilih role"); return; }
                         if (isWarehouseRole && !warehouseId) { alert("Pilih warehouse"); return; }
                         if (isWarehouseRole && !warehouseAdminFullName.trim()) { alert("Nama Admin Warehouse wajib diisi"); return; }
@@ -1972,6 +2000,20 @@ export default function UserPage() {
                     setSubmitting(true);
                     setSubmitError(null);
                     try {
+                      if (editMode === "create") {
+                        const pwErr = validateStrongPassword(password);
+                        if (pwErr) {
+                          setPasswordError(pwErr);
+                          throw new Error(pwErr);
+                        }
+                      } else if (password) {
+                        const pwErr = validateStrongPassword(password);
+                        if (pwErr) {
+                          setPasswordError(pwErr);
+                          throw new Error(pwErr);
+                        }
+                      }
+
                       let res: Response;
                       let json: any;
                       if (editMode === "create") {
