@@ -19,6 +19,7 @@ export async function POST(req: Request) {
       description,
       file_attachment,
       source_type,
+      report_number,
     } = body;
 
     // console.log("📥 Received cash ledger data:", {
@@ -133,12 +134,13 @@ export async function POST(req: Request) {
         description,
         file_attachment,
         source_type,
+        report_number,
         created_at
       )
-      VALUES ($1, $2, $3, $4, $5, $6, NOW())
+      VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
       RETURNING id;
       `,
-      [OUTLET_ID, categoryId, amountValue, desc, fileAttach, sourceTypeForInsert]
+      [OUTLET_ID, categoryId, amountValue, desc, fileAttach, sourceTypeForInsert, report_number]
     );
 
     console.log("✅ Cash ledger saved:", result.rows[0].id);
@@ -205,6 +207,8 @@ export async function GET(req: Request) {
     if (OUTLET_ID) {
       filter += ` AND cl.outlet_id = '${OUTLET_ID}'`;
     }
+    // Filter archived = false
+    filter += " AND cl.archived = FALSE";
     if (scope !== "global" && dateParam) {
       // Mode normal: boleh minta tanggal spesifik
       filter += ` AND DATE(cl.created_at) = '${dateParam}'`;
@@ -222,12 +226,14 @@ export async function GET(req: Request) {
     const result = await pool.query(`
       SELECT 
         cl.id,
+        cl.report_number,
         cl.outlet_id,
         cl.cash_ledger_category_id,
         cl.amount,
         cl.description,
         cl.file_attachment,
         cl.source_type,
+        cl.archived,
         cl.created_at,
         cl.updated_at,
         o.name as outlet_name,

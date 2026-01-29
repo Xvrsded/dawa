@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "../../contexts/AuthContext";
 import { useCashierState } from "../StateContext";
 import SaveCashProgressModal from "../components/SaveCashProgressModal";
+import { TrendingUp, TrendingDown } from "lucide-react";
 
 export default function CashFlowPage() {
   const [isLoading, setIsLoading] = useState(true);
@@ -39,6 +40,7 @@ export default function CashFlowPage() {
   const [saveCashError, setSaveCashError] = useState<string | undefined>();
   const [isClient, setIsClient] = useState(false);
   const [outletName, setOutletName] = useState<string | null>(null);
+  const [outletId, setOutletId] = useState<string | null>(null);
   
   // Filter states
   const [timeFilter, setTimeFilter] = useState<"today" | "all">("today");
@@ -87,14 +89,15 @@ export default function CashFlowPage() {
     } catch {}
   }, []);
 
-  // Ambil nama outlet untuk penamaan file kas
+  // Ambil data outlet untuk generate report number dan penamaan file kas
   useEffect(() => {
     const fetchOutlet = async () => {
       try {
         const res = await fetch("/api/outlet/current", { cache: "no-store" });
         const json = await res.json();
-        if (res.ok && json.success && json.data?.name) {
+        if (res.ok && json.success && json.data) {
           setOutletName(json.data.name as string);
+          setOutletId(json.data.id as string);
         }
       } catch {
         // abaikan error, fallback akan dipakai
@@ -125,6 +128,48 @@ export default function CashFlowPage() {
   useEffect(() => {
     setIsClient(true);
   }, []);
+
+  // Function to reset form
+  const resetForm = () => {
+    setShowKasMasukModal(false);
+    setShowKasKeluarModal(false);
+    setTransactionType("");
+    setAmount("");
+    setNotes("");
+    setSelectedKasMasuk("");
+    setSelectedKasKeluar("");
+    setSelectedKeluarSource("");
+    setKeluarSourceOther("");
+    setAttachedFile(null);
+    setShowFileDeleteConfirm(false);
+  };
+
+  // Function to generate cash ledger report number
+  const generateCashLedgerReportNumber = async (cash_ledger_category_id: string, outlet_id: string) => {
+    try {
+      const res = await fetch("/api/cash-ledger/generate-report-number", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          cash_ledger_category_id,
+          outlet_id,
+        }),
+      });
+
+      const json = await res.json();
+
+      if (res.ok && json.success) {
+        return json.data.report_number;
+      } else {
+        throw new Error(json.message || "Gagal generate nomor laporan");
+      }
+    } catch (error: any) {
+      console.error("Error generating report number:", error);
+      throw error;
+    }
+  };
 
   // Function to fetch cash ledger history from API
   const fetchCashLedgerHistory = async () => {
@@ -165,6 +210,7 @@ export default function CashFlowPage() {
             amount: item.amount || "0",
             notes: desc,
             gotFrom,
+            report_number: item.report_number || null,
             fileName: attachmentPath
               ? attachmentPath.split("/").pop() || attachmentPath
               : null,
@@ -242,11 +288,18 @@ export default function CashFlowPage() {
     router.push("/login");
   };
 
-  // Function to handle amount input validation (only numbers)
+  // Function to handle amount input validation with thousand separator
   const handleAmountChange = (value: string) => {
-    // Remove all non-numeric characters except for the first character
+    // Remove all non-numeric characters
     const numericValue = value.replace(/[^0-9]/g, "");
-    setAmount(numericValue);
+    
+    // Format with thousand separator (dot)
+    if (numericValue) {
+      const formattedValue = parseInt(numericValue).toLocaleString('id-ID');
+      setAmount(formattedValue);
+    } else {
+      setAmount("");
+    }
   };
 
   // Function to handle file selection
@@ -317,35 +370,134 @@ export default function CashFlowPage() {
   useEffect(() => {
     if (kasOptionsFetchedRef.current) return;
     kasOptionsFetchedRef.current = true;
-    const fetchKasMasuk = async () => {
+    
+    const fetchKasCategories = async () => {
       setIsLoadingKasMasukOptions(true);
+      setIsLoadingKasKeluarOptions(true);
+      
       try {
-        const res = await fetch("/api/cash-in");
-        const data = await res.json();
-        if (data.success) setKasMasukOptions(data.data);
+        // Fetch kategori masuk
+        const masukRes = await fetch("/api/cash-ledger/cash-category-dynamic?type=in");
+        const masukData = await masukRes.json();
+        if (masukData.success) setKasMasukOptions(masukData.data);
+        
+        // Fetch kategori keluar
+        const keluarRes = await fetch("/api/cash-ledger/cash-category-dynamic?type=out");
+        const keluarData = await keluarRes.json();
+        if (keluarData.success) setKasKeluarOptions(keluarData.data);
       } catch (error) {
-        console.error("Gagal ambil data kas masuk:", error);
+        console.error("Gagal ambil data kategori:", error);
       } finally {
         setIsLoadingKasMasukOptions(false);
-      }
-    };
-
-    const fetchKasKeluar = async () => {
-      setIsLoadingKasKeluarOptions(true);
-      try {
-        const res = await fetch("/api/cash-out");
-        const data = await res.json();
-        if (data.success) setKasKeluarOptions(data.data);
-      } catch (error) {
-        console.error("Gagal ambil data kas keluar:", error);
-      } finally {
         setIsLoadingKasKeluarOptions(false);
       }
     };
 
-    fetchKasMasuk();
-    fetchKasKeluar();
+    fetchKasCategories();
   }, []);
+
+  // Fungsi dinamis untuk simpan kas (masuk/keluar)
+  const saveCashTransaction = async (
+    transactionType: 'masuk' | 'keluar',
+    categoryId: string,
+    amount: string,
+    notes: string,
+    file: File | null,
+    sourceType?: string,
+    sourceOther?: string
+  ) => {
+    try {
+      setSaveCashJenis(transactionType);
+      setSaveCashStatus("loading");
+      setSaveCashError(undefined);
+      setShowSaveCashModal(true);
+
+      // Validasi
+      if (!categoryId || !amount || !file) {
+        const requiredFields = transactionType === 'keluar' 
+          ? "jenis, jumlah, sumber" 
+          : "jenis, jumlah";
+        alert(`Harap isi field (${requiredFields}) dan unggah lampiran.`);
+        return;
+      }
+
+      if (transactionType === 'keluar' && !sourceType) {
+        alert("Harap pilih sumber dana.");
+        return;
+      }
+
+      if (transactionType === 'keluar' && sourceType === 'Lainnya' && !sourceOther?.trim()) {
+        alert("Harap isi sumber dana lainnya.");
+        return;
+      }
+
+      // Generate report number
+      if (!outletId) {
+        throw new Error("Outlet ID tidak ditemukan");
+      }
+      const reportNumber = await generateCashLedgerReportNumber(categoryId, outletId);
+
+      // Upload lampiran
+      let fileAttachment: string | null = null;
+      if (file) {
+        const uploadType = transactionType === 'masuk' ? 'in' : 'out';
+        const uploadedPath = await uploadCashAttachment(file, uploadType);
+        if (!uploadedPath) {
+          throw new Error(`Gagal mengunggah lampiran kas ${transactionType}`);
+        }
+        fileAttachment = uploadedPath;
+      }
+
+      // Prepare request body
+      // Remove thousand separator (dot) before parsing to number
+      const cleanAmount = amount.replace(/\./g, '');
+      const requestBody: any = {
+        cash_ledger_category_id: categoryId,
+        amount: parseFloat(cleanAmount) || 0,
+        description: notes || "",
+        file_attachment: fileAttachment,
+        report_number: reportNumber,
+      };
+
+      // Tambahkan source_type untuk kas keluar
+      if (transactionType === 'keluar') {
+        const effectiveSource = sourceType === 'Lainnya' ? sourceOther?.trim() : sourceType;
+        requestBody.source_type = effectiveSource;
+      }
+
+      // POST ke API
+      const saveRes = await fetch("/api/cash-ledger", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(requestBody),
+      });
+
+      const saveData = await saveRes.json();
+
+      if (!saveRes.ok || !saveData.success) {
+        const err = new Error(saveData.message || "Gagal menyimpan data");
+        setSaveCashStatus("error");
+        setSaveCashError(String((err as any).message || err));
+        throw err;
+      }
+
+      // Refresh riwayat
+      await fetchCashLedgerHistory();
+      setSaveCashStatus("success");
+
+      return true;
+    } catch (error: any) {
+      console.error("Error saving cash ledger:", error);
+      alert(error.message || `Gagal menyimpan data Kas ${transactionType} ke database`);
+      if (showSaveCashModal) {
+        setSaveCashStatus("error");
+        setSaveCashError(String(error?.message || error));
+      }
+      return false;
+    }
+  };
 
   if (isLoading || authLoading) {
     return (
@@ -480,6 +632,10 @@ export default function CashFlowPage() {
                       </div>
                     </div>
                     <div className="text-xs sm:text-sm text-gray-600 mb-1">
+                      <strong>Nomor Laporan:</strong>{" "}
+                      {transaction.report_number || '-'}
+                    </div>
+                    <div className="text-xs sm:text-sm text-gray-600 mb-1">
                       <strong>Tipe:</strong> {transaction.transactionType}
                     </div>
                     <div className="text-xs sm:text-sm text-gray-600 mb-1">
@@ -540,30 +696,40 @@ export default function CashFlowPage() {
                 <span className="text-sm sm:text-base font-semibold text-gray-700">
                   Total:
                 </span>
-                <span className="font-bold text-gray-900">
+                <span className="font-bold">
                   {isLoadingHistory ? (
-                    <span className="text-sm sm:text-md md:text-lg lg:text-xl">
+                    <span className="text-sm sm:text-md md:text-lg lg:text-xl text-gray-600">
                       Menghitung Jumlah Kas...
                     </span>
                   ) : kasTransactions.length === 0 ? (
-                    <span className="text-lg sm:text-2xl md:text-3xl">
+                    <span className="text-lg sm:text-2xl md:text-3xl text-gray-600">
                       Rp. 0
                     </span>
-                  ) : (
-                    <span className="text-lg sm:text-2xl md:text-3xl">
-                      Rp.{" "}
-                      {kasTransactions
-                        .reduce((total, transaction) => {
-                          const amount =
-                            parseFloat(transaction.amount?.toString() || "0") ||
-                            0;
-                          return transaction.type === "masuk"
-                            ? total + amount
-                            : total - amount;
-                        }, 0)
-                        .toLocaleString("id-ID")}
-                    </span>
-                  )}
+                  ) : (() => {
+                    const total = kasTransactions
+                      .reduce((total, transaction) => {
+                        const amount =
+                          parseFloat(transaction.amount?.toString() || "0") ||
+                          0;
+                        return transaction.type === "masuk"
+                          ? total + amount
+                          : total - amount;
+                      }, 0);
+                    
+                    const isPositive = total >= 0;
+                    const colorClass = isPositive ? "text-green-600" : "text-red-600";
+                    
+                    return (
+                      <span className={`text-lg sm:text-2xl md:text-3xl ${colorClass} flex items-center`}>
+                        {isPositive ? (
+                          <TrendingUp className="w-6 h-6 sm:w-8 sm:h-8 mr-2" />
+                        ) : (
+                          <TrendingDown className="w-6 h-6 sm:w-8 sm:h-8 mr-2" />
+                        )}
+                         {isPositive ? "Rp. " : "Rp. -"}{Math.abs(total).toLocaleString("id-ID")}
+                      </span>
+                    );
+                  })()}
                 </span>
               </div>
               <button
@@ -702,14 +868,15 @@ export default function CashFlowPage() {
         </div>
       )}
 
-      {/* Kas Masuk Modal */}
-      {showKasMasukModal && (
+      {/* Kas Modal Dinamis */}
+      {(showKasMasukModal || showKasKeluarModal) && (
         <div
           className="fixed inset-0 bg-black/80 bg-opacity-50 flex items-center justify-center z-50 p-4"
           onClick={() => {
             // Hanya tutup jika form benar-benar kosong
-            if (!amount && !notes && !selectedKasMasuk && !attachedFile) {
+            if (!amount && !notes && !selectedKasMasuk && !selectedKasKeluar && !attachedFile) {
               setShowKasMasukModal(false);
+              setShowKasKeluarModal(false);
             }
           }}
         >
@@ -717,31 +884,48 @@ export default function CashFlowPage() {
             className="bg-white rounded-xl shadow-2xl max-w-md w-full"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-[#1283e3] text-white p-4 rounded-t-xl flex items-center justify-between">
+            <div className={`${showKasMasukModal ? 'bg-[#1283e3]' : 'bg-red-500'} text-white p-4 rounded-t-xl flex items-center justify-between`}>
               <div className="flex items-center space-x-2">
                 <div className="w-7 sm:w-8 h-7 sm:h-8 bg-white/20 rounded-full flex items-center justify-center">
-                  <svg
-                    className="w-4 sm:w-5 h-4 sm:h-5"
-                    fill="currentColor"
-                    viewBox="0 0 20 20"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
+                  {showKasMasukModal ? (
+                    <svg
+                      className="w-4 sm:w-5 h-4 sm:h-5"
+                      fill="currentColor"
+                      viewBox="0 0 20 20"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  ) : (
+                    <svg
+                      className="w-4 sm:w-5 h-4 sm:h-5"
+                      fill="currentColor"
+                      viewBox="0 0 20 20"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M3 10a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  )}
                 </div>
-                <h2 className="text-md sm:text-lg font-semibold">Kas Masuk</h2>
+                <h2 className="text-md sm:text-lg font-semibold">
+                  {showKasMasukModal ? "Kas Masuk" : "Kas Keluar"}
+                </h2>
               </div>
 
               {/* Close button X */}
               <button
                 onClick={() => {
-                  if (amount || notes || selectedKasMasuk || attachedFile) {
+                  if (amount || notes || selectedKasMasuk || selectedKasKeluar || attachedFile) {
                     setShowCloseConfirm(true);
                   } else {
                     setShowKasMasukModal(false);
+                    setShowKasKeluarModal(false);
                   }
                 }}
                 className="text-white hover:text-red-400 cursor-pointer"
@@ -766,275 +950,42 @@ export default function CashFlowPage() {
                   Tipe Transaksi:
                 </label>
                 <select
-                  value={selectedKasMasuk}
-                  onChange={(e) => setSelectedKasMasuk(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 text-gray-700  text-sm sm:text-base rounded-md focus:ring-2 focus:ring-green-500 focus:outline-none cursor-pointer"
-                >
-                  {isLoadingKasMasukOptions ? (
-                    <option value="">Memuat...</option>
-                  ) : (
-                    <option value="">Pilih jenis kas masuk</option>
-                  )}
-                  {!isLoadingKasMasukOptions &&
-                    kasMasukOptions.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[14px] sm:text-[15px] font-semibold text-gray-700 mb-2">
-                  Jumlah:
-                </label>
-                <div className="relative text-sm sm:text-base">
-                  <span className="absolute left-2.5 top-3 text-gray-500">
-                    Rp
-                  </span>
-                  <input
-                    type="text"
-                    value={amount}
-                    onChange={(e) => handleAmountChange(e.target.value)}
-                    placeholder="0"
-                    className="w-full pl-8 pr-3 py-3 border border-gray-300 text-gray-700 rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[14px] sm:text-[15px] font-semibold text-gray-700 mb-2">
-                  Catatan:
-                </label>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  rows={3}
-                  placeholder="Masukkan catatan..."
-                  className="w-full px-3 py-3 border border-gray-300 text-gray-700  text-sm sm:text-base rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none resize-none"
-                />
-              </div>
-
-              <div>
-                <button
-                  type="button"
-                  onClick={handleFileSelect}
-                  className={`w-full flex items-center justify-center space-x-2 p-4 border-2 border-dashed rounded-lg transition-colors cursor-pointer ${
-                    attachedFile ? "border-[#1283e3]" : "border-gray-300 hover:border-[#1283e3]"
+                  value={showKasMasukModal ? selectedKasMasuk : selectedKasKeluar}
+                  onChange={(e) => {
+                    if (showKasMasukModal) {
+                      setSelectedKasMasuk(e.target.value);
+                    } else {
+                      setSelectedKasKeluar(e.target.value);
+                    }
+                  }}
+                  className={`w-full px-3 py-2 border border-gray-300 text-gray-700 text-sm sm:text-base rounded-md focus:ring-2 focus:outline-none cursor-pointer ${
+                    showKasMasukModal ? 'focus:ring-green-500' : 'focus:ring-red-500'
                   }`}
                 >
-                  <span className={`font-semibold text-sm sm:text-base ${attachedFile ? "text-[#1283e3]" : "text-gray-600 hover:text-[#1283e3]"}`}>
-                    {attachedFile ? attachedFile.name : "File lampiran"}
-                  </span>
-                  <svg
-                    className="w-4 sm:w-5 h-4 sm:h-5 text-gray-600"
-                    fill="currentColor"
-                    viewBox="0 0 20 20"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                </button>
-                <p className="mt-2 text-xs text-gray-500">
-                  Wajib unggah lampiran (foto/berkas) sebagai bukti.
-                </p>
-              </div>
-
-              <div className="flex space-x-3 pt-4">
-                <button
-                  onClick={() => {
-                    setShowKasMasukModal(false);
-                    setAmount("");
-                    setNotes("");
-                    setSelectedKasMasuk("");
-                    setAttachedFile(null);
-                    setShowFileDeleteConfirm(false);
-                    setTransactionType("");
-                  }}
-                  className="flex-1 bg-red-500 text-white py-1.5 sm:py-3 text-sm sm:text-base rounded-lg font-semibold hover:bg-red-600 transition-colors cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  onClick={async () => {
-                    if (
-                      !selectedKasMasuk ||
-                      !amount ||
-                      !attachedFile
-                    ) {
-                      alert(
-                        "Harap isi field (jenis, jumlah) dan unggah lampiran."
-                      );
-                      return;
-                    }
-
-                    try {
-                      setSaveCashJenis("masuk");
-                      setSaveCashStatus("loading");
-                      setSaveCashError(undefined);
-                      setShowSaveCashModal(true);
-                      // Upload lampiran kas (gambar/PDF/dokumen) ke server
-                      let fileAttachment: string | null = null;
-                      if (attachedFile) {
-                        const uploadedPath = await uploadCashAttachment(
-                          attachedFile,
-                          "in"
-                        );
-                        if (!uploadedPath) {
-                          throw new Error("Gagal mengunggah lampiran kas masuk");
-                        }
-                        fileAttachment = uploadedPath;
-                      }
-
-                      // POST ke API
-                      const saveRes = await fetch("/api/cash-ledger", {
-                        method: "POST",
-                        headers: {
-                          "Content-Type": "application/json",
-                        },
-                        body: JSON.stringify({
-                          cash_ledger_category_id: selectedKasMasuk,
-                          amount: parseFloat(amount) || 0,
-                          description: notes || "",
-                          file_attachment: fileAttachment,
-                        }),
-                      });
-
-                      const saveData = await saveRes.json();
-
-                      if (!saveRes.ok || !saveData.success) {
-                        const err = new Error(
-                          saveData.message || "Gagal menyimpan data"
-                        );
-                        setSaveCashStatus("error");
-                        setSaveCashError(String((err as any).message || err));
-                        throw err;
-                      }
-
-                      // Refresh riwayat dari API
-                      await fetchCashLedgerHistory();
-
-                      // Reset form
-                      setShowKasMasukModal(false);
-                      setTransactionType("");
-                      setAmount("");
-                      setNotes("");
-                      setSelectedKasMasuk("");
-                      setAttachedFile(null);
-                      setShowFileDeleteConfirm(false);
-                      setSaveCashStatus("success");
-                    } catch (error: any) {
-                      console.error("Error saving cash ledger:", error);
-                      alert(
-                        error.message ||
-                          "Gagal menyimpan data Kas Masuk ke database"
-                      );
-                      if (showSaveCashModal) {
-                        setSaveCashStatus("error");
-                        setSaveCashError(String(error?.message || error));
-                      }
-                    }
-                  }}
-                  className="flex-1 bg-[#1283e3] text-white py-1.5 sm:py-3  text-sm sm:text-base rounded-lg font-semibold  hover:bg-[#0f6bb8] transition-colors cursor-pointer"
-                >
-                  Simpan
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Kas Keluar Modal */}
-      {showKasKeluarModal && (
-        <div
-          className="fixed inset-0 bg-black/80 bg-opacity-50 flex items-center justify-center z-50 p-4"
-          onClick={() => {
-            // Hanya tutup jika form benar-benar kosong
-            if (
-              !amount &&
-              !notes &&
-              !selectedKasKeluar &&
-              !selectedKeluarSource &&
-              !attachedFile
-            ) {
-              setShowKasKeluarModal(false);
-            }
-          }}
-        >
-          <div
-            className="bg-white rounded-xl shadow-2xl max-w-md w-full max-h-[85vh] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-[#1283e3] text-white p-4 rounded-t-xl flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <div className="w-7 sm:w-8 h-7 sm:h-8 bg-white/20 rounded-full flex items-center justify-center">
-                  <svg
-                    className="w-4 sm:w-5 h-4 sm:h-"
-                    fill="currentColor"
-                    viewBox="0 0 20 20"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M3 10a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                </div>
-                <h2 className="text-md sm:text-lg  font-semibold">
-                  Kas Keluar Out
-                </h2>
-              </div>
-
-              {/* Close button X */}
-              <button
-                onClick={() => {
-                  if (amount || notes || selectedKasKeluar || attachedFile) {
-                    setShowCloseConfirm(true);
-                  } else {
-                    setShowKasKeluarModal(false);
-                  }
-                }}
-                className="text-white hover:text-red-400 cursor-pointer"
-              >
-                <svg
-                  className="sm:w-6 sm:h-6 w-5 h-5"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <div className="p-3 sm:p-6 space-y-4 overflow-y-auto max-h-[70vh]">
-              <div>
-                <label className="block text-[14px] sm:text-[15px] font-semibold text-gray-700 mb-2">
-                  Tipe Transaksi:
-                </label>
-                <select
-                  value={selectedKasKeluar}
-                  onChange={(e) => setSelectedKasKeluar(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 text-gray-700 text-sm sm:text-base rounded-md focus:ring-2 focus:ring-red-500 focus:outline-none cursor-pointer"
-                >
-                  {isLoadingKasKeluarOptions ? (
-                    <option value="">Memuat...</option>
+                  {showKasMasukModal ? (
+                    isLoadingKasMasukOptions ? (
+                      <option value="">Memuat...</option>
+                    ) : (
+                      <option value="">Pilih jenis kas masuk</option>
+                    )
                   ) : (
-                    <option value="">Pilih jenis kas keluar</option>
+                    isLoadingKasKeluarOptions ? (
+                      <option value="">Memuat...</option>
+                    ) : (
+                      <option value="">Pilih jenis kas keluar</option>
+                    )
                   )}
-                  {!isLoadingKasKeluarOptions &&
-                    kasKeluarOptions.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
+                  {showKasMasukModal
+                    ? kasMasukOptions.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.name}
+                        </option>
+                      ))
+                    : kasKeluarOptions.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.name}
+                        </option>
+                      ))}
                 </select>
               </div>
 
@@ -1056,50 +1007,54 @@ export default function CashFlowPage() {
                 </div>
               </div>
 
-              {/* Sumber pembelian kas keluar */}
-              <div>
-                <label className="block text-[14px] sm:text-[15px] font-semibold text-gray-700 mb-2">
-                  Di dapat dari:
-                </label>
-                <select
-                  value={selectedKeluarSource}
-                  onChange={(e) => setSelectedKeluarSource(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 text-gray-700 text-sm sm:text-base rounded-md focus:ring-2 focus:ring-blue-600 focus:outline-none cursor-pointer"
-                >
-                  <option value="">Pilih Sumber</option>
-                  <option value="Pasar">Pasar</option>
-                  <option value="Warung">Warung</option>
-                  <option value="Grosiran">Grosiran</option>
-                  <option value="Lainnya">Lainnya</option>
-                </select>
-                {selectedKeluarSource === "Lainnya" && (
-                  <input
-                    type="text"
-                    value={keluarSourceOther}
-                    onChange={(e) => setKeluarSourceOther(e.target.value)}
-                    placeholder="Tulis sumber lainnya..."
-                    className="mt-2 w-full px-3 py-2 border border-gray-300 text-gray-700 text-sm sm:text-base rounded-md focus:ring-2 focus:ring-blue-600 focus:outline-none"
-                  />
-                )}
-              </div>
+              {/* Sumber dana - Hanya untuk kas keluar */}
+              {showKasKeluarModal && (
+                <div>
+                  <label className="block text-[14px] sm:text-[15px] font-semibold text-gray-700 mb-2">
+                    Di dapat dari:
+                  </label>
+                  <select
+                    value={selectedKeluarSource}
+                    onChange={(e) => setSelectedKeluarSource(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 text-gray-700 text-sm sm:text-base rounded-md focus:ring-2 focus:ring-red-500 focus:outline-none cursor-pointer"
+                  >
+                    <option value="">Pilih Sumber</option>
+                    <option value="Pasar">Pasar</option>
+                    <option value="Warung">Warung</option>
+                    <option value="Grosiran">Grosiran</option>
+                    <option value="Lainnya">Lainnya</option>
+                  </select>
+                  {selectedKeluarSource === "Lainnya" && (
+                    <input
+                      type="text"
+                      value={keluarSourceOther}
+                      onChange={(e) => setKeluarSourceOther(e.target.value)}
+                      placeholder="Tulis sumber lainnya..."
+                      className="mt-2 w-full px-3 py-2 border border-gray-300 text-gray-700 text-sm sm:text-base rounded-md focus:ring-2 focus:ring-red-500 focus:outline-none"
+                    />
+                  )}
+                </div>
+              )}
 
               <div>
                 <label className="block text-[14px] sm:text-[15px] font-semibold text-gray-700 mb-2">
-                  Catatan:
+                  Keterangan:
                 </label>
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Tambahkan keterangan (opsional)"
                   rows={3}
-                  placeholder="Masukkan catatan..."
-                  className="w-full px-3 py-3 border border-gray-300 text-gray-700 text-sm sm:text-base rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none resize-none"
+                  className="w-full px-3 py-2 border border-gray-300 text-gray-700 text-sm sm:text-base rounded-md focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none resize-none"
                 />
               </div>
 
               <div>
+                <label className="block text-[14px] sm:text-[15px] font-semibold text-gray-700 mb-2">
+                  Upload Lampiran:
+                </label>
                 <button
-                  type="button"
-                  onClick={handleFileSelect}
+                  onClick={() => document.getElementById('file-upload')?.click()}
                   className={`w-full flex items-center justify-center space-x-2 p-3 sm:p-4 border-2 border-dashed rounded-lg transition-colors cursor-pointer ${
                     attachedFile ? "border-[#1283e3]" : "border-gray-300 hover:border-[#1283e3]"
                   }`}
@@ -1122,114 +1077,73 @@ export default function CashFlowPage() {
                 <p className="mt-2 text-xs text-gray-500">
                   Wajib unggah lampiran (foto/berkas) sebagai bukti.
                 </p>
+                <input
+                  id="file-upload"
+                  type="file"
+                  accept="image/*,.pdf,.doc,.docx"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      setAttachedFile(file);
+                      setShowFileDeleteConfirm(false);
+                    }
+                  }}
+                  className="hidden"
+                />
               </div>
 
               <div className="flex space-x-3 pt-4">
                 <button
-                  onClick={() => {
-                    setShowKasKeluarModal(false);
-                    setAmount("");
-                    setNotes("");
-                    setSelectedKasKeluar("");
-                    setSelectedKeluarSource("");
-                    setKeluarSourceOther("");
-                    setAttachedFile(null);
-                    setShowFileDeleteConfirm(false);
-                    setTransactionType("");
-                  }}
+                  onClick={resetForm}
                   className="flex-1 bg-red-500 text-white py-1.5 sm:py-3 text-sm sm:text-base rounded-lg font-semibold hover:bg-red-600 transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   onClick={async () => {
-                    if (
-                      !selectedKasKeluar ||
-                      !amount ||
-                      !selectedKeluarSource ||
-                      (selectedKeluarSource === "Lainnya" &&
-                        !keluarSourceOther.trim()) ||
-                      !attachedFile
-                    ) {
-                      alert(
-                        "Harap isi field (jenis, jumlah, sumber) dan unggah lampiran."
-                      );
+                    // Validasi input sebelum proses
+                    const selectedCategory = showKasMasukModal ? selectedKasMasuk : selectedKasKeluar;
+                    
+                    if (!selectedCategory) {
+                      alert(`Harap pilih jenis kas ${showKasMasukModal ? 'masuk' : 'keluar'}.`);
                       return;
                     }
-
-                    try {
-                      setSaveCashJenis("keluar");
-                      setSaveCashStatus("loading");
-                      setSaveCashError(undefined);
-                      setShowSaveCashModal(true);
-                      // Upload lampiran kas keluar
-                      let fileAttachment: string | null = null;
-                      if (attachedFile) {
-                        const uploadedPath = await uploadCashAttachment(
-                          attachedFile,
-                          "out"
-                        );
-                        if (!uploadedPath) {
-                          throw new Error("Gagal mengunggah lampiran kas keluar");
-                        }
-                        fileAttachment = uploadedPath;
+                    
+                    if (!amount || parseFloat(amount) <= 0) {
+                      alert("Harap isi jumlah dengan nilai yang valid.");
+                      return;
+                    }
+                    
+                    if (!attachedFile) {
+                      alert("Harap unggah lampiran sebagai bukti.");
+                      return;
+                    }
+                    
+                    // Validasi khusus untuk kas keluar
+                    if (showKasKeluarModal) {
+                      if (!selectedKeluarSource) {
+                        alert("Harap pilih sumber dana untuk kas keluar.");
+                        return;
                       }
-
-                      const effectiveSource =
-                        selectedKeluarSource === "Lainnya"
-                          ? keluarSourceOther.trim()
-                          : selectedKeluarSource;
-
-                      // POST ke API
-                      const saveRes = await fetch("/api/cash-ledger", {
-                        method: "POST",
-                        headers: {
-                          "Content-Type": "application/json",
-                        },
-                        body: JSON.stringify({
-                          cash_ledger_category_id: selectedKasKeluar,
-                          amount: parseFloat(amount) || 0,
-                          description: notes || "",
-                          file_attachment: fileAttachment,
-                          source_type: effectiveSource,
-                        }),
-                      });
-
-                      const saveData = await saveRes.json();
-
-                      if (!saveRes.ok || !saveData.success) {
-                        const err = new Error(
-                          saveData.message || "Gagal menyimpan data"
-                        );
-                        setSaveCashStatus("error");
-                        setSaveCashError(String((err as any).message || err));
-                        throw err;
+                      if (selectedKeluarSource === "Lainnya" && !keluarSourceOther.trim()) {
+                        alert("Harap isi sumber lainnya.");
+                        return;
                       }
+                    }
 
-                      // Refresh riwayat dari API
-                      await fetchCashLedgerHistory();
+                    const success = await saveCashTransaction(
+                      showKasMasukModal ? 'masuk' : 'keluar',
+                      showKasMasukModal ? selectedKasMasuk : selectedKasKeluar,
+                      amount,
+                      notes,
+                      attachedFile,
+                      showKasKeluarModal ? selectedKeluarSource : undefined,
+                      showKasKeluarModal ? keluarSourceOther : undefined
+                    );
 
+                    if (success) {
                       // Reset form
-                      setShowKasKeluarModal(false);
-                      setTransactionType("");
-                      setAmount("");
-                      setNotes("");
-                      setSelectedKasKeluar("");
-                      setSelectedKeluarSource("");
-                      setKeluarSourceOther("");
-                      setAttachedFile(null);
-                      setShowFileDeleteConfirm(false);
-                      setSaveCashStatus("success");
-                    } catch (error: any) {
-                      console.error("Error saving cash ledger:", error);
-                      alert(
-                        error.message ||
-                          "Gagal menyimpan data Kas Keluar ke database"
-                      );
-                      if (showSaveCashModal) {
-                        setSaveCashStatus("error");
-                        setSaveCashError(String(error?.message || error));
-                      }
+                      resetForm();
                     }
                   }}
                   className="flex-1 bg-[#1283e3] text-white py-1.5 sm:py-3 text-sm sm:text-base rounded-lg font-semibold  hover:bg-[#0f6bb8] transition-colors cursor-pointer"
