@@ -91,7 +91,10 @@ function MonitoringLowStockWarehouseInner() {
   useEffect(() => {
     const loadWarehouses = async () => {
       try {
-        const res = await fetch("/api/warehouse/my", { cache: "no-store" });
+        const res = await fetch("/api/warehouse/my", {
+          cache: "no-store",
+          credentials: "include",
+        });
         const json = await res.json().catch(() => null);
         const list = Array.isArray(json?.data) ? (json.data as WarehouseOption[]) : [];
         setWarehouses(list);
@@ -115,6 +118,7 @@ function MonitoringLowStockWarehouseInner() {
 
         const res = await fetch(`/api/monitoring/low-stock-warehouse?${params.toString()}`, {
           cache: "no-store",
+          credentials: "include",
         });
         const json = await res.json().catch(() => null);
 

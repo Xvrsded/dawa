@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react";
 import * as XLSX from 'xlsx';
-import { 
-  SearchIcon, 
-  FilterIcon, 
-  DownloadIcon, 
+import {
+  SearchIcon,
+  FilterIcon,
+  DownloadIcon,
   CalendarIcon,
   BuildingIcon,
   PackageIcon,
@@ -78,9 +78,9 @@ export default function RiwayatLaporanPembelianPage() {
           'Content-Type': 'application/json',
         },
       });
-      
+
       const result = await response.json();
-      
+
       if (result.success) {
         // Refresh data after inserting sample data
         const fetchPurchaseReports = async () => {
@@ -100,16 +100,16 @@ export default function RiwayatLaporanPembelianPage() {
 
             const response = await fetch(`/api/laporan-pembelian?${params}`);
             const data = await response.json();
-            
+
             if (data.success) {
               setPurchaseReports(data.data);
-              
+
               // Calculate summary
               const totalPurchase = data.data.reduce((sum: number, report: PurchaseReport) => sum + report.total_amount, 0);
               const totalItems = data.data.reduce((sum: number, report: PurchaseReport) => sum + report.total_items, 0);
               const uniqueOutlets = new Set(data.data.map((report: PurchaseReport) => report.outlet_name)).size;
               const averagePerTransaction = data.data.length > 0 ? totalPurchase / data.data.length : 0;
-              
+
               setSummary({
                 totalPurchase,
                 totalItems,
@@ -123,7 +123,7 @@ export default function RiwayatLaporanPembelianPage() {
             setIsLoading(false);
           }
         };
-        
+
         // Also refresh outlets
         const fetchOutlets = async () => {
           try {
@@ -136,9 +136,9 @@ export default function RiwayatLaporanPembelianPage() {
             console.error('Error fetching outlets:', error);
           }
         };
-        
+
         await Promise.all([fetchPurchaseReports(), fetchOutlets()]);
-        
+
         alert('Sample data berhasil dimasukkan!');
       } else {
         alert('Gagal memasukkan sample data: ' + result.error);
@@ -186,16 +186,16 @@ export default function RiwayatLaporanPembelianPage() {
 
         const response = await fetch(`/api/laporan-pembelian?${params}`);
         const data = await response.json();
-        
+
         if (data.success) {
           setPurchaseReports(data.data);
-          
+
           // Calculate summary
           const totalPurchase = data.data.reduce((sum: number, report: PurchaseReport) => sum + parseFloat(report.total_amount.toString()), 0);
           const totalItems = data.data.reduce((sum: number, report: PurchaseReport) => sum + parseInt(report.total_items.toString()), 0);
           const uniqueOutlets = new Set(data.data.map((report: PurchaseReport) => report.outlet_name)).size;
           const averagePerTransaction = data.data.length > 0 ? totalPurchase / data.data.length : 0;
-          
+
           setSummary({
             totalPurchase,
             totalItems,
@@ -243,7 +243,7 @@ export default function RiwayatLaporanPembelianPage() {
 
   const handleDownloadExcel = () => {
     setIsDownloading(true);
-    
+
     // Create Excel data from real data
     const headers = ["Tanggal", "Outlet", "Total Item", "Total Amount", "Note"];
     const data = [
@@ -257,30 +257,48 @@ export default function RiwayatLaporanPembelianPage() {
       ]),
     ];
 
-      // Create workbook and worksheet
-      const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet(data);
-      
-      // Set column widths
-      ws['!cols'] = [
-        { wch: 12 }, // Tanggal
-        { wch: 20 }, // Outlet
-        { wch: 12 }, // Total Item
-        { wch: 15 }, // Total Amount
-      { wch: 20 }  // Note
-      ];
+    // Add footer
+    data.push([""]); // Spacer
+    data.push(["Created by leeasy.id"]);
 
-      // Add worksheet to workbook
-      XLSX.utils.book_append_sheet(wb, ws, "Laporan Pembelian Outlet");
-      
-      // Generate Excel file and download
-      XLSX.writeFile(wb, `riwayat_laporan_pembelian_outlet_${new Date().toISOString().split('T')[0]}.xlsx`);
-      
-      setIsDownloading(false);
+    // Create workbook and worksheet
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(data);
+
+    // Set column widths
+    ws['!cols'] = [
+      { wch: 12 }, // Tanggal
+      { wch: 20 }, // Outlet
+      { wch: 12 }, // Total Item
+      { wch: 15 }, // Total Amount
+      { wch: 20 }  // Note
+    ];
+
+    // Merge footer
+    const footerRowIndex = data.length - 1;
+    if (!ws['!merges']) ws['!merges'] = [];
+    ws['!merges'].push({ s: { r: footerRowIndex, c: 0 }, e: { r: footerRowIndex, c: 4 } });
+
+    // Attempt styling (center align)
+    const footerCell = XLSX.utils.encode_cell({ r: footerRowIndex, c: 0 });
+    if (ws[footerCell]) {
+      ws[footerCell].s = {
+        font: { italic: true, color: { rgb: "555555" } },
+        alignment: { horizontal: "center" }
+      };
+    }
+
+    // Add worksheet to workbook
+    XLSX.utils.book_append_sheet(wb, ws, "Laporan Pembelian Outlet");
+
+    // Generate Excel file and download
+    XLSX.writeFile(wb, `riwayat_laporan_pembelian_outlet_${new Date().toISOString().split('T')[0]}.xlsx`);
+
+    setIsDownloading(false);
   };
 
   const handleDownloadCSV = () => {
-    const headers = ["Tanggal","Outlet","Total Item","Total Amount","Note"];
+    const headers = ["Tanggal", "Outlet", "Total Item", "Total Amount", "Note"];
     const rows = filteredReports.map(r => [
       new Date(r.purchase_date).toLocaleDateString('id-ID'),
       r.outlet_name,
@@ -289,7 +307,7 @@ export default function RiwayatLaporanPembelianPage() {
       (r.note || '').replace(/\n|\r/g, ' ')
     ]);
     const csv = [headers, ...rows]
-      .map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(','))
+      .map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
       .join('\r\n');
     const blob = new Blob(["\ufeff" + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -327,6 +345,7 @@ export default function RiwayatLaporanPembelianPage() {
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      <div style="text-align:center;color:#999;font-size:12px;margin-top:20px;font-style:italic;">Created by https://leeasy.id</div>
       </body></html>`);
     win.document.close();
     win.focus();
@@ -344,7 +363,7 @@ export default function RiwayatLaporanPembelianPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <button 
+          <button
             onClick={handleDownloadExcel}
             disabled={isDownloading}
             className="flex items-center gap-2 bg-[#1283e3] text-white px-4 py-2 rounded-lg hover:bg-[#0f6bb8] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -361,13 +380,13 @@ export default function RiwayatLaporanPembelianPage() {
               </>
             )}
           </button>
-          <button 
+          <button
             onClick={handleDownloadCSV}
             className="flex items-center gap-2 bg-[#1d2430] text-white px-4 py-2 rounded-lg hover:opacity-90"
           >
             <span>CSV</span>
           </button>
-          <button 
+          <button
             onClick={handleDownloadPDF}
             className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700"
           >
@@ -526,58 +545,58 @@ export default function RiwayatLaporanPembelianPage() {
                 </tr>
               ) : (
                 filteredReports.map((report) => (
-                <tr key={report.id} className="hover:bg-[#f8fafc]">
+                  <tr key={report.id} className="hover:bg-[#f8fafc]">
                     <td className="px-4 py-3 text-sm text-[#1d2430]">
                       {new Date(report.purchase_date).toLocaleDateString('id-ID')}
                     </td>
                     <td className="px-4 py-3 text-sm text-[#1d2430]">{report.outlet_name}</td>
                     <td className="px-4 py-3 text-sm text-[#1d2430]">{report.total_items}</td>
-                  <td className="px-4 py-3 text-sm text-[#1d2430]">
+                    <td className="px-4 py-3 text-sm text-[#1d2430]">
                       Rp {Math.round(parseFloat(report.total_amount.toString())).toLocaleString('id-ID')}
-                  </td>
+                    </td>
                     <td className="px-4 py-3 text-sm text-[#1d2430]">
                       {report.note || '-'}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex gap-2">
-                      <button
-                        onClick={async () => {
-                          try {
-                            setDetailOpen(true);
-                            setDetailLoading(true);
-                            setDetailRows([]);
-                            setDetailReportDate(report.purchase_date);
-                            setDetailOutletName(report.outlet_name);
-                            // Ambil semua transaksi kas untuk tanggal laporan yang dipilih (global, belum ada outlet_id/type yang rapi di cash_ledger)
-                            const dateStr = new Date(report.purchase_date).toISOString().split('T')[0];
-                            const res = await fetch(`/api/cash-ledger?scope=global&date=${encodeURIComponent(dateStr)}`);
-                            const json = await res.json().catch(() => ({} as any));
-                            if (res.ok && json?.success && Array.isArray(json.data)) {
-                              const targetDay = new Date(report.purchase_date);
-                              const sameDay = (a: Date, b: Date) =>
-                                a.getFullYear() === b.getFullYear() &&
-                                a.getMonth() === b.getMonth() &&
-                                a.getDate() === b.getDate();
-                              const rows: CashLedgerRow[] = json.data.filter((r: any) => {
-                                const d = new Date(r.created_at);
-                                return sameDay(d, targetDay);
-                              });
-                              setDetailRows(rows);
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex gap-2">
+                        <button
+                          onClick={async () => {
+                            try {
+                              setDetailOpen(true);
+                              setDetailLoading(true);
+                              setDetailRows([]);
+                              setDetailReportDate(report.purchase_date);
+                              setDetailOutletName(report.outlet_name);
+                              // Ambil semua transaksi kas untuk tanggal laporan yang dipilih (global, belum ada outlet_id/type yang rapi di cash_ledger)
+                              const dateStr = new Date(report.purchase_date).toISOString().split('T')[0];
+                              const res = await fetch(`/api/cash-ledger?scope=global&date=${encodeURIComponent(dateStr)}`);
+                              const json = await res.json().catch(() => ({} as any));
+                              if (res.ok && json?.success && Array.isArray(json.data)) {
+                                const targetDay = new Date(report.purchase_date);
+                                const sameDay = (a: Date, b: Date) =>
+                                  a.getFullYear() === b.getFullYear() &&
+                                  a.getMonth() === b.getMonth() &&
+                                  a.getDate() === b.getDate();
+                                const rows: CashLedgerRow[] = json.data.filter((r: any) => {
+                                  const d = new Date(r.created_at);
+                                  return sameDay(d, targetDay);
+                                });
+                                setDetailRows(rows);
+                              }
+                            } finally {
+                              setDetailLoading(false);
                             }
-                          } finally {
-                            setDetailLoading(false);
-                          }
-                        }}
-                        className="text-[#1283e3] hover:text-[#0f6bb8] text-sm"
-                      >
-                        Detail
-                      </button>
-                      <button 
-                        onClick={() => {
-                          // Create Excel data for single report
-                          const headers = ["Tanggal", "Outlet", "Total Item", "Total Amount", "Note"];
-                          const data = [
-                            headers,
+                          }}
+                          className="text-[#1283e3] hover:text-[#0f6bb8] text-sm"
+                        >
+                          Detail
+                        </button>
+                        <button
+                          onClick={() => {
+                            // Create Excel data for single report
+                            const headers = ["Tanggal", "Outlet", "Total Item", "Total Amount", "Note"];
+                            const data = [
+                              headers,
                               [
                                 new Date(report.purchase_date).toLocaleDateString('id-ID'),
                                 report.outlet_name,
@@ -585,30 +604,49 @@ export default function RiwayatLaporanPembelianPage() {
                                 report.total_amount,
                                 report.note || '-'
                               ]
-                          ];
+                            ];
 
-                          // Create workbook and worksheet
-                          const wb = XLSX.utils.book_new();
-                          const ws = XLSX.utils.aoa_to_sheet(data);
-                          // Set column widths
-                          // @ts-ignore
-                          ws['!cols'] = [
-                            { wch: 12 },
-                            { wch: 20 },
-                            { wch: 12 },
-                            { wch: 15 },
-                            { wch: 20 },
-                          ];
-                          XLSX.utils.book_append_sheet(wb, ws, 'Detail Pembelian');
-                          XLSX.writeFile(wb, `detail_pembelian_${new Date(report.purchase_date).toISOString().split('T')[0]}.xlsx`);
-                        }}
-                        className="text-[#1d2430] hover:opacity-80 text-sm"
-                      >
-                        Export
-                      </button> 
-                    </div>
-                </td>
-                </tr>
+                            // Add footer
+                            data.push([""]);
+                            data.push(["Created by leeasy.id"]);
+
+                            // Create workbook and worksheet
+                            const wb = XLSX.utils.book_new();
+                            const ws = XLSX.utils.aoa_to_sheet(data);
+                            // Set column widths
+                            // @ts-ignore
+                            ws['!cols'] = [
+                              { wch: 12 },
+                              { wch: 20 },
+                              { wch: 12 },
+                              { wch: 15 },
+                              { wch: 20 },
+                            ];
+
+                            // Merge footer
+                            const footerRowIndex = data.length - 1;
+                            if (!ws['!merges']) ws['!merges'] = [];
+                            ws['!merges'].push({ s: { r: footerRowIndex, c: 0 }, e: { r: footerRowIndex, c: 4 } });
+
+                            // Attempt styling
+                            const footerCell = XLSX.utils.encode_cell({ r: footerRowIndex, c: 0 });
+                            if (ws[footerCell]) {
+                              ws[footerCell].s = {
+                                font: { italic: true, color: { rgb: "555555" } },
+                                alignment: { horizontal: "center" }
+                              };
+                            }
+
+                            XLSX.utils.book_append_sheet(wb, ws, 'Detail Pembelian');
+                            XLSX.writeFile(wb, `detail_pembelian_${new Date(report.purchase_date).toISOString().split('T')[0]}.xlsx`);
+                          }}
+                          className="text-[#1d2430] hover:opacity-80 text-sm"
+                        >
+                          Export
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                 ))
               )}
             </tbody>

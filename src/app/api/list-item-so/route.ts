@@ -4,25 +4,14 @@ import { getPool } from "@/lib/database";
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const soCategory = searchParams.get("so_category");
+    const code = searchParams.get("code");
+    const categoryIds = searchParams.get("category_ids");
 
-    const allowedCategories = new Set([
-      "bahan_baku",
-      "peralatan",
-      "besar_rutin_bahan_baku",
-      "besar_rutin_peralatan",
-      "besar_khusus_bahan_baku",
-      "besar_khusus_peralatan",
-      // agregat per jenis besar
-      "besar_rutin",
-      "besar_khusus",
-    ]);
-
-    if (soCategory && !allowedCategories.has(soCategory)) {
+    if (!code) {
       return NextResponse.json(
         {
           success: false,
-          message: "so_category tidak valid",
+          message: "Parameter 'code' diperlukan untuk menentukan jenis SO",
         },
         { status: 400 }
       );
@@ -30,42 +19,101 @@ export async function GET(request: Request) {
 
     const pool = getPool();
 
+    // Step 1: Cari so_category ID berdasarkan code dari master_stock_opname_category
+    const categoryQuery = `
+      SELECT id, code, name
+      FROM master_stock_opname_category
+      WHERE code = $1 AND COALESCE(archived, FALSE) = FALSE
+    `;
+
+    const categoryResult = await pool.query(categoryQuery, [code]);
+
+    if (categoryResult.rows.length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Jenis SO dengan code '${code}' tidak ditemukan`,
+        },
+        { status: 404 }
+      );
+    }
+
+    const soCategory = categoryResult.rows[0];
+
+    // Step 2: Build query untuk item_required_so
     let query = `
       SELECT 
         i.id,
         i.name AS name,
         u.id AS unit_id,
         u.name AS unit_name,
-        ir.so_category
+        ir.item_id,
+        ir.so_category,
+        ir.category_item_required_so_id,
+        cir.name as category_name
       FROM item_required_so ir
       JOIN item i ON i.id = ir.item_id
       LEFT JOIN unit u ON i.unit_id = u.id
+      JOIN category_item_required_so cir ON ir.category_item_required_so_id = cir.id
+      WHERE ir.so_category = $1 
+        AND COALESCE(ir.archived, FALSE) = FALSE
+        AND COALESCE(cir.archived, FALSE) = FALSE
     `;
 
-    const values: any[] = [];
+    const values: any[] = [soCategory.id];
 
-    if (soCategory) {
-      if (soCategory === "besar_rutin") {
-        query += ` WHERE ir.so_category IN ($1, $2)`;
-        values.push("besar_rutin_bahan_baku", "besar_rutin_peralatan");
-      } else if (soCategory === "besar_khusus") {
-        query += ` WHERE ir.so_category IN ($1, $2)`;
-        values.push("besar_khusus_bahan_baku", "besar_khusus_peralatan");
-      } else {
-        query += ` WHERE ir.so_category = $1`;
-        values.push(soCategory);
+    // Step 3: Filter berdasarkan category_ids jika ada
+    if (categoryIds) {
+      const categoryIdArray = categoryIds.split(',').filter(id => id.trim());
+      if (categoryIdArray.length > 0) {
+        query += ` AND ir.category_item_required_so_id IN (${categoryIdArray.map((_, index) => `$${index + 2}`).join(', ')})`;
+        values.push(...categoryIdArray);
       }
     }
 
-    query += ` ORDER BY i.name ASC`;
+    query += ` ORDER BY cir.name ASC, i.name ASC`;
 
     const result = await pool.query(query, values);
 
-    return NextResponse.json({
-      success: true,
-      filter: soCategory || "ALL",
-      data: result.rows,
+    // Step 4: Group response berdasarkan category
+    const groupedData: Record<string, any[]> = {};
+    
+    result.rows.forEach((row: any) => {
+      const categoryId = row.category_item_required_so_id;
+      const categoryName = row.category_name;
+      
+      if (!groupedData[categoryId]) {
+        groupedData[categoryId] = [];
+      }
+      
+      groupedData[categoryId].push({
+        id: row.id,
+        name: row.name,
+        unit_id: row.unit_id,
+        unit_name: row.unit_name,
+        so_category: row.so_category,
+        category_item_required_so_id: row.category_item_required_so_id,
+        category_name: row.category_name
+      });
     });
+
+    // Step 5: Format response sesuai requirement
+    const response: any = {
+      success: true,
+      jenis_so: {
+        [code]: groupedData
+      },
+      metadata: {
+        so_category_id: soCategory.id,
+        so_category_code: soCategory.code,
+        so_category_name: soCategory.name,
+        total_categories: Object.keys(groupedData).length,
+        total_items: result.rows.length,
+        category_ids: categoryIds || 'all'
+      }
+    };
+
+    return NextResponse.json(response);
 
   } catch (error: any) {
     console.error("Error fetching list-item-so:", error);

@@ -1219,13 +1219,13 @@ export default function AbsensiPage() {
                           <span className="text-red-600 font-semibold text-sm mt-2">
                             {locationError}
                           </span>
-                        ) : currentLocation ? (
+                        ) : currentLocation && outlet ? (
                           <>
                             <div className="font-semibold text-gray-900 mb-2 text-sm sm:text-base">
-                              Keterangan Lokasi Saat Ini
+                              Status Lokasi Anda
                             </div>
                             <div
-                              className={`border rounded-lg p-1.5 sm:p-3 ${
+                              className={`border rounded-lg p-3 ${
                                 typeof currentDistance === "number" &&
                                 outlet?.gps_tolerance_meters != null
                                   ? currentDistance <= Number(outlet.gps_tolerance_meters)
@@ -1234,41 +1234,28 @@ export default function AbsensiPage() {
                                   : "bg-gray-50 border-gray-300"
                               }`}
                             >
-                              <dl className="space-y-1">
-                                <div className="flex items-center justify-between">
-                                  <dt className="text-gray-800 font-semibold text-sm">
-                                    Koordinat:
-                                  </dt>
-                                  <dd className="text-xs sm:text-sm font-semibold text-gray-900">
-                                    {currentLocation.lat.toFixed(6)},{" "}
-                                    {currentLocation.lng.toFixed(6)}
-                                  </dd>
-                                </div>
-                                {typeof currentDistance === "number" && outlet ? (
-                                  <div className="flex items-center justify-between">
-                                    <dt className="text-gray-800 font-semibold text-sm ">
-                                      Jarak ke Outlet:
-                                    </dt>
-                                    <dd
-                                      className={`text-xs sm:text-sm font-semibold ${
-                                        outlet?.gps_tolerance_meters != null &&
-                                        typeof currentDistance === "number"
-                                          ? currentDistance <= Number(outlet.gps_tolerance_meters)
-                                            ? "text-green-700"
-                                            : "text-red-700"
-                                          : "text-gray-900"
-                                      }`}
-                                    >
-                                      {currentDistance} m
-                                      {outlet?.gps_tolerance_meters != null && (
-                                        <span className="ml-2">
-                                          (Batas: {Number(outlet.gps_tolerance_meters)} m)
-                                        </span>
-                                      )}
-                                    </dd>
-                                  </div>
-                                ) : null}
-                              </dl>
+                              <div className="flex items-center justify-between">
+                                <span className="text-gray-800 font-semibold text-sm">
+                                  {outlet.name}
+                                </span>
+                                <span
+                                  className={`text-sm font-semibold ${
+                                    outlet?.gps_tolerance_meters != null &&
+                                    typeof currentDistance === "number"
+                                      ? currentDistance <= Number(outlet.gps_tolerance_meters)
+                                        ? "text-green-700"
+                                        : "text-red-700"
+                                      : "text-gray-900"
+                                  }`}
+                                >
+                                  {outlet?.gps_tolerance_meters != null &&
+                                  typeof currentDistance === "number"
+                                    ? currentDistance <= Number(outlet.gps_tolerance_meters)
+                                      ? "Jarak Anda Berada di dalam 50 Meter"
+                                      : "Jarak Anda Melebihi 50 Meter"
+                                    : "Memeriksa jarak..."}
+                                </span>
+                              </div>
                             </div>
                           </>
                         ) : (
@@ -1276,52 +1263,6 @@ export default function AbsensiPage() {
                             Klik "Lokasi Saat Ini" untuk Melihat Hasilnya.
                           </span>
                         )}
-                      </div>
-
-                      {/* Info outlet */}
-                      <div className="text-sm text-gray-800 mt-4 pt-4 border-t border-b pb-4 border-gray-400">
-                        {loadingOutlet ? (
-                          <span className="text-gray-800 font-semibold text-sm mt-2">
-                            Memuat outlet...
-                          </span>
-                        ) : outletError ? (
-                          <span className="text-red-600 font-semibold text-sm mt-2">
-                            {outletError}
-                          </span>
-                        ) : outlet ? (
-                          <>
-                            <div className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
-                              Keterangan Outlet
-                            </div>
-                            <div className="bg-gray-50 border rounded-lg p-1.5 sm:p-3">
-                              <dl className="space-y-1">
-                                <div className="flex items-center justify-between">
-                                  <dt className="text-gray-800 font-semibold text-sm">
-                                    Outlet:
-                                  </dt>
-                                  <dd className="text-xs sm:text-sm font-semibold text-gray-900">
-                                    {outlet.name}
-                                  </dd>
-                                </div>
-                                {outlet.latitude != null && outlet.longitude != null ? (
-                                  <div className="flex items-center justify-between">
-                                    <dt className="text-gray-800 font-semibold text-sm">
-                                      Koordinat Outlet:
-                                    </dt>
-                                    <dd className="text-xs sm:text-sm font-semibold text-gray-900">
-                                      {Number(outlet.latitude).toFixed(6)}, {" "}
-                                      {Number(outlet.longitude).toFixed(6)}
-                                    </dd>
-                                  </div>
-                                ) : (
-                                  <div className="text-gray-800 font-semibold text-sm mt-2">
-                                    Koordinat Outlet belum disetel.
-                                  </div>
-                                )}
-                              </dl>
-                            </div>
-                          </>
-                        ) : null}
                       </div>
 
                       {/* Lokasi Saat Ini + Catatan + Info Lokasi + Info Outlet */}

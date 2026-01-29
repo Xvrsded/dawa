@@ -90,7 +90,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     if (decision === "approved") {
       const proofFile = file as File;
       // Save file to public/images/topup_proof
-      const uploadDir = path.join(process.cwd(), "public", "images", "topup_proof");
+      const uploadDir = path.join(process.cwd(), "public", "uploads", "topup_proof");
       await mkdir(uploadDir, { recursive: true });
 
       const originalName = sanitizeFilename(proofFile.name || "proof");
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       const arrayBuffer = await proofFile.arrayBuffer();
       await writeFile(destPath, Buffer.from(arrayBuffer));
 
-      approvalProof = `/images/topup_proof/${filename}`;
+      approvalProof = `/uploads/topup_proof/${filename}`;
     }
 
     // Ensure we never create duplicate credit mutations for the same topup
@@ -142,10 +142,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     // Update topups
     await client.query(
       `UPDATE maintenance_operational_topups
-       SET status = $1,
+       SET status = $1::varchar,
            approved_by = $2,
-           approval_proof = $3,
-           approved_at = NOW(),
+           approval_proof = CASE WHEN $1::varchar = 'approved' THEN $3 ELSE NULL END,
+           approved_at = CASE WHEN $1::varchar = 'approved' THEN NOW() ELSE NULL END,
            updated_at = NOW()
        WHERE id = $4`,
       [decision, managementAdminId, approvalProof, topupId]

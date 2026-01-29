@@ -60,6 +60,20 @@ export async function PUT(req: Request) {
       );
     }
 
+    // Ubah juga kode status di depan No Transaksi menjadi 'S' (Success)
+    // Format nomor: A-WH-CC-DDMMYY-XXXXX -> kita hanya ganti huruf A saja
+    await pool.query(
+      `UPDATE warehouse_sale
+          SET order_number =
+                CASE
+                  WHEN order_number IS NULL OR order_number = '' THEN order_number
+                  ELSE 'S' || SUBSTRING(order_number FROM 2)
+                END,
+              updated_at = NOW()
+        WHERE id = $1 AND outlet_id = $2`,
+      [id, outletId]
+    );
+
     // Setelah status diverifikasi berhasil diupdate, ambil semua item penjualan gudang
     // dan naikkan stok outlet untuk setiap item tersebut melalui stock-outlet-system.
     try {

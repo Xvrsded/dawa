@@ -44,6 +44,9 @@ export default function TransaksiPage() {
   // Verify & Complain UI states
   const [showVerifyConfirm, setShowVerifyConfirm] = useState(false);
   const [showComplainForm, setShowComplainForm] = useState(false);
+  // Photo modal states
+  const [showPhotoModal, setShowPhotoModal] = useState(false);
+  const [selectedPhoto, setSelectedPhoto] = useState<any>(null);
   // Map per item_id untuk form complaint
   const [complainItems, setComplainItems] = useState<Record<
     string,
@@ -815,9 +818,9 @@ export default function TransaksiPage() {
                 >
                   <div
                     className="font-medium text-gray-900 truncate"
-                    title={transaction.id || "-"}
+                    title={transaction.order_number || transaction.id || "-"}
                   >
-                    {shortId(transaction.id)}
+                    {transaction.order_number || shortId(transaction.id)}
                   </div>
                   <div className="text-gray-600 font-semibold">
                     {transaction.waktu}
@@ -884,10 +887,10 @@ export default function TransaksiPage() {
                     <div className="flex-1 min-w-0">
                       <div
                         className="font-medium text-gray-900 text-sm truncate"
-                        title={transaction.id || "-"}
+                        title={transaction.order_number || transaction.id || "-"}
                       >
-                        <span className="font-semibold">ID:</span>{" "}
-                        {transaction.id}
+                        <span className="font-semibold">No. Order:</span>{" "}
+                        {transaction.order_number || transaction.id}
                       </div>
                       <div className="text-sm text-gray-500 mt-2">
                         <span className="font-semibold">Waktu:</span>{" "}
@@ -1027,8 +1030,8 @@ export default function TransaksiPage() {
             </div>
             <div className="space-y-2 text-gray-800 text-sm">
               <div>
-                <span className="font-semibold">ID Transaksi:</span>{" "}
-                {detailTx?.id || "-"}
+                <span className="font-semibold">No. Order:</span>{" "}
+                {detailTx?.order_number || detailTx?.id || "-"}
               </div>
               <div>
                 <span className="font-semibold">Tanggal Transaksi:</span>{" "}
@@ -1112,6 +1115,7 @@ export default function TransaksiPage() {
                       <th className="p-2 border text-center">Harga Satuan</th>
                       <th className="p-2 border text-center">Qyt</th>
                       <th className="p-2 border text-center">Subtotal</th>
+                      <th className="p-2 border text-center">Foto</th>
                       {(complaintLoading || hasAnyComplaints) && (
                         <th className="p-2 border text-center">Aksi</th>
                       )}
@@ -1127,7 +1131,7 @@ export default function TransaksiPage() {
                         const isExpanded =
                           hasComplaints && expandedItemId === itemId;
                         const colSpan =
-                          complaintLoading || hasAnyComplaints ? 6 : 5;
+                          complaintLoading || hasAnyComplaints ? 7 : 6;
 
                         return (
                           <React.Fragment key={itemId || i}>
@@ -1158,6 +1162,30 @@ export default function TransaksiPage() {
                               </td>
                               <td className="p-2 border align-middle ">
                                 {formatRp(it.total_price)}
+                              </td>
+                              <td className="p-2 border align-middle text-center">
+                                {(() => {
+                                  // Find attachment for this item
+                                  const itemAttachments = detailTx?.attachments?.filter(
+                                    (att: any) => att.warehouse_sale_item_id === it.warehouse_sale_item_id
+                                  ) || [];
+                                  
+                                  if (itemAttachments.length === 0) {
+                                    return <span className="text-xs text-gray-400">-</span>;
+                                  }
+                                  
+                                  return (
+                                    <button
+                                      onClick={() => {
+                                        setSelectedPhoto(itemAttachments[0]);
+                                        setShowPhotoModal(true);
+                                      }}
+                                      className="px-2 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 transition-colors"
+                                    >
+                                      Lihat
+                                    </button>
+                                  );
+                                })()}
                               </td>
                               {(complaintLoading || hasAnyComplaints) && (
                                 <td className="p-2 border align-middle text-center">
@@ -1680,6 +1708,87 @@ export default function TransaksiPage() {
         status={complainStatus}
         onClose={() => setShowComplainProgress(false)}
       />
+
+      {/* Photo Modal */}
+      {showPhotoModal && selectedPhoto && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={() => setShowPhotoModal(false)}
+          ></div>
+          <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden">
+            {/* Header */}
+            <div className="flex items-center justify-between p-4 border-b border-gray-200">
+              <h3 className="text-lg font-semibold text-gray-900">
+                {selectedPhoto.file_name || "Foto"}
+              </h3>
+              <div className="flex items-center gap-2">
+                {/* Download Button */}
+                <button
+                  onClick={() => {
+                    const link = document.createElement('a');
+                    link.href = selectedPhoto.file_url;
+                    link.download = selectedPhoto.file_name || 'download';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                  }}
+                  className="p-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                  title="Download"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                </button>
+                {/* Close Button */}
+                <button
+                  onClick={() => setShowPhotoModal(false)}
+                  className="p-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                  title="Tutup"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            
+            {/* Content */}
+            <div className="p-4 overflow-y-auto max-h-[calc(90vh-120px)]">
+              {/* Image Display */}
+              <div className="flex justify-center mb-4">
+                {selectedPhoto.file_url.toLowerCase().endsWith('.pdf') || 
+                 selectedPhoto.file_url.toLowerCase().endsWith('.doc') || 
+                 selectedPhoto.file_url.toLowerCase().endsWith('.docx') ? (
+                  // For documents, show a placeholder
+                  <div className="flex flex-col items-center justify-center p-8 bg-gray-100 rounded-lg">
+                    <svg className="w-16 h-16 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <p className="text-gray-600">Document Preview</p>
+                    <p className="text-sm text-gray-500 mt-2">Click download to view file</p>
+                  </div>
+                ) : (
+                  // For images, show the image
+                  <img
+                    src={selectedPhoto.file_url}
+                    alt={selectedPhoto.file_name || "Foto"}
+                    className="max-w-full max-h-[500px] object-contain rounded-lg"
+                  />
+                )}
+              </div>
+              
+              {/* Notes */}
+              {selectedPhoto.note && (
+                <div className="mt-4 p-3 bg-gray-50 rounded-lg">
+                  <h4 className="font-semibold text-gray-900 mb-2">Catatan:</h4>
+                  <p className="text-gray-700">{selectedPhoto.note}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

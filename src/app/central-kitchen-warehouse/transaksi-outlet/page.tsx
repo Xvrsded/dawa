@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface OutletSaleRow {
   id: string;
@@ -10,21 +10,27 @@ interface OutletSaleRow {
   keterangan: string;
   total: number;
   createdAt: string | null;
+  outletName: string;
+  outletKeeperName: string;
   raw: any;
 }
 
 interface ComplaintRow {
   id: string;
+  complaintNumber?: string | null;
   saleId: string | null;
   outletId: string;
   outletName: string;
   saleDate: string | null;
   outletKeeperId: string | null;
+  outletKeeperName: string;
   items: any[];
   createdAt: string | null;
   updatedAt: string | null;
   statusRaw: string;
   status: string;
+  outletCode: string;
+  warehouseName: string;
 }
 
 export default function RiwayatOutletPage() {
@@ -54,6 +60,90 @@ export default function RiwayatOutletPage() {
     return `${date} ${time}`;
   };
 
+  const formatTransactionNumber = (tx: OutletSaleRow) => {
+    const raw = tx.raw || {};
+
+    const orderNumber = (raw.order_number || "").toString().trim();
+    return orderNumber || "-";
+  };
+
+  const handleReprintSuratJalan = (tx: OutletSaleRow) => {
+    const raw = tx.raw || {};
+    const orderNumberRaw = (raw.order_number || "").toString().trim();
+    const saleDateValue: string | null = raw.sale_date || tx.createdAt;
+
+    if (!orderNumberRaw || !saleDateValue) {
+      alert("Surat jalan belum tersedia untuk transaksi ini.");
+      return;
+    }
+
+    try {
+      // Samakan format dengan helper generateSuratJalanPdf:
+      // selalu pakai prefix 'S' di depan No Transaksi sebelum disimpan sebagai file.
+      let noTransaksi = orderNumberRaw;
+      if (!noTransaksi.startsWith("S")) {
+        if (noTransaksi.length > 0) {
+          noTransaksi = "S" + noTransaksi.slice(1);
+        } else {
+          noTransaksi = "S";
+        }
+      }
+
+      const safeNoTransaksi = noTransaksi.replace(/[\\/:*?"<>|]/g, "-");
+
+      const d = new Date(saleDateValue);
+      if (isNaN(d.getTime())) {
+        alert("Tanggal transaksi tidak valid untuk surat jalan.");
+        return;
+      }
+
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; // YYYY-MM
+      const fileName = `Surat Jalan ${safeNoTransaksi}.pdf`;
+      const url = `/uploads/surat-jalan/${ym}/${encodeURIComponent(fileName)}`;
+
+      // Paksa browser untuk mengunduh file dengan nama yang sama
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      a.target = "_blank";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } catch (e) {
+      console.error("Gagal membuka PDF surat jalan:", e);
+      alert("Gagal membuka PDF surat jalan.");
+    }
+  };
+
+  const formatComplaintNumber = (
+    ws: ComplaintRow,
+    relatedTx?: OutletSaleRow | null
+  ) => {
+    const dateValue = ws.saleDate || ws.createdAt;
+    if (!dateValue) return "-";
+
+    const d = new Date(dateValue);
+    if (isNaN(d.getTime())) return "-";
+
+    const day = String(d.getDate()).padStart(2, "0");
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const year = d.getFullYear();
+
+    const warehouseNameSource =
+      ws.warehouseName || relatedTx?.raw?.warehouse_name || "";
+    const warehouseName = warehouseNameSource.toString().toLowerCase();
+    const warehouseCode = warehouseName.includes("surabaya") ? "S" : "P";
+
+    const outletCodeSource =
+      ws.outletCode || relatedTx?.raw?.outlet_code || "";
+    const outletCode = outletCodeSource.toString().trim();
+
+    const idSource = ws.id;
+    const numericPart = (idSource || "").replace(/\D/g, "");
+    const sequence = (numericPart.slice(-6) || "0").padStart(6, "0");
+
+    return `K-WH-${warehouseCode}-${outletCode}-${day}-${month}-${year}-${sequence}`;
+  };
 
   // Tab state: riwayat transaksi atau komplain
   const [activeTab, setActiveTab] = useState<"transaksi" | "komplain">(
@@ -78,6 +168,11 @@ export default function RiwayatOutletPage() {
   const [datePreset, setDatePreset] = useState<"all" | "2" | "7" | "30">(
     "all"
   );
+  // Filter outlet (berlaku untuk kedua tab) - multi select seperti forecasting
+  const [selectedOutletNames, setSelectedOutletNames] = useState<string[]>([]);
+  const [showOutletFilter, setShowOutletFilter] = useState(false);
+  const [outletSearch, setOutletSearch] = useState("");
+  const outletFilterRef = useRef<HTMLDivElement | null>(null);
 
   const fetchWarehouseSales = async () => {
     setWarehouseSalesLoading(true);
@@ -99,6 +194,8 @@ export default function RiwayatOutletPage() {
           keterangan: ws.note || "-",
           total: parseFloat(ws.total_amount) || 0,
           createdAt: ws.sale_date || null,
+          outletName: ws.outlet_name || ws.outlet_id || "-",
+          outletKeeperName: ws.outlet_keeper_name || "-",
           raw: ws,
         }));
 
@@ -129,13 +226,16 @@ export default function RiwayatOutletPage() {
               : rawStatus === "rejected"
               ? "Rejected"
               : "Open";
+
           return {
             id: row.id,
+            complaintNumber: row.complaint_number || null,
             saleId: row.warehouse_sale_id || null,
             outletId: row.outlet_id,
             outletName: row.outlet_name || row.outlet_id || "-",
             saleDate: row.sale_date || null,
             outletKeeperId: row.outlet_keeper_id || null,
+            outletKeeperName: row.outlet_keeper_name || "-",
             items: Array.isArray(row.items) ? row.items : [],
             createdAt: row.created_at || null,
             updatedAt: row.updated_at || null,
@@ -159,7 +259,6 @@ export default function RiwayatOutletPage() {
   useEffect(() => {
     fetchWarehouseSales();
   }, []);
-
 
   // Fetch complaints list (outlet -> gudang)
   useEffect(() => {
@@ -318,16 +417,60 @@ export default function RiwayatOutletPage() {
     return true;
   };
 
-  const filteredWarehouseSales = warehouseSales.filter((tx) =>
-    isWithinRange(tx.createdAt)
-  );
+  const filteredWarehouseSales = warehouseSales.filter((tx) => {
+    if (!isWithinRange(tx.createdAt)) return false;
+    if (
+      selectedOutletNames.length > 0 &&
+      !selectedOutletNames.includes(tx.outletName)
+    ) {
+      return false;
+    }
+    return true;
+  });
 
-  const filteredComplaints = complaints.filter((c) =>
-    isWithinRange(c.saleDate || c.createdAt)
-  );
+  const filteredComplaints = complaints.filter((c) => {
+    if (!isWithinRange(c.saleDate || c.createdAt)) return false;
+    if (
+      selectedOutletNames.length > 0 &&
+      !selectedOutletNames.includes(c.outletName)
+    ) {
+      return false;
+    }
+    return true;
+  });
 
   const hasAnyWarehouseSales = warehouseSales.length > 0;
   const hasAnyComplaints = complaints.length > 0;
+
+  const warehouseSaleMap = new Map<string, OutletSaleRow>();
+  warehouseSales.forEach((tx) => {
+    warehouseSaleMap.set(tx.id, tx);
+  });
+
+  // Kumpulkan daftar outlet unik dari transaksi & komplain untuk dropdown filter
+  const outletOptions = Array.from(
+    new Set([
+      ...warehouseSales.map((tx) => tx.outletName).filter(Boolean),
+      ...complaints.map((c) => c.outletName).filter(Boolean),
+    ])
+  ).sort();
+
+  // Tutup popover filter outlet jika klik di luar
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (!showOutletFilter) return;
+      if (
+        outletFilterRef.current &&
+        outletFilterRef.current.contains(e.target as Node)
+      ) {
+        return;
+      }
+      setShowOutletFilter(false);
+    };
+
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, [showOutletFilter]);
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-4">
@@ -357,19 +500,126 @@ export default function RiwayatOutletPage() {
           </button>
         </div>
         <div className="flex items-center gap-2 text-[11px] sm:text-xs md:text-sm text-gray-700">
-          <span className="hidden sm:inline"></span>
-          <select
-            value={datePreset}
-            onChange={(e) =>
-              applyDatePreset(e.target.value as "all" | "2" | "7" | "30")
-            }
-            className="border border-gray-300 rounded-md px-2 py-1 text-[11px] sm:text-xs md:text-sm bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
-          >
-            <option value="all">Semua</option>
-            <option value="2">2 hari</option>
-            <option value="7">7 hari</option>
-            <option value="30">30 hari</option>
-          </select>
+          {/* Filter Outlet: tombol + popover seperti forecasting */}
+          <div className="relative" ref={outletFilterRef}>
+            <button
+              type="button"
+              onClick={() => setShowOutletFilter((prev) => !prev)}
+              className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-[11px] sm:text-xs font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 whitespace-nowrap"
+            >
+              Filter Outlet
+              {selectedOutletNames.length > 0 && (
+                <span className="ml-2 inline-flex items-center justify-center px-1.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px]">
+                  {selectedOutletNames.length}
+                </span>
+              )}
+            </button>
+
+            {showOutletFilter && (
+              <div className="absolute right-0 mt-2 w-64 sm:w-72 bg-white border border-gray-200 rounded-lg shadow-xl z-40 p-3 space-y-2">
+                <div className="text-xs font-semibold text-gray-800 mb-1">
+                  Pilih Outlet
+                </div>
+                <div className="relative">
+                  {/* Checkbox pilih semua di dalam search bar */}
+                  <input
+                    type="checkbox"
+                    className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500 absolute left-2 top-1/2 -translate-y-1/2"
+                    checked={
+                      outletOptions.length > 0 &&
+                      outletOptions.every((name) =>
+                        selectedOutletNames.includes(name)
+                      )
+                    }
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedOutletNames(outletOptions);
+                      } else {
+                        setSelectedOutletNames([]);
+                      }
+                    }}
+                  />
+                  <input
+                    type="text"
+                    value={outletSearch}
+                    onChange={(e) => setOutletSearch(e.target.value)}
+                    className="w-full pl-8 pr-3 py-1.5 border rounded-md text-xs sm:text-sm text-gray-800"
+                    placeholder="Cari outlet..."
+                  />
+                </div>
+
+                <div className="border rounded-md max-h-64 overflow-auto mt-2">
+                  {(() => {
+                    const q = outletSearch.trim().toLowerCase();
+                    const filtered = q
+                      ? outletOptions.filter((name) =>
+                          name.toLowerCase().includes(q)
+                        )
+                      : outletOptions;
+
+                    if (filtered.length === 0) {
+                      return (
+                        <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
+                          Tidak ada outlet yang cocok dengan filter.
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <ul className="divide-y divide-gray-100">
+                        {filtered.map((name) => {
+                          const checked = selectedOutletNames.includes(name);
+
+                          const toggle = () => {
+                            setSelectedOutletNames((prev) =>
+                              prev.includes(name)
+                                ? prev.filter((v) => v !== name)
+                                : [...prev, name]
+                            );
+                          };
+
+                          return (
+                            <li
+                              key={name}
+                              className="px-3 py-2 text-[11px] sm:text-xs flex items-center justify-between gap-2 cursor-pointer hover:bg-gray-50"
+                              onClick={toggle}
+                            >
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    e.stopPropagation();
+                                    toggle();
+                                  }}
+                                />
+                                <span className="text-gray-800">{name}</span>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <select
+              value={datePreset}
+              onChange={(e) =>
+                applyDatePreset(e.target.value as "all" | "2" | "7" | "30")
+              }
+              className="border border-gray-300 rounded-md px-2 py-1 text-[11px] sm:text-xs md:text-sm bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+            >
+              <option value="all">Semua</option>
+              <option value="2">2 hari</option>
+              <option value="7">7 hari</option>
+              <option value="30">30 hari</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -396,7 +646,13 @@ export default function RiwayatOutletPage() {
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
-                      Waktu
+                      No Transaksi
+                    </th>
+                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                      Nama Outlet
+                    </th>
+                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                      Nama Petugas
                     </th>
                     <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
                       Detail
@@ -404,13 +660,25 @@ export default function RiwayatOutletPage() {
                     <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
                       Status
                     </th>
+                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                      Aksi
+                    </th>
+                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                      Tanggal
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 bg-white">
                   {filteredWarehouseSales.map((tx) => (
                     <tr key={tx.id} className="hover:bg-gray-50">
                       <td className="px-4 sm:px-6 py-2 align-top whitespace-nowrap text-gray-800 text-center">
-                        {tx.waktu}
+                        {formatTransactionNumber(tx)}
+                      </td>
+                      <td className="px-4 sm:px-6 py-2 align-top text-center whitespace-nowrap text-gray-800">
+                        {tx.outletName}
+                      </td>
+                      <td className="px-4 sm:px-6 py-2 align-top text-center whitespace-nowrap text-gray-800">
+                        {tx.outletKeeperName}
                       </td>
                       <td className="px-4 sm:px-6 py-2 align-top text-center">
                         {(tx.raw?.items || []).length > 0 ? (
@@ -438,6 +706,19 @@ export default function RiwayatOutletPage() {
                           {tx.status}
                         </span>
                       </td>
+                      <td className="px-4 sm:px-6 py-2 align-top text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleReprintSuratJalan(tx)}
+                          className="inline-flex items-center px-3 py-1.5 rounded-lg border border-gray-400 text-[11px] sm:text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={!tx.raw?.order_number}
+                        >
+                          Print PDF
+                        </button>
+                      </td>
+                      <td className="px-4 sm:px-6 py-2 align-top whitespace-nowrap text-gray-800 text-center">
+                        {tx.waktu}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -449,10 +730,10 @@ export default function RiwayatOutletPage() {
         <div className="bg-white rounded-lg border shadow-sm overflow-hidden">
           <div className="divide-y border-t border-gray-100">
             {/* Header komplain - selalu tampil (desktop) */}
-            <div className="hidden md:grid grid-cols-7 gap-4 px-4 py-2 bg-white text-xs font-semibold text-black text-center">
+            <div className="hidden md:grid grid-cols-7 gap-4 px-4 py-2 bg-neutral-100 text-xs font-semibold text-gray-600 text-center">
               <div>No Transaksi</div>
+              <div>No Komplain</div>
               <div>Outlet</div>
-              <div>Tanggal Transaksi</div>
               <div>Petugas</div>
               <div>Detail</div>
               <div>Status</div>
@@ -506,22 +787,33 @@ export default function RiwayatOutletPage() {
                     })
                   : "-";
 
+                const relatedTx = ws.saleId
+                  ? warehouseSaleMap.get(ws.saleId) || null
+                  : null;
+
+                const noTransaksi = relatedTx
+                  ? formatTransactionNumber(relatedTx)
+                  : "-";
+                const noKomplain =
+                  (ws.complaintNumber || "").toString().trim() ||
+                  formatComplaintNumber(ws, relatedTx);
+
                 return (
                   <div
                     key={ws.id}
                     className="px-4 py-3 text-xs md:text-sm text-gray-800 flex flex-col md:grid md:grid-cols-7 md:gap-4 border-b border-gray-100 last:border-b-0"
                   >
-                    <div className="mb-1 md:mb-0 font-mono text-center md:text-left text-[11px] md:text-xs break-all">
-                      {ws.saleId || "-"}
+                    <div className="mb-1 md:mb-0 font-mono text-center text-[11px] md:text-xs break-all">
+                      {noTransaksi}
                     </div>
-                    <div className="mb-1 md:mb-0 font-medium text-center md:text-left">
+                    <div className="mb-1 md:mb-0 font-mono text-center text-[11px] md:text-xs break-all">
+                      {noKomplain}
+                    </div>
+                    <div className="mb-1 md:mb-0 font-medium text-center">
                       {ws.outletName}
                     </div>
-                    <div className="mb-1 md:mb-0 text-center md:text-left text-[11px] md:text-xs">
-                      {saleDateText}
-                    </div>
-                    <div className="mb-1 md:mb-0 text-center md:text-left text-[11px] md:text-xs break-all">
-                      {ws.outletKeeperId || "-"}
+                    <div className="mb-1 md:mb-0 text-center text-[11px] md:text-xs break-all">
+                      {ws.outletKeeperName || "-"}
                     </div>
                     <div className="mb-1 md:mb-0 flex items-center justify-center">
                       {ws.items && ws.items.length > 0 ? (
@@ -568,10 +860,8 @@ export default function RiwayatOutletPage() {
                         )}
                       </select>
                     </div>
-                    <div className="mb-1 md:mb-0 flex items-center justify-center text-xs md:text-sm text-gray-700">
-                      <span className="text-[11px] md:text-xs text-gray-700 whitespace-pre-line">
-                        {waktuText}
-                      </span>
+                    <div className="mb-1 md:mb-0 text-center text-[11px] md:text-xs">
+                      {saleDateText}
                     </div>
                   </div>
                 );
@@ -696,7 +986,6 @@ export default function RiwayatOutletPage() {
               <table className="min-w-full border-separate border-spacing-0 text-[11px] sm:text-xs text-gray-800">
                 <thead className="bg-gray-300">
                   <tr>
-                    <th className="px-3 py-2 border border-gray-200 text-center">No Komplain</th>
                     <th className="px-3 py-2 border border-gray-200 text-center">Barang</th>
                     <th className="px-3 py-2 border border-gray-200 text-center">Masalah</th>
                     <th className="px-3 py-2 border border-gray-200 text-center">Jumlah</th>
@@ -760,13 +1049,6 @@ export default function RiwayatOutletPage() {
                           key={it.id || idx}
                           className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
                         >
-                          <td
-                            className={`px-3 py-2 border border-gray-200 text-center ${
-                              isLast ? "rounded-bl-lg" : ""
-                            }`}
-                          >
-                            {it.complaint_id || detailComplaint.id}
-                          </td>
                           <td className="px-3 py-2 border border-gray-200 text-center">
                             {it.item_name || it.item_id || "-"}
                           </td>
@@ -815,7 +1097,7 @@ export default function RiwayatOutletPage() {
                   ) : (
                     <tr>
                       <td
-                        colSpan={8}
+                        colSpan={7}
                         className="px-3 py-4 border border-gray-200 text-center text-gray-500 rounded-b-lg"
                       >
                         Tidak ada item komplain untuk transaksi ini.

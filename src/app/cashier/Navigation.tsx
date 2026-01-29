@@ -32,14 +32,37 @@ export default function Navigation() {
     setCurrentSection,
     setDisplayedSection,
     isPageLoading,
+    showSODraftResultModal,
+    setShowSODraftResultModal,
+    opnameResults,
+    setOpnameResults,
+    draftOpnameResults,
+    setDraftOpnameResults,
   } = useCashierState();
 
   // Generate breadcrumb for inventory sections
   const getBreadcrumb = () => {
     if (
       pathname === "/cashier/inventory" ||
-      pathname === "/cashier/inventory/riwayat"
+      pathname === "/cashier/inventory/riwayat" ||
+      pathname.startsWith("/cashier/inventory/laporan/")
     ) {
+      // Handle dynamic stock opname routes
+      if (pathname.startsWith("/cashier/inventory/laporan/")) {
+        const code = pathname.split("/").pop(); // Get the code from URL
+        if (code) {
+          // Map URL codes to display names
+          const codeToName: Record<string, string> = {
+            "bahan-baku-harian": "Bahan Baku",
+            "bahan-baku-mingguan": "Bahan Baku Mingguan",
+            "peralatan": "Peralatan", 
+            "besar-rutin": "Besar > Rutin",
+            "besar-khusus": "Besar > Khusus"
+          };
+          return `Inventory > Laporan > ${codeToName[code] || code}`;
+        }
+      }
+      
       // Direct riwayat route or legacy query-based inventory page
       if (pathname === "/cashier/inventory/riwayat")
         return "Inventory > Riwayat";
@@ -52,11 +75,17 @@ export default function Navigation() {
 
         if (type === "laporan") {
           breadcrumb += " > Laporan";
-          if (subType === "bahan") breadcrumb += " > Bahan Baku";
+          // Handle new dynamic types
+          if (subType === "bahan_baku_harian") breadcrumb += " > Bahan Baku";
+          else if (subType === "bahan_baku_mingguan") breadcrumb += " > Bahan Baku Mingguan";
+          else if (subType === "peralatan") breadcrumb += " > Peralatan";
+          else if (subType === "besar_rutin") breadcrumb += " > Besar > Rutin";
+          else if (subType === "besar_khusus") breadcrumb += " > Besar > Khusus";
+          // Legacy types
+          else if (subType === "bahan") breadcrumb += " > Bahan Baku";
           else if (subType === "alat") breadcrumb += " > Peralatan";
           else if (subType === "besar-rutin") breadcrumb += " > Besar > Rutin";
-          else if (subType === "besar-khusus")
-            breadcrumb += " > Besar > Khusus";
+          else if (subType === "besar-khusus") breadcrumb += " > Besar > Khusus";
         } else if (type === "riwayat") {
           breadcrumb += " > Riwayat";
         }
@@ -138,9 +167,41 @@ export default function Navigation() {
     // Inventory (all)
     if (
       pathname === "/cashier/inventory" ||
-      pathname.startsWith("/cashier/inventory")
+      pathname === "/cashier/inventory/riwayat" ||
+      pathname.startsWith("/cashier/inventory/laporan/")
     ) {
-      setSection("Inventori");
+      // Handle dynamic stock opname routes with specific section names
+      if (pathname.startsWith("/cashier/inventory/laporan/")) {
+        const code = pathname.split("/").pop();
+        if (code) {
+          const codeToSection: Record<string, string> = {
+            "bahan-baku-harian": "laporan.bahan_baku_harian",
+            "bahan-baku-mingguan": "laporan.bahan_baku_mingguan",
+            "peralatan": "laporan.peralatan",
+            "besar-rutin": "laporan.besar_rutin", 
+            "besar-khusus": "laporan.besar_khusus"
+          };
+          const sectionName = codeToSection[code] || "laporan";
+          setSection(sectionName);
+          setCurrentSection(sectionName);
+          
+          // Mapping untuk display name yang deskriptif
+          const displayNames: Record<string, string> = {
+            "bahan-baku-harian": "Stock Opname Bahan Baku",
+            "bahan-baku-mingguan": "Stock Opname Bahan Baku Mingguan",
+            "peralatan": "Stock Opname Peralatan",
+            "besar-rutin": "Laporan Rutin", 
+            "besar-khusus": "Laporan Khusus"
+          };
+          setDisplayedSection(displayNames[code] || "Stock Opname");
+        } else {
+          setSection("Inventori");
+        }
+      } else if (pathname === "/cashier/inventory/riwayat") {
+        setSection("Riwayat");
+      } else {
+        setSection("Inventori");
+      }
       return;
     }
 
@@ -260,6 +321,15 @@ export default function Navigation() {
     setShowDraftPage(true);
   };
 
+  // Handle SO Draft/Result modal
+  const openSODraftResultModal = () => {
+    console.log("SO Draft/Result button clicked, opening modal");
+    setShowSODraftResultModal(true);
+    
+    // Fetch data if needed (placeholder for future API calls)
+    // This could be enhanced to fetch actual data from APIs
+  };
+
   return (
     <>
       {/* Top Navigation Bar - selalu tampil untuk tombol hamburger; elemen lain hanya di POS */}
@@ -307,7 +377,7 @@ export default function Navigation() {
             <div className="flex items-center space-x-2 sm:space-x-2">
               <PinSignal showLatency={true} className="mr-2" />
               {/* Draft POS Button */}
-              {/* {!isPageLoading && currentSection === "Point of Sale" && (
+              {!isPageLoading && currentSection === "Point of Sale" && (
                 <button
                   onClick={openDraftPage}
                   className="relative pl-1 p-2 hover:bg-white/10 rounded-lg transition-colors translate-y-0.5 cursor-pointer"
@@ -326,7 +396,29 @@ export default function Navigation() {
                     </span>
                   )}
                 </button>
-              )} */}
+              )}
+              
+              {/* Draft Stock Opname Button */}
+              {!isPageLoading && currentSection.startsWith("laporan") && (
+                <button
+                  onClick={openSODraftResultModal}
+                  className="relative pl-1 p-2 transition-colors translate-y-0.5 cursor-pointer"
+                  title="Buka Draft & Hasil Stock Opname"
+                >
+                  <svg
+                    className="w-5 h-5 sm:w-6 sm:h-6 translate-x-0.5"
+                    fill="currentColor"
+                    viewBox="0 0 20 20"
+                  >
+                    <path d="M6 2h8a1 1 0 011 1v1a1 1 0 01-.293.707L12.414 8l2.293 3.293A1 1 0 0115 12v1a1 1 0 01-1 1H6a1 1 0 01-1-1v-1a1 1 0 01.293-.707L7.586 8 5.293 4.707A1 1 0 015 4V3a1 1 0 011-1zm1 2l2.5 3L7 10H13l-2.5-3L13 4H7z" />
+                  </svg>
+                  {((draftOpnameResults || []).length + (opnameResults || []).length) > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-4 w-4 sm:h-5 sm:w-5 flex items-center justify-center">
+                      {(draftOpnameResults || []).length + (opnameResults || []).length}
+                    </span>
+                  )}
+                </button>
+              )}
               {/* Logout: text on sm and above */}
               <button
                 onClick={handleLogout}

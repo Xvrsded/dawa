@@ -120,6 +120,7 @@ function MonitoringLowStockOutletInner() {
 
         const res = await fetch(`/api/monitoring/low-stock?${params.toString()}`, {
           cache: "no-store",
+          credentials: "include",
         });
         const json = await res.json().catch(() => null);
 

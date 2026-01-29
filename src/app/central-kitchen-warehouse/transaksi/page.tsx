@@ -22,47 +22,84 @@ interface ReceiptData {
   change?: number;
 }
 
-// Helper untuk generate Surat Jalan PDF (warehouse -> outlet)
+// Helper konversi HEX -> RGB untuk jsPDF
+const hexToRgb = (hex?: string): [number, number, number] | null => {
+  if (!hex) return null;
+  let value = hex.trim();
+  if (value.startsWith("#")) value = value.slice(1);
+  if (value.length === 3) {
+    value = value
+      .split("")
+      .map((c) => c + c)
+      .join("");
+  }
+  if (value.length !== 6) return null;
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
+  return [r, g, b];
+};
+
+// Helper untuk generate Surat Jalan + Invoice PDF (warehouse -> outlet)
 const generateSuratJalanPdf = async (opts: {
   warehouseSaleId: string;
   outletName: string;
-  items: { sku?: string; code?: string; name: string; unit: string; qty: number }[];
+  items: {
+    sku?: string;
+    code?: string;
+    name: string;
+    unit: string;
+    qty: number;
+    price?: number;
+  }[];
   saleDate?: string; // ISO
+  transactionNumber?: string; // No Transaksi untuk nama file
+  headerBgColorHex?: string;
+  headerTextColorHex?: string;
+  shippingVia?: string;
+  shippingCost?: number;
+  invoiceNumber?: string;
+  paymentBankName?: string;
+  paymentAccountNumber?: string;
+  paymentAccountName?: string;
 }) => {
-  const { warehouseSaleId, outletName, items, saleDate } = opts;
+  const {
+    warehouseSaleId,
+    outletName,
+    items,
+    saleDate,
+    transactionNumber,
+    headerBgColorHex,
+    headerTextColorHex,
+    shippingVia,
+    shippingCost,
+    invoiceNumber,
+    paymentBankName,
+    paymentAccountNumber,
+    paymentAccountName,
+  } = opts;
 
   const doc = new jsPDF("p", "mm", "a4");
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
 
   // Logo kiri atas
+  let logoDataUrl: string | null = null;
   try {
     const res = await fetch("/images/dawa-logo-1.png");
     if (res.ok) {
       const blob = await res.blob();
-      const dataUrl = await new Promise<string>((resolve, reject) => {
+      logoDataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onloadend = () => resolve(reader.result as string);
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(blob);
       });
-
-      doc.addImage(dataUrl, "PNG", 15, 20, 40, 35);
     }
   } catch {
     // jika gagal load logo, abaikan saja
   }
-
-  // Header
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.text("SURAT JALAN", pageWidth / 2, 30, { align: "center" });
-
-  doc.setFontSize(12);
-  doc.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
-
-  doc.setFontSize(11);
-  // Nama outlet di tengah header
-  doc.text(outletName || "OUTLET", pageWidth / 2, 43, { align: "center" });
 
   const tanggal = saleDate
     ? new Date(saleDate).toLocaleDateString("id-ID", {
@@ -76,70 +113,544 @@ const generateSuratJalanPdf = async (opts: {
         year: "numeric",
       });
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.text(tanggal, pageWidth / 2, 48, { align: "center" });
+  const headerBgRgb =
+    hexToRgb(headerBgColorHex) || ([0, 112, 192] as [number, number, number]);
+  const headerTextRgb =
+    hexToRgb(headerTextColorHex) || ([255, 255, 255] as [number, number, number]);
 
-  // Tabel 20 baris
-  const maxRows = 20;
-  const body = Array.from({ length: maxRows }, (_, i) => {
-    const it = items[i];
-    return [
-      String(i + 1),
-      it?.sku || it?.code || "", // Kode Barang: prioritas SKU
+  const drawHeader = () => {
+    // Logo di kiri
+    const logoX = 15;
+    const logoY = 20;
+    const logoW = 40;
+    const logoH = 35;
+    if (logoDataUrl) {
+      doc.addImage(logoDataUrl, "PNG", logoX, logoY, logoW, logoH);
+    }
+
+    // Background header di kanan logo (band warna)
+    const headerBandX = logoX + logoW + 5; // sedikit jarak dari logo
+    const headerBandY = 18;
+    const headerBandW = pageWidth - headerBandX - 21;
+    const headerBandH = 36;
+    doc.setFillColor(headerBgRgb[0], headerBgRgb[1], headerBgRgb[2]);
+    doc.rect(headerBandX, headerBandY, headerBandW, headerBandH, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(headerTextRgb[0], headerTextRgb[1], headerTextRgb[2]);
+
+    doc.setFontSize(16);
+    doc.text("SURAT JALAN", pageWidth / 2, 30, { align: "center" });
+
+    doc.setFontSize(12);
+    doc.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
+
+    doc.setFontSize(11);
+    doc.text(outletName || "OUTLET", pageWidth / 2, 43, { align: "center" });
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text(tanggal, pageWidth / 2, 48, { align: "center" });
+  };
+
+  const rowsPerPage = 20;
+  const totalItems = Array.isArray(items) ? items.length : 0;
+  // shippingCost bisa dalam format "10.000" dari input, jadi bersihkan non-digit dulu
+  const shippingCostNumber =
+    shippingCost != null
+      ? (() => {
+          const digits = shippingCost.toString().replace(/[^0-9]/g, "");
+          if (!digits) return 0;
+          const parsed = Number(digits);
+          return Number.isFinite(parsed) ? parsed : 0;
+        })()
+      : 0;
+
+  // Hitung total semua item untuk kebutuhan Total Invoice
+  const totalItemsAmount = Array.isArray(items)
+    ? items.reduce((sum, it) => {
+        const qty = it?.qty != null ? Number(it.qty) : 0;
+        const price = it?.price != null ? Number(it.price) : 0;
+        return sum + qty * price;
+      }, 0)
+    : 0;
+
+  const hasShippingRow =
+    !!shippingCostNumber || (shippingVia && shippingVia.trim().length > 0);
+  const hasTotalRow = totalItemsAmount > 0 || !!shippingCostNumber;
+
+  const shippingRowGlobalIndex = hasShippingRow ? totalItems : null; // tepat setelah item terakhir
+  const totalRowGlobalIndex = hasTotalRow
+    ? totalItems + (hasShippingRow ? 1 : 0)
+    : null;
+
+  const totalLogicalRows =
+    totalItems + (hasShippingRow ? 1 : 0) + (hasTotalRow ? 1 : 0);
+
+  // Halaman Surat Jalan hanya tergantung jumlah item
+  const totalSuratPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
+
+  const renderTablePage = (pageIndex: number) => {
+    const start = pageIndex * rowsPerPage;
+    const chunk = items.slice(start, start + rowsPerPage);
+
+    drawHeader();
+
+    const body = chunk.map((it, idx) => [
+      String(start + idx + 1),
+      it?.sku || it?.code || "",
       it?.name || "",
       it?.unit || "",
       it?.qty != null ? String(it.qty) : "",
       "",
       "",
-    ];
-  });
+    ]);
 
-  (autoTable as any)(doc, {
-    head: [["No", "Kode Barang", "Nama Barang", "Satuan", "QTY", "CEK", "CEK"]],
-    body,
-    startY: 54,
-    styles: {
-      fontSize: 8,
-      cellPadding: 1.5,
-      lineColor: [0, 0, 0],
-      lineWidth: 0.1,
-    },
-    headStyles: {
-      fillColor: [0, 112, 192],
-      textColor: 255,
-      halign: "center",
-    },
-    columnStyles: {
-      0: { halign: "center", cellWidth: 10 },
-      1: { halign: "left", cellWidth: 30 },
-      2: { halign: "left", cellWidth: 70 },
-      3: { halign: "center", cellWidth: 20 },
-      4: { halign: "center", cellWidth: 15 },
-      5: { halign: "center", cellWidth: 15 },
-      6: { halign: "center", cellWidth: 15 },
-    },
-  });
+    (autoTable as any)(doc, {
+      head: [["No", "Kode Barang", "Nama Barang", "Satuan", "QTY", "CEK", "CEK"]],
+      body,
+      startY: 54,
+      styles: {
+        fontSize: 8,
+        cellPadding: 1.5,
+        lineColor: [0, 0, 0],
+        lineWidth: 0.1,
+      },
+      headStyles: {
+        // Header kolom selalu biru dengan teks putih
+        fillColor: [0, 112, 192],
+        textColor: [255, 255, 255],
+        halign: "center",
+      },
+      columnStyles: {
+        0: { halign: "center", cellWidth: 10 },
+        1: { halign: "left", cellWidth: 30 },
+        2: { halign: "left", cellWidth: 70 },
+        3: { halign: "center", cellWidth: 20 },
+        4: { halign: "center", cellWidth: 15 },
+        5: { halign: "center", cellWidth: 15 },
+        6: { halign: "center", cellWidth: 15 },
+      },
+    });
+  };
 
-  const lastY = (doc as any).lastAutoTable?.finalY || 54;
-  const footerY = lastY + 20;
+  for (let pageIndex = 0; pageIndex < totalSuratPages; pageIndex++) {
+    if (pageIndex > 0) doc.addPage();
+    renderTablePage(pageIndex);
+  }
+
+  // Footer tanda tangan untuk lembar Surat Jalan
+  const lastYSurat = (doc as any).lastAutoTable?.finalY || 54;
   const colWidth = pageWidth / 3;
+  const signGap = 25;
+  const lineHalfWidth = 20;
+  const minBottomPadding = 15;
+
+  let footerYSurat = lastYSurat + 20;
+  if (footerYSurat + signGap + minBottomPadding > pageHeight) {
+    doc.addPage();
+    footerYSurat = 40;
+  }
 
   doc.setFontSize(9);
-  // Label tanda tangan
-  doc.text("Penerima", colWidth * 0.5, footerY, { align: "center" });
-  doc.text("Bagian Pengiriman", colWidth * 1.5, footerY, { align: "center" });
-  doc.text("Petugas Gudang", colWidth * 2.5, footerY, { align: "center" });
+  doc.text("Penerima", colWidth * 0.5, footerYSurat, { align: "center" });
+  doc.text("Bagian Pengiriman", colWidth * 1.5, footerYSurat, {
+    align: "center",
+  });
+  doc.text("Petugas Gudang", colWidth * 2.5, footerYSurat, {
+    align: "center",
+  });
 
-  // Garis tanda tangan
-  const signGap = 25;
-  const lineOffsetY = footerY + signGap;
-  const lineHalfWidth = 20;
-  doc.line(colWidth * 0.5 - lineHalfWidth, lineOffsetY, colWidth * 0.5 + lineHalfWidth, lineOffsetY);
-  doc.line(colWidth * 1.5 - lineHalfWidth, lineOffsetY, colWidth * 1.5 + lineHalfWidth, lineOffsetY);
-  doc.line(colWidth * 2.5 - lineHalfWidth, lineOffsetY, colWidth * 2.5 + lineHalfWidth, lineOffsetY);
+  let lineOffsetYSurat = footerYSurat + signGap;
+  doc.line(
+    colWidth * 0.5 - lineHalfWidth,
+    lineOffsetYSurat,
+    colWidth * 0.5 + lineHalfWidth,
+    lineOffsetYSurat
+  );
+  doc.line(
+    colWidth * 1.5 - lineHalfWidth,
+    lineOffsetYSurat,
+    colWidth * 1.5 + lineHalfWidth,
+    lineOffsetYSurat
+  );
+  doc.line(
+    colWidth * 2.5 - lineHalfWidth,
+    lineOffsetYSurat,
+    colWidth * 2.5 + lineHalfWidth,
+    lineOffsetYSurat
+  );
 
-  doc.save(`Surat-Jalan.pdf`);
+  // =========================
+  // LEMBAR INVOICE (setelah semua Surat Jalan)
+  // =========================
+
+  const drawInvoiceHeader = () => {
+    // Logo di kiri
+    const logoX = 15;
+    const logoY = 20;
+    const logoW = 40;
+    const logoH = 35;
+    if (logoDataUrl) {
+      doc.addImage(logoDataUrl, "PNG", logoX, logoY, logoW, logoH);
+    }
+
+    // Background header di kanan logo (band warna)
+    const headerBandX = logoX + logoW + 5;
+    const headerBandY = 18;
+    const headerBandW = pageWidth - headerBandX - 23;
+    const headerBandH = 36;
+    doc.setFillColor(headerBgRgb[0], headerBgRgb[1], headerBgRgb[2]);
+    doc.rect(headerBandX, headerBandY, headerBandW, headerBandH, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(headerTextRgb[0], headerTextRgb[1], headerTextRgb[2]);
+
+    doc.setFontSize(16);
+    doc.text("INVOICE", pageWidth / 2, 30, { align: "center" });
+
+    doc.setFontSize(12);
+    doc.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
+
+    doc.setFontSize(11);
+    doc.text(outletName || "OUTLET", pageWidth / 2, 43, { align: "center" });
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text(tanggal, pageWidth / 2, 48, { align: "center" });
+  };
+
+  const totalInvoicePages = Math.max(1, Math.ceil(totalLogicalRows / rowsPerPage));
+
+  const renderInvoicePage = (pageIndex: number) => {
+    const pageRowStart = pageIndex * rowsPerPage;
+    const pageRowEnd = Math.min(
+      totalLogicalRows - 1,
+      pageRowStart + rowsPerPage - 1
+    );
+
+    drawInvoiceHeader();
+
+    const body: any[] = [];
+
+    for (let rowIndex = pageRowStart; rowIndex <= pageRowEnd; rowIndex++) {
+      // Baris item biasa
+      if (rowIndex < totalItems) {
+        const it = items[rowIndex];
+        const qty = it?.qty != null ? Number(it.qty) : 0;
+        const price = it?.price != null ? Number(it.price) : 0;
+        const total = qty * price;
+
+        body.push([
+          String(rowIndex + 1),
+          it?.sku || it?.code || "",
+          it?.name || "",
+          it?.unit || "",
+          qty ? String(qty) : "",
+          price ? `Rp ${price.toLocaleString("id-ID")}` : "",
+          total ? `Rp ${total.toLocaleString("id-ID")}` : "",
+        ]);
+        continue;
+      }
+
+      // Baris biaya pengiriman tepat setelah item terakhir secara global
+      if (
+        hasShippingRow &&
+        shippingRowGlobalIndex !== null &&
+        rowIndex === shippingRowGlobalIndex
+      ) {
+        body.push([
+          {
+            content: "",
+            colSpan: 5,
+            styles: { lineWidth: 0, fillColor: undefined }, // area kiri tanpa border & tanpa background
+          },
+          { content: "Biaya Pengiriman", styles: { fillColor: undefined } },
+          shippingCostNumber
+            ? {
+                content: `Rp ${shippingCostNumber.toLocaleString("id-ID")}`,
+                styles: { fillColor: undefined },
+              }
+            : "",
+        ] as any);
+        continue;
+      }
+
+      // Baris Total Invoice di bawah biaya pengiriman (atau tepat setelah item jika tidak ada biaya pengiriman)
+      if (
+        hasTotalRow &&
+        totalRowGlobalIndex !== null &&
+        rowIndex === totalRowGlobalIndex
+      ) {
+        const grandTotal = totalItemsAmount + shippingCostNumber;
+        body.push([
+          {
+            content: "",
+            colSpan: 5,
+            styles: { lineWidth: 0, fillColor: undefined }, // area kiri kosong tanpa border & background
+          },
+          { content: "Total Invoice", styles: { fillColor: undefined } },
+          grandTotal
+            ? {
+                content: `Rp ${grandTotal.toLocaleString("id-ID")}`,
+                styles: { fillColor: undefined },
+              }
+            : "",
+        ] as any);
+        continue;
+      }
+    }
+
+    (autoTable as any)(doc, {
+      head: [
+        [
+          "No",
+          "Kode Barang",
+          "Nama Barang",
+          "Satuan",
+          "Qty",
+          "Harga Satuan",
+          "Harga Total",
+        ],
+      ],
+      body,
+      startY: 54,
+      styles: {
+        fontSize: 8,
+        cellPadding: 1.5,
+        lineColor: [0, 0, 0],
+        lineWidth: 0.1,
+      },
+      headStyles: {
+        // Header kolom invoice selalu biru dengan teks putih (konstan)
+        fillColor: [0, 112, 192],
+        textColor: [255, 255, 255],
+        halign: "center",
+      },
+      columnStyles: {
+        0: { halign: "center", cellWidth: 10 },
+        1: { halign: "left", cellWidth: 25 },
+        2: { halign: "left", cellWidth: 55 },
+        3: { halign: "center", cellWidth: 18 },
+        4: { halign: "center", cellWidth: 15 },
+        5: { halign: "right", cellWidth: 25 },
+        6: { halign: "right", cellWidth: 25 },
+      },
+    });
+  };
+
+  for (let pageIndex = 0; pageIndex < totalInvoicePages; pageIndex++) {
+    doc.addPage();
+    renderInvoicePage(pageIndex);
+  }
+
+  // Posisi dasar setelah tabel invoice terakhir
+  let lastTableYInvoice = (doc as any).lastAutoTable?.finalY || 54;
+  let lastContentYInvoice = lastTableYInvoice;
+
+  // =========================
+  // Blok PEMBAYARAN (hanya jika ada info bank)
+  // =========================
+
+  const hasPaymentInfo =
+    !!(paymentBankName && paymentBankName.trim()) ||
+    !!(paymentAccountNumber && paymentAccountNumber.trim()) ||
+    !!(paymentAccountName && paymentAccountName.trim());
+
+  if (hasPaymentInfo) {
+    const lastInvoiceTable: any = (doc as any).lastAutoTable;
+    const tableObj = lastInvoiceTable?.table;
+
+    let payBoxX: number;
+    let payBoxW: number;
+
+    // Kotak pembayaran disejajarkan dengan kolom kiri: No, Kode Barang, Nama Barang
+    if (tableObj && tableObj.columns?.[0] && tableObj.columns?.[2]) {
+      const colNo = tableObj.columns[0]; // No
+      const colNamaBarang = tableObj.columns[2]; // Nama Barang
+      payBoxX = colNo.x;
+      payBoxW = colNamaBarang.x + colNamaBarang.width - colNo.x;
+    } else {
+      // fallback bila struktur kolom berubah: pakai sisi kanan halaman
+      payBoxW = pageWidth * 0.45;
+      payBoxX = pageWidth - payBoxW - 15;
+    }
+
+    const headerHeight = 6;
+    const lineHeight = 5;
+    const boxPaddingY = 2;
+    const linesCount = 3; // Nama Bank, No. Rek, Nama
+    const payBoxH =
+      headerHeight + boxPaddingY + linesCount * lineHeight + boxPaddingY;
+
+    let payBoxY = lastTableYInvoice + 6;
+
+    if (payBoxY + payBoxH > pageHeight - minBottomPadding) {
+      doc.addPage();
+      payBoxY = 40;
+    }
+
+    // Gambar border luar
+    doc.setDrawColor(0, 0, 0);
+    doc.rect(payBoxX, payBoxY, payBoxW, payBoxH);
+
+    // Header biru "PEMBAYARAN"
+    doc.setFillColor(0, 112, 192);
+    doc.rect(payBoxX, payBoxY, payBoxW, headerHeight, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(0, 0, 0);
+    doc.text("PEMBAYARAN", payBoxX + 2, payBoxY + headerHeight - 1.5);
+
+    // Isi detail pembayaran (tebal)
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+
+    const contentStartY = payBoxY + headerHeight + boxPaddingY + 1;
+    let lineY = contentStartY;
+
+    const bankNameLine = `NAMA BANK : ${
+      (paymentBankName || "-").toString().trim() || "-"
+    }`;
+    const accountNumberLine = `NO. REK : ${
+      (paymentAccountNumber || "-").toString().trim() || "-"
+    }`;
+    const accountNameLine = `NAMA : ${
+      (paymentAccountName || "-").toString().trim() || "-"
+    }`;
+
+    doc.text(bankNameLine, payBoxX + 2, lineY);
+    lineY += lineHeight;
+    doc.text(accountNumberLine, payBoxX + 2, lineY);
+    lineY += lineHeight;
+    doc.text(accountNameLine, payBoxX + 2, lineY);
+
+    // Update posisi konten terakhir supaya No Invoice, Via, dan footer di bawah kotak ini
+    lastContentYInvoice = payBoxY + payBoxH;
+  }
+
+  // Tambahkan No Invoice dan teks Via Pengiriman di bawah tabel invoice terakhir (bukan bagian tabel)
+  const invoiceNoText =
+    invoiceNumber && invoiceNumber.trim().length > 0
+      ? `No Invoice: ${invoiceNumber.trim()}`
+      : "";
+
+  if (invoiceNoText) {
+    let invY = lastContentYInvoice + 6;
+    if (invY + 4 > pageHeight - minBottomPadding) {
+      doc.addPage();
+      invY = 40;
+    }
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(0, 0, 0);
+    doc.text(invoiceNoText, 15, invY);
+    lastContentYInvoice = invY;
+  }
+
+  const viaText =
+    shippingVia && shippingVia.trim().length > 0
+      ? `Via Pengiriman: ${shippingVia.trim()}`
+      : "";
+
+  if (viaText) {
+    let viaY = lastContentYInvoice + 4;
+    if (viaY + 4 > pageHeight - minBottomPadding) {
+      // Kalau terlalu dekat dengan bawah halaman, pindahkan ke halaman baru
+      doc.addPage();
+      viaY = 40;
+    }
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(0, 0, 0);
+    doc.text(viaText, 15, viaY);
+    lastContentYInvoice = viaY;
+  }
+
+  // Footer tanda tangan untuk lembar Invoice (opsional, sama seperti Surat Jalan)
+  const lastYInvoice = lastContentYInvoice;
+  let footerYInvoice = lastYInvoice + 20;
+
+  if (footerYInvoice + signGap + minBottomPadding > pageHeight) {
+    doc.addPage();
+    footerYInvoice = 40;
+  }
+
+  doc.setFontSize(9);
+  doc.text("Penerima", colWidth * 0.5, footerYInvoice, { align: "center" });
+  doc.text("Bagian Keuangan", colWidth * 1.5, footerYInvoice, {
+    align: "center",
+  });
+  doc.text("Petugas Gudang", colWidth * 2.5, footerYInvoice, {
+    align: "center",
+  });
+
+  const lineOffsetYInvoice = footerYInvoice + signGap;
+  doc.line(
+    colWidth * 0.5 - lineHalfWidth,
+    lineOffsetYInvoice,
+    colWidth * 0.5 + lineHalfWidth,
+    lineOffsetYInvoice
+  );
+  doc.line(
+    colWidth * 1.5 - lineHalfWidth,
+    lineOffsetYInvoice,
+    colWidth * 1.5 + lineHalfWidth,
+    lineOffsetYInvoice
+  );
+  doc.line(
+    colWidth * 2.5 - lineHalfWidth,
+    lineOffsetYInvoice,
+    colWidth * 2.5 + lineHalfWidth,
+    lineOffsetYInvoice
+  );
+
+  // Tentukan No Transaksi untuk nama file, pakai transactionNumber dari frontend
+  // dan pastikan prefix-nya 'S'
+  let noTransaksiRaw = (transactionNumber || "").toString().trim();
+
+  if (!noTransaksiRaw) {
+    // fallback kalau tidak ada: gunakan warehouseSaleId saja
+    noTransaksiRaw = warehouseSaleId;
+  }
+
+  let noTransaksi = noTransaksiRaw;
+  if (!noTransaksi.startsWith("S")) {
+    // Kalau format sebelumnya misalnya D-... atau C-..., ganti huruf depan menjadi S
+    if (noTransaksi.length > 0) {
+      noTransaksi = "S" + noTransaksi.slice(1);
+    } else {
+      noTransaksi = "S";
+    }
+  }
+
+  // Bersihkan karakter yang tidak valid untuk nama file
+  const safeNoTransaksi = noTransaksi.replace(/[\\/:*?"<>|]/g, "-");
+
+  // Generate data URL untuk dikirim ke backend (penyimpanan file)
+  try {
+    const dataUrl = doc.output("datauristring");
+    // Kirim ke API untuk disimpan di public/uploads/surat-jalan/YYYY-MM
+    fetch("/api/warehouse/surat-jalan", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        warehouseSaleId,
+        orderNumber: noTransaksi,
+        pdfData: dataUrl,
+      }),
+    }).catch((err) => {
+      console.error("Gagal mengirim Surat Jalan ke server:", err);
+    });
+  } catch (err) {
+    console.error("Gagal menyiapkan data URL Surat Jalan:", err);
+  }
+
+  // Tetap download ke user untuk cetak langsung
+  doc.save(`Surat Jalan dan Invoice ${safeNoTransaksi}.pdf`);
 };
 
 export default function POSPage() {
@@ -214,9 +725,7 @@ export default function POSPage() {
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
   const [productQuantity, setProductQuantity] = useState(0);
   const [products, setProducts] = useState<any[]>([]);
-  const [categories, setCategories] = useState<{ id: string; name: string }[]>(
-    []
-  );
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [warehouseSales, setWarehouseSales] = useState<any[]>([]);
@@ -225,6 +734,33 @@ export default function POSPage() {
   const [outletsLoading, setOutletsLoading] = useState(false);
   const [selectedOutletId, setSelectedOutletId] = useState<string>("");
   const [orderNotes, setOrderNotes] = useState("");
+  const [shippingVia, setShippingVia] = useState("");
+  const [shippingCost, setShippingCost] = useState("");
+  // Info pembayaran (opsional)
+  const [showPaymentInfoModal, setShowPaymentInfoModal] = useState(false);
+  const [bankAccounts, setBankAccounts] = useState<any[]>([]);
+  const [bankAccountsLoading, setBankAccountsLoading] = useState(false);
+  const [selectedBankAccountId, setSelectedBankAccountId] = useState<string>("");
+  const [selectedBankAccount, setSelectedBankAccount] = useState<any | null>(null);
+  const [paymentInfoText, setPaymentInfoText] = useState<string>("");
+
+  const handleShippingCostChange = (rawValue: string) => {
+    const digitsOnly = rawValue.replace(/[^0-9]/g, "");
+
+    // Boleh kosong (hapus semua karakter)
+    if (!digitsOnly) {
+      setShippingCost("");
+      return;
+    }
+
+    let parsed = parseInt(digitsOnly, 10);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      parsed = 0;
+    }
+
+    setShippingCost(parsed.toLocaleString("id-ID"));
+  };
+
   const [showOutletModal, setShowOutletModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
@@ -267,6 +803,30 @@ export default function POSPage() {
   const [lockMessage, setLockMessage] = useState<string | undefined>(undefined);
   const [lockPayload, setLockPayload] = useState<any>(null);
   const [isClient, setIsClient] = useState(false);
+  const [showStockErrorModal, setShowStockErrorModal] = useState(false);
+  const [stockErrorType, setStockErrorType] = useState<
+    "STOCK_ZERO" | "STOCK_INSUFFICIENT" | null
+  >(null);
+  const [stockErrorItems, setStockErrorItems] = useState<any[]>([]);
+
+  const ensureBankAccountsLoaded = async () => {
+    if (bankAccountsLoading || bankAccounts.length > 0) return;
+    setBankAccountsLoading(true);
+    try {
+      const res = await fetch("/api/warehouse/wh-sale-bank-acc");
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success && Array.isArray(json.data)) {
+        setBankAccounts(json.data);
+      } else {
+        setBankAccounts([]);
+      }
+    } catch (err) {
+      console.error("Gagal memuat data rekening bank warehouse:", err);
+      setBankAccounts([]);
+    } finally {
+      setBankAccountsLoading(false);
+    }
+  };
 
   const handleImageSelect = (itemId: string, file: File | null) => {
     setCartItems((prev) =>
@@ -1308,10 +1868,13 @@ export default function POSPage() {
       .toLowerCase()
       .includes(searchQuery.toLowerCase());
 
+    // Cocokkan berdasarkan NAMA kategori, bukan ID, untuk menghindari mismatch tabel
+    const productCategoryName = (product.category || "").toString();
+
     const matchesCategory =
       selectedCategory === "all" ||
-      !product.categoryId ||
-      product.categoryId === selectedCategory;
+      (productCategoryName !== "" && productCategoryName === selectedCategory);
+
     return matchesSearch && matchesCategory;
   });
 
@@ -1723,6 +2286,7 @@ export default function POSPage() {
         unit_id: (item as any).unit_id ?? null,
         warehouse_item_id: (item as any).warehouse_item_id ?? null,
       })),
+      warehouse_sale_bank_accounts_id: selectedBankAccountId,
     };
 
     const saveRes = await fetch("/api/warehouse-transaction", {
@@ -1737,6 +2301,25 @@ export default function POSPage() {
     } catch {}
 
     if (!saveRes.ok || !saveJson.success) {
+      const errorCode = (saveJson as any)?.errorCode as
+        | "STOCK_ZERO"
+        | "STOCK_INSUFFICIENT"
+        | undefined;
+
+      // Tangani khusus error stok untuk menampilkan popup navigasi stok
+      if (errorCode === "STOCK_ZERO" || errorCode === "STOCK_INSUFFICIENT") {
+        setShowSaveTxModal(false);
+        setSaveTxStatus("error");
+        setSaveTxError(undefined);
+        setStockErrorType(errorCode);
+        const rawItems = (saveJson as any)?.items;
+        setStockErrorItems(Array.isArray(rawItems) ? rawItems : []);
+        setShowStockErrorModal(true);
+        // Pastikan draft tetap terlihat agar user bisa lanjutkan nanti
+        makeDraftVisible();
+        return;
+      }
+
       const errMsg =
         saveJson.message || saveJson.error || "Gagal menyimpan transaksi";
       setSaveTxStatus("error");
@@ -1747,34 +2330,81 @@ export default function POSPage() {
     // Transaksi berhasil disimpan di backend
     setShowSaveTxModal(false);
     setSaveTxStatus("success");
+    setStockErrorItems([]);
+    setStockErrorType(null);
+
     await notifyWithVibration("success", "Pembayaran berhasil diproses!");
-    // Tampilkan popup \"Transaksi berhasil\"
+    // Tampilkan popup "Transaksi berhasil"
     setShowPaymentSuccess(true);
     setSuccessTransaction(transaction);
-    // ID warehouse_sale hasil penyimpanan transaksi
+    // ID & No Transaksi (order_number) hasil penyimpanan transaksi
     const warehouseSaleId: string | undefined = saveJson?.data?.id;
+    const orderNumberFromBackend: string | undefined =
+      (saveJson?.data?.order_number || "") as string;
+    const invoiceNumberFromBackend: string | undefined =
+      (saveJson?.data?.invoice_number || "") as string;
 
     if (warehouseSaleId) {
       (async () => {
         let suratJalanStatus: "idle" | "success" | "error" = "idle";
 
-        // 1) Generate Surat Jalan
+        // 1) Generate Surat Jalan + Invoice
         try {
+          const outletDataForSuratJalan =
+            outlets.find((o: any) => o.id === selectedOutletId) || ({} as any);
           const outletNameForSuratJalan =
-            outlets.find((o: any) => o.id === selectedOutletId)?.name || "Outlet";
+            outletDataForSuratJalan.name || "Outlet";
+
+          // Ambil setting surat jalan untuk outlet ini (background & text color)
+          let headerBgColorHex: string | undefined;
+          let headerTextColorHex: string | undefined;
+          try {
+            const resSetting = await fetch("/api/warehouse/surat-jalan", {
+              method: "GET",
+            });
+            if (resSetting.ok) {
+              const jsonSetting = await resSetting.json().catch(() => null);
+              if (jsonSetting && jsonSetting.success && Array.isArray(jsonSetting.data)) {
+                const found = jsonSetting.data.find((r: any) => r.id === selectedOutletId);
+                if (found) {
+                  headerBgColorHex = found.header_background_color;
+                  headerTextColorHex = found.header_text_color;
+                }
+              }
+            }
+          } catch (err) {
+            console.error("Gagal mengambil setting Surat Jalan:", err);
+          }
 
           await generateSuratJalanPdf({
             warehouseSaleId,
             outletName: outletNameForSuratJalan,
+
             items: cartItems.map((item) => ({
               sku: (item as any).sku || (item as any).code || String(item.id),
               code: String(item.id),
               name: item.name,
               unit: (item as any).unit || (item as any).unit_name || "",
               qty: item.quantity,
+              price: item.price,
             })),
             saleDate: new Date().toISOString(),
+            // Untuk Surat Jalan, pakai order_number dari backend (TICKET ID WH)
+            // lalu di dalam helper akan dipaksa prefix 'S'
+            transactionNumber: orderNumberFromBackend,
+            headerBgColorHex,
+            headerTextColorHex,
+            shippingVia: shippingVia || undefined,
+            shippingCost:
+              shippingCost && shippingCost.toString().trim() !== ""
+                ? Number(shippingCost.toString().replace(/[^0-9]/g, "")) || 0
+                : 0,
+            invoiceNumber: invoiceNumberFromBackend,
+            paymentBankName: selectedBankAccount?.bank_name,
+            paymentAccountNumber: selectedBankAccount?.account_number,
+            paymentAccountName: selectedBankAccount?.account_name,
           });
+
           suratJalanStatus = "success";
         } catch (e) {
           console.error("Gagal generate Surat Jalan:", e);
@@ -1862,12 +2492,12 @@ export default function POSPage() {
         );
       });
     }
-    } catch (error) {
+  } catch (error) {
     console.error("Error processing payment:", error);
     setShowSaveTxModal(false);
     makeDraftVisible();
     await notifyWithVibration("error", "Gagal memproses pembayaran");
-    }
+  }
   };
 
   const handleNumberInput = (number: string) => {
@@ -1928,27 +2558,33 @@ export default function POSPage() {
     setCartItems([]);
     setCartTotal(0);
     setOrderNotes("");
+    setShippingVia("");
+    setShippingCost("");
+    setPaymentInfoText("");
+    setSelectedBankAccountId("");
+    setSelectedBankAccount(null);
     setCashInput("");
+
     setShowPaymentSuccess(false);
     setSuccessTransaction(null);
     setShowCashPayment(false);
     setShowPaymentModal(false);
     setShowPrePaymentForm(false);
-    
+
     // Reset WhatsApp and payer input after successful payment
     setPayerWhatsapp("");
     setPayerName("");
     setWhatsappReceipt("");
     setEmailReceipt("");
-    
+
     // Reset validation errors
     setCancelNoteError("");
     setPayerNameError("");
     setPayerWhatsappError("");
-    
+
     // Clear active draft ID - start fresh
     setActiveDraftId(null);
-    
+
     // Update drafts state to show only visible drafts
     const existingDrafts = JSON.parse(
       localStorage.getItem("posDrafts") || "[]"
@@ -1957,7 +2593,7 @@ export default function POSPage() {
       (d: any) => d.isVisible !== false
     );
     setDrafts(visibleDrafts);
-    
+
     // Kembali ke halaman utama warehouse (tanpa halaman pesanan aktif)
     setShowCartPage(false);
 
@@ -2223,7 +2859,7 @@ export default function POSPage() {
                         >
                           <option value="all">Semua Kategori</option>
                           {categories.map((category) => (
-                            <option key={category.id} value={category.id}>
+                            <option key={category.id} value={category.name}>
                               {category.name}
                             </option>
                           ))}
@@ -2384,9 +3020,14 @@ export default function POSPage() {
                             }}
                           />
                         </div>
-                        <h3 className="text-xs sm:text-sm font-medium text-gray-900 mb-1 line-clamp-2">
-                          {product.name}
-                        </h3>
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <h3 className="text-xs sm:text-sm font-medium text-gray-900 line-clamp-2">
+                            {product.name}
+                          </h3>
+                          <span className="text-[10px] sm:text-xs text-gray-500 whitespace-nowrap ml-2">
+                            Stok: {product.stock ?? 0}
+                          </span>
+                        </div>
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-xs sm:text-sm font-bold text-[#1283e3]">
                             Rp{formatRupiah(product.price)}
@@ -2406,9 +3047,14 @@ export default function POSPage() {
                         onClick={() => handleProductClick(product)}
                         className="bg-white border border-gray-200 rounded-lg p-3 sm:p-4 cursor-pointer group transform transition-transform transition-shadow duration-200 ease-out hover:scale-105 hover:shadow-lg active:scale-95"
                       >  
-                        <h3 className="text-[14px] sm:text-sm font-medium text-gray-900 mb-1 line-clamp-2">
-                          {product.name}
-                        </h3>
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <h3 className="text-[14px] sm:text-sm font-medium text-gray-900 line-clamp-2">
+                            {product.name}
+                          </h3>
+                          <span className="text-[10px] sm:text-xs text-gray-500 whitespace-nowrap ml-2">
+                            Stok: {product.stock ?? 0}
+                          </span>
+                        </div>
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-xs sm:text-sm font-bold text-[#1283e3]">
                             Rp{formatRupiah(product.price)}
@@ -2732,7 +3378,7 @@ export default function POSPage() {
                                   );
                                 }
                               }}
-                              className="w-16 text-center border border-gray-300 rounded-md px-1 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                              className="w-16 text-center border border-gray-300 rounded-md py-1 px-2 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                             />
                           </div>
                         </div>
@@ -2861,6 +3507,65 @@ export default function POSPage() {
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Via Pengiriman
+                  </label>
+                  <input
+                    type="text"
+                    value={shippingVia}
+                    onChange={(e) => setShippingVia(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 text-black rounded-lg text-sm focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
+                    placeholder="Contoh: Kurir internal, Ekspedisi, dll"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Biaya Pengiriman
+                  </label>
+                  <input
+                    type="text"
+                    value={shippingCost}
+                    onChange={(e) => handleShippingCostChange(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 text-black rounded-lg text-sm focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
+                    placeholder="Contoh: 150.000"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Info Pembayaran (Opsional)
+                  </label>
+                  {paymentInfoText ? (
+                    <div className="flex items-center justify-between px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-sm text-gray-800">
+                      <span className="truncate mr-3">{paymentInfoText}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentInfoText("");
+                          setSelectedBankAccountId("");
+                          setSelectedBankAccount(null);
+                        }}
+                        className="text-red-600 hover:text-red-800 text-xs font-semibold"
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await ensureBankAccountsLoaded();
+                        setShowPaymentInfoModal(true);
+                      }}
+                      className="inline-flex items-center px-3 py-2 border border-dashed border-[#1283e3] text-[#1283e3] rounded-lg text-sm font-semibold hover:bg-[#1283e3]/5 transition-colors cursor-pointer"
+                    >
+                      Tambahkan
+                    </button>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Catatan (Opsional)
                   </label>
                   <textarea
@@ -2883,7 +3588,14 @@ export default function POSPage() {
               <div className="flex space-x-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowOutletModal(false)}
+                  onClick={() => {
+                    setShowOutletModal(false);
+                    setShippingVia("");
+                    setShippingCost("");
+                    setPaymentInfoText("");
+                    setSelectedBankAccountId("");
+                    setSelectedBankAccount(null);
+                  }}
                   className="flex-1 bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer"
                 >
                   Batal
@@ -2911,8 +3623,131 @@ export default function POSPage() {
         </div>
       )}
 
-      {/* 2. Payment Method Modal */}
-      {/* 3.2 Cancel Modal */}
+      {showPaymentInfoModal && (
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          onClick={() => setShowPaymentInfoModal(false)}
+        >
+          <div
+            className="bg-white rounded-lg max-w-md w-full max-h-[90vh] overflow-y-auto modal-enter"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-6 space-y-5">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-lg font-semibold text-gray-900">
+                  Info Pembayaran
+                </h3>
+                <button
+                  type="button"
+                  className="text-gray-400 hover:text-red-600"
+                  onClick={() => setShowPaymentInfoModal(false)}
+                >
+                  {/* icon X sama seperti modal lain */}
+                </button>
+              </div>
+
+              {/* No Rekening + tombol Pilih */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">
+                  No Rekening
+                </label>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={selectedBankAccountId}
+                    onChange={(e) => setSelectedBankAccountId(e.target.value)}
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm text-black focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
+                    disabled={bankAccountsLoading}
+                  >
+                    <option value="">
+                      {bankAccountsLoading
+                        ? "Memuat daftar rekening..."
+                        : "Pilih No Rekening"}
+                    </option>
+                    {bankAccounts.map((acc: any) => (
+                      <option key={acc.id} value={acc.id}>
+                        {acc.account_number}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!selectedBankAccountId) return;
+                      const found = bankAccounts.find(
+                        (acc: any) => acc.id === selectedBankAccountId
+                      );
+                      if (found) setSelectedBankAccount(found);
+                    }}
+                    className="px-3 py-2 bg-[#1283e3] text-white text-sm font-semibold rounded-lg hover:bg-[#0f6bb8]"
+                  >
+                    Pilih
+                  </button>
+                </div>
+              </div>
+
+              {/* Nama Pemilik + Nama Bank (read-only) */}
+              {selectedBankAccount && (
+                <>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">
+                      Nama Pemilik Rekening
+                    </label>
+                    <div className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-sm text-gray-800">
+                      {selectedBankAccount.account_name || "-"}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">
+                      Nama Bank
+                    </label>
+                    <div className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-sm text-gray-800">
+                      {selectedBankAccount.bank_name || "-"}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Footer tombol */}
+              <div className="flex justify-between items-center pt-4 border-t border-gray-200 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPaymentInfoModal(false)}
+                  className="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-300"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={!selectedBankAccount}
+                  onClick={async () => {
+                    if (!selectedBankAccount) {
+                      await notifyWithVibration(
+                        "error",
+                        "Pilih rekening dan tekan tombol Pilih terlebih dahulu"
+                      );
+                      return;
+                    }
+                    const found = selectedBankAccount;
+                    const info = `${(found.bank_name || "").trim()}/${(
+                      found.account_number || ""
+                    ).trim()}/${(found.account_name || "").trim()}`;
+                    setPaymentInfoText(info);
+                    setShowPaymentInfoModal(false);
+                  }}
+                  className={`px-4 py-2 rounded-lg text-sm font-semibold ${
+                    selectedBankAccount
+                      ? "bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
+                      : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                  }`}
+                >
+                  Simpan
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showCancelModal && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 transition-opacity duration-200"
@@ -2964,8 +3799,6 @@ export default function POSPage() {
           </div>
         </div>
       )}
-
-      
 
       {/* 4. Payment Method Modal (disabled in warehouse dashboard) */}
       {false && showPaymentModal && (
@@ -3200,6 +4033,117 @@ export default function POSPage() {
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1283e3]"></div>
               <p className="text-gray-700 font-semibold">Memproses transaksi...</p>
               <p className="text-gray-500 text-sm">Mohon tunggu sebentar</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showStockErrorModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[80] p-4">
+          <div className="bg-white rounded-lg w-full max-w-md p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-base sm:text-lg font-semibold text-red-600 text-center mb-3">
+              <span className="inline-flex items-center justify-center gap-2">
+                <svg
+                  aria-hidden="true"
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="32"
+                  height="32"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  className="text-red-600"
+                >
+                  <path d="M12 1.67c.955 0 1.845 .467 2.39 1.247l.105 .16l8.114 13.548a2.914 2.914 0 0 1 -2.307 4.363l-.195 .008h-16.225a2.914 2.914 0 0 1 -2.582 -4.2l.099 -.185l8.11 -13.538a2.914 2.914 0 0 1 2.491 -1.403zm.01 13.33l-.127 .007a1 1 0 0 0 0 1.986l.117 .007l.127 -.007a1 1 0 0 0 0 -1.986l-.117 -.007zm-.01 -7a1 1 0 0 0 -.993 .883l-.007 .117v4l.007 .117a1 1 0 0 0 1.986 0l.007 -.117v-4l-.007 -.117a1 1 0 0 0 -.993 -.883z" />
+                </svg>
+                <span>Warning</span>
+              </span>
+            </h2>
+            <p className="text-xs sm:text-sm text-gray-700 text-center mb-3">
+              {(() => {
+                const hasZero = stockErrorItems.some(
+                  (it) => Number(it.current_qty || 0) <= 0
+                );
+                const hasInsufficient = stockErrorItems.some((it) => {
+                  const current = Number(it.current_qty || 0);
+                  const requested = Number(it.requested_qty || 0);
+                  return current > 0 && requested > current;
+                });
+
+                if (hasZero && hasInsufficient) {
+                  return "Transaksi mengandung barang dengan stok 0 dan melebihi persediaan";
+                }
+
+                if (stockErrorType === "STOCK_ZERO" || hasZero) {
+                  return "Ada barang yang mempunyai stok 0";
+                }
+
+                return "Ada barang yang melebihi stok tersedia";
+              })()}
+            </p>
+            {stockErrorItems.length > 0 && (
+              <div className="mb-4 max-h-64 overflow-y-auto overflow-x-auto border border-gray-200 rounded-lg">
+                <table className="min-w-full text-xs">
+                  <thead className="bg-gray-300 text-black sticky top-0 z-10">
+
+                    <tr>
+                      <th className="px-2 py-1 border-b text-left">Nama Barang</th>
+                      <th className="px-2 py-1 border-b text-center">Stok Saat Ini</th>
+                      <th className="px-2 py-1 border-b text-center">Yang Diminta</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stockErrorItems.map((it, idx) => (
+                      <tr
+                        key={idx}
+                        className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                      >
+                        <td className="px-2 py-1 border-b text-left text-black">
+                          {it.item_name || "-"}
+                        </td>
+                        <td className="px-2 py-1 border-b text-center text-black">
+                          {Number(it.current_qty || 0).toLocaleString("id-ID")}
+                        </td>
+                        <td className="px-2 py-1 border-b text-center text-black">
+                          {Number(it.requested_qty || 0).toLocaleString("id-ID")}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="flex flex-col sm:flex-row gap-2 justify-between mt-2">
+              <button
+                type="button"
+                className="flex-1 px-3 py-1.5 bg-green-300 rounded-lg text-xs sm:text-sm font-medium text-gray-700 hover:bg-green-400"
+                onClick={() => {
+                  setShowStockErrorModal(false);
+                  setStockErrorItems([]);
+                  router.push("/central-kitchen-warehouse/inventory/stok-masuk");
+                }}
+              >
+                Pergi ke Stok Masuk
+              </button>
+              <button
+                type="button"
+                className="flex-1 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50"
+                onClick={() => {
+                  setShowStockErrorModal(false);
+                  setStockErrorItems([]);
+                }}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="flex-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-medium hover:bg-blue-700"
+                onClick={() => {
+                  setShowStockErrorModal(false);
+                  setStockErrorItems([]);
+                  router.push("/central-kitchen-warehouse/inventory/laporan-so");
+                }}
+              >
+                Pergi ke Stok Opname
+              </button>
             </div>
           </div>
         </div>

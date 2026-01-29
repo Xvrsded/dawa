@@ -36,7 +36,7 @@ export async function getAllUsers() {
 // ===============================
 export async function createUser(data: any) {
   const pool = getPool();
-  const { username, full_name, email, phone, password, role_id, is_active } = data;
+  const { username, full_name, email, phone, password, role_id, warehouse_id, is_active } = data;
 
   if (!username || !password) {
     throw new Error("Username dan password wajib diisi.");
@@ -44,16 +44,50 @@ export async function createUser(data: any) {
 
   const hashedPass = await bcrypt.hash(password, 10);
 
-  await pool.query(
-    `
-    INSERT INTO "user"
-    (username, full_name, email, phone, password, role_id, is_active, created_at)
-    VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7, TRUE),NOW())
-  `,
-    [username, full_name, email, phone, hashedPass, role_id, is_active]
-  );
+  const roleName = await getRoleNameById(role_id);
+  const isWarehouseRole = normalizeRoleName(roleName) === "warehouse";
+  if (isWarehouseRole && !warehouse_id) {
+    throw new Error("warehouse_id wajib diisi untuk role WAREHOUSE.");
+  }
 
-  return { message: "User berhasil ditambahkan" };
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const inserted = await client.query(
+      `
+      INSERT INTO "user"
+      (username, full_name, email, phone, password, role_id, is_active, created_at)
+      VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7, TRUE),NOW())
+      RETURNING id
+    `,
+      [username, full_name, email, phone, hashedPass, role_id, is_active]
+    );
+
+    const userId = inserted.rows?.[0]?.id;
+    if (!userId) {
+      throw new Error("Gagal membuat user.");
+    }
+
+    if (isWarehouseRole) {
+      await client.query(
+        `
+        INSERT INTO warehouse_admin
+        (user_id, warehouse_id, full_name, wa_number, created_at, updated_at, archived)
+        VALUES ($1,$2,$3,$4,NOW(),NOW(),FALSE)
+      `,
+        [userId, warehouse_id, full_name || null, phone || null]
+      );
+    }
+
+    await client.query("COMMIT");
+    return { message: "User berhasil ditambahkan" };
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
 // ===============================
@@ -264,7 +298,7 @@ export async function POST(req: NextRequest) {
       );
 
     const body = await req.json();
-    const { username, full_name, email, phone, password, role_id, is_active } = body || {};
+    const { username, full_name, email, phone, password, role_id, warehouse_id, is_active } = body || {};
 
     if (!username || !password) {
       return NextResponse.json({ success: false, message: "Username dan password wajib diisi" }, { status: 400 });
@@ -281,7 +315,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    await createUser({ username, full_name, email, phone, password, role_id, is_active });
+    await createUser({ username, full_name, email, phone, password, role_id, warehouse_id, is_active });
     return NextResponse.json({ success: true, message: "User berhasil ditambahkan" });
   } catch (error: any) {
     console.error("POST /api/admin/user error", error);

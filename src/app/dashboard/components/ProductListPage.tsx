@@ -490,41 +490,7 @@ export default function ProductListPage({ activeTab, onTabChange }: ProductListP
         console.log('Found recipes to soft delete:', recipes.length);
         
         for (const recipe of recipes) {
-          // Step 3: Find and soft delete related recipe_items BEFORE soft deleting recipe
-          const recipeItemsResponse = await fetch(`/api/recipe-items?recipe_id=${recipe.id}&source=product_list&include_archived=false`);
-          console.log('Fetching recipe items for recipe_id:', recipe.id, 'Response status:', recipeItemsResponse.status);
-          
-          if (recipeItemsResponse.ok) {
-            const recipeItems = await recipeItemsResponse.json();
-            console.log('Found recipe items to soft delete:', recipeItems.length, 'Items:', recipeItems);
-            
-            for (const recipeItem of recipeItems) {
-              console.log('Attempting to soft delete recipe item:', recipeItem.id);
-              const itemDeleteResponse = await fetch('/api/recipe-items', {
-                method: 'PUT',
-                headers: {
-                  'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ id: recipeItem.id, archived: true })
-              });
-
-              console.log('Recipe item delete response status:', itemDeleteResponse.status);
-              
-              if (!itemDeleteResponse.ok) {
-                const errorData = await itemDeleteResponse.json().catch(() => ({}));
-                console.error('Failed to soft delete recipe item:', recipeItem.id, 'Error:', errorData);
-                // Continue to next item even if one fails
-                continue;
-              } else {
-                console.log('Recipe item soft deleted successfully:', recipeItem.id);
-              }
-            }
-          } else {
-            const errorData = await recipeItemsResponse.json().catch(() => ({}));
-            console.error('Failed to fetch recipe items for recipe:', recipe.id, 'Error:', errorData);
-          }
-
-          // Step 4: Soft delete the recipe AFTER deleting its items
+          // Step 3: Soft delete the recipe
           const recipeDeleteResponse = await fetch('/api/recipe', {
             method: 'PUT',
             headers: {
@@ -535,32 +501,19 @@ export default function ProductListPage({ activeTab, onTabChange }: ProductListP
 
           if (!recipeDeleteResponse.ok) {
             console.error('Failed to soft delete recipe:', recipe.id);
-            // Continue to next recipe even if one fails
             continue;
           } else {
             console.log('Recipe soft deleted successfully:', recipe.id);
           }
-        }
-      } else {
-        console.log('No recipes found or recipes already archived for menu_id:', id);
-      }
 
-      // Step 4: Create new recipe with same data but menu_id = null
-      // We need to fetch the recipes we just soft deleted for cloning
-      const recipesResponseClone = await fetch(`/api/recipe?menu_id=${id}&include_archived=true&source=product_list`);
-      if (recipesResponseClone.ok) {
-        const recipesToClone = await recipesResponseClone.json();
-        console.log('Creating new recipes without menu reference:', recipesToClone.length);
-        
-        for (const recipe of recipesToClone) {
-          // Clone recipe with EXACT same data, just set menu_id to null
+          // Step 4: Create new recipe with same data but menu_id = null
           const newRecipeResponse = await fetch('/api/recipe', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-              menu_id: null, // Set to null as requested
+              menu_id: null,
               name: recipe.name,
               total_cost: recipe.total_cost,
               selling_price: recipe.selling_price,
@@ -572,82 +525,49 @@ export default function ProductListPage({ activeTab, onTabChange }: ProductListP
 
           if (newRecipeResponse.ok) {
             const newRecipe = await newRecipeResponse.json();
-            console.log('New recipe created successfully:', newRecipe.id);
+            console.log('New recipe (without menu) created successfully:', newRecipe.id);
 
-            // Step 5: Create new recipe_items with EXACT same data but new recipe_id
-            const recipeItemsResponseClone = await fetch(`/api/recipe-items?recipe_id=${recipe.id}&include_archived=true`);
-            if (recipeItemsResponseClone.ok) {
-              const recipeItemsToClone = await recipeItemsResponseClone.json();
-              console.log('Creating new recipe items:', recipeItemsToClone.length);
+            // Step 5: Update all recipe_items to point to new recipe instead of old one
+            // First, soft delete the old recipe items
+            const recipeItemsResponse = await fetch(`/api/recipe-items?recipe_id=${recipe.id}&include_archived=false`);
+            if (recipeItemsResponse.ok) {
+              const recipeItems = await recipeItemsResponse.json();
+              console.log('Found recipe items to migrate:', recipeItems.length);
               
-              // First, create all default items and build mapping
-              const defaultItems = recipeItemsToClone.filter((item: any) => !item.is_optional);
-              const itemIdMapping: { [key: string]: string } = {};
+              // For each item, soft delete it and create new one with new recipe_id
+              for (const item of recipeItems) {
+                // Soft delete old item
+                await fetch('/api/recipe-items', {
+                  method: 'PUT',
+                  headers: {
+                    'Content-Type': 'application/json',
+                  },
+                  body: JSON.stringify({ id: item.id, archived: true })
+                });
 
-              // Create default items first
-              for (const item of defaultItems) {
-                const newItemResponse = await fetch('/api/recipe-items', {
+                // Create new item with new recipe_id
+                await fetch('/api/recipe-items', {
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
                   },
                   body: JSON.stringify({
-                    recipe_id: newRecipe.id, // Use the new recipe ID
+                    recipe_id: newRecipe.id,
                     item_id: item.item_id,
-                    unit_id: item.unit_id,
+                    unit_basic_id: item.unit_basic_id,
                     item_type: item.item_type,
-                    is_optional: false,
-                    parent_item_id: null,
-                    qty: item.qty,
-                    qty_per_kg: item.qty_per_kg,
-                    unit_cost_per_kg: item.unit_cost_per_kg,
-                    cost_per_qty: item.cost_per_qty,
+                    is_optional: item.is_optional || false,
+                    parent_item_id: item.parent_item_id,
+                    qty_basic: item.qty_basic,
+                    cost_basic_per_qty: item.cost_basic_per_qty,
+                    unit_convert: item.unit_convert,
+                    qty_convert: item.qty_convert,
+                    cost_per_qty_convert: item.cost_per_qty_convert,
                     note: item.note
                   })
                 });
-
-                if (newItemResponse.ok) {
-                  const newItem = await newItemResponse.json();
-                  itemIdMapping[item.id] = newItem.id;
-                  console.log('New default recipe item created successfully:', item.item_name);
-                }
               }
-
-              // Then, create optional items with mapped parent IDs
-              const optionalItems = recipeItemsToClone.filter((item: any) => item.is_optional);
-              for (const item of optionalItems) {
-                const originalParentId = item.parent_item_id;
-                const newParentId = itemIdMapping[originalParentId || ''] || null;
-
-                const newItemResponse = await fetch('/api/recipe-items', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                  },
-                  body: JSON.stringify({
-                    recipe_id: newRecipe.id, // Use the new recipe ID
-                    item_id: item.item_id,
-                    unit_id: item.unit_id,
-                    item_type: item.item_type,
-                    is_optional: true,
-                    parent_item_id: newParentId,
-                    qty: item.qty,
-                    qty_per_kg: item.qty_per_kg,
-                    unit_cost_per_kg: item.unit_cost_per_kg,
-                    cost_per_qty: item.cost_per_qty,
-                    note: item.note
-                  })
-                });
-
-                if (newItemResponse.ok) {
-                  console.log('New optional recipe item created successfully:', item.item_name);
-                } else {
-                  const errorData = await newItemResponse.json().catch(() => ({}));
-                  console.error('Failed to create new recipe item:', errorData);
-                }
-              }
-            } else {
-              console.error('Failed to fetch recipe items for cloning');
+              console.log('Recipe items migrated successfully');
             }
           } else {
             const errorData = await newRecipeResponse.json().catch(() => ({}));
@@ -655,7 +575,7 @@ export default function ProductListPage({ activeTab, onTabChange }: ProductListP
           }
         }
       } else {
-        console.log('No recipes found for cloning');
+        console.log('No recipes found or recipes already archived for menu_id:', id);
       }
 
       // Update local state
@@ -807,14 +727,15 @@ export default function ProductListPage({ activeTab, onTabChange }: ProductListP
                     body: JSON.stringify({
                       recipe_id: newRecipe.id,
                       item_id: item.item_id,
-                      unit_id: item.unit_id,
+                      unit_basic_id: item.unit_basic_id,
                       item_type: item.item_type,
                       is_optional: false,
                       parent_item_id: null,
-                      qty: item.qty,
-                      qty_per_kg: item.qty_per_kg,
-                      unit_cost_per_kg: item.unit_cost_per_kg,
-                      cost_per_qty: item.cost_per_qty,
+                      qty_basic: item.qty_basic,
+                      cost_basic_per_qty: item.cost_basic_per_qty,
+                      unit_convert: item.unit_convert,
+                      qty_convert: item.qty_convert,
+                      cost_per_qty_convert: item.cost_per_qty_convert,
                       note: item.note
                     })
                   });
@@ -839,14 +760,15 @@ export default function ProductListPage({ activeTab, onTabChange }: ProductListP
                     body: JSON.stringify({
                       recipe_id: newRecipe.id,
                       item_id: item.item_id,
-                      unit_id: item.unit_id,
+                      unit_basic_id: item.unit_basic_id,
                       item_type: item.item_type,
                       is_optional: true,
                       parent_item_id: newParentId,
-                      qty: item.qty,
-                      qty_per_kg: item.qty_per_kg,
-                      unit_cost_per_kg: item.unit_cost_per_kg,
-                      cost_per_qty: item.cost_per_qty,
+                      qty_basic: item.qty_basic,
+                      cost_basic_per_qty: item.cost_basic_per_qty,
+                      unit_convert: item.unit_convert,
+                      qty_convert: item.qty_convert,
+                      cost_per_qty_convert: item.cost_per_qty_convert,
                       note: item.note
                     })
                   });
