@@ -10,17 +10,26 @@
 export function formatDateTimeLengkap(date: Date | string): string {
   const dateObj = typeof date === 'string' ? new Date(date) : date;
   
-  // Use proper timezone conversion with toLocaleString
-  const jakartaTime = new Date(dateObj.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+  // Check if date is valid
+  if (isNaN(dateObj.getTime())) {
+    return "";
+  }
   
-  const day = jakartaTime.getDate();
-  const month = jakartaTime.getMonth() + 1;
-  const year = jakartaTime.getFullYear();
-  const hours = String(jakartaTime.getHours()).padStart(2, '0');
-  const minutes = String(jakartaTime.getMinutes()).padStart(2, '0');
-  const seconds = String(jakartaTime.getSeconds()).padStart(2, '0');
+  // Use proper timezone formatting
+  const options: Intl.DateTimeFormatOptions = {
+    day: '2-digit',
+    month: '2-digit', 
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Jakarta'
+  };
   
-  return `${day}/${month}/${year}, ${hours}.${minutes}.${seconds} WIB`;
+  const formatted = dateObj.toLocaleString('en-GB', options);
+  // Convert from "DD/MM/YYYY, HH:mm:ss" to "DD/M/YYYY, HH.MM.SS WIB"
+  return formatted.replace(/\//g, '/').replace(/:/g, '.').replace(',', ',') + ' WIB';
 }
 
 /**
@@ -31,14 +40,23 @@ export function formatDateTimeLengkap(date: Date | string): string {
 export function formatTimeOnly(date: Date | string): string {
   const dateObj = typeof date === 'string' ? new Date(date) : date;
   
-  // Use proper timezone conversion with toLocaleString
-  const jakartaTime = new Date(dateObj.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+  // Check if date is valid
+  if (isNaN(dateObj.getTime())) {
+    return "";
+  }
   
-  const hours = String(jakartaTime.getHours()).padStart(2, '0');
-  const minutes = String(jakartaTime.getMinutes()).padStart(2, '0');
-  const seconds = String(jakartaTime.getSeconds()).padStart(2, '0');
+  // Use proper timezone formatting
+  const options: Intl.DateTimeFormatOptions = {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Jakarta'
+  };
   
-  return `${hours}.${minutes}.${seconds}`;
+  const formatted = dateObj.toLocaleString('en-GB', options);
+  // Convert from "HH:mm:ss" to "HH.MM.SS"
+  return formatted.replace(/:/g, '.');
 }
 
 /**
@@ -49,14 +67,22 @@ export function formatTimeOnly(date: Date | string): string {
 export function formatDateOnly(date: Date | string): string {
   const dateObj = typeof date === 'string' ? new Date(date) : date;
   
-  // Use proper timezone conversion with toLocaleString
-  const jakartaTime = new Date(dateObj.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+  // Check if date is valid
+  if (isNaN(dateObj.getTime())) {
+    return "";
+  }
   
-  const day = jakartaTime.getDate();
-  const month = jakartaTime.getMonth() + 1;
-  const year = jakartaTime.getFullYear();
+  // Use proper timezone formatting
+  const options: Intl.DateTimeFormatOptions = {
+    day: '2-digit',
+    month: '2-digit', 
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta'
+  };
   
-  return `${day}/${month}/${year}`;
+  const formatted = dateObj.toLocaleString('en-GB', options);
+  // Convert from "DD/MM/YYYY" to "DD/M/YYYY"
+  return formatted.replace(/\//g, '/');
 }
 
 /**
