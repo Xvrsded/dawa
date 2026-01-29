@@ -725,8 +725,8 @@ export default function DashboardPage() {
         title: "Laporan & Pembukuan",
         icon: <ReceiptIcon className="w-5 h-5" />,
         items: [
-          "Riwayat Laporan Pembelian Outlet",
-          "Riwayat Laporan Penjualan Outlet",
+          "Riwayat Kas Keluar Outlet",
+          "Riwayat Kas Masuk Outlet",
           "Riwayat Laporan Penjualan WH",
           "Riwayat Laporan Pembelian WH",
           "Laporan Laba Rugi",
@@ -852,11 +852,11 @@ export default function DashboardPage() {
             currentSubPage === "Kelola Outlet" &&
             "CRUD Akun Outlet / Kelola Outlet"}
           {currentPage === "laporan" &&
-            currentSubPage === "Riwayat Laporan Pembelian Outlet" &&
-            "Laporan & Pembukuan / Riwayat Laporan Pembelian Outlet"}
+            currentSubPage === "Riwayat Kas Keluar Outlet" &&
+            "Laporan & Pembukuan / Riwayat Kas Keluar Outlet"}
           {currentPage === "laporan" &&
-            currentSubPage === "Riwayat Laporan Penjualan Outlet" &&
-            "Laporan & Pembukuan / Riwayat Laporan Penjualan Outlet"}
+            currentSubPage === "Riwayat Kas Masuk Outlet" &&
+            "Laporan & Pembukuan / Riwayat Kas Masuk Outlet"}
           {currentPage === "laporan" &&
             currentSubPage === "Riwayat Laporan Penjualan WH" &&
             "Laporan & Pembukuan / Riwayat Laporan Penjualan WH"}
@@ -1964,11 +1964,11 @@ export default function DashboardPage() {
           )}
         {/* Laporan routes */}
         {currentPage === "laporan" &&
-          currentSubPage === "Riwayat Laporan Pembelian Outlet" && (
+          currentSubPage === "Riwayat Kas Keluar Outlet" && (
             <RiwayatLaporanPembelianPage />
           )}
         {currentPage === "laporan" &&
-          currentSubPage === "Riwayat Laporan Penjualan Outlet" && (
+          currentSubPage === "Riwayat Kas Masuk Outlet" && (
             <RiwayatLaporanPenjualanPage />
           )}
         {currentPage === "laporan" &&
