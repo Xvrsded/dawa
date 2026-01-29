@@ -210,11 +210,29 @@ export async function GET(req: Request) {
       values.push(OUTLET_ID);
       where.push(`cl.outlet_id = $${values.length}`);
     }
+
     // Filter archived = false
-    filter += " AND cl.archived = FALSE";
-    if (scope !== "global" && dateParam) {
-      // Mode normal: boleh minta tanggal spesifik
-      filter += ` AND DATE(cl.created_at) = '${dateParam}'`;
+    where.push("cl.archived = FALSE");
+
+    // Filter tanggal
+    // - Jika date diset, ambil tanggal itu
+    // - Jika start/end diset, ambil rentang
+    // - Jika tidak ada filter tanggal, batasi 1 bulan terakhir
+    if (dateParam) {
+      values.push(dateParam);
+      where.push(`DATE(cl.created_at) = $${values.length}`);
+    } else if (startDateParam && endDateParam) {
+      values.push(startDateParam);
+      values.push(endDateParam);
+      where.push(
+        `DATE(cl.created_at) BETWEEN $${values.length - 1} AND $${values.length}`
+      );
+    } else if (startDateParam) {
+      values.push(startDateParam);
+      where.push(`DATE(cl.created_at) >= $${values.length}`);
+    } else if (endDateParam) {
+      values.push(endDateParam);
+      where.push(`DATE(cl.created_at) <= $${values.length}`);
     } else {
       where.push("cl.created_at >= NOW() - INTERVAL '1 month'");
     }
