@@ -20,6 +20,22 @@ export default function OperasionalPage({ activeTab, onTabChange }: OperasionalP
   const [editingItem, setEditingItem] = useState<OperasionalItem | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
+  const unwrapList = (result: any): OperasionalItem[] => {
+    if (Array.isArray(result)) return result as OperasionalItem[];
+    if (Array.isArray(result?.data)) return result.data as OperasionalItem[];
+    return [];
+  };
+
+  const unwrapItem = (result: any): OperasionalItem | null => {
+    if (result && typeof result === "object" && !Array.isArray(result)) {
+      if (result?.data && typeof result.data === "object" && !Array.isArray(result.data)) {
+        return result.data as OperasionalItem;
+      }
+      if (typeof result?.id === "string") return result as OperasionalItem;
+    }
+    return null;
+  };
+
   const tableConfigs = {
     "cash-ledger": {
       title: "Cash Ledger",
@@ -60,12 +76,14 @@ export default function OperasionalPage({ activeTab, onTabChange }: OperasionalP
         const response = await fetch(currentConfig.apiEndpoint);
         if (response.ok) {
           const result = await response.json();
-          setData(result);
+          setData(unwrapList(result));
         } else {
           console.error('Failed to fetch data');
+          setData([]);
         }
       } catch (error) {
         console.error('Error fetching data:', error);
+        setData([]);
       } finally {
         setIsLoading(false);
       }
@@ -85,8 +103,14 @@ export default function OperasionalPage({ activeTab, onTabChange }: OperasionalP
       });
 
       if (response.ok) {
-        const newItem = await response.json();
-        setData(prev => [...prev, newItem]);
+        const json = await response.json().catch(() => ({}));
+        const newItem = unwrapItem(json);
+        if (newItem) {
+          setData((prev) => [...prev, newItem]);
+        } else {
+          const fallback = unwrapList(json);
+          if (fallback.length > 0) setData(fallback);
+        }
         setIsAddModalOpen(false);
       } else {
         console.error('Failed to add item');
@@ -112,8 +136,16 @@ export default function OperasionalPage({ activeTab, onTabChange }: OperasionalP
       });
 
       if (response.ok) {
-        const updatedItem = await response.json();
-        setData(prev => prev.map(item => item.id === editingItem.id ? updatedItem : item));
+        const json = await response.json().catch(() => ({}));
+        const updatedItem = unwrapItem(json);
+        if (updatedItem) {
+          setData((prev) =>
+            prev.map((item) => (item.id === editingItem.id ? updatedItem : item))
+          );
+        } else {
+          const fallback = unwrapList(json);
+          if (fallback.length > 0) setData(fallback);
+        }
         setEditingItem(null);
       } else {
         console.error('Failed to update item');

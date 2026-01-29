@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import XLSX from "xlsx-js-style";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 type Supplier = {
   id: string;
@@ -12,9 +15,9 @@ type Supplier = {
 
 
 type CountryPhone = {
-  code: string;       
-  dialCode: string;   
-  label: string;      
+  code: string;
+  dialCode: string;
+  label: string;
 };
 
 const COUNTRY_PHONES: CountryPhone[] = [
@@ -63,14 +66,21 @@ export default function KelolaSupplierPage() {
   const [confirmIds, setConfirmIds] = useState<string[]>([]);
   const selectAllRef = useRef<HTMLInputElement>(null);
 
+  // State for import/export functionality
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState<string>("");
+  const [feedbackType, setFeedbackType] = useState<"success" | "error" | "">("");
+  const [showExportModal, setShowExportModal] = useState(false);
+
   const allSelected = suppliers.length > 0 && selectedIds.length === suppliers.length;
   const someSelected = selectedIds.length > 0 && selectedIds.length < suppliers.length;
   const bulkButtonLabel =
     selectedIds.length === 0
       ? "Hapus Semua"
       : allSelected
-      ? "Hapus Semua"
-      : "Hapus Data Terpilih";
+        ? "Hapus Semua"
+        : "Hapus Data Terpilih";
 
   useEffect(() => {
     if (!selectAllRef.current) return;
@@ -257,9 +267,9 @@ export default function KelolaSupplierPage() {
         body: JSON.stringify(
           isEdit
             ? {
-                id: editingSupplier?.id,
-                ...payload,
-              }
+              id: editingSupplier?.id,
+              ...payload,
+            }
             : payload
         ),
       });
@@ -289,11 +299,443 @@ export default function KelolaSupplierPage() {
     }
   };
 
+  // Feedback helper function
+  const showFeedback = (type: "success" | "error", message: string) => {
+    setFeedbackType(type);
+    setFeedbackMessage(message);
+    setTimeout(() => {
+      setFeedbackType("");
+      setFeedbackMessage("");
+    }, 5000);
+  };
+
+  // Download Template function
+  const handleDownloadTemplate = () => {
+    const headers = ["Nama Supplier", "No. Telepon", "Email", "Alamat"];
+
+    const ws = XLSX.utils.aoa_to_sheet([
+      ["TEMPLATE IMPORT DATA SUPPLIER"],
+      ["Isi data supplier mulai dari baris ke-3. Kolom Nama Supplier wajib diisi."],
+      headers,
+      ["+62812345678", "supplier@example.com", "Jl. Contoh No. 123"],
+    ]);
+
+    // Styling
+    const titleStyle = {
+      font: { bold: true, color: { rgb: "FFFFFF" }, sz: 14 },
+      alignment: { horizontal: "center", vertical: "center" },
+      fill: { fgColor: { rgb: "4472C4" } },
+    };
+
+    const instructionStyle = {
+      font: { italic: true, sz: 10, color: { rgb: "FF0000" } },
+      alignment: { horizontal: "left", vertical: "center" },
+    };
+
+    const headerStyle = {
+      font: { bold: true, sz: 11, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "4472C4" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } },
+      },
+    };
+
+    const dataStyle = {
+      alignment: { horizontal: "left", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "D3D3D3" } },
+        bottom: { style: "thin", color: { rgb: "D3D3D3" } },
+        left: { style: "thin", color: { rgb: "D3D3D3" } },
+        right: { style: "thin", color: { rgb: "D3D3D3" } },
+      },
+    };
+
+    // Apply styles
+    ws["A1"].s = titleStyle;
+    ws["A2"].s = instructionStyle;
+
+    ["A3", "B3", "C3", "D3"].forEach(cell => {
+      if (ws[cell]) ws[cell].s = headerStyle;
+    });
+
+    ["A4", "B4", "C4", "D4"].forEach(cell => {
+      if (ws[cell]) ws[cell].s = dataStyle;
+    });
+
+    // Merge cells for title and instruction
+    ws["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } },
+    ];
+
+    // Set column widths
+    ws["!cols"] = [
+      { wch: 30 }, // Nama Supplier
+      { wch: 20 }, // No. Telepon
+      { wch: 30 }, // Email
+      { wch: 40 }, // Alamat
+    ];
+
+    // Set row heights
+    ws["!rows"] = [
+      { hpt: 25 }, // Title
+      { hpt: 20 }, // Instruction
+      { hpt: 20 }, // Header
+      { hpt: 18 }, // Data
+    ];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Template Supplier");
+
+    const today = new Date().toISOString().split("T")[0];
+    XLSX.writeFile(wb, `Template_Supplier_${today}.xlsx`);
+  };
+
+  // Import function
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setIsImporting(true);
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data);
+      const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+      const jsonData: any[] = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+      // Skip title and instruction rows, start from row 3 (index 2)
+      const dataRows = jsonData.slice(2);
+
+      if (dataRows.length === 0) {
+        showFeedback("error", "File Excel kosong atau tidak ada data");
+        return;
+      }
+
+      // Get headers from row 3 (index 0 in dataRows)
+      const headers = dataRows[0];
+
+      // Normalize headers
+      const normalizedHeaders = headers.map((h: any) =>
+        String(h || "").trim().toLowerCase().replace(/[.\s]/g, "")
+      );
+
+      console.log("Original headers:", headers);
+      console.log("Normalized headers:", normalizedHeaders);
+
+      let successCount = 0;
+      let failCount = 0;
+
+      // Process data rows (skip header row)
+      for (let i = 1; i < dataRows.length; i++) {
+        const row = dataRows[i];
+        if (!row || row.length === 0) continue;
+
+        // Create normalized row object
+        const normalizedRow: any = {};
+        headers.forEach((header: any, index: number) => {
+          const normalizedKey = String(header || "").trim().toLowerCase().replace(/[.\s]/g, "");
+          normalizedRow[normalizedKey] = row[index];
+        });
+
+        console.log(`Row ${i} normalized:`, normalizedRow);
+
+        const namaSupplier = normalizedRow["namasupplier"] || normalizedRow["nama"];
+
+        if (!namaSupplier || String(namaSupplier).trim() === "") {
+          console.log(`Row ${i} skipped: no supplier name`);
+          failCount++;
+          continue;
+        }
+
+        const payload = {
+          name: String(namaSupplier).trim(),
+          phone: normalizedRow["notelepon"] || normalizedRow["notelp"] || normalizedRow["telepon"] || null,
+          email: normalizedRow["email"] || null,
+          address: normalizedRow["alamat"] || null,
+        };
+
+        console.log(`Row ${i} payload:`, payload);
+
+        try {
+          const res = await fetch("/api/warehouse/supplier-manage", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+          const json = await res.json();
+
+          if (res.ok && json.success) {
+            successCount++;
+            if (json.data) {
+              setSuppliers(prev => [json.data, ...prev]);
+            }
+          } else {
+            console.error(`Row ${i} failed:`, json.message);
+            failCount++;
+          }
+        } catch (err) {
+          console.error(`Row ${i} error:`, err);
+          failCount++;
+        }
+      }
+
+      // Refresh data
+      await fetchSuppliers();
+
+      if (successCount > 0) {
+        showFeedback("success", `Berhasil import ${successCount} supplier${failCount > 0 ? `, ${failCount} gagal` : ""}`);
+      } else {
+        showFeedback("error", "Tidak ada data yang berhasil diimport");
+      }
+
+    } catch (err) {
+      console.error("Import error:", err);
+      showFeedback("error", "Gagal membaca file Excel");
+    } finally {
+      setIsImporting(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  // Export to Excel function
+  const handleExportExcel = () => {
+    const headers = ["Nama Supplier", "No. Telepon", "Email", "Alamat"];
+
+    const dataRows = suppliers.map(supplier => [
+      supplier.name,
+      formatPhoneForDisplay(supplier.phone),
+      supplier.email || "-",
+      supplier.address || "-",
+    ]);
+
+    const ws = XLSX.utils.aoa_to_sheet([
+      ["DAFTAR SUPPLIER"],
+      [`Tanggal Export: ${new Date().toLocaleDateString("id-ID")}`],
+      headers,
+      ...dataRows,
+    ]);
+
+    // Styling (same as template)
+    const titleStyle = {
+      font: { bold: true, sz: 14, color: { rgb: "FFFFFF" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      fill: { fgColor: { rgb: "4472C4" } },
+    };
+
+    const dateStyle = {
+      font: { italic: true, sz: 10 },
+      alignment: { horizontal: "center", vertical: "center" },
+    };
+
+    const headerStyle = {
+      font: { bold: true, sz: 11, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "4472C4" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } },
+      },
+    };
+
+    const dataStyle = {
+      alignment: { horizontal: "left", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "D3D3D3" } },
+        bottom: { style: "thin", color: { rgb: "D3D3D3" } },
+        left: { style: "thin", color: { rgb: "D3D3D3" } },
+        right: { style: "thin", color: { rgb: "D3D3D3" } },
+      },
+    };
+
+    // Apply styles
+    ws["A1"].s = titleStyle;
+    ws["A2"].s = dateStyle;
+
+    ["A3", "B3", "C3", "D3"].forEach(cell => {
+      if (ws[cell]) ws[cell].s = headerStyle;
+    });
+
+    // Apply data styles
+    for (let i = 0; i < dataRows.length; i++) {
+      ["A", "B", "C", "D"].forEach(col => {
+        const cell = `${col}${i + 4}`;
+        if (ws[cell]) ws[cell].s = dataStyle;
+      });
+    }
+
+    // Merge cells
+    ws["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } },
+    ];
+
+    // Set column widths
+    ws["!cols"] = [
+      { wch: 30 },
+      { wch: 20 },
+      { wch: 30 },
+      { wch: 40 },
+    ];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Daftar Supplier");
+
+    const today = new Date().toISOString().split("T")[0];
+    XLSX.writeFile(wb, `Daftar_Supplier_${today}.xlsx`);
+    setShowExportModal(false);
+  };
+
+  // Export to PDF function
+  const handleExportPDF = () => {
+    const doc = new jsPDF();
+
+    // Title
+    doc.setFontSize(16);
+    doc.setFont("helvetica", "bold");
+    doc.text("DAFTAR SUPPLIER", doc.internal.pageSize.getWidth() / 2, 15, { align: "center" });
+
+    // Date
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Tanggal: ${new Date().toLocaleDateString("id-ID")}`, doc.internal.pageSize.getWidth() / 2, 22, { align: "center" });
+
+    // Table data
+    const tableData = suppliers.map((supplier, index) => [
+      index + 1,
+      supplier.name,
+      formatPhoneForDisplay(supplier.phone),
+      supplier.email || "-",
+      supplier.address || "-",
+    ]);
+
+    // Generate table
+    autoTable(doc, {
+      startY: 30,
+      head: [['No', 'Nama Supplier', 'No. Telepon', 'Email', 'Alamat']],
+      body: tableData,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [68, 114, 196],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        halign: 'center',
+      },
+      styles: {
+        fontSize: 9,
+        cellPadding: 3,
+      },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 10 },
+        1: { cellWidth: 40 },
+        2: { cellWidth: 30 },
+        3: { cellWidth: 40 },
+        4: { cellWidth: 60 },
+      },
+      didDrawPage: (data: any) => {
+        // Watermark
+        doc.setFontSize(10);
+        doc.setTextColor(150);
+        doc.text(
+          "Created by https://leeasy.id",
+          doc.internal.pageSize.getWidth() / 2,
+          doc.internal.pageSize.getHeight() - 10,
+          { align: "center" }
+        );
+
+        // Page number
+        const pageCount = doc.getNumberOfPages();
+        doc.setFontSize(8);
+        doc.text(
+          `Halaman ${data.pageNumber} dari ${pageCount}`,
+          doc.internal.pageSize.getWidth() - 20,
+          doc.internal.pageSize.getHeight() - 10
+        );
+      },
+    });
+
+    const today = new Date().toISOString().split("T")[0];
+    doc.save(`Daftar_Supplier_${today}.pdf`);
+    setShowExportModal(false);
+  };
+
   return (
     <div className="p-4 sm:p-6 lg:p-8">
+      {/* Hidden file input for import */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".xlsx,.xls"
+        onChange={handleFileUpload}
+        className="hidden"
+      />
+
+      {/* Feedback Message */}
+      {feedbackMessage && (
+        <div className={`mb-4 p-3 rounded-lg ${feedbackType === "success" ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"}`}>
+          {feedbackMessage}
+        </div>
+      )}
+
       <div className="px-4 py-3 border-gray-200 flex items-center justify-between">
         <h1 className="text-base sm:text-lg font-semibold text-gray-800"></h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Download Template Button */}
+          <button
+            type="button"
+            onClick={handleDownloadTemplate}
+            className="inline-flex items-center px-3 py-1.5 rounded-md bg-green-600 hover:bg-green-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
+          >
+            <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Download Template
+          </button>
+
+          {/* Import Button */}
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isImporting}
+            className="inline-flex items-center px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50"
+          >
+            <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            {isImporting ? "Importing..." : "Import"}
+          </button>
+
+          {/* Export Button */}
+          <button
+            type="button"
+            onClick={() => setShowExportModal(true)}
+            className="inline-flex items-center px-3 py-1.5 rounded-md bg-orange-600 hover:bg-orange-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
+          >
+            <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Export
+          </button>
+
+          <button
+            type="button"
+            className="inline-flex items-center px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
+            onClick={() => {
+              resetForm();
+              setShowForm(true);
+            }}
+          >
+            + Supplier
+          </button>
+
           <button
             type="button"
             onClick={handleBulkButtonClick}
@@ -306,16 +748,6 @@ export default function KelolaSupplierPage() {
             `}
           >
             {bulkButtonLabel}
-          </button>
-          <button
-            type="button"
-            className="inline-flex items-center px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
-            onClick={() => {
-              resetForm();
-              setShowForm(true);
-            }}
-          >
-            + Supplier
           </button>
         </div>
       </div>
@@ -454,8 +886,8 @@ export default function KelolaSupplierPage() {
               {confirmIds.length === suppliers.length
                 ? "Yakin ingin hapus semua data?"
                 : confirmIds.length === 1
-                ? "Yakin ingin hapus data ini?"
-                : `Yakin ingin hapus data terpilih (${confirmIds.length})?`}
+                  ? "Yakin ingin hapus data ini?"
+                  : `Yakin ingin hapus data terpilih (${confirmIds.length})?`}
             </h2>
             <div className="flex justify-between gap-3 mt-2">
               <button
@@ -614,6 +1046,84 @@ export default function KelolaSupplierPage() {
                   editingSupplier ? "Update Supplier" : "Simpan Supplier"
                 )}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Export */}
+      {showExportModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
+            <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Export Data Supplier
+              </h3>
+              <button
+                onClick={() => setShowExportModal(false)}
+                className="text-gray-500 hover:text-gray-700"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="p-6">
+              <p className="text-sm text-gray-600 mb-4">
+                Pilih format file untuk export data supplier:
+              </p>
+
+              <div className="space-y-3">
+                <button
+                  onClick={handleExportExcel}
+                  className="w-full flex items-center justify-between gap-3 p-4 border-2 border-green-200 rounded-lg hover:bg-green-50 hover:border-green-400 transition-all group"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center group-hover:bg-green-200 transition-colors">
+                      <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                    </div>
+                    <div className="text-left">
+                      <div className="font-semibold text-gray-900">Export ke Excel</div>
+                      <div className="text-xs text-gray-600">Format .xlsx dengan styling</div>
+                    </div>
+                  </div>
+                  <svg className="w-5 h-5 text-gray-400 group-hover:text-green-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </button>
+
+                <button
+                  onClick={handleExportPDF}
+                  className="w-full flex items-center justify-between gap-3 p-4 border-2 border-red-200 rounded-lg hover:bg-red-50 hover:border-red-400 transition-all group"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center group-hover:bg-red-200 transition-colors">
+                      <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                      </svg>
+                    </div>
+                    <div className="text-left">
+                      <div className="font-semibold text-gray-900">Export ke PDF</div>
+                      <div className="text-xs text-gray-600">Format .pdf siap cetak</div>
+                    </div>
+                  </div>
+                  <svg className="w-5 h-5 text-gray-400 group-hover:text-red-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="flex justify-end mt-6">
+                <button
+                  onClick={() => setShowExportModal(false)}
+                  className="px-6 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  Batal
+                </button>
+              </div>
             </div>
           </div>
         </div>

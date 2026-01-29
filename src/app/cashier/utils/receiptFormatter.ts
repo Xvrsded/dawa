@@ -536,29 +536,6 @@ export const formatEnhancedReceipt = async (
         )
       );
       parts.push(ESC_POS_COMMANDS.LF);
-
-      // Tambahkan logo1.png di bawah QR code
-      try {
-        // const logo1Bitmap = await convertPngToBitmap("/images/logos/logo1.png");
-        // parts.push(ESC_POS_COMMANDS.CENTER);
-        // parts.push(logo1Bitmap);
-        // parts.push(ESC_POS_COMMANDS.LF);
-        
-        // Tambahkan teks "kasira.leeasy.id" di bawah logo1.png
-        // parts.push(ESC_POS_COMMANDS.CENTER);
-        // parts.push(
-        //   stringToUint8Array("kasira.leeasy.id")
-        // );
-        parts.push(ESC_POS_COMMANDS.LF);
-      } catch (logoError) {
-        console.error('Error loading logo1.png:', logoError);
-        // Jika gagal load logo, tetap tambahkan teks
-        parts.push(ESC_POS_COMMANDS.CENTER);
-        parts.push(
-          stringToUint8Array("kasira.leeasy.id")
-        );
-        parts.push(ESC_POS_COMMANDS.LF);
-      }
     }
 
     if (shouldPrintQr) {

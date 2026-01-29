@@ -111,7 +111,7 @@ export default function BankAccountsPage() {
     <div className="bg-white rounded-lg border border-[#e6eef7]">
       <div className="p-4 border-b border-[#e6eef7] flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <div className="text-sm font-semibold text-[#1d2430]">Rekening Bank</div>
+          <div className="text-sm font-semibold text-[#1d2430]">Rekening Bank Petty Cash</div>
           <div className="text-xs text-[#6e7787]">Data rekening untuk pembayaran/transfer (teknisi ops)</div>
         </div>
         <div className="flex items-center gap-2 w-full md:w-auto">
@@ -232,8 +232,13 @@ export default function BankAccountsPage() {
                 <input
                   name="account_number"
                   defaultValue={editing?.account_number || ""}
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   className="w-full h-10 border border-[#dfe7f3] rounded-md px-3 text-sm outline-none focus:border-[#1283e3]"
                   placeholder="Nomor rekening"
+                  onChange={(e) => {
+                    e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "");
+                  }}
                   required
                 />
               </div>

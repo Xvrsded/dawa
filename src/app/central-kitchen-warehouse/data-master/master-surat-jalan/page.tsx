@@ -6,48 +6,70 @@ type OutletRow = {
   id: string;
   name: string;
   code?: string | null;
-  domicile?: string | null;
   headerBackgroundColor?: string;
   headerTextColor?: string;
 };
 
-// Sementara: data outlet dummy, nanti bisa diganti fetch dari API
-const DUMMY_OUTLETS: OutletRow[] = [
-  {
-    id: "1",
-    name: "Outlet A",
-    code: "OUT-A",
-    domicile: "Jakarta",
-    headerBackgroundColor: "#ffffff",
-    headerTextColor: "#000000",
-  },
-  {
-    id: "2",
-    name: "Outlet B",
-    code: "OUT-B",
-    domicile: "Bandung",
-    headerBackgroundColor: "#ffffff",
-    headerTextColor: "#000000",
-  },
-  {
-    id: "3",
-    name: "Outlet C",
-    code: "OUT-C",
-    domicile: "Surabaya",
-    headerBackgroundColor: "#ffffff",
-    headerTextColor: "#000000",
-  },
-];
-
 export default function MasterSuratJalanPage() {
-  const [rows, setRows] = useState<OutletRow[]>(DUMMY_OUTLETS);
-
+  const [rows, setRows] = useState<OutletRow[]>([]);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showConfirmSave, setShowConfirmSave] = useState(false);
+  const [showSuccessSave, setShowSuccessSave] = useState(false);
+
   // Filter outlet: multi select, sama pola dengan halaman forecasting
   const [selectedOutletIds, setSelectedOutletIds] = useState<string[]>([]);
   const [showOutletFilter, setShowOutletFilter] = useState(false);
   const [outletSearch, setOutletSearch] = useState("");
   const outletFilterRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        const res = await fetch("/api/warehouse/surat-jalan", {
+          method: "GET",
+        });
+
+        if (!res.ok) {
+          console.error("Gagal fetch data surat jalan:", await res.text());
+          return;
+        }
+
+        const json = await res.json().catch(() => null);
+        if (!json || !json.success || !Array.isArray(json.data)) {
+          console.error("Respons tidak valid untuk data surat jalan", json);
+          return;
+        }
+
+        if (cancelled) return;
+
+        const mapped: OutletRow[] = json.data.map((r: any) => ({
+          id: r.id,
+          name: r.name,
+          code: r.code ?? null,
+          headerBackgroundColor: r.header_background_color || "#FFFFFF",
+          headerTextColor: r.header_text_color || "#000000",
+        }));
+
+        setRows(mapped);
+      } catch (err) {
+        console.error("Error fetch data surat jalan:", err);
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleChangeColor = (
     id: string,
@@ -71,13 +93,48 @@ export default function MasterSuratJalanPage() {
     return rows.filter((r) => selectedOutletIds.includes(r.id));
   }, [rows, selectedOutletIds]);
 
-  const handleSave = () => {
-    // Nanti dihubungkan ke API / localStorage
-    setSaving(true);
-    setTimeout(() => {
+  const handleSave = async () => {
+    if (!rows.length) return;
+
+    try {
+      setSaving(true);
+
+      const payload = {
+        settings: rows.map((r) => ({
+          outletId: r.id,
+          headerBackgroundColor: r.headerBackgroundColor || "#FFFFFF",
+          headerTextColor: r.headerTextColor || "#000000",
+        })),
+      };
+
+      const res = await fetch("/api/warehouse/surat-jalan", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        console.error("Gagal menyimpan pengaturan surat jalan:", await res.text());
+        alert("Gagal menyimpan pengaturan Surat Jalan.");
+        return;
+      }
+
+      const json = await res.json().catch(() => null);
+      if (!json || !json.success) {
+        console.error("Respons gagal saat menyimpan pengaturan surat jalan", json);
+        alert("Gagal menyimpan pengaturan Surat Jalan.");
+        return;
+      }
+
+      setShowSuccessSave(true);
+    } catch (err) {
+      console.error("Error menyimpan pengaturan surat jalan:", err);
+      alert("Terjadi kesalahan saat menyimpan pengaturan Surat Jalan.");
+    } finally {
       setSaving(false);
-      alert("UI hanya simulasi: data background belum disimpan ke server.");
-    }, 600);
+    }
   };
 
   // Tutup popover filter outlet jika klik di luar
@@ -226,9 +283,6 @@ export default function MasterSuratJalanPage() {
                     Outlet
                   </th>
                   <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">
-                    Domisili
-                  </th>
-                  <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">
                     Background Color
                   </th>
                   <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">
@@ -237,10 +291,19 @@ export default function MasterSuratJalanPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {filteredRows.length === 0 ? (
+                {loading ? (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={4}
+                      className="px-3 py-6 text-center text-gray-500 text-sm"
+                    >
+                      Memuat data outlet...
+                    </td>
+                  </tr>
+                ) : filteredRows.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={4}
                       className="px-3 py-6 text-center text-gray-500 text-sm"
                     >
                       Tidak ada outlet yang cocok dengan filter.
@@ -254,9 +317,6 @@ export default function MasterSuratJalanPage() {
                       </td>
                       <td className="px-3 py-2 align-top text-black whitespace-nowrap">
                         {row.name}
-                      </td>
-                      <td className="px-3 py-2 align-top text-black whitespace-nowrap">
-                        {row.domicile || "-"}
                       </td>
                       <td className="px-3 py-2 align-top text-black min-w-[180px]">
                         <div className="flex items-center gap-3">
@@ -306,7 +366,10 @@ export default function MasterSuratJalanPage() {
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={handleSave}
+              onClick={() => {
+                if (!rows.length || saving) return;
+                setShowConfirmSave(true);
+              }}
               disabled={saving}
               className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold shadow-sm ${
                 saving
@@ -319,6 +382,54 @@ export default function MasterSuratJalanPage() {
           </div>
         </div>
       </div>
+      {showConfirmSave && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-lg shadow-xl max-w-sm w-full mx-4 p-4">
+            <div className="text-sm font-semibold text-gray-800 mb-2 text-center">
+              Yakin ingin menyimpan pengaturan Surat Jalan?
+            </div>
+            <div className="flex justify-end gap-2 mt-4 text-xs sm:text-sm">
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50"
+                onClick={() => setShowConfirmSave(false)}
+                disabled={saving}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:bg-blue-300 disabled:cursor-not-allowed"
+                onClick={async () => {
+                  setShowConfirmSave(false);
+                  await handleSave();
+                }}
+                disabled={saving}
+              >
+                Iya
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showSuccessSave && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-lg shadow-xl max-w-sm w-full mx-4 p-4">
+            <div className="text-sm font-semibold text-gray-800 mb-2 text-center">
+              Pengaturan Surat Jalan berhasil disimpan.
+            </div>
+            <div className="flex justify-center mt-4">
+              <button
+                type="button"
+                className="px-4 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold"
+                onClick={() => setShowSuccessSave(false)}
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
