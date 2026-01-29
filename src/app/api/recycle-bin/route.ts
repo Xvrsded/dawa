@@ -140,6 +140,18 @@ async function getDeletedData(type: string) {
       FROM cash_ledger cl WHERE archived = TRUE
       ORDER BY updated_at DESC
     `,
+    attendance: `
+      SELECT 
+        di.id, 
+        di.name, 
+        di.created_at, 
+        di.updated_at, 
+        di.archived,
+        'attendance' as data_type,
+        0 as attendance_count
+      FROM deleted_items di WHERE di.data_type = 'attendance'
+      ORDER BY di.updated_at DESC
+    `,
   };
 
   if (!queries[type]) {
