@@ -41,8 +41,8 @@ export async function GET(req: NextRequest) {
         oa.user_id,
         COALESCE(ok.full_name, u.full_name, '') AS nama,
         COALESCE((oa.check_in_time AT TIME ZONE 'UTC')::date, (oa.created_at AT TIME ZONE 'UTC')::date) AS tanggal,
-        to_char(oa.check_in_time, 'HH24:MI') AS jam_masuk,
-        to_char(oa.check_out_time, 'HH24:MI') AS jam_pulang,
+        to_char(oa.check_in_time, 'HH24:MI:SS') AS jam_masuk,
+        to_char(oa.check_out_time, 'HH24:MI:SS') AS jam_pulang,
         oa.status,
         oa.note,
         oa.check_in_photo,
@@ -58,21 +58,32 @@ export async function GET(req: NextRequest) {
 
     const rows = await query(sql, params);
 
-    const data = rows.map((r: any) => ({
-      id: r.id,
-      outletId: r.outlet_id,
-      outletName: r.outlet_name || "",
-      outletKeeperId: r.outlet_keeper_id,
-      userId: r.user_id,
-      nama: r.nama || "",
-      tanggal: r.tanggal ? new Date(r.tanggal).toISOString().split("T")[0] : "",
-      jamMasuk: r.jam_masuk || "",
-      jamPulang: r.jam_pulang || "",
-      status: r.status || "",
-      note: r.note || null,
-      checkInPhoto: r.check_in_photo || null,
-      checkOutPhoto: r.check_out_photo || null,
-    }));
+    const data = rows.map((r: any) => {
+      // Format timestamp sama seperti maintenance/teknisi: DD/MM/YYYY, HH.MM.SS WIB
+      let timestamp = "";
+      if (r.tanggal && r.jam_masuk) {
+        const date = new Date(r.tanggal);
+        const dateStr = `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
+        const timeStr = r.jam_masuk.replace(/:/g, '.');
+        timestamp = `${dateStr}, ${timeStr} WIB`;
+      }
+
+      return {
+        id: r.id,
+        outletId: r.outlet_id,
+        outletName: r.outlet_name || "",
+        outletKeeperId: r.outlet_keeper_id,
+        userId: r.user_id,
+        nama: r.nama || "",
+        tanggal: timestamp,
+        jamMasuk: r.jam_masuk || "",
+        jamPulang: r.jam_pulang || "",
+        status: r.status || "",
+        note: r.note || null,
+        checkInPhoto: r.check_in_photo || null,
+        checkOutPhoto: r.check_out_photo || null,
+      };
+    });
 
     return NextResponse.json({ ok: true, data });
   } catch (error: any) {
