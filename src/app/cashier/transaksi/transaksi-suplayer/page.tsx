@@ -31,6 +31,7 @@ export default function TransaksiPage() {
     Record<string, any[]>
   >({});
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
+  const [complaintNumber, setComplaintNumber] = useState<string | null>(null);
   const [complaintLoading, setComplaintLoading] = useState(false);
 
   // Status complaint per transaksi (warehouse_sale)
@@ -187,6 +188,8 @@ export default function TransaksiPage() {
 
           const transformedData = jsonHist.data.map((ws: any) => ({
             id: ws.id,
+            order_number: ws.order_number, // Tambahkan mapping order_number
+            warehouseName: ws.warehouse_name, // Tambahkan mapping warehouse_name
             waktu: ws.sale_date
               ? new Date(ws.sale_date).toLocaleString("id-ID", {
                   day: "2-digit",
@@ -447,6 +450,23 @@ export default function TransaksiPage() {
     setComplainStatus("loading");
 
     try {
+      // Generate complaint number terlebih dahulu
+      const complaintNumberRes = await fetch("/api/warehouse-complaint/generate-complaint-number", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          warehouse_sale_id: detailTx.id,
+          warehouse_id: detailTx.raw?.warehouse_id, // Kirim warehouse_id dari data transaksi
+        }),
+      });
+
+      const complaintNumberJson = await complaintNumberRes.json().catch(() => ({}));
+      if (!complaintNumberRes.ok || !complaintNumberJson.success) {
+        throw new Error(complaintNumberJson.message || "Gagal generate nomor complaint");
+      }
+
+      const complaintNumber = complaintNumberJson.data.complaint_number;
+
       // Upload semua file terlebih dahulu dan isi attachment_url per item
       const updatedItems: typeof complainItems = { ...complainItems };
 
@@ -516,6 +536,7 @@ export default function TransaksiPage() {
         body: JSON.stringify({
           action: "create",
           warehouse_sale_id: detailTx.id,
+          complaint_number: complaintNumber, // Kirim complaint number yang sudah digenerate
           items: payloadItems,
         }),
       });
@@ -584,6 +605,7 @@ export default function TransaksiPage() {
     setShowComplainForm(false);
     setComplaintHistoryByItem({});
     setExpandedItemId(null);
+    setComplaintNumber(null); // Reset complaint number
     setComplaintLoading(false);
   };
 
@@ -610,13 +632,22 @@ export default function TransaksiPage() {
         }
 
         const grouped: Record<string, any[]> = {};
+        let foundComplaintNumber: string | null = null;
+        
         for (const row of json.data) {
           const itemId = row?.item_id ? String(row.item_id) : "";
           if (!itemId) continue;
           if (!grouped[itemId]) grouped[itemId] = [];
           grouped[itemId].push(row);
+          
+          // Ambil complaint_number dari data complaint
+          if (!foundComplaintNumber && row?.complaint_number) {
+            foundComplaintNumber = row.complaint_number;
+          }
         }
+        
         setComplaintHistoryByItem(grouped);
+        setComplaintNumber(foundComplaintNumber);
         setExpandedItemId(null);
         setComplaintLoading(false);
       } catch (e) {
@@ -801,10 +832,11 @@ export default function TransaksiPage() {
         <div className="bg-white rounded-lg border shadow-sm overflow-hidden">
           {/* Desktop Table */}
           <div className="hidden lg:block">
-            <div className="grid grid-cols-7 gap-4 px-4 py-3 bg-gray-50 text-xs font-semibold text-gray-600 min-w-[900px]">
+            <div className="grid grid-cols-8 gap-4 px-4 py-3 bg-gray-50 text-xs font-semibold text-gray-600 min-w-[1000px]">
               <div>ID</div>
               <div>Waktu</div>
               <div>Outlet</div>
+              <div>Warehouse</div>
               <div>Status</div>
               <div>Keterangan</div>
               <div className="text-center">Total</div>
@@ -814,18 +846,19 @@ export default function TransaksiPage() {
               filteredTransactions.map((transaction, index) => (
                 <div
                   key={`${transaction.id}-${index}`}
-                  className="grid grid-cols-7 gap-4 px-4 py-3 border-b border-gray-100 text-sm min-w-[900px]"
+                  className="grid grid-cols-8 gap-4 px-4 py-3 border-b border-gray-100 text-sm min-w-[1000px]"
                 >
                   <div
                     className="font-medium text-gray-900 truncate"
-                    title={transaction.order_number || transaction.id || "-"}
+                    title={transaction.order_number || "-"}
                   >
-                    {transaction.order_number || shortId(transaction.id)}
+                    {transaction.order_number || "-"}
                   </div>
                   <div className="text-gray-600 font-semibold">
                     {transaction.waktu}
                   </div>
                   <div className="text-gray-600">{transaction.outletName}</div>
+                  <div className="text-gray-600">{transaction.warehouseName || "-"}</div>
                   {(() => {
                     const info = getDisplayStatusInfo(transaction);
                     return (
@@ -887,14 +920,22 @@ export default function TransaksiPage() {
                     <div className="flex-1 min-w-0">
                       <div
                         className="font-medium text-gray-900 text-sm truncate"
-                        title={transaction.order_number || transaction.id || "-"}
+                        title={transaction.order_number || "-"}
                       >
                         <span className="font-semibold">No. Order:</span>{" "}
-                        {transaction.order_number || transaction.id}
+                        {transaction.order_number || "-"}
                       </div>
                       <div className="text-sm text-gray-500 mt-2">
                         <span className="font-semibold">Waktu:</span>{" "}
                         {transaction.waktu}
+                      </div>
+                      <div className="text-sm text-gray-500 mt-1">
+                        <span className="font-semibold">Outlet:</span>{" "}
+                        {transaction.outletName}
+                      </div>
+                      <div className="text-sm text-gray-500 mt-1">
+                        <span className="font-semibold">Warehouse:</span>{" "}
+                        {transaction.warehouseName || "-"}
                       </div>
                     </div>
                     {(() => {
@@ -1031,7 +1072,7 @@ export default function TransaksiPage() {
             <div className="space-y-2 text-gray-800 text-sm">
               <div>
                 <span className="font-semibold">No. Order:</span>{" "}
-                {detailTx?.order_number || detailTx?.id || "-"}
+                {detailTx?.order_number || "-"}
               </div>
               <div>
                 <span className="font-semibold">Tanggal Transaksi:</span>{" "}
@@ -1040,6 +1081,10 @@ export default function TransaksiPage() {
               <div>
                 <span className="font-semibold">Nama Outlet:</span>{" "}
                 {detailTx?.outletName || "-"}
+              </div>
+              <div>
+                <span className="font-semibold">Nama Warehouse:</span>{" "}
+                {detailTx?.warehouseName || "-"}
               </div>
               <div>
                 <span className="font-semibold">Status Transaksi:</span>
@@ -1072,7 +1117,14 @@ export default function TransaksiPage() {
                     if (status === "resolved") {
                       return (
                         <div className="mt-3 p-2 rounded border border-green-200 bg-green-50 text-green-700 text-sm flex items-center justify-between">
-                          <span>Status Complain: Sudah Diselesaikan</span>
+                          <div>
+                            <span>Status Complain: Sudah Diselesaikan</span>
+                            {complaintNumber && (
+                              <div className="mt-1">
+                                <span className="font-semibold">Kode Complaint:</span> {complaintNumber}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       );
                     }
@@ -1080,14 +1132,28 @@ export default function TransaksiPage() {
                     if (status === "rejected") {
                       return (
                         <div className="mt-3 p-2 rounded border border-gray-200 bg-gray-50 text-gray-700 text-sm flex items-center justify-between">
-                          <span>Status Complain: Dibatalkan</span>
+                          <div>
+                            <span>Status Complain: Dibatalkan</span>
+                            {complaintNumber && (
+                              <div className="mt-1">
+                                <span className="font-semibold">Kode Complaint:</span> {complaintNumber}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       );
                     }
 
                     return (
                       <div className="mt-3 p-2 rounded border border-orange-200 bg-orange-50 text-orange-700 text-sm flex items-center justify-between">
-                        <span>Status Complain: Dikirim</span>
+                        <div>
+                          <span>Status Complain: Dikirim</span>
+                          {complaintNumber && (
+                            <div className="mt-1">
+                              <span className="font-semibold">Kode Complaint:</span> {complaintNumber}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     );
                   })()}

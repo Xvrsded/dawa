@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { useAuth } from "@/app/contexts/AuthContext";
+import { useRouter } from "next/navigation";
 
 type LaporanSub = "bahan_baku_harian" | "bahan_baku_mingguan" | "peralatan" | "besar_rutin" | "besar_khusus";
 type CurrentTimeParts = {
@@ -155,6 +156,7 @@ export function CashierStateProvider({
   children: React.ReactNode;
 }) {
   const { user } = useAuth();
+  const router = useRouter();
   // Sidebar states (default: terbuka)
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeMenu, setActiveMenu] = useState("Point of Sale");
@@ -356,9 +358,9 @@ export function CashierStateProvider({
               if (shouldNavigate) {
                 // Clear saved data before navigating
                 localStorage.removeItem(`stock-opname-${code}`);
-                // Use Next.js router for navigation
-                window.location.href = url;
-                return true; // Navigation occurred
+                // Use Next.js router for smooth navigation
+                router.push(url);
+                return true; // Navigation should proceed
               } else {
                 // User cancelled - do nothing, stay on current page
                 // Don't navigate, don't refresh, just return
@@ -373,9 +375,29 @@ export function CashierStateProvider({
     }
     
     // Navigate normally if no unsaved data or not on stock opname page
-    window.location.href = url;
-    return true; // Navigation occurred
+    router.push(url);
+    return true; // Navigation should proceed
   };
+
+  // Clear page loading state after navigation completes
+  useEffect(() => {
+    const handleRouteChangeComplete = () => {
+      setIsPageLoading(false);
+    };
+
+    // Listen for route changes
+    const originalPush = router.push;
+    router.push = (...args) => {
+      originalPush(...args);
+      // Small delay to ensure page has started loading
+      setTimeout(handleRouteChangeComplete, 300);
+    };
+
+    return () => {
+      // Restore original router.push on cleanup
+      router.push = originalPush;
+    };
+  }, [router]);
 
   const value: CashierStateContextValue = {
     // Sidebar states

@@ -56,7 +56,8 @@ export async function GET(req: Request) {
         c.created_at,
         wsc.id AS complaint_id,
         wsc.status AS complaint_status,
-        wsc.sale_date
+        wsc.sale_date,
+        wsc.complaint_number
       FROM warehouse_sale_complaint_item c
       JOIN warehouse_sale_complaint wsc ON c.complaint_id = wsc.id
       JOIN warehouse_sale ws ON wsc.warehouse_sale_id = ws.id
@@ -251,7 +252,18 @@ export async function POST(req: Request) {
         "quantity_mismatch",
       ]);
 
-      // Ambil sale_date dari warehouse_sale untuk disimpan di complaint dan generate complaint_number
+      // Validasi complaint_number dari request body
+      const { complaint_number } = body;
+      
+      if (!complaint_number) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { success: false, message: "complaint_number is required" },
+          { status: 400 }
+        );
+      }
+
+      // Ambil sale_date dari warehouse_sale untuk disimpan di complaint
       const saleRes = await client.query(
         `SELECT sale_date FROM warehouse_sale WHERE id = $1 AND outlet_id = $2`,
         [warehouse_sale_id, outletId]
@@ -267,53 +279,13 @@ export async function POST(req: Request) {
 
       const saleDate = saleRes.rows[0].sale_date as Date;
 
-      // Generate complaint_number: K-WH-CC-DDMMYY-XXXXX
-      const outletRes = await client.query(
-        `SELECT code FROM outlet WHERE id = $1`,
-        [outletId]
-      );
-      const outletCode: string = (outletRes.rows[0]?.code || "").toString().trim();
-
-      const d = saleDate instanceof Date ? saleDate : new Date(saleDate);
-      const day = String(d.getDate()).padStart(2, "0");
-      const month = String(d.getMonth() + 1).padStart(2, "0");
-      const yearShort = String(d.getFullYear()).slice(-2);
-      const datePart = `${day}${month}${yearShort}`;
-
-      // Generate sequence 5 digit terakhir secara berurutan per outlet + tanggal (DDMMYY)
-      const seqRes = await client.query(
-        `SELECT complaint_number
-           FROM warehouse_sale_complaint
-          WHERE outlet_id = $1
-            AND to_char(sale_date, 'DDMMYY') = $2
-            AND complaint_number IS NOT NULL
-            AND complaint_number <> ''
-          ORDER BY complaint_number DESC
-          LIMIT 1`,
-        [outletId, datePart]
-      );
-
-      let nextSeqNumber = 1;
-      const lastComplaint: string | undefined = seqRes.rows[0]?.complaint_number;
-
-      if (lastComplaint) {
-        const lastPart = (lastComplaint as string).split("-").pop() || "0";
-        const parsed = parseInt(lastPart, 10);
-        if (Number.isFinite(parsed) && parsed > 0) {
-          nextSeqNumber = parsed + 1;
-        }
-      }
-
-      const sequence = String(nextSeqNumber).padStart(5, "0");
-      const complaintNumber = `K-WH-${outletCode}-${datePart}-${sequence}`;
-
       // Insert header complaint dengan status 'open'
       const complaintId = uuidv4();
       await client.query(
         `INSERT INTO warehouse_sale_complaint (
            id, warehouse_sale_id, outlet_id, sale_date, outlet_keeper_id, status, complaint_number, created_at, updated_at, archived
          ) VALUES ($1,$2,$3,$4,$5,'open',$6,NOW(),NOW(),false)`,
-        [complaintId, warehouse_sale_id, outletId, saleDate, outletKeeperId, complaintNumber]
+        [complaintId, warehouse_sale_id, outletId, saleDate, outletKeeperId, complaint_number]
       );
 
       for (const it of items) {
