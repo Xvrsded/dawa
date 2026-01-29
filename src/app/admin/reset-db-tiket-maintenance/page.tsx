@@ -78,6 +78,42 @@ export default function ResetDbTiketMaintenancePage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+  
+  // State for checkbox selection
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selectAll, setSelectAll] = useState(false);
+
+  // Handle individual checkbox selection
+  const handleCheckboxChange = (id: string) => {
+    const newSelectedIds = new Set(selectedIds);
+    if (newSelectedIds.has(id)) {
+      newSelectedIds.delete(id);
+    } else {
+      newSelectedIds.add(id);
+    }
+    setSelectedIds(newSelectedIds);
+    
+    // Update select all state
+    setSelectAll(newSelectedIds.size === rows.length && rows.length > 0);
+  };
+
+  // Handle select all checkbox
+  const handleSelectAllChange = () => {
+    if (selectAll) {
+      setSelectedIds(new Set());
+      setSelectAll(false);
+    } else {
+      const allIds = rows.map(row => row.id).filter(Boolean);
+      setSelectedIds(new Set(allIds));
+      setSelectAll(true);
+    }
+  };
+
+  // Reset selections when data changes
+  useEffect(() => {
+    setSelectedIds(new Set());
+    setSelectAll(false);
+  }, [rows]);
 
   const fetchCount = async () => {
     setLoading(true);
@@ -126,13 +162,19 @@ export default function ResetDbTiketMaintenancePage() {
       const res = await fetch("/api/admin/reset-maintenance-jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: adminPassword }),
+        body: JSON.stringify({ 
+          password: adminPassword,
+          selectedIds: Array.from(selectedIds)
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) {
         throw new Error(json?.error || "Gagal reset data");
       }
-      setSubmitSuccess("Data tiket maintenance berhasil di-reset");
+      const deletedCount = selectedIds.size > 0 ? selectedIds.size : count;
+      setSubmitSuccess(`${deletedCount} data tiket maintenance berhasil dihapus`);
+      setSelectedIds(new Set());
+      setSelectAll(false);
       await fetchCount();
       setTimeout(() => closeConfirm(), 800);
     } catch (e: any) {
@@ -162,6 +204,11 @@ export default function ResetDbTiketMaintenancePage() {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="text-sm text-gray-700">
               Total data saat ini: <span className="font-semibold">{loading ? "..." : String(count)}</span>
+              {selectedIds.size > 0 && (
+                <span className="ml-4 text-blue-600">
+                  <span className="font-semibold">{selectedIds.size}</span> data dipilih
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -175,11 +222,27 @@ export default function ResetDbTiketMaintenancePage() {
               >
                 {loading ? "Memuat..." : "Refresh"}
               </button>
+              {selectedIds.size > 0 && (
+                <button
+                  onClick={() => {
+                    setSelectedIds(new Set());
+                    setSelectAll(false);
+                  }}
+                  className="px-4 py-2 rounded-lg text-sm font-semibold bg-gray-500 hover:bg-gray-600 text-white cursor-pointer"
+                >
+                  Clear Selection
+                </button>
+              )}
               <button
                 onClick={openConfirm}
-                className="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-700 text-white cursor-pointer"
+                disabled={selectedIds.size === 0 && count === 0}
+                className={`px-4 py-2 rounded-lg text-sm font-semibold ${
+                  selectedIds.size === 0 && count === 0
+                    ? "bg-gray-300 text-gray-600 cursor-not-allowed"
+                    : "bg-red-600 hover:bg-red-700 text-white cursor-pointer"
+                }`}
               >
-                Reset
+                {selectedIds.size > 0 ? `Hapus (${selectedIds.size})` : "Hapus Semua"}
               </button>
             </div>
           </div>
@@ -190,6 +253,15 @@ export default function ResetDbTiketMaintenancePage() {
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 w-12">
+                    <input
+                      type="checkbox"
+                      checked={selectAll}
+                      onChange={handleSelectAllChange}
+                      disabled={rows.length === 0}
+                      className="rounded border-gray-300"
+                    />
+                  </th>
                   {getColumns(rows.length > 0 ? rows[0] : null).map((k) => (
                     <th
                       key={k}
@@ -204,7 +276,7 @@ export default function ResetDbTiketMaintenancePage() {
                 {loading ? (
                   <tr>
                     <td
-                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length)}
+                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length) + 1}
                       className="px-4 py-6 text-center text-sm font-semibold text-gray-800"
                     >
                       Memuat data...
@@ -213,15 +285,23 @@ export default function ResetDbTiketMaintenancePage() {
                 ) : rows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length)}
+                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length) + 1}
                       className="px-4 py-6 text-center text-sm font-semibold text-gray-800"
                     >
                       Tidak ada data
                     </td>
                   </tr>
                 ) : (
-                  rows.map((r, idx) => (
+                  rows.map((r: any, idx: number) => (
                     <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(r.id)}
+                          onChange={() => handleCheckboxChange(r.id)}
+                          className="rounded border-gray-300"
+                        />
+                      </td>
                       {getColumns(rows[0]).map((k) => (
                         <td
                           key={k}
@@ -243,9 +323,13 @@ export default function ResetDbTiketMaintenancePage() {
         {confirmOpen && (
           <div className="fixed inset-0 z-[10005] flex items-center justify-center bg-black/60">
             <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md text-gray-800">
-              <h3 className="text-lg font-semibold">Konfirmasi Reset Tiket Maintenance</h3>
+              <h3 className="text-lg font-semibold">Konfirmasi Hapus Tiket Maintenance</h3>
               <p className="text-sm text-gray-600 mt-2">
-                Total data yang akan dihapus: <span className="font-semibold">{String(count)}</span>
+                {selectedIds.size > 0 ? (
+                  <>Total data yang akan dihapus: <span className="font-semibold">{selectedIds.size}</span> data yang dipilih</>
+                ) : (
+                  <>Total data yang akan dihapus: <span className="font-semibold">{String(count)}</span> data</>
+                )}
               </p>
 
               <div className="mt-4">
