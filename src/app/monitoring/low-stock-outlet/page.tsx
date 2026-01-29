@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as XLSX from "xlsx-js-style";
 import { Activity } from "lucide-react";
+import { formatDateTimeLengkap } from "@/utils/datetime";
 
 type OutletOption = {
   outlet_id: string;
@@ -259,7 +260,7 @@ function MonitoringLowStockOutletInner() {
             {formatTime(currentTime)}
           </div>
           <div className="text-sm sm:text-base lg:text-xl text-emerald-500 uppercase font-semibold mt-1">
-            {formatDate(currentTime)}
+            {formatDateTimeLengkap(currentTime)}
           </div>
         </div>
       </header>

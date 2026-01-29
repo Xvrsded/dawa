@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { formatDateTimeLengkap } from "@/utils/datetime";
 import { fetchMaintenanceJobs, fetchMaintenanceJobTechnicians, fetchOutletAttendance, fetchMonitoringTransactionSummary, fetchMonitoringOutletPerformance } from "../services/database";
 import {
   Clock,
@@ -321,13 +322,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
             let timestamp = "-";
             if (job.created_at) {
               const createdDate = new Date(job.created_at);
-              // Konversi ke timezone Jakarta
-              const utc = createdDate.getTime() + (createdDate.getTimezoneOffset() * 60000);
-              const jakartaOffset = 7 * 60 * 60 * 1000;
-              const jakartaDate = new Date(utc + jakartaOffset);
-              const dateStr = `${jakartaDate.getDate()}/${jakartaDate.getMonth() + 1}/${jakartaDate.getFullYear()}`;
-              const time = `${String(jakartaDate.getHours()).padStart(2, '0')}.${String(jakartaDate.getMinutes()).padStart(2, '0')}.${String(jakartaDate.getSeconds()).padStart(2, '0')}`;
-              timestamp = `${dateStr}, ${time} WIB`;
+              timestamp = formatDateTimeLengkap(createdDate);
             }
 
             return {
@@ -680,7 +675,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
               {formatTime(currentTime)}
             </div>
             <div className="text-xs sm:text-sm lg:text-base text-emerald-400 uppercase font-semibold mt-0.5">
-              {formatDate(currentTime)}
+              {formatDateTimeLengkap(currentTime)}
             </div>
           </div>
         </header>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { formatCell } from "@/utils/datetime";
 
 type AnyRow = Record<string, any>;
 
@@ -31,46 +32,17 @@ function getColumns(sample: AnyRow | null | undefined) {
   return cols.length > 0 ? cols : ["-"];
 }
 
-function formatCell(v: any) {
-  if (v === null || v === undefined) return "";
-  if (v instanceof Date) {
-    return new Intl.DateTimeFormat("id-ID", {
-      timeZone: "Asia/Jakarta",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    }).format(v);
-  }
-  if (typeof v === "object") return JSON.stringify(v);
-  const s = String(v);
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(s)) {
-    const d = new Date(s);
-    if (!Number.isNaN(d.getTime())) {
-      return new Intl.DateTimeFormat("id-ID", {
-        timeZone: "Asia/Jakarta",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      }).format(d);
-    }
-  }
-  if (s.length > 28 && s.includes("-")) return s.slice(0, 8) + "…" + s.slice(-4);
-  return s;
-}
-
 export default function ResetDataAbsenPage() {
   const [count, setCount] = useState<number>(0);
   const [rows, setRows] = useState<AnyRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selectAll, setSelectAll] = useState(false);
+
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleteMode, setDeleteMode] = useState<'all' | 'selected'>('all');
   const [adminPassword, setAdminPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -87,9 +59,14 @@ export default function ResetDataAbsenPage() {
       if (!res.ok) throw new Error(json?.error || "Gagal memuat data");
       setCount(Number(json?.data?.outlet_attendance_count || 0));
       setRows((json?.data?.rows || []) as AnyRow[]);
+      // Reset selection when data changes
+      setSelectedIds(new Set());
+      setSelectAll(false);
     } catch (e: any) {
       setErrorMsg(e?.message || "Gagal memuat data");
       setRows([]);
+      setSelectedIds(new Set());
+      setSelectAll(false);
     } finally {
       setLoading(false);
     }
@@ -99,7 +76,8 @@ export default function ResetDataAbsenPage() {
     fetchCount();
   }, []);
 
-  const openConfirm = () => {
+  const openConfirm = (mode: 'all' | 'selected' = 'all') => {
+    setDeleteMode(mode);
     setAdminPassword("");
     setSubmitError(null);
     setSubmitSuccess(null);
@@ -114,22 +92,50 @@ export default function ResetDataAbsenPage() {
     setSubmitSuccess(null);
   };
 
+  const handleSelectAll = (checked: boolean) => {
+    setSelectAll(checked);
+    if (checked) {
+      const allIds = new Set(rows.map(r => r.id));
+      setSelectedIds(allIds);
+    } else {
+      setSelectedIds(new Set());
+    }
+  };
+
+  const handleSelectRow = (id: string, checked: boolean) => {
+    const newSelected = new Set(selectedIds);
+    if (checked) {
+      newSelected.add(id);
+    } else {
+      newSelected.delete(id);
+    }
+    setSelectedIds(newSelected);
+    setSelectAll(newSelected.size === rows.length && rows.length > 0);
+  };
+
   const doReset = async () => {
     setSubmitting(true);
     setSubmitError(null);
     setSubmitSuccess(null);
 
     try {
+      const payload: any = { password: adminPassword };
+      if (deleteMode === 'selected') {
+        payload.ids = Array.from(selectedIds);
+      }
+
       const res = await fetch("/api/admin/reset-outlet-attendance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: adminPassword }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) {
         throw new Error(json?.error || "Gagal reset data");
       }
-      setSubmitSuccess("Data absen berhasil di-reset");
+      
+      const deletedCount = deleteMode === 'selected' ? selectedIds.size : json?.deleted?.outlet_attendance || 0;
+      setSubmitSuccess(`Berhasil menghapus ${deletedCount} data absen`);
       await fetchCount();
       setTimeout(() => closeConfirm(), 800);
     } catch (e: any) {
@@ -162,6 +168,11 @@ export default function ResetDataAbsenPage() {
             <div className="text-sm text-gray-700">
               Total data saat ini:{" "}
               <span className="font-semibold">{loading ? "..." : String(count)}</span>
+              {selectedIds.size > 0 && (
+                <span className="ml-3 text-blue-600">
+                  ({selectedIds.size} data dipilih)
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -175,11 +186,19 @@ export default function ResetDataAbsenPage() {
               >
                 {loading ? "Memuat..." : "Refresh"}
               </button>
+              {selectedIds.size > 0 && (
+                <button
+                  onClick={() => openConfirm('selected')}
+                  className="px-4 py-2 rounded-lg text-sm font-semibold bg-orange-600 hover:bg-orange-700 text-white cursor-pointer"
+                >
+                  Hapus ({selectedIds.size})
+                </button>
+              )}
               <button
-                onClick={openConfirm}
+                onClick={() => openConfirm('all')}
                 className="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-700 text-white cursor-pointer"
               >
-                Reset
+                Reset Semua
               </button>
             </div>
           </div>
@@ -190,6 +209,15 @@ export default function ResetDataAbsenPage() {
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
+                  <th className="px-4 py-3 text-left">
+                    <input
+                      type="checkbox"
+                      checked={selectAll}
+                      onChange={(e) => handleSelectAll(e.target.checked)}
+                      className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      disabled={loading || rows.length === 0}
+                    />
+                  </th>
                   {getColumns(rows.length > 0 ? rows[0] : null).map((k) => (
                     <th
                       key={k}
@@ -204,7 +232,7 @@ export default function ResetDataAbsenPage() {
                 {loading ? (
                   <tr>
                     <td
-                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length)}
+                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length + 1)}
                       className="px-4 py-6 text-center text-sm font-semibold text-gray-800"
                     >
                       Memuat data...
@@ -213,7 +241,7 @@ export default function ResetDataAbsenPage() {
                 ) : rows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length)}
+                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length + 1)}
                       className="px-4 py-6 text-center text-sm font-semibold text-gray-800"
                     >
                       Tidak ada data
@@ -222,6 +250,15 @@ export default function ResetDataAbsenPage() {
                 ) : (
                   rows.map((r, idx) => (
                     <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                      <td className="px-4 py-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(r.id)}
+                          onChange={(e) => handleSelectRow(r.id, e.target.checked)}
+                          className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          disabled={loading}
+                        />
+                      </td>
                       {getColumns(rows[0]).map((k) => (
                         <td
                           key={k}
@@ -243,9 +280,14 @@ export default function ResetDataAbsenPage() {
         {confirmOpen && (
           <div className="fixed inset-0 z-[10005] flex items-center justify-center bg-black/60">
             <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md text-gray-800">
-              <h3 className="text-lg font-semibold">Konfirmasi Reset Data Absen</h3>
+              <h3 className="text-lg font-semibold">
+                {deleteMode === 'all' ? 'Konfirmasi Reset Semua Data' : 'Konfirmasi Hapus Data Terpilih'}
+              </h3>
               <p className="text-sm text-gray-600 mt-2">
-                Total data yang akan dihapus: <span className="font-semibold">{String(count)}</span>
+                {deleteMode === 'all' 
+                  ? `Total data yang akan dihapus: ${String(count)}`
+                  : `Total data yang akan dihapus: ${String(selectedIds.size)}`
+                }
               </p>
 
               <div className="mt-4">
@@ -283,7 +325,7 @@ export default function ResetDataAbsenPage() {
                   disabled={submitting || !adminPassword}
                   className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm disabled:opacity-50"
                 >
-                  {submitting ? "Memproses..." : "Ya, Reset"}
+                  {submitting ? "Memproses..." : (deleteMode === 'all' ? 'Ya, Reset Semua' : 'Ya, Hapus')}
                 </button>
               </div>
             </div>
