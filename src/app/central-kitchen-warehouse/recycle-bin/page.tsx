@@ -61,16 +61,14 @@ export default function WarehouseRecycleBinPage() {
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
   const [isBatchRestoring, setIsBatchRestoring] = useState(false);
 
-  // Pagination State (Adding pagination as well if missing or enhancing existing)
-  // Assuming simple pagination for now or using all items if pagination not fully implemented in original file, 
-  // but better to implement it if copying from reference.
-  // The original file seems to show all items. Let's stick to showing all if pagination wasn't there, 
-  // or add pagination if requested. The prompt asked for "checklist feature".
-  // Let's add the batch functions.
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
-  // Reset selection when changing tabs
+  // Reset selection and page when changing tabs
   useEffect(() => {
     setSelectedForDelete(new Set());
+    setCurrentPage(1);
   }, [activeTab]);
 
   const tabs = [
@@ -104,10 +102,17 @@ export default function WarehouseRecycleBinPage() {
     }
   };
 
-  const currentItems = useMemo(() => {
+  const allItems = useMemo(() => {
     if (!deletedData) return [];
     return deletedData[activeTab] || [];
   }, [deletedData, activeTab]);
+
+  const totalPages = Math.ceil(allItems.length / itemsPerPage);
+
+  const currentItems = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return allItems.slice(start, start + itemsPerPage);
+  }, [allItems, currentPage]);
 
   const getDependencyInfo = (item: DeletedItem): string[] => {
     const info: string[] = [];
@@ -315,14 +320,14 @@ export default function WarehouseRecycleBinPage() {
   return (
     <div className="space-y-6 p-4 md:p-6 lg:p-8">
       {/* Header */}
-      <div className="bg-white rounded-2xl md:rounded-3xl border border-[#e6eef7] shadow-lg overflow-hidden">
-        <div className="h-20 md:h-24 bg-gradient-to-r from-orange-400 to-red-500 flex items-center px-4 md:px-8 gap-3 md:gap-4">
-          <div className="w-10 md:w-12 h-10 md:h-12 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
-            <TrashIcon className="w-5 md:w-8 h-5 md:h-8 text-white" />
+      <div className="bg-white rounded-xl border border-[#e6eef7] shadow-sm overflow-hidden">
+        <div className="h-16 md:h-20 bg-white border-b border-[#eef2f7] flex items-center px-4 md:px-6 gap-3 md:gap-4">
+          <div className="w-10 md:w-12 h-10 md:h-12 bg-red-50 rounded-xl flex items-center justify-center flex-shrink-0">
+            <TrashIcon className="w-5 md:w-6 h-5 md:h-6 text-red-500" />
           </div>
           <div className="flex-1 min-w-0">
-            <h1 className="text-lg md:text-2xl font-bold text-white truncate">Warehouse Recycle Bin</h1>
-            <p className="text-white/80 text-xs md:text-sm">Kelola data gudang yang telah dihapus</p>
+            <h1 className="text-lg md:text-xl font-bold text-[#1d2430] truncate">Warehouse Recycle Bin</h1>
+            <p className="text-[#7a8190] text-xs md:text-sm">Kelola data gudang yang telah dihapus</p>
           </div>
         </div>
 
@@ -435,7 +440,8 @@ export default function WarehouseRecycleBinPage() {
       </div>
 
       {/* Content */}
-      <div className="bg-white rounded-2xl md:rounded-3xl border border-[#e6eef7] shadow-lg overflow-hidden">
+      {/* Content */}
+      <div className="bg-white rounded-xl border border-[#e6eef7] shadow-sm overflow-hidden">
         {currentItems.length === 0 ? (
           <div className="py-12 md:py-16 px-4 text-center">
             <div className="w-16 md:w-20 h-16 md:h-20 bg-gradient-to-br from-gray-100 to-gray-50 rounded-full flex items-center justify-center mx-auto mb-3 md:mb-4 shadow-sm">
@@ -549,26 +555,24 @@ export default function WarehouseRecycleBinPage() {
                         </p>
                       </td>
                       <td className="px-4 md:px-6 py-3 md:py-4">
-                        <div className="flex gap-1.5 md:gap-2 justify-end flex-col md:flex-row">
+                        <div className="flex gap-1.5 md:gap-2 justify-end flex-row">
                           <button
                             onClick={() => handleRestore(item)}
                             disabled={isRestoring}
-                            className="px-2 md:px-3 py-1.5 md:py-2 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-600 font-bold rounded-lg text-xs md:text-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center md:justify-start gap-1 md:gap-1.5"
+                            className="px-2 md:px-3 py-1.5 md:py-2 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-600 font-bold rounded-lg text-xs md:text-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
                             title="Kembalikan data"
                           >
-                            <RotateCcwIcon className="w-3.5 md:w-4 h-3.5 md:h-4 flex-shrink-0" />
-                            <span className="hidden md:inline">Kembalikan</span>
-                            <span className="md:hidden text-xs">Kembali</span>
+                            <RotateCcwIcon className="w-4 h-4" />
+                            <span className="hidden md:inline">Pulihkan</span>
                           </button>
                           <button
                             onClick={() => handleDeletePermanent(item)}
                             disabled={isDeleting}
-                            className="px-2 md:px-3 py-1.5 md:py-2 bg-red-50 hover:bg-red-100 active:bg-red-200 text-red-600 font-bold rounded-lg text-xs md:text-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center md:justify-start gap-1 md:gap-1.5"
+                            className="px-2 md:px-3 py-1.5 md:py-2 bg-red-50 hover:bg-red-100 active:bg-red-200 text-red-600 font-bold rounded-lg text-xs md:text-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
                             title="Hapus permanen"
                           >
-                            <TrashIcon className="w-3.5 md:w-4 h-3.5 md:h-4 flex-shrink-0" />
+                            <TrashIcon className="w-4 h-4" />
                             <span className="hidden md:inline">Hapus</span>
-                            <span className="md:hidden text-xs">Hapus</span>
                           </button>
                         </div>
                       </td>
@@ -577,6 +581,52 @@ export default function WarehouseRecycleBinPage() {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* Pagination Controls */}
+        {allItems.length > itemsPerPage && (
+          <div className="px-4 md:px-8 py-4 border-t border-[#eef2f7] flex items-center justify-between bg-gray-50">
+            <div className="text-sm text-gray-600">
+               Menampilkan <span className="font-bold">{(currentPage - 1) * itemsPerPage + 1}</span> sampai <span className="font-bold">{Math.min(currentPage * itemsPerPage, allItems.length)}</span> dari <span className="font-bold">{allItems.length}</span> data
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-600 text-sm font-medium hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  let p = i + 1;
+                  if (totalPages > 5 && currentPage > 3) {
+                      p = currentPage - 2 + i;
+                  }
+                   if (p > totalPages) return null;
+
+                  return (
+                    <button
+                        key={p}
+                        onClick={() => setCurrentPage(p)}
+                        className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
+                        currentPage === p
+                            ? 'bg-blue-600 text-white shadow-sm'
+                            : 'bg-white border border-gray-300 text-gray-600 hover:bg-gray-50'
+                        }`}
+                    >
+                        {p}
+                    </button>
+                  )
+              })}
+              <button
+                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-600 text-sm font-medium hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
+            </div>
           </div>
         )}
       </div>

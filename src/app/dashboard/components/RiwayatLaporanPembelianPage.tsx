@@ -9,6 +9,7 @@ import {
   CalendarIcon,
   BuildingIcon,
   PackageIcon,
+  TrashIcon,
   TrendingUpIcon
 } from "../../components/Icons";
 
@@ -168,49 +169,77 @@ export default function RiwayatLaporanPembelianPage() {
   }, []);
 
   // Fetch purchase reports
-  useEffect(() => {
-    const fetchPurchaseReports = async () => {
-      setIsLoading(true);
-      try {
-        const params = new URLSearchParams();
-        if (selectedOutlet) params.append('outlet_id', selectedOutlet);
-        if (dateRange && dateRange !== 'all') {
-          const endDate = new Date();
-          const startDate = new Date();
-          startDate.setDate(endDate.getDate() - parseInt(dateRange));
-          params.append('start_date', startDate.toISOString().split('T')[0]);
-          params.append('end_date', endDate.toISOString().split('T')[0]);
-        }
-        params.append('page', '1');
-        params.append('limit', '50');
-
-        const response = await fetch(`/api/laporan-pembelian?${params}`);
-        const data = await response.json();
-
-        if (data.success) {
-          setPurchaseReports(data.data);
-
-          // Calculate summary
-          const totalPurchase = data.data.reduce((sum: number, report: PurchaseReport) => sum + parseFloat(report.total_amount.toString()), 0);
-          const totalItems = data.data.reduce((sum: number, report: PurchaseReport) => sum + parseInt(report.total_items.toString()), 0);
-          const uniqueOutlets = new Set(data.data.map((report: PurchaseReport) => report.outlet_name)).size;
-          const averagePerTransaction = data.data.length > 0 ? totalPurchase / data.data.length : 0;
-
-          setSummary({
-            totalPurchase,
-            totalItems,
-            activeOutlets: uniqueOutlets,
-            averagePerTransaction
-          });
-        }
-      } catch (error) {
-        console.error('Error fetching purchase reports:', error);
-      } finally {
-        setIsLoading(false);
+  const loadReports = async () => {
+    setIsLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (selectedOutlet) params.append('outlet_id', selectedOutlet);
+      if (dateRange && dateRange !== 'all') {
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(endDate.getDate() - parseInt(dateRange));
+        params.append('start_date', startDate.toISOString().split('T')[0]);
+        params.append('end_date', endDate.toISOString().split('T')[0]);
       }
-    };
-    fetchPurchaseReports();
+      params.append('page', '1');
+      params.append('limit', '50');
+
+      const response = await fetch(`/api/laporan-pembelian?${params}`);
+      const data = await response.json();
+
+      if (data.success) {
+        setPurchaseReports(data.data);
+
+        // Calculate summary
+        const totalPurchase = data.data.reduce((sum: number, report: PurchaseReport) => sum + parseFloat(report.total_amount.toString()), 0);
+        const totalItems = data.data.reduce((sum: number, report: PurchaseReport) => sum + parseInt(report.total_items.toString()), 0);
+        const uniqueOutlets = new Set(data.data.map((report: PurchaseReport) => report.outlet_name)).size;
+        const averagePerTransaction = data.data.length > 0 ? totalPurchase / data.data.length : 0;
+
+        setSummary({
+          totalPurchase,
+          totalItems,
+          activeOutlets: uniqueOutlets,
+          averagePerTransaction
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching purchase reports:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadReports();
   }, [selectedOutlet, dateRange]);
+
+  const handleDelete = async (report: PurchaseReport) => {
+    if (!confirm('Apakah Anda yakin ingin menghapus laporan ini? Data akan dipindahkan ke Recycle Bin.')) return;
+
+    try {
+      const dateStr = new Date(report.purchase_date).toISOString().split('T')[0];
+      const params = new URLSearchParams({
+          outlet_id: report.outlet_id,
+          date: dateStr
+      });
+
+      const response = await fetch(`/api/laporan-pembelian?${params}`, {
+        method: 'DELETE',
+      });
+      const result = await response.json();
+
+      if (result.success) {
+        alert("Laporan berhasil dihapus");
+        loadReports();
+      } else {
+        alert("Gagal menghapus laporan: " + result.error);
+      }
+    } catch (error) {
+      console.error("Error deleting report:", error);
+      alert("Terjadi kesalahan saat menghapus laporan");
+    }
+  };
 
   // Derived data: apply search & sort on the client
   const sortedReports = [...purchaseReports].sort((a, b) => {
@@ -590,6 +619,13 @@ export default function RiwayatLaporanPembelianPage() {
                           className="text-[#1283e3] hover:text-[#0f6bb8] text-sm"
                         >
                           Detail
+                        </button>
+                        <button
+                          onClick={() => handleDelete(report)}
+                          className="text-red-600 hover:text-red-700 text-sm"
+                          title="Hapus"
+                        >
+                          Hapus
                         </button>
                         <button
                           onClick={() => {

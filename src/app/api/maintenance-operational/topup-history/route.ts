@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
         LEFT JOIN maintenance_operational_topups t ON t.id = m.topup_id
         LEFT JOIN technician tech ON tech.id = m.technician_id
         WHERE m.mutation_type = 'credit'
+          AND (t.archived IS NULL OR t.archived = FALSE)
         ORDER BY m.topup_id, m.created_at DESC
       ) x
       ORDER BY x.created_at DESC
@@ -65,8 +66,62 @@ export async function GET(req: NextRequest) {
     const res = await pool.query(sql, [limit]);
     return NextResponse.json({ data: res.rows });
   } catch (err: any) {
+    // If column archived does not exist, it might fail the SELECT?
+    // Postgres usually throws 'column t.archived does not exist'
+    // We can auto-migrate here too or just ignore if it fails (fail safe)
+    if(err?.message?.includes('archived')) {
+        // Fallback without archived filter if column missing (means no data archived yet)
+        // But better to migrate.
+         try {
+            const pool = getPool();
+            await pool.query(`ALTER TABLE maintenance_operational_topups ADD COLUMN IF NOT EXISTS archived BOOLEAN DEFAULT FALSE`);
+            // Retry once
+            return GET(req);
+         } catch {
+             // Ignore
+         }
+    }
+
     return NextResponse.json(
       { error: err?.message || "Failed to fetch top up history" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const { user, error } = await readAuthFromRequestPerUserAsync(req);
+    if (error || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const { topup_id } = body;
+
+    if (!topup_id) {
+      return NextResponse.json({ error: "Topup ID required" }, { status: 400 });
+    }
+
+    const pool = getPool();
+
+    try {
+      await pool.query(`UPDATE maintenance_operational_topups SET archived = TRUE WHERE id = $1`, [topup_id]);
+    } catch (err: any) {
+      if (err.message.includes('column "archived" does not exist') || err.message.includes('archived')) {
+        // Auto-migration
+        await pool.query(`ALTER TABLE maintenance_operational_topups ADD COLUMN IF NOT EXISTS archived BOOLEAN DEFAULT FALSE`);
+        // Retry
+        await pool.query(`UPDATE maintenance_operational_topups SET archived = TRUE WHERE id = $1`, [topup_id]);
+      } else {
+        throw err;
+      }
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err?.message || "Failed to delete top up history" },
       { status: 500 }
     );
   }
