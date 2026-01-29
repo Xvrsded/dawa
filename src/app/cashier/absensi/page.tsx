@@ -475,11 +475,6 @@ export default function AbsensiPage() {
     return d;
   };
 
-  // Helper: Manually shift UTC to Jakarta (UTC+7) 
-  // NOTE: Server seems to store data with an extra -7 hour shift (reading UTC as Local?).
-  // Raw Data from server: 01:33 UTC. Actual Time: 15:33 WIB (08:33 UTC).
-  // Gap: 14 Hours.
-  // So we add 14 Hours to get the correct WIB display.
   const getJakartaDate = (dateStr: string | null | undefined) => {
     if (!dateStr) return null;
 
@@ -512,7 +507,7 @@ export default function AbsensiPage() {
     });
     if (open) return open;
 
-    // Otherwise, take the latest record within the window (with check_out_time)
+
     const candidates = records.filter((r) => {
       if (!r.check_in_time) return false;
       const d = getJakartaDate(r.check_in_time);
