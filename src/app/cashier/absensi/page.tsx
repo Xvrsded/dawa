@@ -487,8 +487,8 @@ export default function AbsensiPage() {
       d = new Date(dateStr.replace(' ', 'T') + "Z");
     }
 
-    // 2. Add 14 hours (2 x 7) to compensate for DB error + WIB conversion
-    const OFFSET_COMPENSATION = 14 * 60 * 60 * 1000;
+    // 2. Add 7 hours (Standard WIB)
+    const OFFSET_COMPENSATION = 7 * 60 * 60 * 1000;
     return new Date(d.getTime() + OFFSET_COMPENSATION);
   };
 
