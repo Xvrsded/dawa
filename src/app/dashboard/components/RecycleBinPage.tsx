@@ -24,6 +24,7 @@ interface DeletedItem {
   owner_count?: number;
   menu_count?: number;
   dependency_count?: number;
+  attendance_count?: number;
 }
 
 interface DependencyDetail {
@@ -48,6 +49,7 @@ interface RecycleBinData {
   warehouse_sale: DeletedItem[];
   transaction: DeletedItem[];
   cash_ledger: DeletedItem[];
+  attendance: DeletedItem[];
 }
 
 export default function RecycleBinPage() {
@@ -88,6 +90,7 @@ export default function RecycleBinPage() {
     { key: 'warehouse_sale' as const, label: 'Penjualan WH', icon: '📤' },
     { key: 'transaction' as const, label: 'Penjualan Outlet', icon: '🛍️' },
     { key: 'cash_ledger' as const, label: 'Pembelian Outlet', icon: '💸' },
+    { key: 'attendance' as const, label: 'Absensi', icon: '👤' },
     // Item Category moved to Warehouse Recycle Bin
   ];
 
