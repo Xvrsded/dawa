@@ -100,6 +100,10 @@ export default function OutletCrudPage() {
   const [selectedOutlets, setSelectedOutlets] = useState<string[]>([]);
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
 
+  // State for pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(25);
+
   // Helpers: format WhatsApp number to always start with +62
   const formatWa = (raw: string) => {
     // keep only digits
@@ -164,31 +168,36 @@ export default function OutletCrudPage() {
   const handleDownloadTemplate = () => {
     // 1. Prepare Data
     const title = [["TEMPLATE IMPORT AKUN OUTLET"]];
-    const instruction = [["PENTING: Isi semua kolom yang diperlukan. Untuk update outlet yang sudah ada, pastikan Kode Outlet sesuai."]];
+    const instruction = [["PENTING: Isi semua kolom yang diperlukan. Kode Outlet digunakan sebagai ID untuk update data."]];
     const headers = [[
       "No",
       "Kode Outlet",
       "Nama Outlet",
-      "Nama Penjaga",
-      "No. WhatsApp",
+      "Nama Penjaga Outlet",
+      "No. WhatsApp Outlet",
       "Alamat Outlet",
       "Alamat Rumah Penjaga",
+      "Link Google Maps",
       "Latitude",
       "Longitude",
       "Jam Masuk (HH:MM)",
       "Jam Pulang (HH:MM)",
       "Username Akun Penjaga",
+      "Nama Lengkap Akun Penjaga",
       "Email Akun Penjaga",
+      "No. WA Akun Penjaga",
       "Password Akun Penjaga",
       "Nama Pemilik 1",
       "WA Pemilik 1",
       "Nama Pemilik 2",
-      "WA Pemilik 2"
+      "WA Pemilik 2",
+      "Nama Pemilik 3",
+      "WA Pemilik 3"
     ]];
 
-    // Generate 10 empty rows
-    const blankRows = Array.from({ length: 10 }, (_, index) => [
-      index + 1, "", "", "", "", "", "", "", "", "15:00", "01:00", "", "", "", "", "", "", ""
+    // Generate 5 empty rows for example
+    const blankRows = Array.from({ length: 5 }, (_, index) => [
+      index + 1, "", "", "", "", "", "", "", "", "", "15:00", "01:00", "", "", "", "", "", "", "", "", "", "", ""
     ]);
 
     // Combined Data (Array of Arrays)
@@ -220,7 +229,7 @@ export default function OutletCrudPage() {
     const headerStyle = {
       font: { bold: true, color: { rgb: "FFFFFF" } },
       fill: { fgColor: { rgb: "2F75B5" } },
-      alignment: { horizontal: "center", vertical: "center" },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
       border: {
         top: { style: "thin", color: { rgb: "000000" } },
         bottom: { style: "thin", color: { rgb: "000000" } },
@@ -274,8 +283,8 @@ export default function OutletCrudPage() {
 
     // 5. Merge Cells
     worksheet["!merges"] = [
-      { s: { r: 0, c: 0 }, e: { r: 0, c: 17 } }, // Title
-      { s: { r: 1, c: 0 }, e: { r: 1, c: 17 } }, // Instruction
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 22 } }, // Title
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 22 } }, // Instruction
     ];
 
     // 6. Column Widths
@@ -283,28 +292,33 @@ export default function OutletCrudPage() {
       { wch: 5 },  // No
       { wch: 12 }, // Kode Outlet
       { wch: 25 }, // Nama Outlet
-      { wch: 20 }, // Nama Penjaga
-      { wch: 15 }, // No. WhatsApp
+      { wch: 20 }, // Nama Penjaga Outlet
+      { wch: 18 }, // No. WhatsApp Outlet
       { wch: 30 }, // Alamat Outlet
       { wch: 30 }, // Alamat Rumah Penjaga
+      { wch: 25 }, // Link Google Maps
       { wch: 12 }, // Latitude
       { wch: 12 }, // Longitude
       { wch: 15 }, // Jam Masuk
       { wch: 15 }, // Jam Pulang
-      { wch: 20 }, // Username
-      { wch: 25 }, // Email
-      { wch: 20 }, // Password
+      { wch: 20 }, // Username Akun
+      { wch: 25 }, // Nama Lengkap Akun
+      { wch: 25 }, // Email Akun
+      { wch: 18 }, // No WA Akun
+      { wch: 20 }, // Password Akun
       { wch: 20 }, // Nama Pemilik 1
       { wch: 15 }, // WA Pemilik 1
       { wch: 20 }, // Nama Pemilik 2
       { wch: 15 }, // WA Pemilik 2
+      { wch: 20 }, // Nama Pemilik 3
+      { wch: 15 }, // WA Pemilik 3
     ];
 
     // Row Heights
     worksheet['!rows'] = [
       { hpt: 30 }, // Title height
       { hpt: 40 }, // Instruction height (wrap text)
-      { hpt: 25 }, // Header height
+      { hpt: 30 }, // Header height
     ];
 
     XLSX.utils.book_append_sheet(workbook, worksheet, "Template Outlet");
@@ -341,81 +355,85 @@ export default function OutletCrudPage() {
       let failCount = 0;
 
       for (const row of jsonData) {
-        // Debug: Log original keys BEFORE normalization
-        console.log('📋 Original Excel Keys:', Object.keys(row));
-
-        // Normalize keys to support case insensitive matching and remove spaces/special chars
+        // Normalize keys
         const normalizedRow: any = {};
         Object.keys(row).forEach(key => {
           // Remove spaces, dots, and special characters, then lowercase
           const normalizedKey = key.trim().toLowerCase().replace(/[.\s]/g, '');
           normalizedRow[normalizedKey] = row[key];
-
-          // Debug: Show the mapping
-          console.log(`  "${key}" → "${normalizedKey}" = ${row[key]}`);
         });
 
-        const namaOutlet = normalizedRow['namaoutlet'] || normalizedRow['outletname'] || "";
+        // Mapping based on new unified template
+        // 'namaoutlet'
+        const namaOutlet = normalizedRow['namaoutlet'];
         if (!namaOutlet) {
           console.warn('Row skipped: Nama Outlet not found');
           failCount++;
           continue;
         }
 
-        // Build payload
+        // Owners mapping
         const namaPemilikArray = [];
         const waPemilikArray = [];
 
-        // Check for new format (with numbers)
-        if (normalizedRow['namapemilik1']) namaPemilikArray.push(normalizedRow['namapemilik1']);
-        if (normalizedRow['wapemilik1']) waPemilikArray.push(normalizedRow['wapemilik1']);
-        if (normalizedRow['namapemilik2']) namaPemilikArray.push(normalizedRow['namapemilik2']);
-        if (normalizedRow['wapemilik2']) waPemilikArray.push(normalizedRow['wapemilik2']);
-
-        // Check for old format (without numbers) - only if new format not found
+        // Check for unified format (Pemilik 1, 2, 3)
+        if (normalizedRow['namapemilik1']) {
+          namaPemilikArray.push(normalizedRow['namapemilik1']);
+          waPemilikArray.push(normalizedRow['wapemilik1'] || "");
+        }
+        if (normalizedRow['namapemilik2']) {
+          namaPemilikArray.push(normalizedRow['namapemilik2']);
+          waPemilikArray.push(normalizedRow['wapemilik2'] || "");
+        }
+        if (normalizedRow['namapemilik3']) {
+          namaPemilikArray.push(normalizedRow['namapemilik3']);
+          waPemilikArray.push(normalizedRow['wapemilik3'] || "");
+        }
+        // Fallback for misc keys if user modified header (legacy support)
         if (namaPemilikArray.length === 0 && normalizedRow['namapemilik']) {
           namaPemilikArray.push(normalizedRow['namapemilik']);
-        }
-        if (waPemilikArray.length === 0 && normalizedRow['wapemilik']) {
-          waPemilikArray.push(normalizedRow['wapemilik']);
+          waPemilikArray.push(normalizedRow['wapemilik'] || "");
         }
 
-        // Debug: Log what we found
-        console.log('🔍 Debug Import Row:', {
-          namaOutlet,
-          normalizedKeys: Object.keys(normalizedRow),
-          namaPemilik: normalizedRow['namapemilik'],
-          waPemilik: normalizedRow['wapemilik'],
-          namaPemilik1: normalizedRow['namapemilik1'],
-          waPemilik1: normalizedRow['wapemilik1'],
-          namaPemilik2: normalizedRow['namapemilik2'],
-          waPemilik2: normalizedRow['wapemilik2'],
-          namaPemilikArray,
-          waPemilikArray
-        });
+        // Coordinate parsing from Link or Text
+        let latitude = normalizedRow['latitude'];
+        let longitude = normalizedRow['longitude'];
+        const mapLink = normalizedRow['linkgooglemaps'];
+
+        if ((!latitude || !longitude) && mapLink) {
+          const parsed = parseLatLngFromUrl(mapLink);
+          if (parsed) {
+            latitude = parsed.lat;
+            longitude = parsed.lng;
+          }
+        }
 
         const payload = {
           code: normalizedRow['kodeoutlet'] || undefined,
           name: namaOutlet,
           address: normalizedRow['alamatoutlet'] || "",
-          phone: normalizedRow['nowhatsapp'] || normalizedRow['whatsapp'] || "",
-          latitude: normalizedRow['latitude'] || null,
-          longitude: normalizedRow['longitude'] || null,
+          phone: normalizedRow['nowhatsappoutlet'] || normalizedRow['whatsapp'] || "",
+          latitude: latitude || null,
+          longitude: longitude || null,
           mess_adress: normalizedRow['alamatrumahpenjaga'] || "",
+
           ownerNames: namaPemilikArray,
           ownerWas: waPemilikArray,
-          keeperDisplayName: normalizedRow['namapenjaga'] || "",
-          keeperWa: normalizedRow['nowhatsapp'] || normalizedRow['whatsapp'] || "",
-          keeperUsername: normalizedRow['usernameakunpenjaga'] || "",
-          keeperFullName: normalizedRow['namapenjaga'] || "",
-          keeperEmail: normalizedRow['emailakunpenjaga'] || "",
-          keeperPhone: normalizedRow['nowhatsapp'] || normalizedRow['whatsapp'] || "",
-          keeperPassword: normalizedRow['passwordakunpenjaga'] || "",
-          schedule_in: normalizedRow['jammasukhhmm'] || normalizedRow['jammasuk'] || "15:00",
-          schedule_out: normalizedRow['jampulanghhmm'] || normalizedRow['jampulang'] || "01:00",
-        };
 
-        console.log('📤 Payload to API:', payload);
+          // Keeper Info
+          keeperDisplayName: normalizedRow['namapenjagaoutlet'] || normalizedRow['namapenjaga'] || "",
+          keeperWa: normalizedRow['nowhatsappoutlet'] || normalizedRow['whatsapp'] || "", // Defaulting keeper WA same as outlet WA if not specific, but usually outlet wa = keeper wa in simple version
+
+          // Keeper Account Info
+          keeperUsername: normalizedRow['usernameakunpenjaga'] || "",
+          keeperFullName: normalizedRow['namalengkapakunpenjaga'] || normalizedRow['namapenjagaoutlet'] || "",
+          keeperEmail: normalizedRow['emailakunpenjaga'] || "",
+          keeperPhone: normalizedRow['nowaakunpenjaga'] || normalizedRow['nowhatsappoutlet'] || "",
+          keeperPassword: normalizedRow['passwordakunpenjaga'] || "",
+
+          schedule_in: normalizedRow['jammasukhhmm'] || "15:00",
+          schedule_out: normalizedRow['jampulanghhmm'] || "01:00",
+        };
 
         try {
           // Check if outlet exists by code
@@ -436,7 +454,8 @@ export default function OutletCrudPage() {
             successCount++;
           } else {
             failCount++;
-            console.error(`Failed to import outlet: ${namaOutlet}`);
+            const errorBody = await res.json().catch(() => ({ error: "Unknown error" }));
+            console.error(`Failed to import outlet: ${namaOutlet}`, res.status, errorBody);
           }
         } catch (e: any) {
           console.error(`Error importing outlet ${namaOutlet}:`, e);
@@ -444,10 +463,8 @@ export default function OutletCrudPage() {
         }
       }
 
-      console.log(`Import Summary: Success=${successCount}, Fail=${failCount}`);
-
       // Refresh outlets list
-      const res = await fetch('/api/outlet');
+      const res = await fetch('/api/outlet?limit=9999');
       const json = await res.json();
       if (json.success) {
         const mapped: OutletData[] = (json.data as any[]).map((o) => {
@@ -492,7 +509,7 @@ export default function OutletCrudPage() {
       }
 
       if (failCount > 0) {
-        showFeedback('error', `Import selesai: ${successCount} berhasil, ${failCount} gagal. Cek Console untuk detail.`);
+        showFeedback('error', `Import selesai: ${successCount} berhasil, ${failCount} gagal. Cek Console.`);
       } else {
         showFeedback('success', `Import selesai: ${successCount} berhasil.`);
       }
@@ -526,40 +543,66 @@ export default function OutletCrudPage() {
       "No",
       "Kode Outlet",
       "Nama Outlet",
-      "Nama Penjaga",
-      "No. WhatsApp",
+      "Nama Penjaga Outlet",
+      "No. WhatsApp Outlet",
       "Alamat Outlet",
       "Alamat Rumah Penjaga",
+      "Link Google Maps",
       "Latitude",
       "Longitude",
-      "Jam Masuk",
-      "Jam Pulang",
+      "Jam Masuk (HH:MM)",
+      "Jam Pulang (HH:MM)",
       "Username Akun Penjaga",
+      "Nama Lengkap Akun Penjaga",
       "Email Akun Penjaga",
-      "Nama Pemilik",
-      "WA Pemilik",
-      "Status Akun"
+      "No. WA Akun Penjaga",
+      "Password Akun Penjaga",
+      "Nama Pemilik 1",
+      "WA Pemilik 1",
+      "Nama Pemilik 2",
+      "WA Pemilik 2",
+      "Nama Pemilik 3",
+      "WA Pemilik 3"
     ]];
 
     // Format real data
-    const dataRows = dataToExport.map((outlet, index) => [
-      index + 1,
-      outlet.code || "",
-      outlet.namaOutlet,
-      outlet.namaPenjaga,
-      outlet.nomorWa,
-      outlet.alamatOutlet,
-      outlet.alamatRumahPenjaga,
-      outlet.latitude,
-      outlet.longitude,
-      outlet.scheduleIn,
-      outlet.scheduleOut,
-      outlet.akunPenjagaUsername,
-      outlet.akunPenjagaEmail,
-      outlet.namaPemilik.join(", "),
-      outlet.waPemilik.join(", "),
-      outlet.keeperIsActive !== false ? "Aktif" : "Nonaktif"
-    ]);
+    const dataRows = dataToExport.map((outlet, index) => {
+      // Helper to safely get owner info
+      const getOwner = (i: number) => outlet.namaPemilik[i] || "";
+      const getOwnerWa = (i: number) => outlet.waPemilik[i] || "";
+
+      // Generate Maps Link if Lat/Lng exists
+      let mapsLink = "";
+      if (outlet.latitude && outlet.longitude) {
+        mapsLink = `https://www.google.com/maps?q=${outlet.latitude},${outlet.longitude}`;
+      }
+
+      return [
+        index + 1,
+        outlet.code || "",
+        outlet.namaOutlet,
+        outlet.namaPenjaga,
+        outlet.nomorWa,
+        outlet.alamatOutlet,
+        outlet.alamatRumahPenjaga,
+        mapsLink,
+        outlet.latitude,
+        outlet.longitude,
+        outlet.scheduleIn,
+        outlet.scheduleOut,
+        outlet.akunPenjagaUsername,
+        outlet.akunPenjagaFullName,
+        outlet.akunPenjagaEmail,
+        outlet.akunPenjagaPhone,
+        "", // Password not exported
+        getOwner(0),
+        getOwnerWa(0),
+        getOwner(1),
+        getOwnerWa(1),
+        getOwner(2),
+        getOwnerWa(2)
+      ];
+    });
 
     // Combined Data
     const data = [...title, ...instruction, ...headers, ...dataRows];
@@ -629,7 +672,8 @@ export default function OutletCrudPage() {
         } else if (R === 2) {
           worksheet[cellAddress].s = headerStyle;
         } else {
-          if (C === 0 || C === 15) {
+          // Center No and some short columns
+          if (C === 0) {
             worksheet[cellAddress].s = centerStyle;
           } else {
             worksheet[cellAddress].s = cellStyle;
@@ -640,35 +684,59 @@ export default function OutletCrudPage() {
 
     // 5. Merge Cells
     worksheet["!merges"] = [
-      { s: { r: 0, c: 0 }, e: { r: 0, c: 15 } }, // Title
-      { s: { r: 1, c: 0 }, e: { r: 1, c: 15 } }, // Instruction
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 22 } }, // Title
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 22 } }, // Instruction
     ];
 
-    // 6. Column Widths
+    // 5. Column Widths
     worksheet['!cols'] = [
       { wch: 5 },  // No
       { wch: 12 }, // Kode Outlet
       { wch: 25 }, // Nama Outlet
-      { wch: 20 }, // Nama Penjaga
-      { wch: 15 }, // No. WhatsApp
+      { wch: 20 }, // Nama Penjaga Outlet
+      { wch: 18 }, // No. WhatsApp Outlet
       { wch: 30 }, // Alamat Outlet
       { wch: 30 }, // Alamat Rumah Penjaga
+      { wch: 25 }, // Link Google Maps
       { wch: 12 }, // Latitude
       { wch: 12 }, // Longitude
-      { wch: 10 }, // Jam Masuk
-      { wch: 10 }, // Jam Pulang
-      { wch: 20 }, // Username
-      { wch: 25 }, // Email
-      { wch: 25 }, // Nama Pemilik
-      { wch: 20 }, // WA Pemilik
-      { wch: 12 }, // Status
+      { wch: 15 }, // Jam Masuk
+      { wch: 15 }, // Jam Pulang
+      { wch: 20 }, // Username Akun
+      { wch: 25 }, // Nama Lengkap Akun
+      { wch: 25 }, // Email Akun
+      { wch: 18 }, // No WA Akun
+      { wch: 20 }, // Password Akun
+      { wch: 20 }, // Nama Pemilik 1
+      { wch: 15 }, // WA Pemilik 1
+      { wch: 20 }, // Nama Pemilik 2
+      { wch: 15 }, // WA Pemilik 2
+      { wch: 20 }, // Nama Pemilik 3
+      { wch: 15 }, // WA Pemilik 3
     ];
+
+    // 6. Footer Credit
+    const footerRow = data.length;
+    XLSX.utils.sheet_add_aoa(worksheet, [["Created by leeasy.id"]], { origin: { r: footerRow, c: 0 } });
+    if (!worksheet["!merges"]) worksheet["!merges"] = [];
+    worksheet["!merges"].push({ s: { r: footerRow, c: 0 }, e: { r: footerRow, c: 22 } });
+    const footerRef = XLSX.utils.encode_cell({ r: footerRow, c: 0 });
+    if (!worksheet[footerRef]) worksheet[footerRef] = { t: 's', v: "Created by leeasy.id" };
+    worksheet[footerRef].s = {
+      font: { italic: true, sz: 10, color: { rgb: "555555" } },
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    // Update range
+    const rangeRef = XLSX.utils.decode_range(worksheet['!ref'] as string);
+    rangeRef.e.r = footerRow;
+    worksheet['!ref'] = XLSX.utils.encode_range(rangeRef);
 
     // Row Heights
     worksheet['!rows'] = [
       { hpt: 30 }, // Title height
       { hpt: 40 }, // Instruction height
-      { hpt: 25 }, // Header height
+      { hpt: 30 }, // Header height
     ];
 
     XLSX.utils.book_append_sheet(workbook, worksheet, "Daftar Outlet");
@@ -712,42 +780,51 @@ export default function OutletCrudPage() {
     doc.text(`Tanggal: ${dateStr}`, 14, 25);
 
     // Prepare table data
-    const tableData = dataToExport.map((outlet, index) => [
-      index + 1,
-      outlet.code || "-",
-      outlet.namaOutlet,
-      outlet.namaPenjaga,
-      outlet.nomorWa,
-      outlet.alamatOutlet,
-      outlet.namaPemilik.join(", ") || "-",
-      outlet.keeperIsActive !== false ? "Aktif" : "Nonaktif"
-    ]);
+    const tableData = dataToExport.map((outlet, index) => {
+      // Combine keeper name and WA
+      const keeperInfo = outlet.namaPenjaga + (outlet.nomorWa ? `\n(${outlet.nomorWa})` : '');
+
+      // Combine owners
+      const owners = outlet.namaPemilik.filter(Boolean).join(", ") || "-";
+
+      return [
+        index + 1,
+        outlet.code || "-",
+        outlet.namaOutlet,
+        keeperInfo,
+        outlet.alamatOutlet,
+        owners,
+        outlet.keeperIsActive !== false ? "Aktif" : "Nonaktif"
+      ];
+    });
 
     // Add table using autoTable
     autoTable(doc, {
       startY: 30,
-      head: [['No', 'Kode', 'Nama Outlet', 'Penjaga', 'WhatsApp', 'Alamat', 'Pemilik', 'Status']],
+      head: [['No', 'Kode', 'Nama Outlet', 'Penjaga', 'Alamat', 'Pemilik', 'Status']],
       body: tableData,
       theme: 'grid',
       headStyles: {
         fillColor: [47, 117, 181],
         textColor: [255, 255, 255],
         fontStyle: 'bold',
-        halign: 'center'
+        halign: 'center',
+        valign: 'middle'
       },
       styles: {
         fontSize: 8,
-        cellPadding: 2,
+        cellPadding: 3,
+        valign: 'middle',
+        overflow: 'linebreak'
       },
       columnStyles: {
-        0: { halign: 'center', cellWidth: 10 },
-        1: { cellWidth: 20 },
-        2: { cellWidth: 40 },
-        3: { cellWidth: 35 },
-        4: { cellWidth: 30 },
-        5: { cellWidth: 50 },
-        6: { cellWidth: 35 },
-        7: { halign: 'center', cellWidth: 20 }
+        0: { halign: 'center', cellWidth: 10 }, // No
+        1: { halign: 'center', cellWidth: 20 }, // Kode
+        2: { cellWidth: 40 },                   // Nama Outlet
+        3: { cellWidth: 40 },                   // Penjaga
+        4: { cellWidth: 80 },                   // Alamat (Lebar biar muat banyak)
+        5: { cellWidth: 40 },                   // Pemilik
+        6: { halign: 'center', cellWidth: 20 }  // Status
       },
       margin: { top: 30 },
       didDrawPage: function (data: any) {
@@ -785,7 +862,8 @@ export default function OutletCrudPage() {
     const fetchOutlets = async () => {
       try {
         setIsLoading(true);
-        const res = await fetch('/api/outlet');
+        // Fetch all outlets without pagination limit
+        const res = await fetch('/api/outlet?limit=9999');
         const json = await res.json();
         if (json.success) {
           const mapped: OutletData[] = (json.data as any[]).map((o) => {
@@ -1280,6 +1358,49 @@ export default function OutletCrudPage() {
     outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  // Pagination calculations
+  const totalPages = Math.ceil(filteredOutlets.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedOutlets = filteredOutlets.slice(startIndex, endIndex);
+
+  // Reset to page 1 when search changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery]);
+
+  // Generate page numbers to display
+  const getPageNumbers = () => {
+    const pages = [];
+    const maxPagesToShow = 5;
+
+    if (totalPages <= maxPagesToShow) {
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      if (currentPage <= 3) {
+        for (let i = 1; i <= 4; i++) pages.push(i);
+        pages.push('...');
+        pages.push(totalPages);
+      } else if (currentPage >= totalPages - 2) {
+        pages.push(1);
+        pages.push('...');
+        for (let i = totalPages - 3; i <= totalPages; i++) pages.push(i);
+      } else {
+        pages.push(1);
+        pages.push('...');
+        pages.push(currentPage - 1);
+        pages.push(currentPage);
+        pages.push(currentPage + 1);
+        pages.push('...');
+        pages.push(totalPages);
+      }
+    }
+
+    return pages;
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -1296,18 +1417,14 @@ export default function OutletCrudPage() {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
-            <span>Lihat Jumlah Outlet</span>
+            <span>Total: {outlets.length} Outlet</span>
           </button>
           <button
             onClick={openAddModal}
-            disabled={outlets.length >= 200}
-            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors ${outlets.length >= 200
-              ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
-              : 'bg-[#1283e3] text-white hover:bg-[#0f6bb8]'
-              }`}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
           >
             <PlusIcon className="w-4 h-4" />
-            <span>{outlets.length >= 200 ? 'Batas Maksimal Tercapai' : 'Tambah Outlet'}</span>
+            <span>Tambah Outlet</span>
           </button>
 
           {/* New Buttons */}
@@ -1426,11 +1543,11 @@ export default function OutletCrudPage() {
                 <tr>
                   <td colSpan={10} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
                 </tr>
-              ) : filteredOutlets.length === 0 ? (
+              ) : paginatedOutlets.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="px-6 py-6 text-center text-[#7a8190]">Tidak ada data outlet</td>
                 </tr>
-              ) : filteredOutlets.map((outlet, index) => (
+              ) : paginatedOutlets.map((outlet, index) => (
                 <tr key={outlet.id} className="hover:bg-[#f8fafc]">
                   <td className="px-6 py-4 text-center">
                     <input
@@ -1443,7 +1560,7 @@ export default function OutletCrudPage() {
                   <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">
                     {outlet.code && String(outlet.code).trim().length > 0
                       ? outlet.code
-                      : String(index + 1).padStart(3, "0")}
+                      : String(startIndex + index + 1).padStart(3, "0")}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">{outlet.idUsername}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-[#1d2430]">{outlet.namaOutlet}</td>
@@ -1486,7 +1603,7 @@ export default function OutletCrudPage() {
         </div>
         {/* Cards for mobile */}
         <div className="md:hidden divide-y divide-[#e6eef7]">
-          {filteredOutlets.map((outlet) => (
+          {paginatedOutlets.map((outlet) => (
             <div key={outlet.id} className="p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -1508,6 +1625,103 @@ export default function OutletCrudPage() {
             </div>
           ))}
         </div>
+
+        {/* Pagination Controls */}
+        {filteredOutlets.length > 0 && (
+          <div className="px-6 py-4 border-t border-[#e6eef7] flex flex-col sm:flex-row items-center justify-between gap-4">
+            {/* Info and Items Per Page */}
+            <div className="flex flex-col sm:flex-row items-center gap-4 text-sm text-[#7a8190]">
+              <div>
+                Menampilkan {startIndex + 1} - {Math.min(endIndex, filteredOutlets.length)} dari {filteredOutlets.length} outlet
+              </div>
+              <div className="flex items-center gap-2">
+                <label htmlFor="itemsPerPage" className="whitespace-nowrap">Per halaman:</label>
+                <select
+                  id="itemsPerPage"
+                  value={itemsPerPage}
+                  onChange={(e) => {
+                    setItemsPerPage(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                  className="px-3 py-1.5 border border-[#e6eef7] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                >
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Page Navigation */}
+            <div className="flex items-center gap-2">
+              {/* First Page */}
+              <button
+                onClick={() => setCurrentPage(1)}
+                disabled={currentPage === 1}
+                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                title="Halaman Pertama"
+              >
+                ««
+              </button>
+
+              {/* Previous Page */}
+              <button
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                title="Halaman Sebelumnya"
+              >
+                «
+              </button>
+
+              {/* Page Numbers */}
+              <div className="hidden sm:flex items-center gap-2">
+                {getPageNumbers().map((page, idx) => (
+                  page === '...' ? (
+                    <span key={`ellipsis-${idx}`} className="px-2 text-[#7a8190]">...</span>
+                  ) : (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page as number)}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${currentPage === page
+                        ? 'bg-[#1283e3] text-white'
+                        : 'border border-[#e6eef7] text-[#1d2430] hover:bg-[#f8fafc]'
+                        }`}
+                    >
+                      {page}
+                    </button>
+                  )
+                ))}
+              </div>
+
+              {/* Mobile: Current Page Display */}
+              <div className="sm:hidden px-3 py-1.5 text-sm font-medium text-[#1d2430]">
+                {currentPage} / {totalPages}
+              </div>
+
+              {/* Next Page */}
+              <button
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                title="Halaman Berikutnya"
+              >
+                »
+              </button>
+
+              {/* Last Page */}
+              <button
+                onClick={() => setCurrentPage(totalPages)}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                title="Halaman Terakhir"
+              >
+                »»
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Loading Overlay */}

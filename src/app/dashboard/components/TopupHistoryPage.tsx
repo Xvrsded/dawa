@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { TrashIcon } from "../../components/Icons";
 
 type HistoryRow = {
   id: string;
@@ -20,6 +21,22 @@ export default function TopupHistoryPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+
+  const handleDelete = async (topupId: string) => {
+    if (!confirm("Yakin ingin memindahkan history ini ke Recycle Bin?")) return;
+    try {
+      const res = await fetch("/api/maintenance-operational/topup-history", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topup_id: topupId }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Gagal menghapus");
+      reload();
+    } catch (e: any) {
+      alert(e.message);
+    }
+  };
 
   const reload = async () => {
     try {
@@ -87,6 +104,7 @@ export default function TopupHistoryPage() {
                 <th className="px-4 py-3">Deskripsi</th>
                 <th className="px-4 py-3">Waktu</th>
                 <th className="px-4 py-3">Bukti</th>
+                <th className="px-4 py-3">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#ecf0f8]">
@@ -127,6 +145,19 @@ export default function TopupHistoryPage() {
                         </a>
                       ) : (
                         "-"
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-xs md:text-sm text-[#4a5260]">
+                      {r.topup_id ? (
+                        <button
+                          onClick={() => handleDelete(r.topup_id!)}
+                          className="p-1 text-red-400 hover:text-red-600 transition-colors"
+                          title="Hapus ke Recycle Bin"
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </button>
+                      ) : (
+                        <span className="text-gray-300">-</span>
                       )}
                     </td>
                   </tr>

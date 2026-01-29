@@ -14,9 +14,8 @@ interface WarehouseTransactionPayload {
   outlet_id: string;
   note?: string;
   items: WarehouseTransactionItemPayload[];
+  warehouse_sale_bank_accounts_id?: string | null;
 }
-
-const AUTO_VERIFY_SETTING_KEY = "AUTO_VERIFIED_WAREHOUSE_SALE";
 
 // POST /api/warehouse-transaction
 // Body: { outlet_id, note?, items: [{ item_id, qty, unit_price, unit_id?, warehouse_item_id? }] }
@@ -36,7 +35,7 @@ export async function POST(req: Request) {
     }
 
     const body = (await req.json()) as WarehouseTransactionPayload;
-    const { outlet_id, note, items } = body;
+    const { outlet_id, note, items, warehouse_sale_bank_accounts_id } = body;
 
     if (!outlet_id) {
       return NextResponse.json(
@@ -84,10 +83,11 @@ export async function POST(req: Request) {
       totalAmount += qty * price;
     }
 
-    // Tentukan status verifikasi awal berdasarkan setting
-    // - true  => diverifikasi
-    // - false => pending (default)
+    // Status verifikasi awal default "pending".
+    // Dapat diubah menjadi "diverifikasi" secara otomatis jika setting mengizinkan.
     let verificationStatus: "pending" | "diverifikasi" = "pending";
+
+    const AUTO_VERIFY_SETTING_KEY = "AUTO_VERIFIED_WAREHOUSE_SALE";
     const settingRes = await client.query(
       `SELECT "value"
          FROM setting
@@ -110,10 +110,18 @@ export async function POST(req: Request) {
         outlet_id,
         total_amount,
         note,
-        verification_status
-      ) VALUES ($1, $2, $3, $4, $5)
+        verification_status,
+        warehouse_sale_bank_accounts_id
+      ) VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING id`,
-      [warehouseId, outlet_id, totalAmount, note || null, verificationStatus]
+      [
+        warehouseId,
+        outlet_id,
+        totalAmount,
+        note || null,
+        verificationStatus,
+        warehouse_sale_bank_accounts_id || null,
+      ]
     );
 
     const warehouseSaleId: string | undefined = saleInsert.rows[0]?.id;
@@ -141,7 +149,9 @@ export async function POST(req: Request) {
     const yearShort = String(now.getFullYear()).slice(-2);
     const datePart = `${day}${month}${yearShort}`; // DDMMYY
 
-    const statusCode = "D"; // awalnya draft/pending
+    // Jika auto-verify aktif (verificationStatus = "diverifikasi"), gunakan kode 'S'.
+    // Jika tidak, tetap 'D' (draft/pending).
+    const statusCode = verificationStatus === "diverifikasi" ? "S" : "D";
 
     // =============================
     // Generate sequence untuk order_number per outlet per hari

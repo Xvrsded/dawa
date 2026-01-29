@@ -115,6 +115,33 @@ export default function RiwayatOutletPage() {
     }
   };
 
+  const handleDelete = async (id: string) => {
+    if (
+      !confirm(
+        "Apakah Anda yakin ingin menghapus transaksi ini? Data akan masuk ke Recycle Bin (Approval Management)."
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/warehouse-transaction-history/${id}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+
+      if (res.ok && json.success) {
+        setWarehouseSales((prev) => prev.filter((tx) => tx.id !== id));
+        alert("Transaksi berhasil dihapus ke Recycle Bin.");
+      } else {
+        alert(json.message || "Gagal menghapus transaksi.");
+      }
+    } catch (e) {
+      console.error("Gagal menghapus transaksi:", e);
+      alert("Terjadi kesalahan saat menghapus transaksi.");
+    }
+  };
+
   const formatComplaintNumber = (
     ws: ComplaintRow,
     relatedTx?: OutletSaleRow | null
@@ -707,14 +734,23 @@ export default function RiwayatOutletPage() {
                         </span>
                       </td>
                       <td className="px-4 sm:px-6 py-2 align-top text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleReprintSuratJalan(tx)}
-                          className="inline-flex items-center px-3 py-1.5 rounded-lg border border-gray-400 text-[11px] sm:text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                          disabled={!tx.raw?.order_number}
-                        >
-                          Print PDF
-                        </button>
+                        <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleReprintSuratJalan(tx)}
+                            className="inline-flex items-center px-3 py-1.5 rounded-lg border border-gray-400 text-[11px] sm:text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                            disabled={!tx.raw?.order_number}
+                          >
+                            Print PDF
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(tx.id)}
+                            className="inline-flex items-center px-3 py-1.5 rounded-lg border border-red-500 text-[11px] sm:text-xs font-semibold text-red-600 hover:bg-red-50 whitespace-nowrap"
+                          >
+                            Hapus
+                          </button>
+                        </div>
                       </td>
                       <td className="px-4 sm:px-6 py-2 align-top whitespace-nowrap text-gray-800 text-center">
                         {tx.waktu}

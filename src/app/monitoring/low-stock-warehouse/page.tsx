@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as XLSX from "xlsx-js-style";
 import { Activity } from "lucide-react";
+import { formatDateTimeLengkap } from "@/utils/datetime";
 
 type WarehouseOption = {
   warehouse_id: string;
@@ -50,7 +51,12 @@ function MonitoringLowStockWarehouseInner() {
   };
 
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    const timer = setInterval(() => {
+      const jakartaTime = new Date();
+      const utc = jakartaTime.getTime() + (jakartaTime.getTimezoneOffset() * 60000);
+      const jakartaOffset = 7 * 60 * 60 * 1000; // 7 hours for WIB
+      setCurrentTime(new Date(utc + jakartaOffset));
+    }, 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -59,6 +65,8 @@ function MonitoringLowStockWarehouseInner() {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
+      timeZone: "Asia/Jakarta",
+      hour12: false
     });
   };
 
@@ -68,6 +76,7 @@ function MonitoringLowStockWarehouseInner() {
       day: "numeric",
       month: "long",
       year: "numeric",
+      timeZone: "Asia/Jakarta"
     });
   };
 
@@ -249,7 +258,7 @@ function MonitoringLowStockWarehouseInner() {
             {formatTime(currentTime)}
           </div>
           <div className="text-sm sm:text-base lg:text-xl text-emerald-500 uppercase font-semibold mt-1">
-            {formatDate(currentTime)}
+            {formatDateTimeLengkap(currentTime)}
           </div>
         </div>
       </header>

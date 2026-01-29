@@ -3,10 +3,10 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import * as XLSX from 'xlsx';
-import { 
-  SearchIcon, 
-  FilterIcon, 
-  DownloadIcon, 
+import {
+  SearchIcon,
+  FilterIcon,
+  DownloadIcon,
   CalendarIcon,
   BuildingIcon,
   ShoppingBagIcon,
@@ -117,9 +117,59 @@ export default function RiwayatLaporanPenjualanPage() {
       } finally {
         setIsLoading(false);
       }
-    };
-    fetchSalesReports();
+      const data = await response.json();
+
+      if (data.success) {
+        setSalesReports(data.data);
+
+        // Calculate summary
+        const totalSales = data.data.reduce((sum: number, report: SalesReport) => sum + parseFloat(report.total_amount.toString()), 0);
+        const totalTransactions = data.data.length;
+        const uniqueOutlets = new Set(data.data.map((report: SalesReport) => report.outlet_name)).size;
+        const averagePerTransaction = data.data.length > 0 ? totalSales / data.data.length : 0;
+
+        setSummary({
+          totalSales,
+          totalTransactions,
+          activeOutlets: uniqueOutlets,
+          averagePerTransaction
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching sales reports:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadReports();
   }, [selectedOutlet, dateRange]);
+
+  const handleDelete = async (report: SalesReport) => {
+    if (!confirm('Apakah Anda yakin ingin menghapus laporan ini? Data akan dipindahkan ke Recycle Bin.')) return;
+
+    try {
+      const params = new URLSearchParams({
+          id: report.id
+      });
+
+      const response = await fetch(`/api/laporan-penjualan?${params}`, {
+        method: 'DELETE',
+      });
+      const result = await response.json();
+
+      if (result.success) {
+        alert("Laporan berhasil dihapus");
+        loadReports();
+      } else {
+        alert("Gagal menghapus laporan: " + result.error);
+      }
+    } catch (error) {
+      console.error("Error deleting report:", error);
+      alert("Terjadi kesalahan saat menghapus laporan");
+    }
+  };
 
   // Derived data: apply client-side sort & search
   const sortedReports = [...salesReports].sort((a, b) => {
@@ -157,7 +207,7 @@ export default function RiwayatLaporanPenjualanPage() {
 
   const handleDownloadExcel = () => {
     setIsDownloading(true);
-    
+
     // Create Excel data from real data
     const headers = ["Tanggal", "Outlet", "Kategori", "Jumlah", "Deskripsi"];
     const data = [
@@ -171,10 +221,14 @@ export default function RiwayatLaporanPenjualanPage() {
       ])
     ];
 
+    // Add footer
+    data.push([""]); // Spacer
+    data.push(["Created by leeasy.id"]);
+
     // Create workbook and worksheet
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet(data);
-    
+
     // Set column widths
     ws['!cols'] = [
       { wch: 12 }, // Tanggal
@@ -183,6 +237,20 @@ export default function RiwayatLaporanPenjualanPage() {
       { wch: 15 }, // Jumlah
       { wch: 30 }  // Deskripsi
     ];
+
+    // Merge footer
+    const footerRowIndex = data.length - 1;
+    if (!ws['!merges']) ws['!merges'] = [];
+    ws['!merges'].push({ s: { r: footerRowIndex, c: 0 }, e: { r: footerRowIndex, c: 6 } });
+
+    // Attempt styling (center align)
+    const footerCell = XLSX.utils.encode_cell({ r: footerRowIndex, c: 0 });
+    if (ws[footerCell]) {
+      ws[footerCell].s = {
+        font: { italic: true, color: { rgb: "555555" } },
+        alignment: { horizontal: "center" }
+      };
+    }
 
     // Add worksheet to workbook (sheet name maks 31 karakter)
     XLSX.utils.book_append_sheet(wb, ws, "Kas Masuk Outlet");
@@ -203,7 +271,7 @@ export default function RiwayatLaporanPenjualanPage() {
       Math.round(Number(r.amount || 0)),
       (r.description || '').replace(/\n|\r/g, ' ')
     ]);
-    const csv = [headers, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    const csv = [headers, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const blob = new Blob(["\ufeff" + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -237,6 +305,7 @@ export default function RiwayatLaporanPenjualanPage() {
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      <div style="text-align:center;color:#999;font-size:12px;margin-top:20px;font-style:italic;">Created by https://leeasy.id</div>
       </body></html>`);
     win.document.close();
     win.focus();
@@ -261,7 +330,7 @@ export default function RiwayatLaporanPenjualanPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <button 
+          <button
             onClick={handleDownloadExcel}
             disabled={isDownloading}
             className="flex items-center gap-2 bg-[#1283e3] text-white px-4 py-2 rounded-lg hover:bg-[#0f6bb8] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -460,10 +529,14 @@ export default function RiwayatLaporanPenjualanPage() {
                               ]
                             ];
 
+                            // Add footer
+                            data.push([""]);
+                            data.push(["Created by leeasy.id"]);
+
                             // Create workbook and worksheet
                             const wb = XLSX.utils.book_new();
                             const ws = XLSX.utils.aoa_to_sheet(data);
-                            
+
                             // Set column widths
                             ws['!cols'] = [
                               { wch: 12 },
@@ -472,6 +545,18 @@ export default function RiwayatLaporanPenjualanPage() {
                               { wch: 15 },
                               { wch: 30 }
                             ];
+
+                            // Merge footer
+                            const footerRowIndex = data.length - 1;
+                            if (!ws['!merges']) ws['!merges'] = [];
+                            ws['!merges'].push({ s: { r: footerRowIndex, c: 0 }, e: { r: footerRowIndex, c: 6 } });
+                            const footerCell = XLSX.utils.encode_cell({ r: footerRowIndex, c: 0 });
+                            if (ws[footerCell]) {
+                              ws[footerCell].s = {
+                                font: { italic: true, color: { rgb: "555555" } },
+                                alignment: { horizontal: "center" }
+                              };
+                            }
 
                             // Add worksheet to workbook
                             XLSX.utils.book_append_sheet(wb, ws, "Kas Masuk");

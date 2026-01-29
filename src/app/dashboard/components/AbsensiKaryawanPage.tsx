@@ -6,7 +6,8 @@ import * as XLSX from 'xlsx';
 type Attendance = {
   id: string;
   nama: string;
-  tanggal: string; // YYYY-MM-DD
+  tanggal: string; // YYYY-MM-DD untuk filtering
+  timestamp: string; // DD/MM/YYYY, HH.MM.SS WIB untuk display
   jamMasuk: string; // HH:mm
   jamPulang: string; // HH:mm
   status: "Hadir" | "Izin" | "Sakit" | "Alfa";
@@ -55,7 +56,8 @@ export default function AbsensiKaryawanPage() {
         const mapped: Attendance[] = apiRows.map((r) => ({
           id: r.id,
           nama: r.nama || "",
-          tanggal: r.tanggal || "",
+          tanggal: r.tanggal || "", // YYYY-MM-DD untuk filtering
+          timestamp: r.timestamp || "", // DD/MM/YYYY, HH.MM.SS WIB untuk display
           jamMasuk: r.jamMasuk || r.jam_masuk || "",
           jamPulang: r.jamPulang || r.jam_pulang || "",
           outletId: r.outletId || r.outlet_id || "",
@@ -159,7 +161,7 @@ export default function AbsensiKaryawanPage() {
             try {
               // Prepare data for Excel export (exclude photo columns)
               const exportData = filtered.map(row => ({
-                'Tanggal': row.tanggal,
+                'Tanggal': row.timestamp,
                 'Outlet': row.outletName || '-',
                 'Nama': row.nama,
                 'Jam Masuk': row.jamMasuk || '-',
@@ -187,10 +189,10 @@ export default function AbsensiKaryawanPage() {
                 // Skip header row (R = 0)
                 if (R === 0) continue;
                 
-                // Tanggal (Column A - index 0)
-                const cellTanggal = ws[XLSX.utils.encode_cell({ r: R, c: 0 })];
-                if (cellTanggal && !cellTanggal.s) {
-                  cellTanggal.s = { alignment: { horizontal: 'center' } };
+                // Timestamp (Column A - index 0)
+                const cellTimestamp = ws[XLSX.utils.encode_cell({ r: R, c: 0 })];
+                if (cellTimestamp && !cellTimestamp.s) {
+                  cellTimestamp.s = { alignment: { horizontal: 'center' } };
                 }
                 
                 // Jam Masuk (Column D - index 3)
@@ -263,7 +265,7 @@ export default function AbsensiKaryawanPage() {
             ) : (
               filtered.map((row) => (
                 <tr key={row.id} className="hover:bg-[#fafcff]">
-                  <td className="px-4 py-2 border-b">{row.tanggal}</td>
+                  <td className="px-4 py-2 border-b">{row.timestamp}</td>
                   <td className="px-4 py-2 border-b">{row.outletName || '-'}</td>
                   <td className="px-4 py-2 border-b">{row.nama}</td>
                   <td className="px-4 py-2 border-b">{row.jamMasuk || '-'}</td>

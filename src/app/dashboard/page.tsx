@@ -39,6 +39,7 @@ import TopupApprovalPage from "./components/TopupApprovalPage";
 import TopupHistoryPage from "./components/TopupHistoryPage";
 import BankAccountsPage from "./components/BankAccountsPage";
 import WarehouseSaleBankAccountsPage from "./components/WarehouseSaleBankAccountsPage";
+import ApprovalManagementPage from "./components/ApprovalManagementPage";
 import {
   HomeIcon,
   PackageIcon,
@@ -373,15 +374,18 @@ export default function DashboardPage() {
     const confirmPin = managementPinConfirm.trim();
 
     if (!newPin || !confirmPin) {
-      setManagementPinError("PIN baru dan konfirmasi wajib diisi");
+      const msg = "PIN baru dan konfirmasi wajib diisi";
+      setManagementPinError(msg);
       return;
     }
     if (!/^\d{6}$/.test(newPin) || !/^\d{6}$/.test(confirmPin)) {
-      setManagementPinError("PIN harus 6 digit angka");
+      const msg = "PIN harus 6 digit angka";
+      setManagementPinError(msg);
       return;
     }
     if (newPin !== confirmPin) {
-      setManagementPinError("Konfirmasi PIN tidak sama");
+      const msg = "Konfirmasi PIN tidak sama";
+      setManagementPinError(msg);
       return;
     }
 
@@ -402,7 +406,8 @@ export default function DashboardPage() {
       setManagementPinNew("");
       setManagementPinConfirm("");
     } catch (e: any) {
-      setManagementPinError(e?.message || "Gagal menyimpan PIN");
+      const msg = e?.message || "Gagal menyimpan PIN";
+      setManagementPinError(msg);
     } finally {
       setManagementPinSubmitting(false);
     }
@@ -737,7 +742,7 @@ export default function DashboardPage() {
         key: "operasional",
         title: "Maintenance/Teknisi Ops",
         icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash"],
+        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash", "Approval Management"],
       },
       {
         key: "warehouse",
@@ -2152,6 +2157,8 @@ export default function DashboardPage() {
             <BankAccountsPage />
           ) : currentSubPage === "History Petty Cash" ? (
             <TopupHistoryPage />
+          ) : currentSubPage === "Approval Management" ? (
+            <ApprovalManagementPage />
           ) : (
             <OperasionalPage
               activeTab={currentSubPage || "cash-ledger"}

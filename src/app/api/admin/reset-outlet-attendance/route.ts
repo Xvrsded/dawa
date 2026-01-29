@@ -94,6 +94,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => ({}));
     const password = typeof body?.password === "string" ? body.password : "";
+    const ids = Array.isArray(body?.ids) ? body.ids : [];
 
     if (!password) {
       return NextResponse.json(
@@ -114,18 +115,31 @@ export async function POST(req: NextRequest) {
 
     await client.query("BEGIN");
 
-    const beforeCount = await client.query(
-      `SELECT COUNT(*)::bigint AS cnt FROM outlet_attendance`
-    );
-
-    await client.query(`DELETE FROM outlet_attendance`);
+    let deletedCount = 0;
+    
+    if (ids.length > 0) {
+      // Delete specific records
+      const placeholders = ids.map((_, index) => `$${index + 1}`).join(', ');
+      const deleteRes = await client.query(
+        `DELETE FROM outlet_attendance WHERE id IN (${placeholders}) RETURNING id`,
+        ids
+      );
+      deletedCount = deleteRes.rowCount;
+    } else {
+      // Delete all records
+      const beforeCount = await client.query(
+        `SELECT COUNT(*)::bigint AS cnt FROM outlet_attendance`
+      );
+      await client.query(`DELETE FROM outlet_attendance`);
+      deletedCount = Number(beforeCount.rows?.[0]?.cnt || 0);
+    }
 
     await client.query("COMMIT");
 
     return NextResponse.json({
       success: true,
       deleted: {
-        outlet_attendance: Number(beforeCount.rows?.[0]?.cnt || 0),
+        outlet_attendance: deletedCount,
       },
     });
   } catch (err: any) {

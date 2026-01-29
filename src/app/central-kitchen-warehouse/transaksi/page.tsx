@@ -60,6 +60,9 @@ const generateSuratJalanPdf = async (opts: {
   shippingVia?: string;
   shippingCost?: number;
   invoiceNumber?: string;
+  paymentBankName?: string;
+  paymentAccountNumber?: string;
+  paymentAccountName?: string;
 }) => {
   const {
     warehouseSaleId,
@@ -72,6 +75,9 @@ const generateSuratJalanPdf = async (opts: {
     shippingVia,
     shippingCost,
     invoiceNumber,
+    paymentBankName,
+    paymentAccountNumber,
+    paymentAccountName,
   } = opts;
 
   const doc = new jsPDF("p", "mm", "a4");
@@ -438,10 +444,93 @@ const generateSuratJalanPdf = async (opts: {
     renderInvoicePage(pageIndex);
   }
 
-  // Tambahkan No Invoice dan teks Via Pengiriman di bawah tabel invoice terakhir (bukan bagian tabel)
+  // Posisi dasar setelah tabel invoice terakhir
   let lastTableYInvoice = (doc as any).lastAutoTable?.finalY || 54;
   let lastContentYInvoice = lastTableYInvoice;
 
+  // =========================
+  // Blok PEMBAYARAN (hanya jika ada info bank)
+  // =========================
+
+  const hasPaymentInfo =
+    !!(paymentBankName && paymentBankName.trim()) ||
+    !!(paymentAccountNumber && paymentAccountNumber.trim()) ||
+    !!(paymentAccountName && paymentAccountName.trim());
+
+  if (hasPaymentInfo) {
+    const lastInvoiceTable: any = (doc as any).lastAutoTable;
+    const tableObj = lastInvoiceTable?.table;
+
+    let payBoxX: number;
+    let payBoxW: number;
+
+    // Kotak pembayaran disejajarkan dengan kolom kiri: No, Kode Barang, Nama Barang
+    if (tableObj && tableObj.columns?.[0] && tableObj.columns?.[2]) {
+      const colNo = tableObj.columns[0]; // No
+      const colNamaBarang = tableObj.columns[2]; // Nama Barang
+      payBoxX = colNo.x;
+      payBoxW = colNamaBarang.x + colNamaBarang.width - colNo.x;
+    } else {
+      // fallback bila struktur kolom berubah: pakai sisi kanan halaman
+      payBoxW = pageWidth * 0.45;
+      payBoxX = pageWidth - payBoxW - 15;
+    }
+
+    const headerHeight = 6;
+    const lineHeight = 5;
+    const boxPaddingY = 2;
+    const linesCount = 3; // Nama Bank, No. Rek, Nama
+    const payBoxH =
+      headerHeight + boxPaddingY + linesCount * lineHeight + boxPaddingY;
+
+    let payBoxY = lastTableYInvoice + 6;
+
+    if (payBoxY + payBoxH > pageHeight - minBottomPadding) {
+      doc.addPage();
+      payBoxY = 40;
+    }
+
+    // Gambar border luar
+    doc.setDrawColor(0, 0, 0);
+    doc.rect(payBoxX, payBoxY, payBoxW, payBoxH);
+
+    // Header biru "PEMBAYARAN"
+    doc.setFillColor(0, 112, 192);
+    doc.rect(payBoxX, payBoxY, payBoxW, headerHeight, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(0, 0, 0);
+    doc.text("PEMBAYARAN", payBoxX + 2, payBoxY + headerHeight - 1.5);
+
+    // Isi detail pembayaran (tebal)
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+
+    const contentStartY = payBoxY + headerHeight + boxPaddingY + 1;
+    let lineY = contentStartY;
+
+    const bankNameLine = `NAMA BANK : ${
+      (paymentBankName || "-").toString().trim() || "-"
+    }`;
+    const accountNumberLine = `NO. REK : ${
+      (paymentAccountNumber || "-").toString().trim() || "-"
+    }`;
+    const accountNameLine = `NAMA : ${
+      (paymentAccountName || "-").toString().trim() || "-"
+    }`;
+
+    doc.text(bankNameLine, payBoxX + 2, lineY);
+    lineY += lineHeight;
+    doc.text(accountNumberLine, payBoxX + 2, lineY);
+    lineY += lineHeight;
+    doc.text(accountNameLine, payBoxX + 2, lineY);
+
+    // Update posisi konten terakhir supaya No Invoice, Via, dan footer di bawah kotak ini
+    lastContentYInvoice = payBoxY + payBoxH;
+  }
+
+  // Tambahkan No Invoice dan teks Via Pengiriman di bawah tabel invoice terakhir (bukan bagian tabel)
   const invoiceNoText =
     invoiceNumber && invoiceNumber.trim().length > 0
       ? `No Invoice: ${invoiceNumber.trim()}`
@@ -647,6 +736,13 @@ export default function POSPage() {
   const [orderNotes, setOrderNotes] = useState("");
   const [shippingVia, setShippingVia] = useState("");
   const [shippingCost, setShippingCost] = useState("");
+  // Info pembayaran (opsional)
+  const [showPaymentInfoModal, setShowPaymentInfoModal] = useState(false);
+  const [bankAccounts, setBankAccounts] = useState<any[]>([]);
+  const [bankAccountsLoading, setBankAccountsLoading] = useState(false);
+  const [selectedBankAccountId, setSelectedBankAccountId] = useState<string>("");
+  const [selectedBankAccount, setSelectedBankAccount] = useState<any | null>(null);
+  const [paymentInfoText, setPaymentInfoText] = useState<string>("");
 
   const handleShippingCostChange = (rawValue: string) => {
     const digitsOnly = rawValue.replace(/[^0-9]/g, "");
@@ -712,6 +808,25 @@ export default function POSPage() {
     "STOCK_ZERO" | "STOCK_INSUFFICIENT" | null
   >(null);
   const [stockErrorItems, setStockErrorItems] = useState<any[]>([]);
+
+  const ensureBankAccountsLoaded = async () => {
+    if (bankAccountsLoading || bankAccounts.length > 0) return;
+    setBankAccountsLoading(true);
+    try {
+      const res = await fetch("/api/warehouse/wh-sale-bank-acc");
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success && Array.isArray(json.data)) {
+        setBankAccounts(json.data);
+      } else {
+        setBankAccounts([]);
+      }
+    } catch (err) {
+      console.error("Gagal memuat data rekening bank warehouse:", err);
+      setBankAccounts([]);
+    } finally {
+      setBankAccountsLoading(false);
+    }
+  };
 
   const handleImageSelect = (itemId: string, file: File | null) => {
     setCartItems((prev) =>
@@ -2171,6 +2286,7 @@ export default function POSPage() {
         unit_id: (item as any).unit_id ?? null,
         warehouse_item_id: (item as any).warehouse_item_id ?? null,
       })),
+      warehouse_sale_bank_accounts_id: selectedBankAccountId,
     };
 
     const saveRes = await fetch("/api/warehouse-transaction", {
@@ -2284,6 +2400,9 @@ export default function POSPage() {
                 ? Number(shippingCost.toString().replace(/[^0-9]/g, "")) || 0
                 : 0,
             invoiceNumber: invoiceNumberFromBackend,
+            paymentBankName: selectedBankAccount?.bank_name,
+            paymentAccountNumber: selectedBankAccount?.account_number,
+            paymentAccountName: selectedBankAccount?.account_name,
           });
 
           suratJalanStatus = "success";
@@ -2441,7 +2560,11 @@ export default function POSPage() {
     setOrderNotes("");
     setShippingVia("");
     setShippingCost("");
+    setPaymentInfoText("");
+    setSelectedBankAccountId("");
+    setSelectedBankAccount(null);
     setCashInput("");
+
     setShowPaymentSuccess(false);
     setSuccessTransaction(null);
     setShowCashPayment(false);
@@ -3410,6 +3533,39 @@ export default function POSPage() {
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
+                    Info Pembayaran (Opsional)
+                  </label>
+                  {paymentInfoText ? (
+                    <div className="flex items-center justify-between px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-sm text-gray-800">
+                      <span className="truncate mr-3">{paymentInfoText}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentInfoText("");
+                          setSelectedBankAccountId("");
+                          setSelectedBankAccount(null);
+                        }}
+                        className="text-red-600 hover:text-red-800 text-xs font-semibold"
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await ensureBankAccountsLoaded();
+                        setShowPaymentInfoModal(true);
+                      }}
+                      className="inline-flex items-center px-3 py-2 border border-dashed border-[#1283e3] text-[#1283e3] rounded-lg text-sm font-semibold hover:bg-[#1283e3]/5 transition-colors cursor-pointer"
+                    >
+                      Tambahkan
+                    </button>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">
                     Catatan (Opsional)
                   </label>
                   <textarea
@@ -3436,6 +3592,9 @@ export default function POSPage() {
                     setShowOutletModal(false);
                     setShippingVia("");
                     setShippingCost("");
+                    setPaymentInfoText("");
+                    setSelectedBankAccountId("");
+                    setSelectedBankAccount(null);
                   }}
                   className="flex-1 bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer"
                 >
@@ -3464,8 +3623,131 @@ export default function POSPage() {
         </div>
       )}
 
-      {/* 2. Payment Method Modal */}
-      {/* 3.2 Cancel Modal */}
+      {showPaymentInfoModal && (
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          onClick={() => setShowPaymentInfoModal(false)}
+        >
+          <div
+            className="bg-white rounded-lg max-w-md w-full max-h-[90vh] overflow-y-auto modal-enter"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-6 space-y-5">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-lg font-semibold text-gray-900">
+                  Info Pembayaran
+                </h3>
+                <button
+                  type="button"
+                  className="text-gray-400 hover:text-red-600"
+                  onClick={() => setShowPaymentInfoModal(false)}
+                >
+                  {/* icon X sama seperti modal lain */}
+                </button>
+              </div>
+
+              {/* No Rekening + tombol Pilih */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">
+                  No Rekening
+                </label>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={selectedBankAccountId}
+                    onChange={(e) => setSelectedBankAccountId(e.target.value)}
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm text-black focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
+                    disabled={bankAccountsLoading}
+                  >
+                    <option value="">
+                      {bankAccountsLoading
+                        ? "Memuat daftar rekening..."
+                        : "Pilih No Rekening"}
+                    </option>
+                    {bankAccounts.map((acc: any) => (
+                      <option key={acc.id} value={acc.id}>
+                        {acc.account_number}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!selectedBankAccountId) return;
+                      const found = bankAccounts.find(
+                        (acc: any) => acc.id === selectedBankAccountId
+                      );
+                      if (found) setSelectedBankAccount(found);
+                    }}
+                    className="px-3 py-2 bg-[#1283e3] text-white text-sm font-semibold rounded-lg hover:bg-[#0f6bb8]"
+                  >
+                    Pilih
+                  </button>
+                </div>
+              </div>
+
+              {/* Nama Pemilik + Nama Bank (read-only) */}
+              {selectedBankAccount && (
+                <>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">
+                      Nama Pemilik Rekening
+                    </label>
+                    <div className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-sm text-gray-800">
+                      {selectedBankAccount.account_name || "-"}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">
+                      Nama Bank
+                    </label>
+                    <div className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-sm text-gray-800">
+                      {selectedBankAccount.bank_name || "-"}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Footer tombol */}
+              <div className="flex justify-between items-center pt-4 border-t border-gray-200 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPaymentInfoModal(false)}
+                  className="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-300"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={!selectedBankAccount}
+                  onClick={async () => {
+                    if (!selectedBankAccount) {
+                      await notifyWithVibration(
+                        "error",
+                        "Pilih rekening dan tekan tombol Pilih terlebih dahulu"
+                      );
+                      return;
+                    }
+                    const found = selectedBankAccount;
+                    const info = `${(found.bank_name || "").trim()}/${(
+                      found.account_number || ""
+                    ).trim()}/${(found.account_name || "").trim()}`;
+                    setPaymentInfoText(info);
+                    setShowPaymentInfoModal(false);
+                  }}
+                  className={`px-4 py-2 rounded-lg text-sm font-semibold ${
+                    selectedBankAccount
+                      ? "bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
+                      : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                  }`}
+                >
+                  Simpan
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showCancelModal && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 transition-opacity duration-200"
@@ -3517,8 +3799,6 @@ export default function POSPage() {
           </div>
         </div>
       )}
-
-      
 
       {/* 4. Payment Method Modal (disabled in warehouse dashboard) */}
       {false && showPaymentModal && (

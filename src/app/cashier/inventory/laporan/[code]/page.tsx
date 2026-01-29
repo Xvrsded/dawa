@@ -20,8 +20,9 @@ export default function DynamicLaporanPage() {
   const [loading, setLoading] = useState(true);
   const [categoryData, setCategoryData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"harian" | "mingguan">("harian");
+  const [activeTab, setActiveTab] = useState<"harian" | "mingguan" | "category">("harian");
   const [scheduleDates, setScheduleDates] = useState<any[]>([]);
+  const [toleranceSettings, setToleranceSettings] = useState<any[]>([]);
   const [scheduleMode, setScheduleMode] = useState<string>("");
   const [specialCategories, setSpecialCategories] = useState<any[]>([]);
   const [specialCategoriesLoading, setSpecialCategoriesLoading] = useState(false);
@@ -49,12 +50,39 @@ export default function DynamicLaporanPage() {
   const [soResultsLoading, setSoResultsLoading] = useState(false);
   const [draftResultsLoading, setDraftResultsLoading] = useState(false);
 
+  // State untuk placeholder peringatan dinamis
+  const [warningPlaceholder, setWarningPlaceholder] = useState<string>("");
+  const [warningType, setWarningType] = useState<"urgent" | "upcoming" | "completed">("upcoming");
+  const [nextSODate, setNextSODate] = useState<string>("");
+  const [currentSOPeriod, setCurrentSOPeriod] = useState<{start: string; end: string} | null>(null);
+  const [hasReportToday, setHasReportToday] = useState(false);
+  const [isSOTimeValid, setIsSOTimeValid] = useState(false);
+  const [isCheckingStatus, setIsCheckingStatus] = useState(false);
+
   // State untuk mode edit draft
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingDraft, setEditingDraft] = useState<any>(null);
   const [isCheckingDraftLimit, setIsCheckingDraftLimit] = useState(false);
   const [draftLimitReached, setDraftLimitReached] = useState(false);
 
+  // Load SO dates dan cek status saat component mount dan saat user/code berubah
+  useEffect(() => {
+    if (user && params?.code) {
+      checkSOStatus();
+    }
+  }, [user, params?.code]);
+  
+  // Refresh status SO setiap 5 menit
+  useEffect(() => {
+    if (!user || !params?.code) return;
+    
+    const interval = setInterval(() => {
+      checkSOStatus();
+    }, 5 * 60 * 1000); // 5 menit
+    
+    return () => clearInterval(interval);
+  }, [user, params?.code]);
+  
   // Load saved data from localStorage on mount
   useEffect(() => {
     const savedData = localStorage.getItem(`stock-opname-${params?.code as string}`);
@@ -71,6 +99,193 @@ export default function DynamicLaporanPage() {
       }
     }
   }, [params?.code]);
+  
+  // Fungsi untuk mengecek status SO dan generate placeholder
+  const checkSOStatus = async () => {
+    if (!user || !params?.code) return;
+    
+    try {
+      const apiCode = (params?.code as string).replace(/-/g, "_");
+      
+      // Tampilkan loading "Memeriksa"
+      setIsCheckingStatus(true);
+      setWarningPlaceholder('Memeriksa...');
+      setWarningType('upcoming');
+      
+      // 1. Fetch SO dates dari API
+      const datesResponse = await fetch(`/api/stock-opname-date?code=${apiCode}`);
+      const datesData = await datesResponse.json();
+      
+      if (!datesData.success) {
+        console.error('Failed to fetch SO dates:', datesData.message);
+        setIsCheckingStatus(false);
+        return;
+      }
+      
+      // 2. Fetch SO results untuk cek apakah sudah laporan hari ini
+      const resultsResponse = await fetch(`/api/stock-opname?user_id=${user.id}&outlet_id=${user.outlet_id}&so_category=${apiCode}`);
+      const resultsData = await resultsResponse.json();
+      
+      if (!resultsData.success) {
+        console.error('Failed to fetch SO results:', resultsData.message);
+        setIsCheckingStatus(false);
+        return;
+      }
+      
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }); // Format: YYYY-MM-DD in WIB timezone
+      const soDates = datesData.data || [];
+      
+      // 3. Cari periode SO yang mencakup hari ini
+      const currentPeriod = findCurrentSOPeriod(soDates, today);
+      setCurrentSOPeriod(currentPeriod);
+      
+      // 4. Cek apakah sudah laporan di hari ini (API sudah difilter berdasarkan SO type)
+      const hasReportedToday = resultsData.data?.some((result: any) => {
+        // Normalisasi tanggal dari database (bisa berupa datetime) ke date format
+        const resultDate = new Date(result.opname_date).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+        return resultDate === today;
+      }) || false;
+      setHasReportToday(hasReportedToday);
+      
+      // 5. Cek apakah hari ini dalam periode SO yang valid
+      const isTodayValidSO = currentPeriod && isDateInRange(today, currentPeriod.start, currentPeriod.end);
+      setIsSOTimeValid(isTodayValidSO || false);
+      
+      // Delay 300ms sebelum menampilkan hasil
+      await new Promise(resolve => setTimeout(resolve, 300));
+      
+      // 6. Generate placeholder berdasarkan kondisi
+      if (currentPeriod && isDateInRange(today, currentPeriod.start, currentPeriod.end)) {
+        // Hari ini dalam periode SO
+        if (hasReportedToday) {
+          // Sudah laporan
+          const nextPeriod = findNextSOPeriod(soDates, today);
+          const nextDate = nextPeriod ? formatDateIndonesian(nextPeriod.start) : '';
+          setWarningPlaceholder(`Anda sudah Laporan pada tanggal ini, Tunggu di laporan berikutnya pada tanggal ${nextDate}`);
+          setWarningType('completed');
+          setNextSODate(nextPeriod?.start || '');
+        } else {
+          // Belum laporan dan masih dalam periode
+          const jenisSO = getJenisSOName(apiCode);
+          setWarningPlaceholder(`Segera Laporan Stock Opname ${jenisSO}, sebelum waktu 23:59 WIB`);
+          setWarningType('urgent');
+          setNextSODate('');
+        }
+      } else {
+        // Hari ini diluar periode SO
+        const nextPeriod = findNextSOPeriod(soDates, today);
+        if (nextPeriod) {
+          const nextDate = formatDateIndonesian(nextPeriod.start);
+          const jenisSO = getJenisSOName(apiCode);
+          setWarningPlaceholder(`Untuk dapat melakukan Laporan ${jenisSO} harus di tanggal ${nextDate}`);
+          setWarningType('upcoming');
+          setNextSODate(nextPeriod.start);
+        } else {
+          setWarningPlaceholder('Tidak ada jadwal Stock Opname yang akan datang');
+          setWarningType('upcoming');
+          setNextSODate('');
+        }
+      }
+      
+      setIsCheckingStatus(false);
+      
+    } catch (error) {
+      console.error('Error checking SO status:', error);
+      setWarningPlaceholder('Gagal memeriksa status Stock Opname');
+      setWarningType('upcoming');
+      setIsCheckingStatus(false);
+    }
+  };
+  
+  // Helper functions
+  const findCurrentSOPeriod = (soDates: any[], today: string) => {
+    // Cari tanggal yang cocok dengan hari ini atau tolerance yang mencakup hari ini
+    for (const date of soDates) {
+      if (!date.is_tolerance) {
+        // Cek apakah hari ini adalah tanggal utama
+        if (date.date === today) {
+          // Cari tolerance yang terkait
+          const toleranceDates = soDates.filter((d: any) => d.related_to === date.date);
+          
+          // Buat range dari tanggal utama sampai tolerance terakhir
+          const allDates = [date.date, ...toleranceDates.map((t: any) => t.date)];
+          const startDate = Math.min(...allDates.map((d: any) => new Date(d).getTime()));
+          const endDate = Math.max(...allDates.map((d: any) => new Date(d).getTime()));
+          
+          return {
+            start: new Date(startDate).toISOString().split('T')[0],
+            end: new Date(endDate).toISOString().split('T')[0]
+          };
+        }
+        
+        // Cek apakah hari ini adalah tolerance dari tanggal utama
+        const toleranceDates = soDates.filter((d: any) => d.related_to === date.date);
+        
+        if (toleranceDates.some((t: any) => t.date === today)) {
+          // Hari ini adalah tolerance, buat range dari tanggal utama sampai tolerance terakhir
+          const allDates = [date.date, ...toleranceDates.map((t: any) => t.date)];
+          const startDate = Math.min(...allDates.map((d: any) => new Date(d).getTime()));
+          const endDate = Math.max(...allDates.map((d: any) => new Date(d).getTime()));
+          
+          return {
+            start: new Date(startDate).toISOString().split('T')[0],
+            end: new Date(endDate).toISOString().split('T')[0]
+          };
+        }
+      }
+    }
+    return null;
+  };
+  
+  const findNextSOPeriod = (soDates: any[], today: string) => {
+    const futureDates = soDates
+      .filter(d => !d.is_tolerance && new Date(d.date) > new Date(today))
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    
+    if (futureDates.length === 0) return null;
+    
+    const nextMainDate = futureDates[0];
+    const toleranceDates = soDates.filter(d => d.related_to === nextMainDate.date);
+    
+    const allDates = [nextMainDate.date, ...toleranceDates.map(t => t.date)];
+    const startDate = Math.min(...allDates.map(d => new Date(d).getTime()));
+    const endDate = Math.max(...allDates.map(d => new Date(d).getTime()));
+    
+    return {
+      start: new Date(startDate).toISOString().split('T')[0],
+      end: new Date(endDate).toISOString().split('T')[0]
+    };
+  };
+  
+  const isDateInRange = (date: string, start: string, end: string) => {
+    const check = new Date(date).getTime();
+    const startDate = new Date(start).getTime();
+    const endDate = new Date(end).getTime();
+    return check >= startDate && check <= endDate;
+  };
+  
+  const formatDateIndonesian = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('id-ID', {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric'
+    });
+  };
+  
+  const formatTime = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+  
+  const getJenisSOName = (apiCode: string) => {
+    const themeConfig = inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig];
+    return themeConfig?.displayName || 'Stock Opname';
+  };
 
   // Save data to localStorage whenever it changes
   useEffect(() => {
@@ -108,9 +323,60 @@ export default function DynamicLaporanPage() {
     return false;
   };
 
-  type InventoryType = "bahan_baku_harian" | "bahan_baku_mingguan" | "peralatan" | "besar_rutin" | "besar_khusus";
+  // State untuk dynamic inventory types dari API
+  const [inventoryTypes, setInventoryTypes] = useState<Array<{
+    id: string;
+    code: string;
+    category: string;
+    active?: boolean;
+  }>>([]);
 
-  // Konfigurasi tema untuk setiap jenis stock opname
+  // State untuk complaint data
+  const [complaintData, setComplaintData] = useState<Array<{
+    complaint_item_id: string;
+    item_id: string;
+    qty_problem: number;
+    created_at?: string;
+    updated_at?: string;
+  }>>([]);
+
+  // State untuk tracking existing first stock opname
+  const [hasExistingFirstSO, setHasExistingFirstSO] = useState(false);
+
+  // State untuk current user data
+  const [currentUser, setCurrentUser] = useState<{
+    id: string;
+    full_name?: string;
+    outlet_id?: string;
+  } | null>(null);
+
+  // Type untuk inventory (dinamis dari API)
+  type InventoryType = string;
+
+  // State untuk master stock opname categories yang difilter
+  const [masterStockOpnameCategories, setMasterStockOpnameCategories] = useState<Array<{
+    id: string;
+    code: string;
+    name: string;
+    description?: string;
+    default_frequency: string;
+    is_active: boolean;
+    category_master_stock_opname_id: string;
+  }>>([]);
+
+  // State untuk category master stock opname
+  const [categoryMasterStockOpname, setCategoryMasterStockOpname] = useState<Array<{
+    id: string;
+    code: string;
+    name: string;
+    description?: string;
+    archived: boolean;
+  }>>([]);
+
+  // State untuk matched category master
+  const [matchedCategoryMaster, setMatchedCategoryMaster] = useState<any>(null);
+
+  // Konfigurasi tema untuk setiap jenis stock opname (dinamis dengan default)
   const inventoryThemeConfig: Record<InventoryType, {
     color: string;
     icon: string;
@@ -119,47 +385,376 @@ export default function DynamicLaporanPage() {
     borderColor: string;
     textColor: string;
   }> = {
-    bahan_baku_harian: {
-      color: "green",
-      icon: "🌿",
-      displayName: "Laporan Bahan Baku Harian",
-      bgColor: "bg-green-50",
-      borderColor: "border-green-400",
-      textColor: "text-green-700"
+    // Default themes untuk backward compatibility
+    'bahan_baku_harian': {
+      color: 'green',
+      icon: '🌿',
+      displayName: 'Laporan Bahan Baku Harian',
+      bgColor: 'bg-green-50',
+      borderColor: 'border-green-400',
+      textColor: 'text-green-700'
     },
-    bahan_baku_mingguan: {
-      color: "emerald",
-      icon: "🌿",
-      displayName: "Laporan Bahan Baku Mingguan",
-      bgColor: "bg-emerald-50",
-      borderColor: "border-emerald-400",
-      textColor: "text-emerald-700"
+    'bahan_baku_mingguan': {
+      color: 'emerald',
+      icon: '🌿',
+      displayName: 'Laporan Bahan Baku Mingguan',
+      bgColor: 'bg-emerald-50',
+      borderColor: 'border-emerald-400',
+      textColor: 'text-emerald-700'
     },
-    peralatan: {
-      color: "blue",
-      icon: "🧰",
-      displayName: "Laporan Peralatan",
-      bgColor: "bg-blue-50",
-      borderColor: "border-blue-400",
-      textColor: "text-blue-700"
+    'peralatan': {
+      color: 'blue',
+      icon: '🧰',
+      displayName: 'Laporan Peralatan',
+      bgColor: 'bg-blue-50',
+      borderColor: 'border-blue-400',
+      textColor: 'text-blue-700'
     },
-    besar_rutin: {
-      color: "orange",
-      icon: "🗓️",
-      displayName: "Laporan Besar Rutin",
-      bgColor: "bg-orange-50",
-      borderColor: "border-orange-400",
-      textColor: "text-orange-700"
+    'besar_rutin': {
+      color: 'orange',
+      icon: '🗓️',
+      displayName: 'Laporan Besar Rutin',
+      bgColor: 'bg-orange-50',
+      borderColor: 'border-orange-400',
+      textColor: 'text-orange-700'
     },
-    besar_khusus: {
-      color: "red",
-      icon: "🔍",
-      displayName: "Laporan Besar Khusus",
-      bgColor: "bg-red-50",
-      borderColor: "border-red-400",
-      textColor: "text-red-700"
+    'besar_khusus': {
+      color: 'red',
+      icon: '🔍',
+      displayName: 'Laporan Besar Khusus',
+      bgColor: 'bg-red-50',
+      borderColor: 'border-red-400',
+      textColor: 'text-red-700'
     }
   };
+
+  // Helper untuk generate theme config berdasarkan code
+  const generateThemeConfig = (code: string, category: string) => {
+    const colorMap: Record<string, { color: string; icon: string; bgColor: string; borderColor: string; textColor: string }> = {
+      'bahan_baku_harian': {
+        color: 'green',
+        icon: '🌿',
+        bgColor: 'bg-green-50',
+        borderColor: 'border-green-400',
+        textColor: 'text-green-700'
+      },
+      'bahan_baku_mingguan': {
+        color: 'emerald',
+        icon: '🌿',
+        bgColor: 'bg-emerald-50',
+        borderColor: 'border-emerald-400',
+        textColor: 'text-emerald-700'
+      },
+      'peralatan': {
+        color: 'blue',
+        icon: '🧰',
+        bgColor: 'bg-blue-50',
+        borderColor: 'border-blue-400',
+        textColor: 'text-blue-700'
+      },
+      'besar_rutin': {
+        color: 'orange',
+        icon: '�️',
+        bgColor: 'bg-orange-50',
+        borderColor: 'border-orange-400',
+        textColor: 'text-orange-700'
+      },
+      'besar_khusus': {
+        color: 'red',
+        icon: '�',
+        bgColor: 'bg-red-50',
+        borderColor: 'border-red-400',
+        textColor: 'text-red-700'
+      }
+    };
+
+    const defaultTheme = {
+      color: 'gray',
+      icon: '📋',
+      bgColor: 'bg-gray-50',
+      borderColor: 'border-gray-400',
+      textColor: 'text-gray-700'
+    };
+
+    // Prioritaskan exact code match
+    const theme = colorMap[code] || defaultTheme;
+    
+    return {
+      ...theme,
+      displayName: `Laporan ${category}`
+    };
+  };
+
+  // Fetch user data dan current outlet
+  const fetchUserData = async () => {
+    try {
+      const [outletRes, authRes] = await Promise.all([
+        fetch('/api/outlet/current'),
+        fetch('/api/auth/me')
+      ]);
+      
+      const [outletData, authData] = await Promise.all([
+        outletRes.json(),
+        authRes.json()
+      ]);
+      
+      // console.log('📦 API Data:', {
+      //   outletData,
+      //   authData
+      // });
+      
+      // Handle different response structures
+      if (authData.user && authData.user.id) {
+        // Response structure: { user: { id, full_name, outlet_id, ... } }
+        const userData = {
+          id: authData.user.id,
+          full_name: authData.user.full_name,
+          outlet_id: outletData.success ? outletData.data.id : authData.user.outlet_id
+        };
+        setCurrentUser(userData);
+        return userData;
+      } else if (authData.success && authData.data) {
+        // Response structure: { success: true, data: { id, full_name, ... } }
+        const userData = {
+          id: authData.data.id,
+          full_name: authData.data.full_name,
+          outlet_id: outletData.success ? outletData.data.id : null
+        };
+        setCurrentUser(userData);
+        return userData;
+      } else {
+        console.error('❌ Auth API failed - unexpected structure:', authData);
+      }
+    } catch (error) {
+      console.error('❌ Error fetching user data:', error);
+    }
+    return null;
+  };
+
+  // Cek existing first stock opname untuk user dan outlet tertentu
+  const checkExistingFirstStockOpname = async (userId: string, outletId: string) => {
+    try {
+      // console.log('🔍 Checking existing first stock opname for user:', userId, 'outlet:', outletId);
+      
+      const response = await fetch(`/api/stock-opname?special_category_code=first_stock_opname&status=success&user_id=${userId}&outlet_id=${outletId}`);
+      const result = await response.json();
+      
+      // console.log('📊 API Response:', {
+      //   success: result.success,
+      //   dataCount: result.data?.length || 0,
+      //   data: result.data
+      // });
+      
+      if (result.success && result.data) {
+        const existingSO = result.data.find((so: {
+          special_category_code: string;
+          user_id: string;
+          outlet_id: string;
+        }) => 
+          so.special_category_code === 'first_stock_opname' && 
+          so.user_id === userId &&
+          so.outlet_id === outletId
+        );
+        
+        // console.log('🔍 Matching SO found:', existingSO ? {
+        //   special_category_code: existingSO.special_category_code,
+        //   user_id: existingSO.user_id,
+        //   outlet_id: existingSO.outlet_id
+        // } : 'None');
+        
+        // console.log('📊 Existing first SO check result:', existingSO ? 'Found' : 'Not found');
+        setHasExistingFirstSO(!!existingSO);
+        return !!existingSO;
+      }
+    } catch (error) {
+      console.error('❌ Error checking existing first stock opname:', error);
+    }
+    return false;
+  };
+
+  const fetchCategoryMasterStockOpname = async () => {
+    try {
+      const response = await fetch('/api/category-master-stock-opname');
+      const result = await response.json();
+      
+      if (result.success && result.data) {
+        const categories = result.data.map((item: any) => ({
+          id: item.id,
+          code: item.code,
+          name: item.name,
+          description: item.description,
+          archived: item.archived
+        }));
+        
+        setCategoryMasterStockOpname(categories);
+        
+        // Cari code yang cocok dengan URL dinamis
+        const urlCode = (params?.code as string).replace(/-/g, "_");
+        
+        const matchedCategory = categories.find((cat: any) => 
+          cat.code.toLowerCase().includes(urlCode.toLowerCase()) || 
+          urlCode.toLowerCase().includes(cat.code.toLowerCase())
+        );
+        
+        if (matchedCategory) {
+          setMatchedCategoryMaster(matchedCategory);
+          
+          // Fetch master stock opname categories yang difilter berdasarkan category master
+          await fetchMasterStockOpnameCategories(matchedCategory.id);
+        } else {
+          setMatchedCategoryMaster(null);
+        }
+        
+        return matchedCategory;
+      } else {
+        console.warn('❌ Failed to fetch category master stock opname:', result.message);
+        return null;
+      }
+    } catch (error) {
+      console.error('❌ Error fetching category master stock opname:', error);
+      return null;
+    }
+  };
+
+  // Fetch master stock opname categories yang difilter berdasarkan category master
+  const fetchMasterStockOpnameCategories = async (categoryMasterId: string) => {
+    try {
+      // console.log('🔄 Fetching master stock opname categories for category master:', categoryMasterId);
+      const response = await fetch('/api/stock-opname-category');
+      const result = await response.json();
+      
+      if (result.success && result.data) {
+        // Filter berdasarkan category_master_stock_opname_id dan is_active = true
+        const filteredCategories = result.data
+          .filter((item: any) => 
+            item.category_master_stock_opname_id === categoryMasterId && 
+            item.is_active === true
+          )
+          .map((item: any) => ({
+            id: item.id,
+            code: item.code,
+            name: item.name,
+            description: item.description,
+            default_frequency: item.default_frequency,
+            is_active: item.is_active,
+            category_master_stock_opname_id: item.category_master_stock_opname_id
+          }));
+        
+        setMasterStockOpnameCategories(filteredCategories);
+        
+        // Set active tab berdasarkan frequency pertama jika ada
+        if (filteredCategories.length > 0) {
+          const firstCategory = filteredCategories[0];
+          let tabValue: string = firstCategory.default_frequency;
+          
+          // Map frequency ke tab value
+          if (tabValue === 'daily') tabValue = 'harian';
+          else if (tabValue === 'weekly') tabValue = 'mingguan';
+          else if (tabValue === 'monthly') tabValue = 'category';
+          
+          setActiveTab(tabValue as any);
+        }
+        
+        return filteredCategories;
+      } else {
+        console.warn('❌ Failed to fetch master stock opname categories:', result.message);
+        return [];
+      }
+    } catch (error) {
+      console.error('❌ Error fetching master stock opname categories:', error);
+      return [];
+    }
+  };
+
+  // Fetch inventory types dari API
+  const fetchInventoryTypes = async () => {
+    try {
+      const response = await fetch('/api/stock-opname-category');
+      const result = await response.json();
+      
+      if (result.success && result.data) {
+        const types = result.data.map((item: any) => ({
+          id: item.id,
+          code: item.code,
+          category: item.category_name || 'Unknown',
+          active: item.is_active
+        }));
+        
+        setInventoryTypes(types);
+        
+        // Generate theme config untuk setiap type
+        const themeConfig: Record<InventoryType, any> = {};
+        types.forEach((type: any) => {
+          const theme = generateThemeConfig(type.code, type.category);
+          themeConfig[type.code] = theme;
+        });
+        
+        return types;
+        // Update inventoryThemeConfig
+        // Object.assign(inventoryThemeConfig, themeConfig);
+      } else {
+        console.warn('❌ Failed to fetch inventory types:', result.message);
+        return [];
+      }
+    } catch (error) {
+      console.error('❌ Error fetching inventory types:', error);
+      return [];
+    }
+  };
+
+  // Fetch complaint data dari API
+  const fetchComplaintData = async () => {
+    try {
+      const response = await fetch('/api/inventory-complaint-system');
+      const result = await response.json();
+      
+      if (result.success && result.data) {
+        const complaints = result.data.map((item: any) => ({
+          complaint_item_id: item.complaint_item_id,
+          item_id: item.item_id,
+          qty_problem: parseFloat(item.qty_problem) || 0
+        }));
+        
+        setComplaintData(complaints);
+        return complaints;
+      } else {
+        console.warn('❌ Failed to fetch complaint data:', result.message);
+        return [];
+      }
+    } catch (error) {
+      console.error('❌ Error fetching complaint data:', error);
+      return [];
+    }
+  };
+
+  // Helper function untuk mendapatkan UUID berdasarkan code
+  const getSoCategoryId = (code: string): string => {
+    
+    // Validasi apakah inventoryTypes sudah terisi
+    if (!inventoryTypes || inventoryTypes.length === 0) {
+      console.error('❌ inventoryTypes is empty or not loaded yet');
+      throw new Error('Data kategori stock opname belum dimuat. Silakan refresh halaman dan tunggu beberapa saat.');
+    }
+    
+    const inventoryType = inventoryTypes.find(type => type.code === code);
+    
+    if (!inventoryType) {
+      console.error(`❌ Inventory type dengan code "${code}" tidak ditemukan`);
+      throw new Error(`Kategori stock opname dengan code "${code}" tidak ditemukan. Silakan refresh halaman.`);
+    }
+    
+    if (!inventoryType.id) {
+      throw new Error(`Kategori stock opname dengan code "${code}" tidak memiliki ID yang valid. Silakan refresh halaman.`);
+    }
+    return inventoryType.id;
+  };
+
+  // Fetch inventory types dan category master stock opname saat component mount
+  useEffect(() => {
+    fetchInventoryTypes();
+    fetchCategoryMasterStockOpname();
+    fetchComplaintData();
+  }, []);
 
   interface InventoryRow {
     no: number;
@@ -174,37 +769,6 @@ export default function DynamicLaporanPage() {
     minRusakFromComplaint?: number;
     complaintItemIds?: string[];
     }
-
-    interface InventoryState {
-    fromDate: string;
-    toDate: string;
-    year: string;
-    rows: InventoryRow[];
-    activeTab: "laporan";
-    notificationTab: "hasil" | "draft";
-    warningIndicator: boolean;
-    // Track which row's dropdown is currently open; only one at a time per tipe
-    openDropdownIndex?: number | null;
-    openDropdownField?: "name" | "stn" | null;
-    catatan?: string;
-    // Keterangan Stock Opname untuk Besar Khusus
-    keteranganStockOpname?: string; 
-    }
-
-    // ===== HELPER FUNCTIONS =====
-    const createInitialInventoryState = (): InventoryState => ({
-    fromDate: "",
-    toDate: "",
-    year: "",
-    rows: [],
-    activeTab: "laporan",
-    notificationTab: "hasil",
-    warningIndicator: false,
-    openDropdownIndex: null,
-    openDropdownField: null,
-    catatan: "",
-    keteranganStockOpname: "",
-  });
 
   // Ambil code dari URL params
   const code = params?.code as string;
@@ -338,9 +902,68 @@ export default function DynamicLaporanPage() {
     }
   };
 
+  // Check if there are unsaved changes
+  const hasUnsavedChanges = () => {
+    const savedData = localStorage.getItem(`stock-opname-${params?.code as string}`);
+    if (!savedData) return false;
+    
+    try {
+      const parsed = JSON.parse(savedData);
+      
+      // Check if any table data has values
+      const hasTableChanges = Object.values(parsed.tableData || {}).some((categoryData: any) => 
+        Array.isArray(categoryData) && categoryData.some((item: any) => 
+          item.qty || item.rusak || item.keterangan
+        )
+      );
+      
+      // Check if catatan has content
+      const hasCatatanChanges = parsed.catatan && parsed.catatan.trim() !== '';
+      
+      // Check if special category is selected
+      const hasSpecialCategoryChanges = parsed.selectedSpecialCategory && parsed.selectedSpecialCategory.trim() !== '';
+      
+      return hasTableChanges || hasCatatanChanges || hasSpecialCategoryChanges;
+    } catch (error) {
+      console.error('Error checking unsaved changes:', error);
+      return false;
+    }
+  };
+
   // Handle edit draft
   const handleEditDraft = async (draft: any) => {
     try {
+      // Check if there are unsaved changes and show confirmation
+      if (hasUnsavedChanges()) {
+        const confirmReplace = window.confirm(
+          'Apakah Anda yakin ingin menggantikan laporan yang sedang di edit saat ini dengan Laporan dari Draft?'
+        );
+        
+        if (!confirmReplace) {
+          // User cancelled, do nothing
+          return;
+        }
+        
+        // Clear current unsaved data
+        localStorage.removeItem(`stock-opname-${params?.code as string}`);
+        
+        // Reset form state
+        setCatatan("");
+        setSelectedSpecialCategory("");
+        
+        // Reset table data
+        const resetTableData: Record<string, any[]> = {};
+        Object.keys(tableData).forEach(categoryId => {
+          resetTableData[categoryId] = tableData[categoryId]?.map(item => ({
+            ...item,
+            qty: "",
+            rusak: "",
+            keterangan: ""
+          })) || [];
+        });
+        setTableData(resetTableData);
+      }
+      
       // Fetch draft data with items using user_id filter to get specific draft
       const response = await fetch(`/api/stock-opname?status=draft&user_id=${draft.user_id}`);
       const result = await response.json();
@@ -396,9 +1019,57 @@ export default function DynamicLaporanPage() {
                 );
                 
                 if (matchingItem) {
-                  matchingItem.qty = draftItem.qty?.toString() || "";
-                  matchingItem.rusak = draftItem.damaged?.toString() || "";
-                  matchingItem.keterangan = draftItem.description || "";
+                  // Cek apakah item ini ada di complaint data
+                  const complaint = complaintData.find(c => c.item_id === draftItem.item_id);
+                  
+                  if (complaint) {
+                    // TIMING COMPARISON LOGIC
+                    const draftTimestamp = draftItem.created_at || draftItem.updated_at;
+                    const complaintTimestamp = complaint.created_at || complaint.updated_at;
+                    
+                    // Skip timing comparison if timestamps are missing
+                    if (!draftTimestamp || !complaintTimestamp) {
+                      matchingItem.qty = draftItem.qty?.toString() || "";
+                      matchingItem.rusak = draftItem.damaged?.toString() || "";
+                      matchingItem.keterangan = draftItem.description || "";
+                      return;
+                    }
+                    
+                    const draftCreatedAt = new Date(draftTimestamp);
+                    const complaintCreatedAt = new Date(complaintTimestamp);
+                    
+             
+                    if (draftCreatedAt < complaintCreatedAt) {
+                      // Draft lebih dulu dari complaint → Tambah default complaint
+                      
+                      // Gunakan nilai dari draft untuk qty dan keterangan
+                      matchingItem.qty = draftItem.qty?.toString() || "";
+                      matchingItem.keterangan = draftItem.description || "";
+                      
+                      // Tambahkan default complaint untuk rusak
+                      matchingItem.rusak = String(complaint.qty_problem);
+                      matchingItem.complaintItemId = complaint.complaint_item_id;
+                      
+                      // Update keterangan jika kosong
+                      if (!matchingItem.keterangan || matchingItem.keterangan.trim() === "") {
+                        const complaintDate = new Date().toLocaleDateString('id-ID');
+                        matchingItem.keterangan = `Rusak di sebabkan oleh Kiriman Stock terbaru pada tanggal ${complaintDate}`;
+                      }
+                    } else {
+                      // Complaint lebih dulu dari draft → Tidak tambah default complaint
+                      
+                      // Gunakan nilai dari draft saja tanpa complaint default
+                      matchingItem.qty = draftItem.qty?.toString() || "";
+                      matchingItem.rusak = draftItem.damaged?.toString() || "";
+                      matchingItem.keterangan = draftItem.description || "";
+                      matchingItem.complaintItemId = undefined; // Clear complaint reference
+                    }
+                  } else {
+                    // Tidak ada complaint data → Gunakan nilai draft biasa
+                    matchingItem.qty = draftItem.qty?.toString() || "";
+                    matchingItem.rusak = draftItem.damaged?.toString() || "";
+                    matchingItem.keterangan = draftItem.description || "";
+                  }
                 }
               });
             }
@@ -406,8 +1077,6 @@ export default function DynamicLaporanPage() {
           
           setTableData(updatedTableData);
         }
-        
-        console.log('✅ Draft loaded for editing:', draftData);
       } else {
         alert(`Gagal memuat data draft: ${result.message || 'Data tidak ditemukan'}`);
       }
@@ -421,10 +1090,57 @@ export default function DynamicLaporanPage() {
   const handleCellChange = (categoryId: string, rowIndex: number, columnKey: string, value: any) => {
     setTableData(prev => ({
       ...prev,
-      [categoryId]: prev[categoryId]?.map((row, index) => 
-        index === rowIndex ? { ...row, [columnKey]: value } : row
-      )
+      [categoryId]: prev[categoryId]?.map((row, index) => {
+        if (index === rowIndex) {
+          // Untuk kolom "rusak" pada complaint items - auto-correction real-time
+          if (columnKey === 'rusak' && row.complaintItemId) {
+            const complaint = complaintData.find(c => c.complaint_item_id === row.complaintItemId);
+            if (complaint) {
+              const minValue = complaint.qty_problem;
+              
+              // Auto-correction untuk input yang lebih kecil dari minimum
+              if (value && value.trim() !== "") {
+                const numValue = parseFloat(value);
+                if (!isNaN(numValue) && numValue < minValue) {
+                  return { ...row, [columnKey]: String(minValue) };
+                }
+              }
+              
+              // Allow empty value during editing (user-friendly)
+              return { ...row, [columnKey]: value };
+            }
+          }
+          
+          return { ...row, [columnKey]: value };
+        }
+        return row;
+      })
     }));
+  };
+
+  // Handler untuk onBlur event - auto-restore complaint minimum value
+  const handleCellBlur = (categoryId: string, rowIndex: number, columnKey: string, value: any) => {
+    // Khusus untuk kolom "rusak" pada complaint items
+    if (columnKey === 'rusak') {
+      setTableData(prev => ({
+        ...prev,
+        [categoryId]: prev[categoryId]?.map((row, index) => {
+          if (index === rowIndex && row.complaintItemId) {
+            const complaint = complaintData.find(c => c.complaint_item_id === row.complaintItemId);
+            if (complaint) {
+              const numValue = parseFloat(value) || 0;
+              const minValue = complaint.qty_problem;
+              
+              // Auto-restore ke minimum jika kosong atau kurang dari minimum
+              if (!value || value.trim() === "" || numValue < minValue) {
+                return { ...row, [columnKey]: String(minValue) };
+              }
+            }
+          }
+          return row;
+        })
+      }));
+    }
   };
 
   const handleRowAction = (categoryId: string, rowIndex: number, action: string) => {
@@ -512,36 +1228,40 @@ export default function DynamicLaporanPage() {
   const handleCategoryReset = (categoryId: string) => {
     const categoryData = tableData[categoryId] || [];
     
-    // Check if any row has data in qty, rusak, or keterangan
+    // Check if any row has data in qty, rusak, or keterangan (excluding complaint data)
     const hasData = categoryData.some((row: any) => 
       (row.qty && row.qty.trim() !== "") || 
-      (row.rusak && row.rusak.trim() !== "") || 
-      (row.keterangan && row.keterangan.trim() !== "")
+      (row.keterangan && row.keterangan.trim() !== "" && !row.keterangan.includes("Rusak di sebabkan oleh Kiriman Stock terbaru"))
     );
 
     if (hasData) {
       // Show confirmation if there's data
-      if (window.confirm("Apakah Anda yakin ingin mereset table ini?")) {
+      if (window.confirm("Apakah Anda yakin ingin mereset table ini? Data complaint akan tetap dipertahankan.")) {
         if (isEditMode && editingDraft && editingDraft.items) {
-          // Reset to draft data in edit mode
+          // Reset to draft data in edit mode, but preserve complaint data
           const resetData = tableData[categoryId]?.map((item: any) => {
             const draftItem = editingDraft.items.find((dItem: any) => 
               dItem.item_id === item.itemId
             );
             
+            // Cek apakah item ini ada di complaint data
+            const complaint = complaintData.find(c => c.item_id === item.itemId);
+            
             if (draftItem) {
               return {
                 ...item,
                 qty: draftItem.qty?.toString() || "",
-                rusak: draftItem.damaged?.toString() || "",
-                keterangan: draftItem.description || ""
+                rusak: complaint ? String(complaint.qty_problem) : (draftItem.damaged?.toString() || ""),
+                keterangan: complaint ? `Rusak di sebabkan oleh Kiriman Stock terbaru pada tanggal ${new Date().toLocaleDateString('id-ID')}` : (draftItem.description || ""),
+                complaintItemId: complaint?.complaint_item_id
               };
             } else {
               return {
                 ...item,
                 qty: "",
-                rusak: "",
-                keterangan: ""
+                rusak: complaint ? String(complaint.qty_problem) : "",
+                keterangan: complaint ? `Rusak di sebabkan oleh Kiriman Stock terbaru pada tanggal ${new Date().toLocaleDateString('id-ID')}` : "",
+                complaintItemId: complaint?.complaint_item_id
               };
             }
           }) || [];
@@ -551,40 +1271,51 @@ export default function DynamicLaporanPage() {
             [categoryId]: resetData
           }));
         } else {
-          // Reset to empty in normal mode
+          // Reset to empty in normal mode, but preserve complaint data
           setTableData(prev => ({
             ...prev,
-            [categoryId]: prev[categoryId]?.map((row: any) => ({
-              ...row,
-              qty: "",
-              rusak: "",
-              keterangan: ""
-            }))
+            [categoryId]: prev[categoryId]?.map((row: any) => {
+              // Cek apakah item ini ada di complaint data
+              const complaint = complaintData.find(c => c.item_id === row.itemId);
+              
+              return {
+                ...row,
+                qty: "",
+                rusak: complaint ? String(complaint.qty_problem) : "",
+                keterangan: complaint ? `Rusak di sebabkan oleh Kiriman Stock terbaru pada tanggal ${new Date().toLocaleDateString('id-ID')}` : "",
+                complaintItemId: complaint?.complaint_item_id
+              };
+            })
           }));
         }
       }
     } else {
-      // Reset directly if no data
+      // Reset directly if no data, but preserve complaint data
       if (isEditMode && editingDraft && editingDraft.items) {
-        // Reset to draft data in edit mode
+        // Reset to draft data in edit mode, but preserve complaint data
         const resetData = tableData[categoryId]?.map((item: any) => {
           const draftItem = editingDraft.items.find((dItem: any) => 
             dItem.item_id === item.itemId
           );
           
+          // Cek apakah item ini ada di complaint data
+          const complaint = complaintData.find(c => c.item_id === item.itemId);
+          
           if (draftItem) {
             return {
               ...item,
               qty: draftItem.qty?.toString() || "",
-              rusak: draftItem.damaged?.toString() || "",
-              keterangan: draftItem.description || ""
+              rusak: complaint ? String(complaint.qty_problem) : (draftItem.damaged?.toString() || ""),
+              keterangan: complaint ? `Rusak di sebabkan oleh Kiriman Stock terbaru pada tanggal ${new Date().toLocaleDateString('id-ID')}` : (draftItem.description || ""),
+              complaintItemId: complaint?.complaint_item_id
             };
           } else {
             return {
               ...item,
               qty: "",
-              rusak: "",
-              keterangan: ""
+              rusak: complaint ? String(complaint.qty_problem) : "",
+              keterangan: complaint ? `Rusak di sebabkan oleh Kiriman Stock terbaru pada tanggal ${new Date().toLocaleDateString('id-ID')}` : "",
+              complaintItemId: complaint?.complaint_item_id
             };
           }
         }) || [];
@@ -594,41 +1325,31 @@ export default function DynamicLaporanPage() {
           [categoryId]: resetData
         }));
       } else {
-        // Reset to empty in normal mode
+        // Reset to empty in normal mode, but preserve complaint data
         setTableData(prev => ({
           ...prev,
-          [categoryId]: prev[categoryId]?.map((row: any) => ({
-            ...row,
-            qty: "",
-            rusak: "",
-            keterangan: ""
-          }))
+          [categoryId]: prev[categoryId]?.map((row: any) => {
+            // Cek apakah item ini ada di complaint data
+            const complaint = complaintData.find(c => c.item_id === row.itemId);
+            
+            return {
+              ...row,
+              qty: "",
+              rusak: complaint ? String(complaint.qty_problem) : "",
+              keterangan: complaint ? `Rusak di sebabkan oleh Kiriman Stock terbaru pada tanggal ${new Date().toLocaleDateString('id-ID')}` : "",
+              complaintItemId: complaint?.complaint_item_id
+            };
+          })
         }));
       }
     }
-  };
-
-  // Helper function to format date in Indonesian format
-  const formatDateIndonesian = (date: Date) => {
-    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const months = [
-      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-    ];
-
-    const dayName = days[date.getDay()];
-    const day = date.getDate();
-    const month = months[date.getMonth()];
-    const year = date.getFullYear();
-
-    return `${dayName}, ${day} ${month} ${year}`;
   };
 
   // Helper function to get SO data for table header
   const getSOData = () => {
     if (!scheduleDates || scheduleDates.length === 0) {
       return {
-        date: formatDateIndonesian(new Date()), // Default to today
+        date: formatDateIndonesian(new Date().toISOString().split('T')[0]), // Default to today
         type: inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.displayName || "Stock Opname"
       };
     }
@@ -670,9 +1391,9 @@ export default function DynamicLaporanPage() {
     let formattedDate: string;
     if (closestDate && closestDate.date) {
       const dateObj = new Date(closestDate.date);
-      formattedDate = formatDateIndonesian(dateObj);
+      formattedDate = formatDateIndonesian(closestDate.date);
     } else {
-      formattedDate = formatDateIndonesian(new Date()); // Default to today
+      formattedDate = formatDateIndonesian(new Date().toISOString().split('T')[0]); // Default to today
     }
 
     // Get inventory type display name
@@ -721,8 +1442,6 @@ export default function DynamicLaporanPage() {
       const draftResult = await draftResponse.json();
       const currentDraftCount = draftResult.data?.length || 0;
       
-      console.log(`📊 Draft count check: ${currentDraftCount}/3 for ${apiCode}`);
-      
       // Check if limit reached (max 3 drafts)
       const limitReached = currentDraftCount >= 3;
       setDraftLimitReached(limitReached);
@@ -736,9 +1455,70 @@ export default function DynamicLaporanPage() {
     }
   };
 
+  // Function untuk generate SO report number
+  const generateSOReportNumber = async (soType: string, status: string): Promise<string> => {
+    try {
+      // Get current outlet info
+      const outletResponse = await fetch('/api/outlet/current');
+      const outletData = await outletResponse.json();
+      
+      if (!outletData.success || !outletData.data) {
+        throw new Error('Failed to get outlet information');
+      }
+
+      const response = await fetch('/api/stock-opname/generate-report-number', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          soType: soType,
+          outletId: outletData.data.id,
+          status: status,
+          reportDate: new Date().toISOString().split('T')[0] // Format YYYY-MM-DD
+        })
+      });
+
+      const result = await response.json();
+      
+      if (result.success) {
+        return result.reportNumber;
+      } else {
+        throw new Error(result.error || 'Failed to generate report number');
+      }
+    } catch (error) {
+      console.error('Error generating SO report number:', error);
+      throw error;
+    }
+  };
+
   // Handler untuk menyimpan draft
   const handleSaveDraft = async () => {
-    if (isSavingDraft) return; // Pencegahan spam klik
+    // console.log('📊 Current state:', {
+    //   isSavingDraft,
+    //   isEditMode,
+    //   inventoryTypes: inventoryTypes?.length || 0,
+    //   apiCode,
+    //   selectedSpecialCategory,
+    //   tableDataKeys: Object.keys(tableData),
+    //   hasData: Object.keys(tableData).some(catId => 
+    //     tableData[catId]?.some((item: any) => 
+    //       (item.qty && item.qty.trim() !== '') || 
+    //       (item.rusak && item.rusak.trim() !== '') || 
+    //       (item.keterangan && item.keterangan.trim() !== '')
+    //     )
+    //   )
+    // });
+
+    if (isSavingDraft) {
+      return; // Pencegahan spam klik
+    }
+
+    // Validasi apakah inventoryTypes sudah terisi
+    if (!inventoryTypes || inventoryTypes.length === 0) {
+      alert('Data kategori stock opname belum dimuat. Silakan tunggu beberapa saat dan coba lagi.');
+      return;
+    }
 
     // Check if we're in default mode and need to check draft limit
     if (!isEditMode) {
@@ -787,6 +1567,7 @@ export default function DynamicLaporanPage() {
             const dateB = new Date(b.date);
             return dateB.getTime() - dateA.getTime();
           });
+
           closestDateId = sortedDates[0].id;
           opnameDate = sortedDates[0].date;
         }
@@ -819,16 +1600,30 @@ export default function DynamicLaporanPage() {
         return;
       }
 
-      // Validasi khusus untuk Besar Khusus - wajib pilih Keterangan Stock Opname
-      if (code.replace(/-/g, "_") === "besar_khusus" && !selectedSpecialCategory) {
+
+      if (apiCode === "besar_khusus" && !selectedSpecialCategory) {
         setSaveDraftStatus("error");
         setSaveDraftError("Mohon pilih Keterangan Stock Opname terlebih dahulu.");
         setIsSavingDraft(false);
         return;
       }
 
-      // Dapatkan so_category dari code
-      const soCategory = code.replace(/-/g, "_");
+      // Dapatkan so_category dari code atau dari draft yang sedang diedit
+      let soCategory;
+      try {
+        if (isEditMode && editingDraft && editingDraft.so_category) {
+          // Gun UUID dari draft yang sedang diedit
+          soCategory = editingDraft.so_category;
+        } else {
+          // Untuk draft baru, dapatkan UUID berdasarkan code
+          soCategory = getSoCategoryId(code.replace(/-/g, "_"));
+        }
+      } catch (error) {
+        setSaveDraftStatus("error");
+        setSaveDraftError(error instanceof Error ? error.message : "Kategori stock opname tidak ditemukan");
+        setIsSavingDraft(false);
+        return;
+      }
 
       let response;
       let result;
@@ -840,12 +1635,10 @@ export default function DynamicLaporanPage() {
           so_category: soCategory,
           note: catatan || '',
           items: allItems,
-          special_category_id: soCategory === "besar_khusus" ? selectedSpecialCategory || null : null,
+          special_category_id: apiCode === "besar_khusus" ? selectedSpecialCategory || null : null,
           opname_date: opnameDate,
           status: 'draft'
         };
-
-        console.log('📤 Updating draft data:', payload);
 
         response = await fetch(`/api/stock-opname?id=${editingDraft.id}`, {
           method: 'PUT',
@@ -858,6 +1651,12 @@ export default function DynamicLaporanPage() {
         result = await response.json();
 
         if (result.success) {
+          
+          // Tutup modal setelah success
+          setTimeout(() => {
+            setShowSaveDraftModal(false);
+          }, 1500); // Tutup setelah 1.5 detik
+
           // Clear edit mode after successful update
           setIsEditMode(false);
           setEditingDraft(null);
@@ -885,7 +1684,6 @@ export default function DynamicLaporanPage() {
           fetchDraftResults();
           
           setSaveDraftStatus("success");
-          console.log('✅ Draft updated successfully:', result.data);
         } else {
           setSaveDraftStatus("error");
           setSaveDraftError(result.message || "Gagal memperbarui draft.");
@@ -893,17 +1691,28 @@ export default function DynamicLaporanPage() {
         }
       } else {
         // Create new draft
+        // Generate report number untuk draft
+        let reportNumber = '';
+        try {
+          reportNumber = await generateSOReportNumber(apiCode, 'draft');
+        } catch (error) {
+          console.error('Failed to generate report number:', error);
+          setSaveDraftStatus("error");
+          setSaveDraftError("Gagal generate nomor laporan. Silakan coba lagi.");
+          setIsSavingDraft(false);
+          return;
+        }
+
         const payload = {
           stock_opname_date_id: closestDateId,
           so_category: soCategory,
           note: catatan || '',
           items: allItems,
-          special_category_id: soCategory === "besar_khusus" ? selectedSpecialCategory || null : null,
+          special_category_id: apiCode === "besar_khusus" ? selectedSpecialCategory || null : null,
           opname_date: opnameDate,
-          status: 'draft'
+          status: 'draft',
+          report_number: reportNumber
         };
-
-        console.log('📤 Sending draft data:', payload);
 
         response = await fetch('/api/stock-opname', {
           method: 'POST',
@@ -941,8 +1750,12 @@ export default function DynamicLaporanPage() {
           // Check draft limit again after creating new draft
           checkDraftLimit();
           
+          // Tutup modal setelah success
+          setTimeout(() => {
+            setShowSaveDraftModal(false);
+          }, 1500); // Tutup setelah 1.5 detik
+          
           setSaveDraftStatus("success");
-          console.log('✅ Draft saved successfully:', result.data);
         } else {
           setSaveDraftStatus("error");
           setSaveDraftError(result.message || "Gagal menyimpan draft.");
@@ -958,9 +1771,57 @@ export default function DynamicLaporanPage() {
     }
   };
 
+  // Handler untuk update complaint item status
+  const updateComplaintStatus = async () => {
+    try {
+      // Kumpulkan semua complaint_item_id dari items yang memiliki complaint
+      const complaintItemIds: string[] = [];
+      Object.keys(tableData).forEach(categoryId => {
+        const categoryItems = tableData[categoryId] || [];
+        categoryItems.forEach((item: any) => {
+          if (item.complaintItemId) {
+            complaintItemIds.push(item.complaintItemId);
+          }
+        });
+      });
+
+      if (complaintItemIds.length === 0) {
+        return;
+      }
+
+      const response = await fetch('/api/inventory-complaint-system', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          complaint_item_ids: complaintItemIds,
+          report_status: 'dilaporkan'
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        // Fetch ulang complaint data setelah berhasil update
+        await fetchComplaintData();
+      } else {
+        console.error('❌ Failed to update complaint status:', result);
+      }
+    } catch (error) {
+      console.error('❌ Error updating complaint status:', error);
+    }
+  };
+
   // Handler untuk menyimpan laporan (POST untuk baru, PUT untuk update draft)
   const handleSaveReport = async () => {
     if (isSavingReport) return; // Pencegahan spam klik
+
+    // Validasi apakah inventoryTypes sudah terisi
+    if (!inventoryTypes || inventoryTypes.length === 0) {
+      alert('Data kategori stock opname belum dimuat. Silakan tunggu beberapa saat dan coba lagi.');
+      return;
+    }
 
     setIsSavingReport(true);
     setShowSaveProgressModal(true);
@@ -1039,22 +1900,50 @@ export default function DynamicLaporanPage() {
         }
       }
 
+      // Dapatkan so_category dari code atau dari draft yang sedang diedit
+      let soCategory;
+      try {
+        if (isEditMode && editingDraft && editingDraft.so_category) {
+          // Gun UUID dari draft yang sedang diedit
+          soCategory = editingDraft.so_category;
+        } else {
+          // Untuk laporan baru, dapatkan UUID berdasarkan code
+          soCategory = getSoCategoryId(code.replace(/-/g, "_"));
+        }
+      } catch (error) {
+        setSaveProgressStatus("error");
+        setSaveProgressError(error instanceof Error ? error.message : "Kategori stock opname tidak ditemukan");
+        setIsSavingReport(false);
+        return;
+      }
+
       let response;
       let result;
 
       if (isEditMode && editingDraft) {
         // Update existing draft to success
+        // Generate report number untuk success
+        let reportNumber = '';
+        try {
+          reportNumber = await generateSOReportNumber(apiCode, 'success');
+        } catch (error) {
+          console.error('Failed to generate report number:', error);
+          setSaveProgressStatus("error");
+          setSaveProgressError("Gagal generate nomor laporan. Silakan coba lagi.");
+          setIsSavingReport(false);
+          return;
+        }
+
         const payload = {
           stock_opname_date_id: closestDateId,
-          so_category: apiCode,
+          so_category: soCategory,
           note: catatan || '',
           items: allItems,
           special_category_id: apiCode === "besar_khusus" ? selectedSpecialCategory || null : null,
           opname_date: opnameDate,
-          status: 'success' // Ubah status dari draft ke success
+          status: 'success', // Ubah status dari draft ke success
+          report_number: reportNumber
         };
-
-        console.log('📤 Updating draft to success:', payload);
 
         response = await fetch(`/api/stock-opname?id=${editingDraft.id}`, {
           method: 'PUT',
@@ -1096,8 +1985,13 @@ export default function DynamicLaporanPage() {
           // Fetch SO results to get updated data
           fetchSOResults();
           
+          // Refresh SO status untuk update tombol dan placeholder
+          checkSOStatus();
+          
+          // Update complaint item status dari 'menunggu_laporan' menjadi 'dilaporkan'
+          await updateComplaintStatus();
+          
           setSaveProgressStatus("success");
-          console.log('✅ Draft updated to success successfully:', result.data);
         } else {
           setSaveProgressStatus("error");
           setSaveProgressError(result.message || "Gagal memperbarui laporan.");
@@ -1105,14 +1999,27 @@ export default function DynamicLaporanPage() {
         }
       } else {
         // Create new success report
+        // Generate report number untuk success
+        let reportNumber = '';
+        try {
+          reportNumber = await generateSOReportNumber(apiCode, 'success');
+        } catch (error) {
+          console.error('Failed to generate report number:', error);
+          setSaveProgressStatus("error");
+          setSaveProgressError("Gagal generate nomor laporan. Silakan coba lagi.");
+          setIsSavingReport(false);
+          return;
+        }
+
         const payload = {
           stock_opname_date_id: closestDateId,
-          so_category: apiCode,
+          so_category: soCategory,
           note: catatan || '',
           items: allItems,
           special_category_id: apiCode === "besar_khusus" ? selectedSpecialCategory || null : null,
           opname_date: opnameDate,
-          status: 'success' // Langsung status success
+          status: 'success', // Langsung status success
+          report_number: reportNumber
         };
 
         response = await fetch('/api/stock-opname', {
@@ -1148,12 +2055,32 @@ export default function DynamicLaporanPage() {
           // Fetch SO results to get updated data
           fetchSOResults();
           
+          // Refresh SO status untuk update tombol dan placeholder
+          checkSOStatus();
+          
+          // Update complaint item status dari 'menunggu_laporan' menjadi 'dilaporkan'
+          await updateComplaintStatus();
+          
+          // Refresh existing first SO check jika special category adalah first_stock_opname
+          if (apiCode === "besar_khusus" && selectedSpecialCategory) {
+            // Cek apakah yang disimpan adalah first_stock_opname
+            const specialCategoryResponse = await fetch("/api/stock-khusus-category");
+            const specialCategoryData = await specialCategoryResponse.json();
+            if (specialCategoryData.success && specialCategoryData.data) {
+              const savedCategory = specialCategoryData.data.find((cat: any) => cat.id === selectedSpecialCategory);
+              if (savedCategory && savedCategory.code === 'first_stock_opname') {
+                if (currentUser) {
+                  await checkExistingFirstStockOpname(currentUser.id, currentUser.outlet_id || '');
+                }
+              }
+            }
+          }
+          
           setSaveProgressStatus("success");
-          console.log('✅ Success report saved successfully:', result.data);
         } else {
           setSaveProgressStatus("error");
           setSaveProgressError(result.message || "Gagal menyimpan laporan.");
-          console.error('❌ Failed to save success report:', result);
+          console.error('❌ Failed to save report:', result);
         }
       }
 
@@ -1195,15 +2122,22 @@ export default function DynamicLaporanPage() {
           <TableStockOpname
             config={{
               columns: [
-                ...getTableColumns(),
+                { key: "no", header: "No.", width: "w-20", type: "readonly" as const, textAlign: "center" as const },
+                { key: "name", header: "Nama Barang", width: "w-80", type: "readonly" as const },
+                { key: "stn", header: "Stn", width: "w-24", type: "readonly" as const, textAlign: "center" as const },
+                { key: "qty", header: "Qty", width: "w-40", type: "readonly" as const, textAlign: "center" as const },
+                { key: "rusak", header: "Rusak", width: "w-40", type: "readonly" as const, textAlign: "center" as const },
+                { key: "keterangan", header: "Keterangan", width: "w-96", type: "readonly" as const },
                 {
                   key: "actions",
                   header: "Aksi",
                   width: "w-20",
-                  type: "readonly" as const
+                  type: "readonly" as const,
+                  textAlign: "center" as const
                 }
               ],
               data: skeletonData,
+              soData: getSOData(),
               theme: {
                 headerBg: inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.bgColor || "bg-gray-100",
                 headerText: inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.textColor || "text-gray-700",
@@ -1216,7 +2150,9 @@ export default function DynamicLaporanPage() {
               emptyMessage: "Tidak ada item untuk category ini"
             }}
             onCellChange={() => {}} // Disabled during skeleton
+            onBlur={() => {}} // Disabled during skeleton
             onRowAction={() => {}} // Disabled during skeleton
+            complaintData={complaintData}
           />
         </div>
       </div>
@@ -1248,12 +2184,31 @@ export default function DynamicLaporanPage() {
     }
   };
 
-  // Fetch special categories for besar_khusus
+  // Computed value untuk filtered special categories
+  const filteredSpecialCategories = specialCategories.filter(cat => {
+    // Hide 'first_stock_opname' jika sudah ada existing SO untuk user+outlet ini
+    if (cat.code === 'first_stock_opname' && hasExistingFirstSO) {
+      return false;
+    }
+    return true;
+  });
+
+  // Fetch special categories untuk besar_khusus
   useEffect(() => {
     if (code.replace(/-/g, "_") === "besar_khusus") {
       const fetchSpecialCategories = async () => {
         setSpecialCategoriesLoading(true);
         try {
+          // Fetch user data terlebih dahulu
+          const userData = await fetchUserData();
+          
+          if (userData) {
+            // Cek existing first stock opname
+            await checkExistingFirstStockOpname(userData.id, userData.outlet_id || '');
+          } else {
+            console.warn('⚠️ No user data available');
+          }
+          
           const response = await fetch("/api/stock-khusus-category");
           const json = await response.json();
           if (response.ok && json.success) {
@@ -1271,6 +2226,8 @@ export default function DynamicLaporanPage() {
       };
 
       fetchSpecialCategories();
+    } else {
+      // console.warn('🚫 Not besar_khusus, skipping special categories fetch. Code:', code.replace(/-/g, "_"));
     }
   }, [code]);
 
@@ -1340,29 +2297,67 @@ export default function DynamicLaporanPage() {
               // Merge existing data with new API data to preserve user inputs
               initialTableData[categoryId] = (items as any[]).map((item, index) => {
                 const existingItem = existingData[index];
+                
+                // Cek apakah item ini ada di complaint data
+                const complaint = complaintData.find(c => c.item_id === item.id);
+                
+                // Auto-fill complaint data jika kolom rusak/keterangan kosong
+                let rusakValue = existingItem?.rusak || "";
+                let keteranganValue = existingItem?.keterangan || "";
+                
+                if (complaint && (!rusakValue || rusakValue.trim() === "")) {
+                  // Auto-fill kolom Rusak dengan qty_problem dari complaint
+                  rusakValue = String(complaint.qty_problem);
+                  
+                  // Auto-fill kolom Keterangan dengan template pesan jika kosong
+                  if (!keteranganValue || keteranganValue.trim() === "") {
+                    const complaintDate = new Date().toLocaleDateString('id-ID');
+                    keteranganValue = `Rusak di sebabkan oleh Kiriman Stock terbaru pada tanggal ${complaintDate}`;
+                  }
+                }
+                
                 return {
                   no: index + 1,
                   name: item.name,
                   stn: item.unit_name,
                   qty: existingItem?.qty || "",
-                  rusak: existingItem?.rusak || "",
-                  keterangan: existingItem?.keterangan || "",
+                  rusak: rusakValue,
+                  keterangan: keteranganValue,
                   itemId: item.id,
                   unitId: item.unit_id,
+                  complaintItemId: complaint?.complaint_item_id,
                 };
               });
             } else {
               // Buat data baru jika belum ada
-              initialTableData[categoryId] = (items as any[]).map((item, index) => ({
-                no: index + 1,
-                name: item.name,
-                stn: item.unit_name,
-                qty: "",
-                rusak: "",
-                keterangan: "",
-                itemId: item.id,
-                unitId: item.unit_id,
-              }));
+              initialTableData[categoryId] = (items as any[]).map((item, index) => {
+                // Cek apakah item ini ada di complaint data
+                const complaint = complaintData.find(c => c.item_id === item.id);
+                
+                let rusakValue = "";
+                let keteranganValue = "";
+                
+                if (complaint) {
+                  // Auto-fill kolom Rusak dengan qty_problem dari complaint
+                  rusakValue = String(complaint.qty_problem);
+                  
+                  // Auto-fill kolom Keterangan dengan template pesan
+                  const complaintDate = new Date().toLocaleDateString('id-ID');
+                  keteranganValue = `Rusak di sebabkan oleh Kiriman Stock terbaru pada tanggal ${complaintDate}`;
+                }
+                
+                return {
+                  no: index + 1,
+                  name: item.name,
+                  stn: item.unit_name,
+                  qty: "",
+                  rusak: rusakValue,
+                  keterangan: keteranganValue,
+                  itemId: item.id,
+                  unitId: item.unit_id,
+                  complaintItemId: complaint?.complaint_item_id,
+                };
+              });
             }
           });
           
@@ -1381,7 +2376,7 @@ export default function DynamicLaporanPage() {
     };
 
     fetchItemCategories();
-  }, [code]);
+  }, [code, complaintData]);
 
   useEffect(() => {
     if (!code) {
@@ -1464,10 +2459,10 @@ export default function DynamicLaporanPage() {
           <h1 className="text-2xl font-bold text-gray-800 mb-2">Error</h1>
           <p className="text-gray-600 mb-4">{error}</p>
           <button
-            onClick={() => router.push("/cashier/inventory")}
+            onClick={() => window.location.reload()}
             className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition-colors"
           >
-            Kembali ke Inventori
+            Refresh Halaman
           </button>
         </div>
       </div>
@@ -1476,47 +2471,101 @@ export default function DynamicLaporanPage() {
 
   return (
     <main className="flex-1 flex flex-col lg:ml-0">
-      {/* Header */}
-      <div className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center">
-              <h1 className="text-xl font-semibold text-gray-900">
-                {categoryData?.name || "Stock Opname"}
-              </h1>
-            </div>
-            <div className="text-sm text-gray-500">
-              Kode: {categoryData?.code}
+      {/* Placeholder Peringatan Dinamis */}
+      {warningPlaceholder && (() => {
+        const apiCode = (params?.code as string).replace(/-/g, "_");
+        return (
+          <div className={`w-full p-4 border-b-2 border-t-2 ${
+            warningType === 'urgent' 
+              ? `${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.bgColor || 'bg-red-50'} ${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.borderColor || 'border-red-400'} ${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.textColor || 'text-red-700'}`
+              : warningType === 'completed'
+              ? `${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.bgColor || 'bg-green-50'} ${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.borderColor || 'border-green-400'} ${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.textColor || 'text-green-700'}`
+              : `${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.bgColor || 'bg-blue-50'} ${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.borderColor || 'border-blue-400'} ${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.textColor || 'text-blue-700'}`
+          }`}>
+            <div className="flex items-center space-x-3">
+              <span className="text-2xl">
+                {warningType === 'urgent' 
+                  ? '⚠️' 
+                  : warningType === 'completed' 
+                  ? '✅' 
+                  : '📅'
+                }
+              </span>
+              <div className="flex-1">
+                <p className="font-medium text-sm">
+                  {warningPlaceholder}
+                </p>
+                {currentSOPeriod && warningType === 'urgent' && (
+                  <p className="text-xs opacity-75 mt-1">
+                    Periode: {formatDateIndonesian(currentSOPeriod.start)} 00:00 - {formatDateIndonesian(currentSOPeriod.end)} 23:59 WIB
+                  </p>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      </div>
+        );
+      })()}
 
-      {/* Tabs - Only show for bahan baku pages */}
-      {(code === "bahan-baku-harian" || code === "bahan-baku-mingguan") && (
-        <div className="bg-white border-b">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            <div className="flex space-x-4">
-              <button
-                onClick={() => handleTabChange("harian")}
-                className={`pt-4 pb-2 px-1 border-b-2 font-semibold text-md ${
-                  activeTab === "harian"
-                    ? "border-blue-500 text-blue-600"
-                    : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-                } cursor-pointer`}
-              >
-                Harian
-              </button>
-              <button
-                onClick={() => handleTabChange("mingguan")}
-                className={`pt-4 pb-2 px-1 border-b-2 font-semibold text-md ${
-                  activeTab === "mingguan"
-                    ? "border-blue-500 text-blue-600"
-                    : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-                } cursor-pointer`}
-              >
-                Mingguan
-              </button>
+      {/* Tabs - Dynamic based on master stock opname categories */}
+      {masterStockOpnameCategories.length > 1 && (
+        <div className="w-full bg-white border-b">
+          <div className="px-4 pt-4 sm:px-6">
+            <div className="flex space-x-1">
+              {masterStockOpnameCategories.map((category) => {
+                let tabName = '';
+                let tabValue = '';
+                
+                // Map frequency ke tab name dan value
+                switch (category.default_frequency) {
+                  case 'daily':
+                    tabName = 'Harian';
+                    tabValue = 'harian';
+                    break;
+                  case 'weekly':
+                    tabName = 'Mingguan';
+                    tabValue = 'mingguan';
+                    break;
+                  case 'monthly':
+                    tabName = 'Category';
+                    tabValue = 'category';
+                    break;
+                  default:
+                    tabName = category.name;
+                    tabValue = category.default_frequency;
+                }
+                
+                // Check if this tab is active based on current URL
+                const currentUrlCode = (params?.code as string).replace(/-/g, "_");
+                const isActive = category.code === currentUrlCode;
+                
+                return (
+                  <button
+                    key={category.id}
+                    onClick={() => {
+                      // Check if there's unsaved data
+                      if (hasUnsavedData()) {
+                        // Show confirmation dialog
+                        if (window.confirm('Apakah Anda yakin ingin pindah halaman pada saat sedang mengedit laporan?')) {
+                          // Navigate to the specific stock opname category page
+                          router.push(`/cashier/inventory/laporan/${category.code.replace(/_/g, "-")}`);
+                          // Reset form data will happen automatically when new page loads
+                        }
+                        // If user cancels, do nothing
+                      } else {
+                        // No unsaved data, navigate directly
+                        router.push(`/cashier/inventory/laporan/${category.code.replace(/_/g, "-")}`);
+                      }
+                    }}
+                    className={`pt-4 pb-2 px-1 border-b-2 font-semibold text-md ${
+                      isActive
+                        ? "border-blue-500 text-blue-600"
+                        : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                    } cursor-pointer`}
+                  >
+                    {tabName}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -1528,18 +2577,75 @@ export default function DynamicLaporanPage() {
           <div className="flex flex-col">
             <div className="flex items-center space-x-4">
               <div className="flex items-center space-x-3">
-                <span className="text-lg sm:text-xl">
+                <span className="text-md sm:text-lg">
                   {inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.icon || "📋"}
                 </span>
                 <div>
-                  <h2 className={`text-lg sm:text-xl font-bold ${inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.textColor || "text-gray-700"}`}>
+                  <h2 className={`text-md sm:text-lg font-bold ${inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.textColor || "text-gray-700"}`}>
                     {inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.displayName || "Laporan Stock Opname"}
                   </h2>
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
 
-            <div>
+      {/* Form Laporan Kondisional */}
+      <div className="w-full">
+        <div className="bg-white p-6">
+          <div>
+                {/* Cek apakah form laporan harus ditampilkan */}
+                {(() => {
+                  // Jika sedang checking status, tampilkan loading
+                  if (isCheckingStatus) {
+                    return (
+                      <div className="flex flex-col items-center justify-center py-16">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
+                        <p className="text-gray-600 font-medium">Memeriksa status laporan...</p>
+                      </div>
+                    );
+                  }
+
+                  // Jika hari ini tidak dalam periode SO yang valid
+                  if (!isSOTimeValid) {
+                    // Cari tanggal SO berikutnya
+                    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+                    const nextPeriod = findNextSOPeriod(scheduleDates, today);
+                    const nextDate = nextPeriod ? formatDateIndonesian(nextPeriod.start) : '';
+                    
+                    return (
+                      <div className="flex flex-col items-center justify-center py-16">
+                        <div className="text-6xl mb-4">📅</div>
+                        <h3 className="text-xl font-semibold text-gray-700 mb-2">Hari ini belum waktunya laporan</h3>
+                        <p className="text-gray-600 text-center">
+                          Tunggu hingga tanggal {nextDate}
+                        </p>
+                      </div>
+                    );
+                  }
+
+                  // Jika hari ini sudah ada laporan
+                  if (hasReportToday) {
+                    // Cari tanggal SO berikutnya
+                    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+                    const nextPeriod = findNextSOPeriod(scheduleDates, today);
+                    const nextDate = nextPeriod ? formatDateIndonesian(nextPeriod.start) : '';
+                    
+                    return (
+                      <div className="flex flex-col items-center justify-center py-16">
+                        <div className="text-6xl mb-4">✅</div>
+                        <h3 className="text-xl font-semibold text-green-700 mb-2">Outlet Anda sudah melakukan laporan</h3>
+                        <p className="text-gray-600 text-center">
+                          Tunggu hingga tanggal {nextDate}
+                        </p>
+                      </div>
+                    );
+                  }
+
+                  // Jika semua kondisi terpenuhi, tampilkan form laporan
+                  return (
+                    <>
                 {/* Garis Pemisah */}
                 <hr className="my-2 sm:my-4 border-gray-300" />
 
@@ -1559,9 +2665,6 @@ export default function DynamicLaporanPage() {
                         } else if (!scheduleDates || scheduleDates.length === 0) {
                             displayText = "Tidak ada jadwal";
                         } else {
-                            // Debug: Log data untuk troubleshooting
-                            // console.log("Schedule dates:", scheduleDates);
-                            
                             // Get current time
                             const now = new Date();
                             const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1574,8 +2677,6 @@ export default function DynamicLaporanPage() {
                                 scheduleDate.setHours(0, 0, 0, 0);
                                 return scheduleDate.getTime() >= today.getTime();
                             });
-
-                            // console.log("Future dates:", futureDates);
 
                             // Find the closest date
                             let closestDate = null;
@@ -1596,8 +2697,6 @@ export default function DynamicLaporanPage() {
                                 });
                                 closestDate = sortedDates[0];
                             }
-
-                            // console.log("Closest date selected:", closestDate);
 
                             if (closestDate && closestDate.date) {
                                 activeDate = closestDate.date;
@@ -1676,7 +2775,7 @@ export default function DynamicLaporanPage() {
                             onChange={(e) => setSelectedSpecialCategory(e.target.value)}
                         >
                             <option value="">Pilih Keterangan</option>
-                            {specialCategories.map((cat) => (
+                            {filteredSpecialCategories.map((cat) => (
                                 <option key={cat.id} value={cat.id}>
                                     {cat.name}
                                 </option>
@@ -1773,9 +2872,13 @@ export default function DynamicLaporanPage() {
                             onCellChange={(rowIndex, columnKey, value) => 
                               handleCellChange(category.id, rowIndex, columnKey, value)
                             }
+                            onBlur={(rowIndex, columnKey, value) => 
+                              handleCellBlur(category.id, rowIndex, columnKey, value)
+                            }
                             onRowAction={(rowIndex, action) => 
                               handleRowAction(category.id, rowIndex, action)
                             }
+                            complaintData={complaintData}
                           />
                         </div>
                       </div>
@@ -1785,23 +2888,6 @@ export default function DynamicLaporanPage() {
 
                 {/* Garis Pemisah */}
                 <hr className="my-2 sm:my-4 border-gray-300" />
-
-                {/* Header untuk Cek tanggal dan mode indicator */}
-                <div className="flex items-center justify-between mb-4 sm:mb-6">
-                    <div className="flex items-center gap-3">
-                        {isEditMode && (
-                            <div className="flex items-center gap-2 px-3 py-1 bg-orange-100 text-orange-800 rounded-full">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                </svg>
-                                <span className="text-sm font-medium">Mode Edit Draft</span>
-                            </div>
-                        )}
-                        <div className="text-sm text-gray-500">
-                            {isEditMode ? `Mengedit draft: ${editingDraft?.report_number || 'N/A'}` : 'Membuat draft baru'}
-                        </div>
-                    </div>
-                </div>
 
                 {/* Catatan */}
                 <div className="mt-2 sm:mt-6">
@@ -1871,19 +2957,24 @@ export default function DynamicLaporanPage() {
                         </button>
                         <button 
                             onClick={handleSaveReport}
-                            disabled={isSavingReport}
+                            disabled={isSavingReport || hasReportToday || !isSOTimeValid || isCheckingStatus}
                             className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
-                                isSavingReport
+                                isSavingReport || hasReportToday || !isSOTimeValid || isCheckingStatus
                                     ? 'bg-gray-400 text-gray-200 cursor-not-allowed border-2 border-gray-400' 
                                     : 'bg-green-600 text-white border-2 border-green-600 hover:bg-green-700 hover:border-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 cursor-pointer'
                             }`}
                         >
-                            {isSavingReport ? 'Menyimpan...' : 'Simpan Laporan'}
+                            {isCheckingStatus ? 'Memeriksa...' :
+                             hasReportToday ? 'Sudah Laporan' : 
+                             !isSOTimeValid ? 'Belum Waktunya' :
+                             isSavingReport ? 'Menyimpan...' : 'Simpan Laporan'}
                         </button>
                     </div>
                 </div>
+                    </>
+                  );
+                })()}
             </div>
-          </div>
         </div>
       </div>
 

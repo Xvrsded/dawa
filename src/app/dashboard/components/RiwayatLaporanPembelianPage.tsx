@@ -2,13 +2,14 @@
 
 import { useState, useEffect } from "react";
 import * as XLSX from 'xlsx';
-import { 
-  SearchIcon, 
-  FilterIcon, 
-  DownloadIcon, 
+import {
+  SearchIcon,
+  FilterIcon,
+  DownloadIcon,
   CalendarIcon,
   BuildingIcon,
   PackageIcon,
+  TrashIcon,
   TrendingUpIcon
 } from "../../components/Icons";
 
@@ -65,9 +66,9 @@ export default function RiwayatLaporanPembelianPage() {
           'Content-Type': 'application/json',
         },
       });
-      
+
       const result = await response.json();
-      
+
       if (result.success) {
         // Refresh data after inserting sample data
         const fetchPurchaseReports = async () => {
@@ -86,7 +87,7 @@ export default function RiwayatLaporanPembelianPage() {
 
             const response = await fetch(`/api/cash-ledger?${params}`);
             const data = await response.json();
-            
+
             if (data.success) {
               setPurchaseReports(Array.isArray(data.data) ? data.data : []);
               
@@ -110,7 +111,7 @@ export default function RiwayatLaporanPembelianPage() {
             setIsLoading(false);
           }
         };
-        
+
         // Also refresh outlets
         const fetchOutlets = async () => {
           try {
@@ -123,9 +124,9 @@ export default function RiwayatLaporanPembelianPage() {
             console.error('Error fetching outlets:', error);
           }
         };
-        
+
         await Promise.all([fetchPurchaseReports(), fetchOutlets()]);
-        
+
         alert('Sample data berhasil dimasukkan!');
       } else {
         alert('Gagal memasukkan sample data: ' + result.error);
@@ -195,9 +196,43 @@ export default function RiwayatLaporanPembelianPage() {
       } finally {
         setIsLoading(false);
       }
-    };
-    fetchPurchaseReports();
+    } catch (error) {
+      console.error('Error fetching purchase reports:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadReports();
   }, [selectedOutlet, dateRange]);
+
+  const handleDelete = async (report: PurchaseReport) => {
+    if (!confirm('Apakah Anda yakin ingin menghapus laporan ini? Data akan dipindahkan ke Recycle Bin.')) return;
+
+    try {
+      const dateStr = new Date(report.purchase_date).toISOString().split('T')[0];
+      const params = new URLSearchParams({
+          outlet_id: report.outlet_id,
+          date: dateStr
+      });
+
+      const response = await fetch(`/api/laporan-pembelian?${params}`, {
+        method: 'DELETE',
+      });
+      const result = await response.json();
+
+      if (result.success) {
+        alert("Laporan berhasil dihapus");
+        loadReports();
+      } else {
+        alert("Gagal menghapus laporan: " + result.error);
+      }
+    } catch (error) {
+      console.error("Error deleting report:", error);
+      alert("Terjadi kesalahan saat menghapus laporan");
+    }
+  };
 
   // Derived data: apply search & sort on the client
   const sortedReports = [...purchaseReports].sort((a, b) => {
@@ -232,7 +267,7 @@ export default function RiwayatLaporanPembelianPage() {
 
   const handleDownloadExcel = () => {
     setIsDownloading(true);
-    
+
     // Create Excel data from real data
     const headers = ["Tanggal", "Outlet", "Kategori", "Jumlah", "Sumber", "Deskripsi"];
     const data = [
@@ -247,16 +282,20 @@ export default function RiwayatLaporanPembelianPage() {
       ]),
     ];
 
-      // Create workbook and worksheet
-      const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet(data);
-      
-      // Set column widths
-      ws['!cols'] = [
-        { wch: 12 }, // Tanggal
-        { wch: 20 }, // Outlet
-        { wch: 12 }, // Total Item
-        { wch: 15 }, // Total Amount
+    // Add footer
+    data.push([""]); // Spacer
+    data.push(["Created by leeasy.id"]);
+
+    // Create workbook and worksheet
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(data);
+
+    // Set column widths
+    ws['!cols'] = [
+      { wch: 12 }, // Tanggal
+      { wch: 20 }, // Outlet
+      { wch: 12 }, // Total Item
+      { wch: 15 }, // Total Amount
       { wch: 20 }  // Note
       ];
 
@@ -280,7 +319,7 @@ export default function RiwayatLaporanPembelianPage() {
       String(r.description || '').replace(/\n|\r/g, ' ')
     ]);
     const csv = [headers, ...rows]
-      .map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(','))
+      .map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
       .join('\r\n');
     const blob = new Blob(["\ufeff" + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -319,6 +358,7 @@ export default function RiwayatLaporanPembelianPage() {
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      <div style="text-align:center;color:#999;font-size:12px;margin-top:20px;font-style:italic;">Created by https://leeasy.id</div>
       </body></html>`);
     win.document.close();
     win.focus();
@@ -336,7 +376,7 @@ export default function RiwayatLaporanPembelianPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <button 
+          <button
             onClick={handleDownloadExcel}
             disabled={isDownloading}
             className="flex items-center gap-2 bg-[#1283e3] text-white px-4 py-2 rounded-lg hover:bg-[#0f6bb8] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -353,13 +393,13 @@ export default function RiwayatLaporanPembelianPage() {
               </>
             )}
           </button>
-          <button 
+          <button
             onClick={handleDownloadCSV}
             className="flex items-center gap-2 bg-[#1d2430] text-white px-4 py-2 rounded-lg hover:opacity-90"
           >
             <span>CSV</span>
           </button>
-          <button 
+          <button
             onClick={handleDownloadPDF}
             className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700"
           >
@@ -519,7 +559,7 @@ export default function RiwayatLaporanPembelianPage() {
                 </tr>
               ) : (
                 filteredReports.map((report) => (
-                <tr key={report.id} className="hover:bg-[#f8fafc]">
+                  <tr key={report.id} className="hover:bg-[#f8fafc]">
                     <td className="px-4 py-3 text-sm text-[#1d2430]">
                       {new Date(report.created_at).toLocaleDateString('id-ID')}
                     </td>

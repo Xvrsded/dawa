@@ -35,21 +35,26 @@ export async function GET(req: Request) {
     // ==============================
     const query = `
       SELECT 
-        id,
-        code,
-        name,
-        description,
-        default_frequency,
-        is_active,
-        created_at,
-        updated_at,
-        archived
-      FROM master_stock_opname_category
-      WHERE COALESCE(archived, FALSE) = FALSE
+        msoc.id,
+        msoc.code,
+        msoc.name,
+        msoc.description,
+        msoc.default_frequency,
+        msoc.is_active,
+        msoc.created_at,
+        msoc.updated_at,
+        msoc.archived,
+        msoc.category_master_stock_opname_id,
+        cmsoc.name as category_name,
+        cmsoc.code as category_code
+      FROM master_stock_opname_category msoc
+      LEFT JOIN category_master_stock_opname cmsoc ON msoc.category_master_stock_opname_id = cmsoc.id
+      WHERE COALESCE(msoc.archived, FALSE) = FALSE
       ORDER BY 
-        is_active DESC,
-        name ASC,
-        created_at DESC
+        msoc.is_active DESC,
+        cmsoc.name ASC,
+        msoc.name ASC,
+        msoc.created_at DESC
     `;
 
     const result = await pool.query(query);
@@ -58,6 +63,7 @@ export async function GET(req: Request) {
     // FORMAT RESPONSE
     // ==============================
     const categories = result.rows.map((row: any) => ({
+      id: row.id,
       code: row.code,
       name: row.name,
       description: row.description,
@@ -65,6 +71,9 @@ export async function GET(req: Request) {
       is_active: row.is_active,
       created_at: row.created_at,
       updated_at: row.updated_at,
+      category_master_stock_opname_id: row.category_master_stock_opname_id,
+      category_name: row.category_name,
+      category_code: row.category_code,
     }));
 
     return NextResponse.json({

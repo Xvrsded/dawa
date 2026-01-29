@@ -6,6 +6,18 @@ import path from "path";
 
 export const runtime = "nodejs";
 
+ function normalizeRoleName(name: string | null | undefined): string {
+   return String(name || "")
+     .toLowerCase()
+     .replace(/\s+/g, " ")
+     .trim();
+ }
+
+ function canDecideTopup(roleName: string | null | undefined): boolean {
+   const r = normalizeRoleName(roleName);
+   return r === "super admin" || r === "superadmin" || r === "management";
+ }
+
 function sanitizeFilename(name: string): string {
   return name
     .replace(/[^a-zA-Z0-9._-]/g, "_")
@@ -20,6 +32,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     if (error || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+     if (!canDecideTopup(user.role)) {
+       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+     }
 
     const { id: topupId } = await ctx.params;
     if (!topupId) {
@@ -44,15 +60,31 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       );
     }
 
-    // Find management_admin id for logged-in user
+    // Find (or create) management_admin id for logged-in user
+    let managementAdminId: string | null = null;
     const mgmtRes = await client.query(
       `SELECT id FROM management_admin WHERE user_id = $1 ORDER BY created_at DESC NULLS LAST LIMIT 1`,
       [user.id]
     );
-    if (mgmtRes.rowCount === 0) {
+    if ((mgmtRes.rowCount ?? 0) > 0) {
+      managementAdminId = String(mgmtRes.rows[0].id);
+    } else {
+      const fullName = String(user.full_name || "").trim() || null;
+      const waNumber = String(user.phone || "").trim() || null;
+      const ins = await client.query(
+        `INSERT INTO management_admin (user_id, full_name, wa_number, created_at, updated_at)
+         VALUES ($1, $2, $3, NOW(), NOW())
+         RETURNING id`,
+        [user.id, fullName, waNumber]
+      );
+      if ((ins.rowCount ?? 0) > 0) {
+        managementAdminId = String(ins.rows[0].id);
+      }
+    }
+
+    if (!managementAdminId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-    const managementAdminId = String(mgmtRes.rows[0].id);
 
     let approvalProof: string | null = null;
     if (decision === "approved") {

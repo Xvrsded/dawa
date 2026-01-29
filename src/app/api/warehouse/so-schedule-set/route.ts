@@ -3,14 +3,28 @@ import { getPool } from "@/lib/database";
 
 const ALLOWED_SCHEDULE_TYPES = new Set(["harian", "tanggal", "akhir_bulan"]);
 
+function normalizeSoCategoryCode(raw: string | null): string {
+  if (!raw) return "";
+  const code = raw.trim();
+  if (!code) return "";
+
+  const lower = code.toLowerCase();
+  if (lower === "peralatan") {
+    return "peralatan_bulanan";
+  }
+
+  return code;
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const { so_category, active_schedule_type } = body || {};
 
     // so_category di-request dianggap sebagai master_stock_opname_category.code
-    const soCategoryCode =
-      typeof so_category === "string" ? so_category.trim() : "";
+    const soCategoryCode = normalizeSoCategoryCode(
+      typeof so_category === "string" ? so_category : ""
+    );
     const scheduleTypeRaw =
       typeof active_schedule_type === "string" ? active_schedule_type.trim() : "";
 

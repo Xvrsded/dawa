@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import * as XLSX from "xlsx";
-import { SearchIcon, FilterIcon, DownloadIcon, CalendarIcon, BuildingIcon, PackageIcon, TrendingUpIcon } from "../../components/Icons";
+import { SearchIcon, FilterIcon, DownloadIcon, CalendarIcon, BuildingIcon, PackageIcon, TrendingUpIcon, TrashIcon } from "../../components/Icons";
 
 type Row = {
   id: string;
@@ -56,41 +56,58 @@ export default function RiwayatLaporanPembelianWHPage() {
         const supData = await supRes.json();
         setWarehouses(Array.isArray(whData) ? whData : whData.data || []);
         setSuppliers(supData?.data || []);
-      } catch {}
+      } catch { }
     };
     loadRefs();
   }, []);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      try {
-        const params = new URLSearchParams();
-        if (selectedWarehouse) params.append("warehouse_id", selectedWarehouse);
-        if (selectedSupplier) params.append("supplier_id", selectedSupplier);
-        if (dateRange && dateRange !== "all") {
-          const endDate = new Date();
-          const startDate = new Date();
-          startDate.setDate(endDate.getDate() - parseInt(dateRange));
-          params.append("start_date", startDate.toISOString().split("T")[0]);
-          params.append("end_date", endDate.toISOString().split("T")[0]);
-        }
-        params.append("page", "1");
-        params.append("limit", "100");
-        const res = await fetch(`/api/laporan-pembelian-wh?${params}`);
-        const json = await res.json();
-        const data: Row[] = json?.data || [];
-        setRows(data);
-        const totalAmount = data.reduce((s, r) => s + Number(r.total_amount || 0), 0);
-        const totalQty = data.reduce((s, r) => s + Number(r.total_qty || 0), 0);
-        setSummary({ totalAmount, totalQty, totalTx: data.length });
-      } catch (e) {
-      } finally {
-        setIsLoading(false);
+  const loadData = async () => {
+    setIsLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (selectedWarehouse) params.append("warehouse_id", selectedWarehouse);
+      if (selectedSupplier) params.append("supplier_id", selectedSupplier);
+      if (dateRange && dateRange !== "all") {
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(endDate.getDate() - parseInt(dateRange));
+        params.append("start_date", startDate.toISOString().split("T")[0]);
+        params.append("end_date", endDate.toISOString().split("T")[0]);
       }
-    };
-    fetchData();
+      params.append("page", "1");
+      params.append("limit", "100");
+      const res = await fetch(`/api/laporan-pembelian-wh?${params}`);
+      const json = await res.json();
+      const data: Row[] = json?.data || [];
+      setRows(data);
+      const totalAmount = data.reduce((s, r) => s + Number(r.total_amount || 0), 0);
+      const totalQty = data.reduce((s, r) => s + Number(r.total_qty || 0), 0);
+      setSummary({ totalAmount, totalQty, totalTx: data.length });
+    } catch (e) {
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
   }, [selectedWarehouse, selectedSupplier, dateRange]);
+
+  const handleDelete = async (row: Row) => {
+    if (!confirm('Apakah Anda yakin ingin menghapus laporan ini? Data akan dipindahkan ke Recycle Bin.')) return;
+    try {
+      const res = await fetch(`/api/laporan-pembelian-wh?id=${row.id}`, { method: "DELETE" });
+      const json = await res.json();
+      if (json.success) {
+        alert("Berhasil dihapus");
+        loadData();
+      } else {
+        alert("Gagal: " + json.error);
+      }
+    } catch (e) {
+      alert("Error menghapus");
+    }
+  };
 
   const openDetail = async (row: Row) => {
     setDetailRow(row);
@@ -141,6 +158,21 @@ export default function RiwayatLaporanPembelianWHPage() {
           Catatan: r.note || "",
         }))
       );
+
+      // Add Footer
+      const range = XLSX.utils.decode_range(ws['!ref'] || "A1");
+      const footerRow = range.e.r + 2;
+      const footerAddr = XLSX.utils.encode_cell({ r: footerRow, c: 0 });
+      ws[footerAddr] = { t: 's', v: "Created by leeasy.id" };
+
+      // Merge
+      if (!ws['!merges']) ws['!merges'] = [];
+      ws['!merges'].push({ s: { r: footerRow, c: 0 }, e: { r: footerRow, c: 8 } }); // 9 columns (0-8)
+
+      // Update range
+      range.e.r = footerRow;
+      ws['!ref'] = XLSX.utils.encode_range(range);
+
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Pembelian WH");
       XLSX.writeFile(wb, `pembelian_wh_${Date.now()}.xlsx`);
@@ -237,8 +269,11 @@ export default function RiwayatLaporanPembelianWHPage() {
                   <td className="px-4 py-2 text-right">{r.total_qty}</td>
                   <td className="px-4 py-2 text-right">{Number(r.total_amount || 0).toLocaleString()}</td>
                   <td className="px-4 py-2">{r.status || "-"}</td>
-                  <td className="px-4 py-2">
+                  <td className="px-4 py-2 flex gap-3">
                     <button onClick={() => openDetail(r)} className="text-[#1283e3] hover:underline">Detail</button>
+                    <button onClick={() => handleDelete(r)} className="text-red-500 hover:text-red-700" title="Hapus">
+                      <TrashIcon className="w-4 h-4" />
+                    </button>
                   </td>
                 </tr>
               ))
