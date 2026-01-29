@@ -48,6 +48,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
       displayId: string;
       timestamp: string;
       outlet: string;
+      category: string;
       issue: string;
       priority: string;
       tech: string;
@@ -330,7 +331,8 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
               displayId: displayId, // ticket ID dari created_at + urutan di hari yang sama
               timestamp: timestamp, // waktu tiket dibuat dari database
               outlet: job.outlet_name || job.outlet_id || "-", // lokasi dari outlet_id/outlet_name
-              issue: job.title || job.description || "-", // masalah dari title/description
+              category: job.title || "-", // title as category
+              issue: job.description || "-", // description as issue detail
               priority: normalizedPriority, // prioritas yang sudah dinormalisasi (INDO)
               originalPriority: rawPriority, // simpan data asli jika perlu debug
               tech: techMap.get(job.id) || "Pending", // teknisi dari tabel relasi
@@ -844,6 +846,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
                       Prioritas {getSortIcon("priority")}
                     </th>
                     <th className="p-2">Lokasi</th>
+                    <th className="p-2">Kategori</th>
                     <th className="p-2">Masalah</th>
                     <th className="p-2">Teknisi</th>
                   </tr>
@@ -861,7 +864,8 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
                         {row.priority}
                       </td>
                       <td className="p-2 text-white whitespace-nowrap">{row.outlet}</td>
-                      <td className="p-2 text-white">{row.issue}</td>
+                      <td className="p-2 text-emerald-300 font-semibold">{row.category}</td>
+                      <td className="p-2 text-white text-xs sm:text-sm max-w-[200px] truncate hover:text-clip hover:overflow-visible hover:whitespace-normal" title={row.issue}>{row.issue}</td>
                       <td className="p-2 text-emerald-300 flex items-center gap-1 whitespace-nowrap">
                         {row.tech !== "Pending" && <CheckCircle size={14} />} {row.tech}
                       </td>
