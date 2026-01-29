@@ -73,8 +73,8 @@ export async function GET(req: NextRequest) {
       if (checkInUtc) {
         // Adjust to Jakarta for "Tanggal" field (filtering)
         const ONE_HOUR = 60 * 60 * 1000;
-        // Use 14 hours compensation (correction for DB shifting -7h + conversion to WIB +7h = +14h)
-        const OFFSET_COMPENSATION = 14;
+        // Use 7 hours (Standard WIB)
+        const OFFSET_COMPENSATION = 7;
 
         const jakartaDate = new Date(checkInUtc.getTime() + OFFSET_COMPENSATION * ONE_HOUR);
         tanggal = jakartaDate.toISOString().split('T')[0];
@@ -100,7 +100,7 @@ export async function GET(req: NextRequest) {
       if (checkOutUtc) {
         // format checkout time
         const ONE_HOUR = 60 * 60 * 1000;
-        const OFFSET_COMPENSATION = 14;
+        const OFFSET_COMPENSATION = 7;
         const formatTimeManual = (dUtc: Date) => {
           const dJak = new Date(dUtc.getTime() + OFFSET_COMPENSATION * ONE_HOUR);
           const h = dJak.getUTCHours().toString().padStart(2, '0');
