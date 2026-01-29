@@ -184,6 +184,8 @@ export async function GET(req: Request) {
     const type = searchParams.get("type"); // "in" | "out" | null (semua)
     const outletIdParam = searchParams.get("outlet_id");
     const dateParam = searchParams.get("date"); // format: YYYY-MM-DD
+    const startDateParam = searchParams.get("start_date"); // format: YYYY-MM-DD
+    const endDateParam = searchParams.get("end_date"); // format: YYYY-MM-DD
     const scope = searchParams.get("scope"); // "global" untuk abaikan filter outlet
 
     // @ts-ignore
@@ -199,27 +201,46 @@ export async function GET(req: Request) {
     // Jika tidak, gunakan outlet_id dari query atau dari user yang login
     const OUTLET_ID = scope === "global" ? null : outletIdParam || (await getOutletIdForUser(user.id));
 
-    // Hanya tampilkan transaksi sesuai outlet (jika ada) & rentang waktu
-    // Default: 1 bulan terakhir. Untuk scope=global, filter tanggal detail dilakukan di frontend.
-    let filter = "WHERE 1=1";
+    const where: string[] = ["1=1"];
+    const values: any[] = [];
+
     if (OUTLET_ID) {
-      filter += ` AND cl.outlet_id = '${OUTLET_ID}'`;
-    }
-    if (scope !== "global" && dateParam) {
-      // Mode normal: boleh minta tanggal spesifik
-      filter += ` AND DATE(cl.created_at) = '${dateParam}'`;
-    } else {
-      // Mode global: selalu batasi 1 bulan terakhir, biar frontend bisa filter per tanggal sendiri
-      filter += " AND cl.created_at >= NOW() - INTERVAL '1 month'";
-    }
-    // Untuk scope=global, jangan filter berdasarkan tipe kategori karena data lama belum rapi (FK belum sinkron).
-    // Filter tipe in/out hanya untuk pemanggilan biasa (tanpa scope=global).
-    if (scope !== "global") {
-      if (type === "in") filter += " AND clc.type = 'in'";
-      else if (type === "out") filter += " AND clc.type = 'out'";
+      values.push(OUTLET_ID);
+      where.push(`cl.outlet_id = $${values.length}`);
     }
 
-    const result = await pool.query(`
+    // Filter tanggal
+    // - Jika date diset, ambil tanggal itu
+    // - Jika start/end diset, ambil rentang
+    // - Jika tidak ada filter tanggal, batasi 1 bulan terakhir
+    if (dateParam) {
+      values.push(dateParam);
+      where.push(`DATE(cl.created_at) = $${values.length}`);
+    } else if (startDateParam && endDateParam) {
+      values.push(startDateParam);
+      values.push(endDateParam);
+      where.push(`DATE(cl.created_at) BETWEEN $${values.length - 1} AND $${values.length}`);
+    } else if (startDateParam) {
+      values.push(startDateParam);
+      where.push(`DATE(cl.created_at) >= $${values.length}`);
+    } else if (endDateParam) {
+      values.push(endDateParam);
+      where.push(`DATE(cl.created_at) <= $${values.length}`);
+    } else {
+      where.push("cl.created_at >= NOW() - INTERVAL '1 month'");
+    }
+
+    // Filter tipe kas masuk/keluar berdasarkan category.type
+    if (type === "in") {
+      where.push("clc.type = 'in'");
+    } else if (type === "out") {
+      where.push("clc.type = 'out'");
+    }
+
+    const filter = `WHERE ${where.join(" AND ")}`;
+
+    const result = await pool.query(
+      `
       SELECT 
         cl.id,
         cl.outlet_id,
@@ -238,7 +259,9 @@ export async function GET(req: Request) {
       LEFT JOIN cash_ledger_category clc ON cl.cash_ledger_category_id = clc.id
       ${filter}
       ORDER BY cl.created_at DESC
-    `);
+    `,
+      values
+    );
     console.log("Successfully fetched", result.rows.length, "cash ledgers");
     return NextResponse.json({
       success: true,
