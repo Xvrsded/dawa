@@ -352,7 +352,9 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
             id: row.id,
             outletName: row.outletName || row.outlet_name || "-",
             nama: row.nama || "-",
-            tanggal: row.tanggal || "",
+            // Use the pre-formatted timestamp from API (which now uses correct 14h offset)
+            // or re-format if needed. API returns 'timestamp' as "DD/MM/YYYY, HH.MM.SS WIB"
+            tanggal: row.timestamp || row.tanggal || "",
             jamMasuk: row.jamMasuk || row.jam_masuk || "",
             jamPulang: row.jamPulang || row.jam_pulang || "",
             status: row.status || "",

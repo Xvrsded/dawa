@@ -41,9 +41,9 @@ export async function GET(req: NextRequest) {
         oa.outlet_keeper_id,
         oa.user_id,
         COALESCE(ok.full_name, u.full_name, '') AS nama,
-        COALESCE((oa.check_in_time AT TIME ZONE 'Asia/Jakarta')::date, (oa.created_at AT TIME ZONE 'Asia/Jakarta')::date) AS tanggal,
-        to_char(oa.check_in_time AT TIME ZONE 'Asia/Jakarta', 'HH24:MI:SS') AS jam_masuk,
-        to_char(oa.check_out_time AT TIME ZONE 'Asia/Jakarta', 'HH24:MI:SS') AS jam_pulang,
+        -- Return Raw UTC Timestamps! Frontend handles conversion.
+        COALESCE(oa.check_in_time, oa.created_at) AS check_in_raw,
+        oa.check_out_time AS check_out_raw,
         oa.status,
         oa.note,
         oa.check_in_photo,
@@ -60,24 +60,55 @@ export async function GET(req: NextRequest) {
     const rows = await query(sql, params);
 
     const data = rows.map((r: any) => {
-      // Format tanggal untuk filtering (YYYY-MM-DD)
+      // Use Raw UTC from DB
+      const checkInUtc = r.check_in_raw ? new Date(r.check_in_raw) : null;
+      const checkOutUtc = r.check_out_raw ? new Date(r.check_out_raw) : null;
+
+      // Format tanggal untuk filtering (YYYY-MM-DD) -> Use CheckIn Date in Jakarta
       let tanggal = "";
-      if (r.tanggal) {
-        // r.tanggal sudah dalam format date dari SQL query
-        const date = new Date(r.tanggal);
-        tanggal = date.toISOString().split('T')[0]; // YYYY-MM-DD
+      let timestamp = "";
+      let jamMasuk = "";
+      let jamPulang = "";
+
+      if (checkInUtc) {
+        // Adjust to Jakarta for "Tanggal" field (filtering)
+        const ONE_HOUR = 60 * 60 * 1000;
+        // Use 14 hours compensation (correction for DB shifting -7h + conversion to WIB +7h = +14h)
+        const OFFSET_COMPENSATION = 14;
+
+        const jakartaDate = new Date(checkInUtc.getTime() + OFFSET_COMPENSATION * ONE_HOUR);
+        tanggal = jakartaDate.toISOString().split('T')[0];
+
+        const formatTimeManual = (dUtc: Date) => {
+          const dJak = new Date(dUtc.getTime() + OFFSET_COMPENSATION * ONE_HOUR);
+          const h = dJak.getUTCHours().toString().padStart(2, '0');
+          const m = dJak.getUTCMinutes().toString().padStart(2, '0');
+          const s = dJak.getUTCSeconds().toString().padStart(2, '0');
+          return `${h}:${m}:${s}`;
+        };
+
+        jamMasuk = formatTimeManual(checkInUtc);
+
+        const dJak = new Date(checkInUtc.getTime() + OFFSET_COMPENSATION * ONE_HOUR);
+        const day = dJak.getUTCDate().toString().padStart(2, '0');
+        const month = (dJak.getUTCMonth() + 1).toString().padStart(2, '0');
+        const year = dJak.getUTCFullYear();
+        // DD/MM/YYYY, HH.MM.SS WIB
+        timestamp = `${day}/${month}/${year}, ${jamMasuk.replace(/:/g, '.')} WIB`;
       }
 
-      // Format timestamp untuk display: DD/MM/YYYY, HH.MM.SS WIB
-      let timestamp = "";
-      if (r.tanggal && r.jam_masuk) {
-        // Gabungkan tanggal dan jam untuk membuat datetime string
-        const dateStr = r.tanggal; // Format: YYYY-MM-DD
-        const timeStr = r.jam_masuk; // Format: HH:MM:SS
-        const dateTimeStr = `${dateStr}T${timeStr}`;
-        
-        // Gunakan utility function untuk format yang konsisten
-        timestamp = formatDateTimeLengkap(dateTimeStr);
+      if (checkOutUtc) {
+        // format checkout time
+        const ONE_HOUR = 60 * 60 * 1000;
+        const OFFSET_COMPENSATION = 14;
+        const formatTimeManual = (dUtc: Date) => {
+          const dJak = new Date(dUtc.getTime() + OFFSET_COMPENSATION * ONE_HOUR);
+          const h = dJak.getUTCHours().toString().padStart(2, '0');
+          const m = dJak.getUTCMinutes().toString().padStart(2, '0');
+          const s = dJak.getUTCSeconds().toString().padStart(2, '0');
+          return `${h}:${m}:${s}`;
+        };
+        jamPulang = formatTimeManual(checkOutUtc);
       }
 
       return {
@@ -87,10 +118,10 @@ export async function GET(req: NextRequest) {
         outletKeeperId: r.outlet_keeper_id,
         userId: r.user_id,
         nama: r.nama || "",
-        tanggal: tanggal, // YYYY-MM-DD untuk filtering
-        timestamp: timestamp, // DD/MM/YYYY, HH.MM.SS WIB untuk display
-        jamMasuk: r.jam_masuk || "",
-        jamPulang: r.jam_pulang || "",
+        tanggal: tanggal,
+        timestamp: timestamp,
+        jamMasuk: jamMasuk,
+        jamPulang: jamPulang,
         status: r.status || "",
         note: r.note || null,
         checkInPhoto: r.check_in_photo || null,
