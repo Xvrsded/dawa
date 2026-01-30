@@ -7,6 +7,7 @@ import Navigation from "./navigation";
 import { CashierStateProvider, useCashierState } from "./StateContext";
 import { useAuth } from "../contexts/AuthContext";
 import WarehouseGuard from "./components/WarehouseGuard";
+import ShortcutScroll from "./components/ShortcutScroll";
 
 export default function CashierLayout({ children }: { children: ReactNode }) {
   return (
@@ -44,7 +45,7 @@ function RouteChangeMonitor() {
   useEffect(() => {
     // Auto-redirect to Warehouse if accessing /central-kitchen-warehouse root
     if (pathname === "/central-kitchen-warehouse") {
-      router.push("/central-kitchen-warehouse/transaksi");
+      router.push("/central-kitchen-warehouse/forecast/forecasting-warehouse");
       return;
     }
 
@@ -156,7 +157,9 @@ function LayoutInner({ children }: { children: ReactNode }) {
         <Suspense fallback={<LoadingOverlay />}>
           <Navigation />
         </Suspense>
-        <WarehouseGuard>{children}</WarehouseGuard>
+        <ShortcutScroll>
+          <WarehouseGuard>{children}</WarehouseGuard>
+        </ShortcutScroll>
       </div>
     </>
   );

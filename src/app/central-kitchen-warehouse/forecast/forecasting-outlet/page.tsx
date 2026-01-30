@@ -690,6 +690,13 @@ export default function ForecastPage() {
         const json = await res.json().catch(() => null);
         const data = Array.isArray(json?.data) ? json.data : [];
         setOutletList(data);
+
+        // Auto-select semua outlet saat pertama kali load,
+        // supaya halaman langsung menampilkan data tanpa harus pilih outlet dulu.
+        const allIds = data.map((o: any) => String(o.id)).filter(Boolean);
+        if (allIds.length > 0) {
+          setSelectedOutletIds(allIds);
+        }
       } catch (err) {
         console.error("Gagal memuat daftar outlet untuk filter forecasting:", err);
         setOutletList([]);
@@ -1261,7 +1268,10 @@ export default function ForecastPage() {
               </div>
             </div>
 
-            <div className="overflow-x-auto relative z-0">
+            <div
+              className="overflow-x-auto relative z-0"
+              data-shortcut-scroll="true"
+            >
               <table className="min-w-full text-xs sm:text-sm">
                 <thead>
                   <tr className="bg-gray-50 text-gray-500">
@@ -1270,6 +1280,9 @@ export default function ForecastPage() {
                     </th>
                     <th className="px-4 py-3 text-center font-semibold whitespace-nowrap">
                       Bahan Baku
+                    </th>
+                    <th className="px-4 py-3 text-center font-semibold whitespace-nowrap">
+                      Satuan
                     </th>
                     <th className="px-4 py-3 text-center font-semibold whitespace-nowrap">
                       Penggunaan Mingguan
@@ -1344,26 +1357,23 @@ export default function ForecastPage() {
                         </td>
                         <td className="px-4 py-3 align-top whitespace-nowrap">
                           <div className="space-y-1 text-gray-800">
-                            <p>
-                              {row._usage.toFixed(2)} {row.unit_name || ""}
-                            </p>
+                            <p>{row.unit_name || ""}</p>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 align-top whitespace-nowrap">
+                          <div className="space-y-1 text-gray-800">
+                            <p>{row._usage.toFixed(2)}</p>
                           </div>
                         </td>
                         <td className="px-4 py-3 align-top whitespace-nowrap">
                           <div className="space-y-1 text-red-500 font-medium">
-                            <p>
-                              {row._sisaOpname.toFixed(2)} {row.unit_name || ""}
-                            </p>
+                            <p>{row._sisaOpname.toFixed(2)}</p>
                           </div>
                         </td>
                         <td className="px-4 py-3 align-top whitespace-nowrap">
                           <div className="space-y-1 text-emerald-600 font-semibold">
-                            <p>
-                              {row._rekomendasi.toFixed(2)} {row.unit_name || ""}
-                            </p>
+                            <p>{row._rekomendasi.toFixed(2)}</p>
                           </div>
-                        </td>
-                        <td className="px-4 py-3 align-top whitespace-nowrap">
                         </td>
                       </tr>
                     ))
