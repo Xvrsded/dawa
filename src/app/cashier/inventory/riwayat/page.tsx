@@ -2,6 +2,85 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import TableStockOpname from "../../components/Inventory/TableStockOpname";
+
+// Type untuk inventory
+type InventoryType = string;
+
+// Konfigurasi tema untuk setiap jenis stock opname (dinamis dengan default)
+const inventoryThemeConfig: Record<InventoryType, {
+  color: string;
+  icon: string;
+  displayName: string;
+  bgColor: string;
+  borderColor: string;
+  textColor: string;
+}> = {
+  'bahan_baku_harian': {
+    color: 'green',
+    icon: '🌿',
+    displayName: 'Laporan Bahan Baku Harian',
+    bgColor: 'bg-green-50',
+    borderColor: 'border-green-400',
+    textColor: 'text-green-700'
+  },
+  'bahan_baku_mingguan': {
+    color: 'blue',
+    icon: '📦',
+    displayName: 'Laporan Bahan Baku Mingguan',
+    bgColor: 'bg-blue-50',
+    borderColor: 'border-blue-400',
+    textColor: 'text-blue-700'
+  },
+  'bahan_baku_bulanan': {
+    color: 'purple',
+    icon: '📊',
+    displayName: 'Laporan Bahan Baku Bulanan',
+    bgColor: 'bg-purple-50',
+    borderColor: 'border-purple-400',
+    textColor: 'text-purple-700'
+  },
+  'peralatan_mingguan': {
+    color: 'orange',
+    icon: '🔧',
+    displayName: 'Laporan Peralatan Mingguan',
+    bgColor: 'bg-orange-50',
+    borderColor: 'border-orange-400',
+    textColor: 'text-orange-700'
+  },
+  'peralatan_harian': {
+    color: 'yellow',
+    icon: '⚡',
+    displayName: 'Laporan Peralatan Harian',
+    bgColor: 'bg-yellow-50',
+    borderColor: 'border-yellow-400',
+    textColor: 'text-yellow-700'
+  },
+  'peralatan_bulanan': {
+    color: 'red',
+    icon: '🔴',
+    displayName: 'Laporan Peralatan Bulanan',
+    bgColor: 'bg-red-50',
+    borderColor: 'border-red-400',
+    textColor: 'text-red-700'
+  },
+  'besar_rutin': {
+    color: 'indigo',
+    icon: '🏢',
+    displayName: 'Laporan Besar Rutin',
+    bgColor: 'bg-indigo-50',
+    borderColor: 'border-indigo-400',
+    textColor: 'text-indigo-700'
+  },
+  'besar_khusus': {
+    color: 'pink',
+    icon: '⭐',
+    displayName: 'Laporan Besar Khusus',
+    bgColor: 'bg-pink-50',
+    borderColor: 'border-pink-400',
+    textColor: 'text-pink-700'
+  }
+};
 
 // Helper: generate SO date label (copied from inventory page implementation)
 const generateSODate = (type: string): string => {
@@ -87,7 +166,28 @@ export default function RiwayatPage() {
       const json = await res.json();
 
       if (res.ok && json.success && Array.isArray(json.data)) {
-        setStockOpnameCategories(json.data);
+        // Map data API dengan inventoryThemeConfig berdasarkan code
+        const mappedCategories = json.data.map((category: any) => {
+          // Handle special mapping untuk peralatan
+          let themeConfig;
+          if (category.code === 'peralatan') {
+            // Default ke peralatan_mingguan untuk yang tidak spesifik
+            themeConfig = inventoryThemeConfig['peralatan_mingguan'];
+          } else {
+            themeConfig = inventoryThemeConfig[category.code as InventoryType];
+          }
+          
+          return {
+            ...category,
+            displayName: themeConfig?.displayName || category.name,
+            icon: themeConfig?.icon || '📋',
+            color: themeConfig?.color || 'gray',
+            bgColor: themeConfig?.bgColor || 'bg-gray-50',
+            borderColor: themeConfig?.borderColor || 'border-gray-400',
+            textColor: themeConfig?.textColor || 'text-gray-700'
+          };
+        });
+        setStockOpnameCategories(mappedCategories);
       } else {
         console.error("Failed to fetch stock opname categories:", json.message);
       }
@@ -97,6 +197,11 @@ export default function RiwayatPage() {
   };
 
   const fetchStockOpnameHistory = async () => {
+    // Pastikan categories sudah dimuat
+    if (stockOpnameCategories.length === 0) {
+      return;
+    }
+    
     setIsLoadingHistory(true);
     try {
       const res = await fetch("/api/stock-opname");
@@ -104,28 +209,35 @@ export default function RiwayatPage() {
 
       if (res.ok && json.success && Array.isArray(json.data)) {
         const transformedData = json.data.map((item: any) => {
-          // Map opname_type (old labels or normalized values) to local type
-          const t = String(item.opname_type || "").toLowerCase();
-          let type = "bahan";
-          if (t === "bahan baku" || t === "bahan_baku") type = "bahan";
-          else if (t === "peralatan") type = "alat";
-          else if (t === "besar rutin" || t === "besar_rutin")
-            type = "besar-rutin";
-          else if (t === "besar khusus" || t === "besar_khusus")
-            type = "besar-khusus";
-          else type = t;
-
-          // Untuk besar-rutin dan besar-khusus, pisahkan items menjadi bahan dan alat
-          let rowsBahan: any[] = [];
-          let rowsAlat: any[] = [];
-
-          if (type === "besar-rutin" || type === "besar-khusus") {
-            // Pisahkan berdasarkan item_category atau item_id
-            // Asumsi: kita perlu memeriksa kategori item untuk membedakan bahan dan alat
-            // Untuk sementara, kita akan menggunakan semua items dan biarkan frontend yang memisahkan
-            const allRows =
-              item.items?.map((it: any) => ({
-                no: 1,
+          // Cari kategori berdasarkan so_category (UUID) dari stockOpnameCategories
+          const category = stockOpnameCategories.find((cat: any) => cat.id === item.so_category);
+          const categoryCode = category?.code || '';
+          const displayName = category?.displayName || item.opname_type || 'Unknown';
+          const icon = category?.icon || '📋';
+          const color = category?.color || 'gray';
+          
+          // Gunakan categoryCode untuk mapping type
+          let type = categoryCode;
+          
+          // Kelompokkan items berdasarkan category_item_required_so_id
+          const groupedItems: Record<string, any> = {};
+          
+          if (item.items && Array.isArray(item.items)) {
+            item.items.forEach((it: any) => {
+              // Gunakan item_category untuk grouping
+              let categoryId = it.item_category || 'uncategorized';
+              let categoryName = it.item_category || 'Uncategorized';
+              
+              if (!groupedItems[categoryId]) {
+                groupedItems[categoryId] = {
+                  category_name: categoryName,
+                  category_id: categoryId,
+                  items: []
+                };
+              }
+              
+              groupedItems[categoryId].items.push({
+                no: groupedItems[categoryId].items.length + 1,
                 name: it.item_name || "",
                 stn: it.unit_name || "",
                 qty: it.qty?.toString() || "",
@@ -134,30 +246,8 @@ export default function RiwayatPage() {
                 itemId: it.item_id,
                 unitId: it.unit_id,
                 item_category: it.item_category || "",
-              })) || [];
-
-            // Pisahkan berdasarkan kategori (asumsi: kategori mengandung "bahan" atau "alat")
-            rowsBahan = allRows.filter(
-              (r: any) =>
-                r.item_category?.toLowerCase().includes("bahan") ||
-                !r.item_category?.toLowerCase().includes("alat")
-            );
-            rowsAlat = allRows.filter(
-              (r: any) =>
-                r.item_category?.toLowerCase().includes("alat") ||
-                r.item_category?.toLowerCase().includes("peralatan")
-            );
-
-            // Jika tidak ada kategori, bagi menjadi dua bagian
-            if (
-              rowsBahan.length === 0 &&
-              rowsAlat.length === 0 &&
-              allRows.length > 0
-            ) {
-              const mid = Math.ceil(allRows.length / 2);
-              rowsBahan = allRows.slice(0, mid);
-              rowsAlat = allRows.slice(mid);
-            }
+              });
+            });
           }
 
           // Format periode (tanggal SO) hanya sebagai tanggal/bulan/tahun
@@ -198,21 +288,25 @@ export default function RiwayatPage() {
               }
             ),
             periodeLabel,
-            rows:
-              type === "besar-rutin" || type === "besar-khusus"
-                ? [] // Kosongkan rows utama, gunakan rowsBahan dan rowsAlat
-                : item.items?.map((it: any) => ({
-                    no: 1,
-                    name: it.item_name || "",
-                    stn: it.unit_name || "",
-                    qty: it.qty?.toString() || "",
-                    rusak: it.damaged?.toString() || "",
-                    keterangan: it.description || "",
-                    itemId: it.item_id,
-                    unitId: it.unit_id,
-                  })) || [],
-            rowsBahan: rowsBahan,
-            rowsAlat: rowsAlat,
+            // Tambahkan field dari inventoryThemeConfig
+            displayName: displayName,
+            icon: icon,
+            color: color,
+            categoryCode: categoryCode,
+            report_number: item.report_number || null,
+            // Gunakan groupedItems untuk struktur data yang dinamis
+            groupedItems: groupedItems,
+            // Untuk backward compatibility, rows berisi semua items
+            rows: item.items?.map((it: any) => ({
+              no: 1,
+              name: it.item_name || "",
+              stn: it.unit_name || "",
+              qty: it.qty?.toString() || "",
+              rusak: it.damaged?.toString() || "",
+              keterangan: it.description || "",
+              itemId: it.item_id,
+              unitId: it.unit_id,
+            })) || [],
             createdAt: item.created_at,
             updatedAt: item.updated_at,
           };
@@ -268,9 +362,24 @@ export default function RiwayatPage() {
   };
 
   useEffect(() => {
-    fetchStockOpnameHistory();
-    fetchStockOpnameCategories();
+    // Fetch categories dulu, baru history
+    const initializeData = async () => {
+      await fetchStockOpnameCategories();
+      // Tunggu sebentar untuk memastikan state terupdate
+      setTimeout(() => {
+        fetchStockOpnameHistory();
+      }, 100);
+    };
+    
+    initializeData();
   }, []);
+
+  // Watch untuk perubahan stockOpnameCategories
+  useEffect(() => {
+    if (stockOpnameCategories.length > 0) {
+      fetchStockOpnameHistory();
+    }
+  }, [stockOpnameCategories]);
 
   // Hitung data yang sudah difilter (2 bulan ini + filter bulan & tipe)
   const getFilteredAndGroupedHistory = () => {
@@ -295,8 +404,8 @@ export default function RiwayatPage() {
     const filtered = stockOpnameHistory
       .slice()
       .filter((h: any) => {
-        // Filter tipe - menggunakan category_code dari API response
-        if (targetType && h.category_code !== targetType) return false;
+        // Filter tipe - menggunakan categoryCode dari data yang sudah di-map
+        if (targetType && h.categoryCode !== targetType) return false;
 
         // Filter bulan (berdasarkan opname_date jika ada, fallback createdAt)
         const baseDateStr = h.opname_date || h.createdAt;
@@ -398,7 +507,7 @@ export default function RiwayatPage() {
             <option value="all">Semua</option>
             {stockOpnameCategories.map((category: any) => (
               <option key={category.code} value={category.code}>
-                {category.name}
+                {category.displayName || category.name}
               </option>
             ))}
           </select>
@@ -427,22 +536,16 @@ export default function RiwayatPage() {
                 {group.items.map((h: any) => (
                   <div
                     key={h.id}
-                    className={`border rounded p-2 sm:p-3 ${
-                      h.category_code === "BHN_BAKU"
-                        ? "border-l-4 border-l-green-600"
-                        : h.category_code === "PERALATAN"
-                        ? "border-l-4 border-l-blue-600"
-                        : h.category_code === "BESAR_RUTIN"
-                        ? "border-l-4 border-l-orange-600"
-                        : h.category_code === "BESAR_KHUSUS"
-                        ? "border-l-4 border-l-red-600"
-                        : "border-l-4 border-l-purple-600"
+                    className={`border rounded p-2 sm:p-3 border-l-4 ${
+                      h.color ? 
+                        inventoryThemeConfig[h.categoryCode as InventoryType]?.borderColor || `border-l-${h.color}-600`
+                        : 'border-l-purple-600'
                     }`}
                   >
                     <div className="flex items-center justify-between text-sm text-gray-700">
                       <div>
                         <div className="text-xs sm:text-sm font-semibold text-gray-800">
-                          {h.category_name || "Stock Opname"}
+                          {h.displayName || h.category_name || "Stock Opname"}
                         </div>
                         <div className="text-xs sm:text-sm font-medium text-gray-800">
                           <span className="font-semibold">Periode:</span>{" "}
@@ -492,28 +595,28 @@ export default function RiwayatPage() {
                 </button>
               </div>
               <div className="space-y-1 sm:space-y-2 text-gray-700 border-b border-gray-800 pb-2">
-                <div className="text-xs sm:text-sm">
+                <div className="text-sm">
                   <span className="font-semibold text-gray-800">
-                    ID Laporan:
+                    Nomor Laporan:
                   </span>{" "}
-                  {selectedHistoryItem.id}
+                  {selectedHistoryItem.report_number || 'Belum ada nomor'}
                 </div>
                 {selectedHistoryItem.full_name && (
-                  <div className="text-xs sm:text-sm">
+                  <div className="text-sm">
                     <span className="font-semibold text-gray-800">
                       Nama Penjaga:
                     </span>{" "}
                     {selectedHistoryItem.full_name}
                   </div>
                 )}
-                <div className="text-xs sm:text-sm">
+                <div className="text-sm">
                   <span className="font-semibold text-gray-800">
                     Waktu Laporan:
                   </span>{" "}
                   {selectedHistoryItem.submittedLabel ||
                     selectedHistoryItem.waktu}
                 </div>
-                <div className="text-xs sm:text-sm">
+                <div className="text-sm">
                   <span className="font-semibold text-gray-800">
                     Periode Laporan:
                   </span>{" "}
@@ -522,7 +625,7 @@ export default function RiwayatPage() {
                 </div>
                 {selectedHistoryItem.type === "besar-khusus" &&
                   selectedHistoryItem.special_category_name && (
-                    <div className="text-xs sm:text-sm">
+                    <div className="text-sm">
                       <span className="font-semibold text-gray-800">
                         Laporan Khusus:
                       </span>{" "}
@@ -532,7 +635,7 @@ export default function RiwayatPage() {
                 {selectedHistoryItem.catatan ||
                 selectedHistoryItem.note ||
                 selectedHistoryItem.notes ? (
-                  <div className="text-xs sm:text-sm">
+                  <div className="text-sm">
                     <span className="font-semibold text-gray-800">
                       Catatan:
                     </span>{" "}
@@ -547,279 +650,96 @@ export default function RiwayatPage() {
                 <div className="font-semibold mb-2 text-gray-800 text-sm sm:text-md">
                   Data laporan:{" "}
                 </div>
-                {selectedHistoryItem.type === "besar-rutin" ||
-                selectedHistoryItem.type === "besar-khusus" ? (
-                  <div className="space-y-2 sm:space-y-4">
-                    {/* Tabel Bahan Baku */}
-                    <div>
-                      <div
-                        className={`font-semibold mb-2 text-xs sm:text-sm ${
-                          selectedHistoryItem.type === "besar-rutin"
-                            ? "text-orange-700"
-                            : "text-red-700"
-                        }`}
-                      >
-                        Laporan Bahan Baku
-                      </div>
-                      <div className="overflow-auto rounded border border-gray-300">
-                        <table
-                          className={`w-full text-xs sm:text-sm text-gray-600 table-auto ${
-                            selectedHistoryItem.type === "besar-rutin"
-                              ? "text-orange-700 bg-orange-100 border-orange-400"
-                              : "text-red-700 bg-red-100 border-red-400"
-                          } font-medium`}
-                          style={{ minWidth: "760px" }}
-                        >
-                          <thead>
-                            <tr className="text-left text-xs text-gray-600 bg-gray-200 border-2">
-                              <th
-                                rowSpan={2}
-                                className="px-2 py-1 w-8 border-2"
-                              >
-                                No
-                              </th>
-                              <th
-                                rowSpan={2}
-                                className="px-2 py-1 border-2 text-center min-w-[150px]"
-                              >
-                                Nama Bahan
-                              </th>
-                              <th
-                                rowSpan={2}
-                                className="px-2 py-1 border-2 text-center min-w-[70px]"
-                              >
-                                Stn
-                              </th>
-                              <th
-                                colSpan={4}
-                                className="px-2 py-1 text-center border-2"
-                              >
-                                {selectedHistoryItem.type === "besar-rutin"
-                                  ? generateSODate("besar-rutin")
-                                  : generateSODate("besar-khusus")}
-                              </th>
-                            </tr>
-                            <tr className="text-left text-xs text-gray-600 bg-gray-200 border">
-                              <th className="px-2 py-1 border-2 text-center min-w-[80px]">
-                                Qty
-                              </th>
-                              <th className="px-2 py-1 border-2 text-center min-w-[80px]">
-                                Rusak
-                              </th>
-                              <th className="px-2 py-1 border-2 text-center min-w-[120px]">
-                                Keterangan
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody className="border">
-                            {(selectedHistoryItem.rowsBahan || []).map(
-                              (r: any, i: number) => (
-                                <tr key={i} className="border-t">
-                                  <td className="px-2 py-1 w-8 text-center">
-                                    {i + 1}.
-                                  </td>
-                                  <td className="px-2 py-1 border break-words">
-                                    {r.name || "-"}
-                                  </td>
-                                  <td className="px-2 py-1 border text-center">
-                                    {r.stn || "-"}
-                                  </td>
-                                  <td className="px-2 py-1 border text-center">
-                                    {r.qty || "-"}
-                                  </td>
-                                  <td className="px-2 py-1 border text-center">
-                                    {r.rusak || "-"}
-                                  </td>
-                                  <td className="px-2 py-1 border break-words">
-                                    {r.keterangan || "-"}
-                                  </td>
-                                </tr>
-                              )
-                            )}
-                          </tbody>
-                        </table>
+                <div className="mt-2 sm:mt-4">
+                  {selectedHistoryItem.groupedItems && Object.keys(selectedHistoryItem.groupedItems).length > 0 ? (
+                    // Tampilkan grouped items secara dinamis
+                    <div className="space-y-2">
+                      {Object.entries(selectedHistoryItem.groupedItems).map(([categoryId, categoryData]: [string, any]) => (
+                        <div key={categoryId} className="border rounded-lg">
+                          <div className={`px-3 py-1 font-semibold text-sm sm:text-md ${
+                            inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.bgColor || 'bg-gray-50'
+                          } ${
+                            inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.textColor || 'text-gray-700'
+                          } border-b`}>
+                            {categoryData.category_name}
+                          </div>
+                          <div className="overflow-x-auto text-xs">
+                            <TableStockOpname
+                              config={{
+                                size: "small",
+                                columns: [
+                                  { key: "no", header: "No.", width: "w-12", type: "readonly" as const, textAlign: "center" as const },
+                                  { key: "name", header: "Nama Barang", width: "w-48", type: "readonly" as const },
+                                  { key: "stn", header: "Stn", width: "w-16", type: "readonly" as const, textAlign: "center" as const },
+                                  { key: "qty", header: "Qty", width: "w-20", type: "readonly" as const, textAlign: "center" as const },
+                                  { key: "rusak", header: "Rusak", width: "w-20", type: "readonly" as const, textAlign: "center" as const },
+                                  { key: "keterangan", header: "Keterangan", width: "w-32", type: "readonly" as const }
+                                ],
+                                data: categoryData.items,
+                                soData: {
+                                  date: selectedHistoryItem.periodeLabel || selectedHistoryItem.opname_date,
+                                  type: selectedHistoryItem.displayName || selectedHistoryItem.category_name
+                                },
+                                theme: {
+                                  headerBg: inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.bgColor || "bg-gray-100",
+                                  headerText: inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.textColor || "text-gray-700",
+                                  bodyBg: "bg-white",
+                                  bodyText: "text-gray-700",
+                                  border: inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.borderColor || "border-gray-300",
+                                  hover: "hover:bg-gray-50"
+                                },
+                                loading: false,
+                                emptyMessage: "Tidak ada item untuk category ini"
+                              }}
+                              onCellChange={() => {}}
+                              onBlur={() => {}}
+                              onRowAction={() => {}}
+                              complaintData={[]}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    // Fallback untuk data lama (backward compatibility)
+                    <div className="border rounded-lg">
+                      <div className="overflow-x-auto text-xs">
+                        <TableStockOpname
+                        config={{
+                          size: "small",
+                          columns: [
+                            { key: "no", header: "No.", width: "w-12", type: "readonly" as const, textAlign: "center" as const },
+                            { key: "name", header: "Nama Barang", width: "w-48", type: "readonly" as const },
+                            { key: "stn", header: "Stn", width: "w-16", type: "readonly" as const, textAlign: "center" as const },
+                            { key: "qty", header: "Qty", width: "w-20", type: "readonly" as const, textAlign: "center" as const },
+                            { key: "rusak", header: "Rusak", width: "w-20", type: "readonly" as const, textAlign: "center" as const },
+                            { key: "keterangan", header: "Keterangan", width: "w-32", type: "readonly" as const }
+                          ],
+                          data: selectedHistoryItem.rows || [],
+                          soData: {
+                            date: selectedHistoryItem.periodeLabel || selectedHistoryItem.opname_date,
+                            type: selectedHistoryItem.displayName || selectedHistoryItem.category_name
+                          },
+                          theme: {
+                            headerBg: inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.bgColor || "bg-gray-100",
+                            headerText: inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.textColor || "text-gray-700",
+                            bodyBg: "bg-white",
+                            bodyText: "text-gray-700",
+                            border: inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.borderColor || "border-gray-300",
+                            hover: "hover:bg-gray-50"
+                          },
+                          loading: false,
+                          emptyMessage: "Tidak ada item"
+                        }}
+                        onCellChange={() => {}}
+                        onBlur={() => {}}
+                        onRowAction={() => {}}
+                        complaintData={[]}
+                      />
                       </div>
                     </div>
-
-                    {/* Tabel Peralatan */}
-                    <div>
-                      <div
-                        className={`font-semibold mb-2 text-xs sm:text-sm ${
-                          selectedHistoryItem.type === "besar-rutin"
-                            ? "text-orange-700"
-                            : "text-red-700"
-                        }`}
-                      >
-                        Laporan Peralatan
-                      </div>
-                      <div className="overflow-auto rounded border border-gray-300">
-                        <table
-                          className={`w-full text-sm text-gray-600 table-auto ${
-                            selectedHistoryItem.type === "besar-rutin"
-                              ? "text-orange-700 bg-orange-100 border-orange-400"
-                              : "text-red-700 bg-red-100 border-red-400"
-                          } font-medium`}
-                          style={{ minWidth: "760px" }}
-                        >
-                          <thead>
-                            <tr className="text-left text-xs text-gray-600 bg-gray-200 border-2">
-                              <th
-                                rowSpan={2}
-                                className="px-2 py-1 w-8 border-2"
-                              >
-                                No
-                              </th>
-                              <th
-                                rowSpan={2}
-                                className="px-2 py-1 border-2 text-center min-w-[150px]"
-                              >
-                                Nama Alat
-                              </th>
-                              <th
-                                rowSpan={2}
-                                className="px-2 py-1 border-2 text-center min-w-[70px]"
-                              >
-                                Stn
-                              </th>
-                              <th
-                                colSpan={4}
-                                className="px-2 py-1 text-center border-2"
-                              >
-                                {selectedHistoryItem.type === "besar-rutin"
-                                  ? generateSODate("besar-rutin")
-                                  : generateSODate("besar-khusus")}
-                              </th>
-                            </tr>
-                            <tr className="text-left text-xs text-gray-600 bg-gray-200 border">
-                              <th className="px-2 py-1 border-2 text-center min-w-[80px]">
-                                Qty
-                              </th>
-                              <th className="px-2 py-1 border-2 text-center min-w-[80px]">
-                                Rusak
-                              </th>
-                              <th className="px-2 py-1 border-2 text-center min-w-[120px]">
-                                Keterangan
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody className="border">
-                            {(selectedHistoryItem.rowsAlat || []).map(
-                              (r: any, i: number) => (
-                                <tr key={i} className="border-t">
-                                  <td className="px-2 py-1 w-8 text-center">
-                                    {i + 1}.
-                                  </td>
-                                  <td className="px-2 py-1 border break-words">
-                                    {r.name || "-"}
-                                  </td>
-                                  <td className="px-2 py-1 border text-center">
-                                    {r.stn || "-"}
-                                  </td>
-                                  <td className="px-2 py-1 border text-center">
-                                    {r.qty || "-"}
-                                  </td>
-                                  <td className="px-2 py-1 border text-center">
-                                    {r.rusak || "-"}
-                                  </td>
-                                  <td className="px-2 py-1 border break-words">
-                                    {r.keterangan || "-"}
-                                  </td>
-                                </tr>
-                              )
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="overflow-auto rounded border border-gray-300">
-                    <table
-                      className={`w-full text-sm text-gray-600 table-auto ${
-                        selectedHistoryItem.type === "bahan"
-                          ? "text-green-700 bg-green-100 border-green-400"
-                          : selectedHistoryItem.type === "alat"
-                          ? "text-blue-700 bg-blue-100 border-blue-400"
-                          : "text-purple-700 bg-purple-100 border-purple-400"
-                      } font-medium`}
-                      style={{ minWidth: "760px" }}
-                    >
-                      <thead>
-                        <tr className="text-left text-xs text-gray-600 bg-gray-200 border-2">
-                          <th rowSpan={2} className="px-2 py-1 w-8 border-2">
-                            No
-                          </th>
-                          <th
-                            rowSpan={2}
-                            className="px-2 py-1 border-2 text-center min-w-[150px]"
-                          >
-                            Nama{" "}
-                            {selectedHistoryItem.type === "bahan"
-                              ? "Bahan"
-                              : selectedHistoryItem.type === "alat"
-                              ? "Alat"
-                              : "Besar"}
-                          </th>
-                          <th
-                            rowSpan={2}
-                            className="px-2 py-1 border-2 text-center min-w-[70px]"
-                          >
-                            Stn
-                          </th>
-                          <th
-                            colSpan={4}
-                            className="px-2 py-1 text-center border-2"
-                          >
-                            {selectedHistoryItem.type === "bahan"
-                              ? generateSODate("bahan")
-                              : selectedHistoryItem.type === "alat"
-                              ? generateSODate("alat")
-                              : selectedHistoryItem.type === "besar-rutin"
-                              ? generateSODate("besar-rutin")
-                              : selectedHistoryItem.type === "besar-khusus"
-                              ? generateSODate("besar-khusus")
-                              : generateSODate("besar-rutin")}
-                          </th>
-                        </tr>
-                        <tr className="text-left text-xs text-gray-600 bg-gray-200 border">
-                          <th className="px-2 py-1 border-2 text-center min-w-[80px]">
-                            Qty
-                          </th>
-                          <th className="px-2 py-1 border-2 text-center min-w-[80px]">
-                            Rusak
-                          </th>
-                          <th className="px-2 py-1 border-2 text-center min-w-[120px]">
-                            Keterangan
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="border">
-                        {selectedHistoryItem.rows.map((r: any, i: number) => (
-                          <tr key={i} className="border-t">
-                            <td className="px-2 py-1 w-8 text-center">
-                              {i + 1}.
-                            </td>
-                            <td className="px-2 py-1 border break-words">
-                              {r.name || "-"}
-                            </td>
-                            <td className="px-2 py-1 border text-center">
-                              {r.stn || "-"}
-                            </td>
-                            <td className="px-2 py-1 border text-center">
-                              {r.qty || "-"}
-                            </td>
-                            <td className="px-2 py-1 border text-center">
-                              {r.rusak || "-"}
-                            </td>
-                            <td className="px-2 py-1 border break-words">
-                              {r.keterangan || "-"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
           </div>

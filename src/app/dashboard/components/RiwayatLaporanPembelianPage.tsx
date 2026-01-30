@@ -90,14 +90,14 @@ export default function RiwayatLaporanPembelianPage() {
 
             if (data.success) {
               setPurchaseReports(Array.isArray(data.data) ? data.data : []);
-              
+
               // Calculate summary
               const rows: CashLedgerRow[] = Array.isArray(data.data) ? data.data : [];
               const totalPurchase = rows.reduce((sum: number, r: CashLedgerRow) => sum + Number(r.amount || 0), 0);
               const totalItems = rows.length;
               const uniqueOutlets = new Set(rows.map((r: CashLedgerRow) => r.outlet_name || '')).size;
               const averagePerTransaction = rows.length > 0 ? totalPurchase / rows.length : 0;
-              
+
               setSummary({
                 totalPurchase,
                 totalItems,
@@ -158,63 +158,59 @@ export default function RiwayatLaporanPembelianPage() {
   }, []);
 
   // Fetch purchase reports
-  useEffect(() => {
-    const fetchPurchaseReports = async (): Promise<void> => {
-      setIsLoading(true);
-      try {
-        const params = new URLSearchParams();
-        if (selectedOutlet) params.append("outlet_id", selectedOutlet);
-        if (dateRange && dateRange !== "all") {
-          const endDate = new Date();
-          const startDate = new Date();
-          startDate.setDate(endDate.getDate() - parseInt(dateRange));
-          params.append("start_date", startDate.toISOString().split("T")[0]);
-          params.append("end_date", endDate.toISOString().split("T")[0]);
-        }
-        params.append("type", "out");
-
-        const response = await fetch(`/api/cash-ledger?${params.toString()}`);
-        const data = await response.json();
-
-        if (data.success) {
-          const rows: CashLedgerRow[] = Array.isArray(data.data) ? data.data : [];
-          setPurchaseReports(rows);
-
-          // Calculate summary
-          const totalPurchase = rows.reduce(
-            (sum: number, r: CashLedgerRow) => sum + Number(r.amount || 0),
-            0
-          );
-          const totalItems = rows.length;
-          const uniqueOutlets = new Set(
-            rows.map((r: CashLedgerRow) => r.outlet_name || "")
-          ).size;
-          const averagePerTransaction = rows.length > 0 ? totalPurchase / rows.length : 0;
-
-          setSummary({
-            totalPurchase,
-            totalItems,
-            activeOutlets: uniqueOutlets,
-            averagePerTransaction,
-          });
-        }
-      } catch (error) {
-        console.error("Error fetching cash ledger (out):", error);
-      } finally {
-        setIsLoading(false);
+  // Fetch purchase reports
+  const fetchPurchaseReports = async () => {
+    setIsLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (selectedOutlet) params.append('outlet_id', selectedOutlet);
+      if (dateRange && dateRange !== 'all') {
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(endDate.getDate() - parseInt(dateRange));
+        params.append('start_date', startDate.toISOString().split('T')[0]);
+        params.append('end_date', endDate.toISOString().split('T')[0]);
       }
-    };
+      params.append('type', 'out');
 
-    void fetchPurchaseReports();
+      const response = await fetch(`/api/cash-ledger?${params}`);
+      const data = await response.json();
+
+      if (data.success) {
+        setPurchaseReports(Array.isArray(data.data) ? data.data : []);
+
+        // Calculate summary
+        const rows: CashLedgerRow[] = Array.isArray(data.data) ? data.data : [];
+        const totalPurchase = rows.reduce((sum: number, r: CashLedgerRow) => sum + Number(r.amount || 0), 0);
+        const totalItems = rows.length;
+        const uniqueOutlets = new Set(rows.map((r: CashLedgerRow) => r.outlet_name || '')).size;
+        const averagePerTransaction = rows.length > 0 ? totalPurchase / rows.length : 0;
+
+        setSummary({
+          totalPurchase,
+          totalItems,
+          activeOutlets: uniqueOutlets,
+          averagePerTransaction
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching cash ledger (out):', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPurchaseReports();
   }, [selectedOutlet, dateRange]);
 
-  const handleDelete = async (report: PurchaseReport) => {
+  const handleDelete = async (report: CashLedgerRow) => {
     if (!confirm('Apakah Anda yakin ingin menghapus laporan ini? Data akan dipindahkan ke Recycle Bin.')) return;
 
     try {
-      const dateStr = new Date(report.purchase_date).toISOString().split('T')[0];
+      const dateStr = new Date(report.created_at).toISOString().split('T')[0];
       const params = new URLSearchParams({
-        outlet_id: report.outlet_id,
+        outlet_id: report.outlet_id || '',
         date: dateStr
       });
 
@@ -225,7 +221,7 @@ export default function RiwayatLaporanPembelianPage() {
 
       if (result.success) {
         alert("Laporan berhasil dihapus");
-        loadReports();
+        fetchPurchaseReports();
       } else {
         alert("Gagal menghapus laporan: " + result.error);
       }
@@ -298,19 +294,19 @@ export default function RiwayatLaporanPembelianPage() {
       { wch: 12 }, // Total Item
       { wch: 15 }, // Total Amount
       { wch: 20 }  // Note
-      ];
+    ];
 
-      // Add worksheet to workbook
-      XLSX.utils.book_append_sheet(wb, ws, "Kas Keluar Outlet");
-      
-      // Generate Excel file and download
-      XLSX.writeFile(wb, `riwayat_kas_keluar_outlet_${new Date().toISOString().split('T')[0]}.xlsx`);
-      
-      setIsDownloading(false);
+    // Add worksheet to workbook
+    XLSX.utils.book_append_sheet(wb, ws, "Kas Keluar Outlet");
+
+    // Generate Excel file and download
+    XLSX.writeFile(wb, `riwayat_kas_keluar_outlet_${new Date().toISOString().split('T')[0]}.xlsx`);
+
+    setIsDownloading(false);
   };
 
   const handleDownloadCSV = () => {
-    const headers = ["Tanggal","Outlet","Kategori","Jumlah","Sumber","Deskripsi"];
+    const headers = ["Tanggal", "Outlet", "Kategori", "Jumlah", "Sumber", "Deskripsi"];
     const rows = filteredReports.map(r => [
       new Date(r.created_at).toLocaleDateString('id-ID'),
       r.outlet_name || '-',
@@ -575,42 +571,42 @@ export default function RiwayatLaporanPembelianPage() {
                     </td>
                     <td className="px-4 py-3 text-sm text-[#1d2430]">{report.source_type || '-'}</td>
                     <td className="px-4 py-3 text-sm text-[#1d2430]">{report.description || '-'}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex gap-2">
-                      <button
-                        onClick={async () => {
-                          try {
-                            setDetailOpen(true);
-                            setDetailLoading(true);
-                            setDetailRows([]);
-                            setDetailReportDate(report.created_at);
-                            setDetailOutletName(report.outlet_name || "");
+                    <td className="px-4 py-3">
+                      <div className="flex gap-2">
+                        <button
+                          onClick={async () => {
+                            try {
+                              setDetailOpen(true);
+                              setDetailLoading(true);
+                              setDetailRows([]);
+                              setDetailReportDate(report.created_at);
+                              setDetailOutletName(report.outlet_name || "");
 
-                            const dateStr = new Date(report.created_at).toISOString().split('T')[0];
-                            const params = new URLSearchParams();
-                            params.append('date', dateStr);
-                            params.append('type', 'out');
-                            if (report.outlet_id) params.append('outlet_id', report.outlet_id);
-                            const res = await fetch(`/api/cash-ledger?${params.toString()}`);
-                            const json = await res.json().catch(() => ({} as any));
-                            if (res.ok && json?.success && Array.isArray(json.data)) {
-                              const rows: CashLedgerRow[] = json.data;
-                              setDetailRows(rows);
+                              const dateStr = new Date(report.created_at).toISOString().split('T')[0];
+                              const params = new URLSearchParams();
+                              params.append('date', dateStr);
+                              params.append('type', 'out');
+                              if (report.outlet_id) params.append('outlet_id', report.outlet_id);
+                              const res = await fetch(`/api/cash-ledger?${params.toString()}`);
+                              const json = await res.json().catch(() => ({} as any));
+                              if (res.ok && json?.success && Array.isArray(json.data)) {
+                                const rows: CashLedgerRow[] = json.data;
+                                setDetailRows(rows);
+                              }
+                            } finally {
+                              setDetailLoading(false);
                             }
-                          } finally {
-                            setDetailLoading(false);
-                          }
-                        }}
-                        className="text-[#1283e3] hover:text-[#0f6bb8] text-sm"
-                      >
-                        Detail
-                      </button>
-                      <button 
-                        onClick={() => {
-                          // Create Excel data for single report
-                          const headers = ["Tanggal", "Outlet", "Kategori", "Jumlah", "Sumber", "Deskripsi"];
-                          const data = [
-                            headers,
+                          }}
+                          className="text-[#1283e3] hover:text-[#0f6bb8] text-sm"
+                        >
+                          Detail
+                        </button>
+                        <button
+                          onClick={() => {
+                            // Create Excel data for single report
+                            const headers = ["Tanggal", "Outlet", "Kategori", "Jumlah", "Sumber", "Deskripsi"];
+                            const data = [
+                              headers,
                               [
                                 new Date(report.created_at).toLocaleDateString('id-ID'),
                                 report.outlet_name || '-',
@@ -619,31 +615,31 @@ export default function RiwayatLaporanPembelianPage() {
                                 report.source_type || '-',
                                 report.description || '-'
                               ]
-                          ];
+                            ];
 
-                          // Create workbook and worksheet
-                          const wb = XLSX.utils.book_new();
-                          const ws = XLSX.utils.aoa_to_sheet(data);
-                          // Set column widths
-                          // @ts-ignore
-                          ws['!cols'] = [
-                            { wch: 12 },
-                            { wch: 20 },
-                            { wch: 18 },
-                            { wch: 15 },
-                            { wch: 15 },
-                            { wch: 30 },
-                          ];
-                          XLSX.utils.book_append_sheet(wb, ws, 'Detail Kas Keluar');
-                          XLSX.writeFile(wb, `detail_kas_keluar_${new Date(report.created_at).toISOString().split('T')[0]}.xlsx`);
-                        }}
-                        className="text-[#1d2430] hover:opacity-80 text-sm"
-                      >
-                        Export
-                      </button> 
-                    </div>
-                </td>
-                </tr>
+                            // Create workbook and worksheet
+                            const wb = XLSX.utils.book_new();
+                            const ws = XLSX.utils.aoa_to_sheet(data);
+                            // Set column widths
+                            // @ts-ignore
+                            ws['!cols'] = [
+                              { wch: 12 },
+                              { wch: 20 },
+                              { wch: 18 },
+                              { wch: 15 },
+                              { wch: 15 },
+                              { wch: 30 },
+                            ];
+                            XLSX.utils.book_append_sheet(wb, ws, 'Detail Kas Keluar');
+                            XLSX.writeFile(wb, `detail_kas_keluar_${new Date(report.created_at).toISOString().split('T')[0]}.xlsx`);
+                          }}
+                          className="text-[#1d2430] hover:opacity-80 text-sm"
+                        >
+                          Export
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                 ))
               )}
             </tbody>
