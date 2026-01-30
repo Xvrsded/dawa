@@ -49,8 +49,10 @@ export default function RiwayatLaporanPembelianWHPage() {
     const loadRefs = async () => {
       try {
         const [whRes, supRes] = await Promise.all([
-          fetch("/api/warehouse"),
-          fetch("/api/supplier"),
+          // Fetch all warehouses with a large limit to ensure we get all of them
+          fetch("/api/warehouse?limit=1000"),
+          // Fetch all suppliers with a large limit to ensure we get all of them
+          fetch("/api/supplier?limit=1000"),
         ]);
         const whData = await whRes.json();
         const supData = await supRes.json();
@@ -217,13 +219,29 @@ export default function RiwayatLaporanPembelianWHPage() {
           <SearchIcon className="w-4 h-4 text-gray-500" />
           <input className="w-full py-2 outline-none" placeholder="Cari..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
         </div>
-        <select className="border rounded-lg px-3 py-2" value={selectedWarehouse} onChange={(e) => setSelectedWarehouse(e.target.value)}>
+        <select
+          className="border rounded-lg px-3 py-2 max-h-60 overflow-y-auto"
+          style={{
+            maxHeight: '240px',
+            overflowY: 'auto'
+          }}
+          value={selectedWarehouse}
+          onChange={(e) => setSelectedWarehouse(e.target.value)}
+        >
           <option value="">Semua Gudang</option>
           {warehouses.map((w) => (
             <option key={w.id} value={w.id}>{w.name}</option>
           ))}
         </select>
-        <select className="border rounded-lg px-3 py-2" value={selectedSupplier} onChange={(e) => setSelectedSupplier(e.target.value)}>
+        <select
+          className="border rounded-lg px-3 py-2 max-h-60 overflow-y-auto"
+          style={{
+            maxHeight: '240px',
+            overflowY: 'auto'
+          }}
+          value={selectedSupplier}
+          onChange={(e) => setSelectedSupplier(e.target.value)}
+        >
           <option value="">Semua Supplier</option>
           {suppliers.map((s) => (
             <option key={s.id} value={s.id}>{s.name}</option>
