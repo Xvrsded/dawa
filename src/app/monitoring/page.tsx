@@ -28,11 +28,11 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
   const [totalMaintenanceTickets, setTotalMaintenanceTickets] = useState<number>(0);
   const [urgentMaintenanceTickets, setUrgentMaintenanceTickets] = useState<number>(0);
   const [stockAlertsWarehouse, setStockAlertsWarehouse] = useState<
-    { item: string; stock: number; region: string; status: string }[]
+    { item: string; stock: number; region: string; status: string; unit_name: string | null }[]
   >([]);
   const [stockAlertsWarehouseError, setStockAlertsWarehouseError] = useState<string | null>(null);
   const [stockAlertsOutlet, setStockAlertsOutlet] = useState<
-    { item: string; stock: number; region: string; status: string }[]
+    { item: string; stock: number; region: string; status: string; unit_name: string | null }[]
   >([]);
   const [stockAlertsOutletError, setStockAlertsOutletError] = useState<string | null>(null);
   const [outletPerformance, setOutletPerformance] = useState<
@@ -421,6 +421,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
               stock: qty,
               region: row.warehouse_name || "-",
               status: getStockStatus(qty),
+              unit_name: row.unit_name ?? null,
             };
           })
         );
@@ -473,6 +474,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
               stock: qty,
               region: row.warehouse_name || "-",
               status: getStockStatus(qty),
+              unit_name: row.unit_name ?? null,
             };
           })
         );
@@ -751,7 +753,9 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
                       </div>
                     </div>
                     <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${alert.stock === 0 ? 'bg-red-900 text-white px-2 py-1 rounded animate-pulse' : getStatusColor(alert.status)}`}>
-                      {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
+                      {alert.stock === 0
+                        ? "HABIS"
+                        : `${alert.stock} ${alert.unit_name || ""}`.trim()}
                     </div>
                   </div>
                 ))}
@@ -794,7 +798,9 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
                       </div>
                     </div>
                     <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${alert.stock === 0 ? 'bg-red-900 text-white px-2 py-1 rounded animate-pulse' : getStatusColor(alert.status)}`}>
-                      {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
+                      {alert.stock === 0
+                        ? "HABIS"
+                        : `${alert.stock} ${alert.unit_name || ""}`.trim()}
                     </div>
                   </div>
                 ))}
