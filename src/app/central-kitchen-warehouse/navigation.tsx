@@ -146,12 +146,22 @@ export default function Navigation() {
       return;
     }
 
+    // Halaman Forecasting Outlet
+    if (pathname === "/central-kitchen-warehouse/forecast/forecasting-outlet") {
+      if (currentSection !== "Forecasting Outlet") {
+        setCurrentSection("Forecasting Outlet");
+        setDisplayedSection("Forecasting Outlet");
+        setActiveMenu("Forecasting Outlet");
+      }
+      return;
+    }
+
     // Halaman Forecasting Warehouse
-    if (pathname === "/central-kitchen-warehouse/forecasting-warehouse") {
-      if (currentSection !== "Forecasting Pengiriman") {
-        setCurrentSection("Forecasting Pengiriman");
-        setDisplayedSection("Forecasting Pengiriman");
-        setActiveMenu("Forecasting Pengiriman");
+    if (pathname === "/central-kitchen-warehouse/forecast/forecasting-warehouse") {
+      if (currentSection !== "Forecasting Warehouse") {
+        setCurrentSection("Forecasting Warehouse");
+        setDisplayedSection("Forecasting Warehouse");
+        setActiveMenu("Forecasting Warehouse");
       }
       return;
     }

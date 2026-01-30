@@ -22,17 +22,18 @@ export async function GET(req: Request) {
     const result = await pool.query(
       `
       WITH latest_so AS (
-        SELECT DISTINCT ON (so.opname_type)
+        SELECT DISTINCT ON (cat.code)
           so.id AS stock_opname_id,
-          so.opname_type,
+          cat.code AS opname_type,
           so.created_at,
           sos.opname_date
         FROM stock_opname so
+        JOIN master_stock_opname_category cat ON cat.id = so.so_category
         LEFT JOIN stock_opname_session sos ON so.stock_opname_session_id = sos.id
         WHERE so.outlet_id = $1
           AND so.status = 'success'
-          AND so.opname_type = $2
-        ORDER BY so.opname_type, sos.opname_date DESC, so.created_at DESC
+          AND cat.code = $2
+        ORDER BY cat.code, sos.opname_date DESC, so.created_at DESC
       )
       SELECT 
         ls.stock_opname_id,

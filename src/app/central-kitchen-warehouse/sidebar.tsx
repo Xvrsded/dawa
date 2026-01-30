@@ -45,6 +45,9 @@ export default function CashierSidebar() {
     setIsLogoutOpening,
   } = useCashierState();
 
+  // Local dropdown state untuk menu Forecast
+  const [forecastOpen, setForecastOpen] = useState(false);
+
   // Password Change State
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [newPassword, setNewPassword] = useState("");
@@ -60,7 +63,13 @@ export default function CashierSidebar() {
   // Update active menu based on current route
   useEffect(() => {
     if (pathname) {
-      if (pathname.includes("/forecasting-warehouse")) setActiveMenu("Forecasting Pengiriman");
+      if (
+        pathname.includes("/forecast/forecasting-outlet") ||
+        pathname.includes("/forecast/forecasting-warehouse")
+      ) {
+        setActiveMenu("Forecast");
+        setForecastOpen(true);
+      }
       if (pathname.includes("/transaksi")) setActiveMenu("Transaksi");
       // Stok Masuk & Transfer Stok sekarang dianggap bagian dari Inventori
       if (
@@ -202,25 +211,25 @@ export default function CashierSidebar() {
   // Variabel Menu Warehouse (diambil dari page.tsx)
   const menuItems: MenuItem[] = [
     {
-      name: "Forecasting Pengiriman",
-      icon: (<svg aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#000000"
-      stroke-width="1"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M3 4m0 1a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1z" />
-      <path d="M7 20l10 0" />
-      <path d="M9 16l0 4" />
-      <path d="M15 16l0 4" />
-      <path d="M8 12l3 -3l2 2l3 -3" />
-    </svg>
-    ),
+      name: "Forecast",
+      icon: (
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="32"
+          height="32"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 19h16" />
+          <path d="M4 13l4 -4l4 4l4 -6l4 4" />
+          <path d="M4 7h3m13 0h-3" />
+        </svg>
+      ),
     },
     {
       name: "Transaksi",
@@ -365,6 +374,54 @@ export default function CashierSidebar() {
     },
   ];
 
+  const forecastSubmenuItems: MenuItem[] = [
+    {
+      name: "Forecasting Warehouse",
+      icon: (
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="28"
+          height="28"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3 3h18v4H3z" />
+          <path d="M5 7v14h14V7" />
+          <path d="M9 12h2v5H9z" />
+          <path d="M13 10h2v7h-2z" />
+        </svg>
+      ),
+    },
+    {
+      name: "Forecasting Outlet",
+      icon: (
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="28"
+          height="28"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3 4m0 1a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1z" />
+          <path d="M7 20l10 0" />
+          <path d="M9 16l0 4" />
+          <path d="M15 16l0 4" />
+          <path d="M8 12l3 -3l2 2l3 -3" />
+        </svg>
+      ),
+    },
+  ];
+
   const monitoringOutletSubmenuItems: MenuItem[] = [
     {
       name: "Master Barang Outlet",
@@ -407,8 +464,10 @@ export default function CashierSidebar() {
         localStorage.setItem("displayedSection", menuName);
       }
       let target = "/central-kitchen-warehouse";
-      if (menuName === "Forecasting Pengiriman")
-        target = "/central-kitchen-warehouse/forecasting-warehouse";
+      if (menuName === "Forecasting Outlet")
+        target = "/central-kitchen-warehouse/forecast/forecasting-outlet";
+      else if (menuName === "Forecasting Warehouse")
+        target = "/central-kitchen-warehouse/forecast/forecasting-warehouse";
       else if (menuName === "Transaksi")
         target = "/central-kitchen-warehouse/transaksi";
       else if (menuName === "Riwayat Transaksi ke Outlet")
@@ -480,7 +539,12 @@ export default function CashierSidebar() {
               <div key={item.name}>
                 <button
                   onClick={() => {
-                    if (item.name === "Inventori") {
+                    if (item.name === "Forecast") {
+                      // Toggle dropdown Forecast
+                      setActiveMenu("Forecast");
+                      const willOpen = !forecastOpen;
+                      setForecastOpen(willOpen);
+                    } else if (item.name === "Inventori") {
                       setActiveMenu("Inventori");
                       const willOpen = !inventoryOpen;
                       if (willOpen) {
@@ -546,6 +610,39 @@ export default function CashierSidebar() {
                       {item.name}
                     </span>
                   </div>
+                  {item.name === "Forecast" && (
+                    <svg
+                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${
+                        forecastOpen ? "rotate-180" : ""
+                      } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveMenu("Forecast");
+                        const willOpen = !forecastOpen;
+                        setForecastOpen(willOpen);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setActiveMenu("Forecast");
+                          const willOpen = !forecastOpen;
+                          setForecastOpen(willOpen);
+                        }
+                      }}
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  )}
                   {item.name === "Inventori" && (
                     <svg
                       className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${
@@ -630,13 +727,52 @@ export default function CashierSidebar() {
                   {/* Data Master dropdown removed for warehouse sidebar */}
                 </button>
 
+                {item.name === "Forecast" && activeMenu === "Forecast" && (
+                  <div
+                    className={`$
+                      sidebarOpen ? "pl-4 pr-2" : "pl-0 pr-0"
+                    } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${
+                      forecastOpen ? "max-h-40" : "max-h-0"
+                    }`}
+                  >
+                    {forecastSubmenuItems.map((sub) => (
+                      <button
+                        key={sub.name}
+                        type="button"
+                        onClick={() => onMenuClick(sub.name)}
+                        title={!sidebarOpen ? sub.name : undefined}
+                        className={`
+                          w-full flex items-center
+                          ${sidebarOpen ? "justify-between pl-10 pr-4" : "justify-center"}
+                          py-2 rounded-md
+                          text-gray-700
+                          hover:bg-gray-100
+                          active:bg-gray-200
+                          transition-colors duration-200
+                        `}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="text-gray-500 text-base">{sub.icon}</span>
+
+                          {sidebarOpen && (
+                            <span className="text-sm font-bold">
+                              {sub.name}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 {item.name === "Inventori" && activeMenu === "Inventori" && (
                   <div
                     className={`$
                       sidebarOpen ? "pl-4 pr-2" : "pl-0 pr-0"
                     } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${
-                      inventoryOpen ? "max-h-96" : "max-h-0"
-                    }`}
+                      inventoryOpen ? "max-h-[500px]" : "max-h-0"
+                    } ${sidebarOpen ? "pl-6" : "pl-0"}
+                    `}
                   >
                     {/* Stock Opname - Laporan SO */}
                     <button
@@ -657,14 +793,14 @@ export default function CashierSidebar() {
                     >
                       <div
                         className={`flex items-center ${
-                          sidebarOpen ? "space-x-2" : ""
+                          sidebarOpen ? "space-x-4" : ""
                         }`}
                       >
                         <div className="relative">
                           <svg aria-hidden="true"
                           xmlns="http://www.w3.org/2000/svg"
-                          width="32"
-                          height="32"
+                          width="28"
+                          height="28"
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="#000000"
@@ -678,7 +814,7 @@ export default function CashierSidebar() {
                         </svg>
                         </div>
                         <span
-                          className={`text-sm lg:text-[16px] font-semibold ${
+                          className={`text-sm lg:text-[15px] font-semibold ${
                             sidebarOpen ? "block" : "hidden"
                           }`}
                         >
@@ -711,8 +847,8 @@ export default function CashierSidebar() {
                       >
                         <svg aria-hidden="true"
                           xmlns="http://www.w3.org/2000/svg"
-                          width="32"
-                          height="32"
+                          width="28"
+                          height="28"
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="#000000"
@@ -728,7 +864,7 @@ export default function CashierSidebar() {
                           <path d="M19 16v6" />
                         </svg>
                         <span
-                          className={`ml-2 text-sm lg:text-[16px] font-semibold ${
+                          className={`ml-2 text-sm lg:text-[15px] font-semibold ${
                             sidebarOpen ? "block" : "hidden"
                           }`}
                         >
@@ -756,8 +892,8 @@ export default function CashierSidebar() {
                         <svg
                           aria-hidden="true"
                           xmlns="http://www.w3.org/2000/svg"
-                          width="32"
-                          height="32"
+                          width="28"
+                          height="28"
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="#000000"
@@ -771,7 +907,7 @@ export default function CashierSidebar() {
                           <path d="M3 9l4 0" />
                         </svg>
                         <span
-                          className={`ml-2 text-sm lg:text-[16px] font-semibold ${
+                          className={`ml-2 text-sm lg:text-[15px] font-semibold ${
                             sidebarOpen ? "block" : "hidden"
                           }`}
                         >
@@ -816,8 +952,8 @@ export default function CashierSidebar() {
                       >
                         <svg aria-hidden="true"
                           xmlns="http://www.w3.org/2000/svg"
-                          width="32"
-                          height="32"
+                          width="28"
+                          height="28"
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="#000000"
@@ -831,7 +967,7 @@ export default function CashierSidebar() {
                           <path d="M9 15l4 0" />
                         </svg>
                         <span
-                          className={`ml-2 text-sm lg:text-[16px] font-semibold ${
+                          className={`ml-2 text-sm lg:text-[15px] font-semibold ${
                             sidebarOpen ? "block" : "hidden"
                           }`}
                         >
@@ -886,7 +1022,7 @@ export default function CashierSidebar() {
                             } catch {}
                           }}
                           className={`w-full ${
-                            sidebarOpen ? "text-left px-3" : "text-center"
+                            sidebarOpen ? "text-left px-5" : "text-center"
                           } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                           title={!sidebarOpen ? "Master Barang Outlet" : undefined}
                         >
@@ -896,8 +1032,8 @@ export default function CashierSidebar() {
                                 <svg
                                   aria-hidden="true"
                                   xmlns="http://www.w3.org/2000/svg"
-                                  width="32"
-                                  height="32"
+                                  width="28"
+                                  height="28"
                                   viewBox="0 0 24 24"
                                   fill="none"
                                   stroke="#000000"
@@ -963,7 +1099,7 @@ export default function CashierSidebar() {
                             } catch {}
                           }}
                           className={`w-full ${
-                            sidebarOpen ? "text-left px-3" : "text-center"
+                            sidebarOpen ? "text-left px-5" : "text-center"
                           } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                           title={!sidebarOpen ? "Master Setting SO" : undefined}
                         >
@@ -973,8 +1109,8 @@ export default function CashierSidebar() {
                                 <svg
                                   aria-hidden="true"
                                   xmlns="http://www.w3.org/2000/svg"
-                                  width="32"
-                                  height="32"
+                                  width="28"
+                                  height="28"
                                   viewBox="0 0 24 24"
                                   fill="none"
                                   stroke="#000000"
@@ -1016,7 +1152,7 @@ export default function CashierSidebar() {
                             e.preventDefault();
                           }}
                           className={`w-full ${
-                            sidebarOpen ? "text-left px-3" : "text-center"
+                            sidebarOpen ? "text-left px-5" : "text-center"
                           } py-2 rounded-lg text-sm text-gray-400 bg-gray-50/60 cursor-not-allowed`}
                           title={
                             !sidebarOpen ? "Estimate Stok BB (terkunci)" : "Estimate Stok BB (terkunci)"
@@ -1039,8 +1175,8 @@ export default function CashierSidebar() {
                                     <svg
                                       aria-hidden="true"
                                       xmlns="http://www.w3.org/2000/svg"
-                                      width="32"
-                                      height="32"
+                                      width="28"
+                                      height="28"
                                       viewBox="0 0 24 24"
                                       fill="none"
                                       stroke="#000000"
@@ -1152,7 +1288,7 @@ export default function CashierSidebar() {
                             } catch {}
                           }}
                           className={`w-full ${
-                            sidebarOpen ? "text-left px-3" : "text-center"
+                            sidebarOpen ? "text-left px-5" : "text-center"
                           } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                           title={
                             !sidebarOpen ? "Monitoring SO Outlet" : undefined
@@ -1162,8 +1298,8 @@ export default function CashierSidebar() {
                             <div className="flex items-center space-x-2">
                               <span><svg aria-hidden="true"
                                 xmlns="http://www.w3.org/2000/svg"
-                                width="32"
-                                height="32"
+                                width="28"
+                                height="28"
                                 viewBox="0 0 24 24"
                                 fill="none"
                                 stroke="#000000"

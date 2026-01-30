@@ -74,21 +74,22 @@ export default function MonitoringSOOutletPage() {
     setBesarVariant(variant);
   };
 
-  // Dropdown "Jenis SO" akan menggabungkan pilihan kategori + variant besar
-  type JenisSOOption = "bahan_baku" | "peralatan" | "besar_rutin" | "besar_khusus";
+  // Dropdown "Jenis SO" akan menggabungkan pilihan kategori + variant besar.
+  // Nilai option mengikuti kode kategori di DB (master_stock_opname_category.code).
+  type JenisSOOption = "bahan_baku_harian" | "peralatan_bulanan" | "besar_rutin" | "besar_khusus";
 
   const currentJenisSO: JenisSOOption = (() => {
-    if (mainCategory === "bahan_baku") return "bahan_baku";
-    if (mainCategory === "peralatan") return "peralatan";
+    if (mainCategory === "bahan_baku") return "bahan_baku_harian";
+    if (mainCategory === "peralatan") return "peralatan_bulanan";
     // mainCategory === "besar"
     return besarVariant === "khusus" ? "besar_khusus" : "besar_rutin";
   })();
 
   const handleChangeJenisSO = (value: JenisSOOption) => {
-    if (value === "bahan_baku") {
+    if (value === "bahan_baku_harian") {
       setMainCategory("bahan_baku");
       setBesarVariant("rutin");
-    } else if (value === "peralatan") {
+    } else if (value === "peralatan_bulanan") {
       setMainCategory("peralatan");
       setBesarVariant("rutin");
     } else if (value === "besar_rutin") {
@@ -118,14 +119,14 @@ export default function MonitoringSOOutletPage() {
     fetchOutlets();
   }, []);
 
-  // Tentukan opname_type untuk API berdasarkan pilihan kategori
+  // Tentukan opname_type untuk API berdasarkan pilihan kategori (menggunakan kode DB)
   const currentOpnameType = (() => {
-    if (mainCategory === "bahan_baku") return "bahan_baku";
-    if (mainCategory === "peralatan") return "peralatan";
+    if (mainCategory === "bahan_baku") return "bahan_baku_harian";
+    if (mainCategory === "peralatan") return "peralatan_bulanan";
     if (mainCategory === "besar") {
       return besarVariant === "rutin" ? "besar_rutin" : "besar_khusus";
     }
-    return "bahan_baku";
+    return "bahan_baku_harian";
   })();
 
   // Fetch SO terakhir untuk setiap outlet terpilih saat filter / kategori berubah
@@ -204,8 +205,8 @@ export default function MonitoringSOOutletPage() {
               onChange={(e) => handleChangeJenisSO(e.target.value as JenisSOOption)}
               className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-[11px] sm:text-sm font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 whitespace-nowrap"
             >
-              <option value="bahan_baku">Bahan Baku</option>
-              <option value="peralatan">Peralatan</option>
+              <option value="bahan_baku_harian">Bahan Baku</option>
+              <option value="peralatan_bulanan">Peralatan</option>
               <option value="besar_rutin">Besar - Rutin</option>
               <option value="besar_khusus">Besar - Khusus</option>
             </select>

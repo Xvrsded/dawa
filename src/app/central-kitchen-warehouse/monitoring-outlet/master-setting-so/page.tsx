@@ -151,7 +151,7 @@ export default function MasterSettingSOPage() {
       const label = selectedKategoriOption;
       if (label === "Bahan Baku Harian") return "bahan_baku_harian";
       if (label === "Bahan Baku Mingguan") return "bahan_baku_mingguan";
-      if (label === "Peralatan") return "peralatan";
+      if (label === "Peralatan") return "peralatan_bulanan";
       if (label === "Besar Rutin") return "besar_rutin";
       if (label === "Besar Khusus") return "besar_khusus";
       return null;
@@ -311,7 +311,7 @@ export default function MasterSettingSOPage() {
               if (code === "bahan_baku_harian" || code === "bahan_baku_mingguan") {
                 return "Bahan Baku" as const;
               }
-              if (code === "peralatan") return "Peralatan" as const;
+              if (code === "peralatan_bulanan") return "Peralatan" as const;
               if (code === "besar_rutin") return "Besar Rutin" as const;
               if (code === "besar_khusus") return "Besar Khusus" as const;
               return "";
@@ -451,7 +451,7 @@ export default function MasterSettingSOPage() {
         if (
           row.scheduleType === "harian" &&
           row.isActive &&
-          (row.soCategoryCode === "bahan_baku_mingguan" || row.soCategoryCode === "peralatan") &&
+          (row.soCategoryCode === "bahan_baku_mingguan" || row.soCategoryCode === "peralatan_bulanan") &&
           row.tanggalDisplay &&
           row.tanggalDisplay.trim()
         ) {
@@ -505,7 +505,7 @@ export default function MasterSettingSOPage() {
           !(row.kategori in allowedDatesByKategori) ||
           !(
             row.soCategoryCode === "bahan_baku_mingguan" ||
-            row.soCategoryCode === "peralatan"
+            row.soCategoryCode === "peralatan_bulanan"
           )
         ) {
           return row;
@@ -577,7 +577,7 @@ export default function MasterSettingSOPage() {
     const label = selectedKategoriOption;
     if (label === "Bahan Baku Harian") return "bahan_baku_harian";
     if (label === "Bahan Baku Mingguan") return "bahan_baku_mingguan";
-    if (label === "Peralatan") return "peralatan";
+    if (label === "Peralatan") return "peralatan_bulanan";
     if (label === "Besar Rutin") return "besar_rutin";
     if (label === "Besar Khusus") return "besar_khusus";
     return null;
@@ -655,7 +655,7 @@ export default function MasterSettingSOPage() {
           const code = label === "Bahan Baku Mingguan" ? "bahan_baku_mingguan" : "bahan_baku_harian";
           merged = await fetchByCategory(code);
         } else if (key === "PERALATAN") {
-          merged = await fetchByCategory("peralatan");
+          merged = await fetchByCategory("peralatan_bulanan");
         } else if (key === "BESAR_RUTIN") {
           merged = await fetchByCategory("besar_rutin");
         } else if (key === "BESAR_KHUSUS") {
@@ -751,7 +751,7 @@ export default function MasterSettingSOPage() {
                         const labelToCode: Record<string, string> = {
                           "Bahan Baku Harian": "bahan_baku_harian",
                           "Bahan Baku Mingguan": "bahan_baku_mingguan",
-                          Peralatan: "peralatan",
+                          Peralatan: "peralatan_bulanan",
                           "Besar Rutin": "besar_rutin",
                           "Besar Khusus": "besar_khusus",
                         };
