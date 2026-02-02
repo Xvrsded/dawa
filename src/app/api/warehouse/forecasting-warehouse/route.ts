@@ -37,10 +37,13 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
        AND (ic.name IS NULL OR LOWER(ic.name) <> 'peralatan')`,
     [primaryWarehouseId]
   );
+
+  // Map stok gudang per SKU agar bisa di-link dengan data penggunaan yang juga di-key berdasarkan SKU.
   const warehouseItemDetails = warehouseStockRes.rows.reduce((acc, row) => {
-    acc[row.id] = {
-      sku: row.sku,
-      name: row.name,
+    const key = (row.sku as string | null) || (row.id as string);
+    acc[key] = {
+      sku: row.sku as string,
+      name: row.name as string,
       stokGudang: Number(row.qty) || 0,
       unitCode: row.unit_code as string | null,
     };
@@ -48,12 +51,13 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
   }, {} as Record<string, { sku: string; name: string; stokGudang: number; unitCode: string | null }>);
 
   // 3. Aggregate usage and stock opname from all outlets
-  const itemAggregates: Record<string, { penggunaan: number; sisaStok: number; outletImpact: Set<string>; unitBasic: string | null }> = {};
+  const itemAggregates: Record<string, { penggunaan: number; sisaStok: number; outletImpact: Set<string>; unitBasic: string | null; sku: string | null }> = {};
 
   for (const outlet of outlets) {
     // Get usage for this outlet in the date range
     const usageRes = await pool.query(
       `SELECT ri.item_id,
+              i.sku AS item_sku,
               SUM(ti.qty * ri.qty_basic) AS total_usage,
               MAX(ub.code) AS unit_basic
          FROM transaction t
@@ -66,13 +70,14 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
            ORDER BY menu_id, created_at DESC
          ) r ON r.menu_id = m.id
          JOIN recipe_item ri ON ri.recipe_id = r.id
+         JOIN item i ON i.id = ri.item_id
          LEFT JOIN unit ub ON ub.id = ri.unit_basic_id AND COALESCE(ub.archived, FALSE) = FALSE
         WHERE t.outlet_id = $1
           AND t.status = 'success'
           AND t.archived = FALSE
           AND (t.created_at AT TIME ZONE 'Asia/Jakarta') >= $2
           AND (t.created_at AT TIME ZONE 'Asia/Jakarta') < $3
-        GROUP BY ri.item_id`,
+        GROUP BY ri.item_id, i.sku`,
       [outlet.id, startDate, endDate]
     );
 
@@ -102,7 +107,8 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
     //  - Pertama, gabungkan usage per item.
     //  - Kedua, pastikan item yang hanya punya stok opname (tanpa usage) juga ikut masuk.
     for (const usageRow of usageRes.rows) {
-      const itemId = usageRow.item_id;
+      const itemId = usageRow.item_id as string;
+      const sku = (usageRow.item_sku as string | null) || null;
       const unitBasic = (usageRow.unit_basic as string | null) || null;
       if (!itemAggregates[itemId]) {
         itemAggregates[itemId] = {
@@ -110,11 +116,15 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
           sisaStok: 0,
           outletImpact: new Set(),
           unitBasic,
+          sku,
         };
       }
       const usage = Number(usageRow.total_usage) || 0;
       itemAggregates[itemId].penggunaan += usage;
       itemAggregates[itemId].sisaStok += opnameStockMap[itemId] || 0;
+      if (!itemAggregates[itemId].sku && sku) {
+        itemAggregates[itemId].sku = sku;
+      }
       if (!itemAggregates[itemId].unitBasic && unitBasic) {
         itemAggregates[itemId].unitBasic = unitBasic;
       }
@@ -133,11 +143,41 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
           sisaStok: 0,
           outletImpact: new Set(),
           unitBasic: null,
+          sku: null,
         };
       }
       itemAggregates[itemId].sisaStok += stok;
       // outletImpact tidak ditandai karena belum ada kebutuhan kirim (usage = 0).
     }
+  }
+
+  // Setelah semua outlet diproses, ambil master data item (nama, SKU, unit) untuk semua item_id
+  const allItemIds = Object.keys(itemAggregates);
+  let itemMasterDetails: Record<string, { sku: string | null; name: string | null; unitCode: string | null; categoryName: string | null }> = {};
+
+  if (allItemIds.length > 0) {
+    const masterRes = await pool.query(
+      `SELECT i.id,
+              i.sku,
+              i.name,
+              u.code AS unit_code,
+              ic.name AS category_name
+         FROM item i
+         LEFT JOIN unit u ON u.id = i.unit_id AND COALESCE(u.archived, FALSE) = FALSE
+         LEFT JOIN item_category ic ON ic.id = i.item_category_id AND COALESCE(ic.archived, FALSE) = FALSE
+        WHERE i.id = ANY($1::uuid[])`,
+      [allItemIds]
+    );
+
+    itemMasterDetails = masterRes.rows.reduce((acc, row) => {
+      acc[row.id] = {
+        sku: (row.sku as string | null) || null,
+        name: (row.name as string | null) || null,
+        unitCode: (row.unit_code as string | null) || null,
+        categoryName: (row.category_name as string | null) || null,
+      };
+      return acc;
+    }, {} as Record<string, { sku: string | null; name: string | null; unitCode: string | null; categoryName: string | null }>);
   }
 
   // 4. Calculate detailed items and summary metrics
@@ -149,13 +189,22 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
 
   for (const itemId in itemAggregates) {
     const itemData = itemAggregates[itemId];
+    const masterInfo = itemMasterDetails[itemId] || { sku: null, name: null, unitCode: null, categoryName: null };
 
-    // Hanya proses item yang memang punya stok di gudang utama.
-    // Item lain (misal selain bahan baku) akan di-skip sehingga tidak muncul sebagai "N/A / Unknown".
-    const warehouseInfo = warehouseItemDetails[itemId];
-    if (!warehouseInfo) {
-      continue;
+    // Hanya proses kategori bahan baku.
+    // Exclude: Peralatan, Kemasan, dan kategori lain yang ingin dikecualikan.
+    if (masterInfo.categoryName) {
+      const cat = masterInfo.categoryName.toLowerCase();
+      if (cat === 'peralatan' || cat === 'kemasan') {
+        continue;
+      }
     }
+
+    // Link stok gudang menggunakan SKU (agar konsisten dengan warehouse-item),
+    // fallback ke itemId jika SKU tidak tersedia.
+    const effectiveSku = itemData.sku || masterInfo.sku || null;
+    const warehouseKey = effectiveSku || itemId;
+    const warehouseInfo = warehouseItemDetails[warehouseKey];
 
     const rekomendasiKirim = itemData.penggunaan * multiplier - itemData.sisaStok;
     const finalRekomendasi = Math.max(0, rekomendasiKirim);
@@ -163,10 +212,11 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
     // Outlet impact hanya relevan jika memang ada rekomendasi kirim (> 0).
     const effectiveOutletImpact = finalRekomendasi > 0 ? itemData.outletImpact : new Set<string>();
 
-    const coverage = finalRekomendasi > 0 ? warehouseInfo.stokGudang / finalRekomendasi : Infinity;
+    const stokGudang = warehouseInfo ? warehouseInfo.stokGudang : 0;
+    const coverage = finalRekomendasi > 0 ? stokGudang / finalRekomendasi : Infinity;
 
     let status = 'aman';
-    if (warehouseInfo.stokGudang < finalRekomendasi) {
+    if (stokGudang < finalRekomendasi) {
       status = 'defisit';
     } else if (coverage >= 1.0 && coverage <= 1.2) {
       status = 'risky';
@@ -174,14 +224,14 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
 
     detailedItems.push({
       id: itemId,
-      bahanBaku: `${warehouseInfo.sku} / ${warehouseInfo.name}`,
+      bahanBaku: `${effectiveSku || warehouseInfo?.sku || ''} / ${warehouseInfo?.name || masterInfo.name || ''}`.trim(),
       penggunaanMingguan: itemData.penggunaan,
       sisaStokOpname: itemData.sisaStok,
       rekomendasiKirim: finalRekomendasi,
-      stokGudang: warehouseInfo.stokGudang,
+      stokGudang,
       coverage,
       outletImpact: Array.from(effectiveOutletImpact).join(', '),
-      unitCode: warehouseInfo.unitCode,
+      unitCode: warehouseInfo?.unitCode || masterInfo.unitCode,
       unitBasic: itemData.unitBasic,
       status,
     });

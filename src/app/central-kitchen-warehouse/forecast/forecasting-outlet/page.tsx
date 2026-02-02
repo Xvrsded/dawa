@@ -205,6 +205,7 @@ export default function ForecastPage() {
 
     const doc = new jsPDF("p", "mm", "a4");
     const pageWidth = doc.internal.pageSize.getWidth();
+    const todayStr = new Date().toLocaleDateString("id-ID");
     let first = true;
 
     for (const out of allResults) {
@@ -256,9 +257,26 @@ export default function ForecastPage() {
       });
       doc.setFontSize(11);
       doc.text(String(outletName), pageWidth / 2, 22, { align: "center" });
+      doc.setFontSize(9);
+      doc.text(`Tanggal: ${todayStr}`, pageWidth / 2, 28, { align: "center" });
+      doc.setFontSize(10);
+      doc.text(
+        `Factor Pengali: ${multiplier.toFixed(1)}x`,
+        pageWidth / 2,
+        34,
+        { align: "center" }
+      );
 
-      const head = [["Bahan Baku", "Usage Mingguan", "Sisa Stok", "Rekomendasi Kirim", "Satuan"]];
-      const body = rows.map((r: any) => [
+      const head = [[
+        "No",
+        "Bahan Baku",
+        "Usage Mingguan",
+        "Sisa Stok",
+        "Rekomendasi Kirim",
+        "Satuan",
+      ]];
+      const body = rows.map((r: any, idx: number) => [
+        idx + 1,
         r.item_name || "",
         `${(Number(r._usage) || 0).toFixed(2)}`,
         `${(Number(r._sisaOpname) || 0).toFixed(2)}`,
@@ -269,13 +287,14 @@ export default function ForecastPage() {
       (autoTable as any)(doc, {
         head,
         body,
-        startY: 30,
+        startY: 42,
         styles: { fontSize: 8 },
-        headStyles: { fillColor: [16, 185, 129], textColor: 255 },
+        headStyles: { fillColor: [16, 185, 129], textColor: 255, halign: "center" },
         bodyStyles: { halign: "center" },
         columnStyles: {
-          0: { halign: "left" },
-          4: { halign: "center" },
+          0: { halign: "center" },
+          1: { halign: "center" },
+          5: { halign: "center" },
         },
         margin: { left: 10, right: 10 },
       });
@@ -447,13 +466,24 @@ export default function ForecastPage() {
 
       const doc = new jsPDF("p", "mm", "a4");
       const pageWidth = doc.internal.pageSize.getWidth();
+      const todayStr = new Date().toLocaleDateString("id-ID");
 
       doc.setFontSize(14);
       doc.text("Forecasting Pengiriman Semua Outlet", pageWidth / 2, 15, {
         align: "center",
       });
+      doc.setFontSize(9);
+      doc.text(`Tanggal: ${todayStr}`, pageWidth / 2, 22, { align: "center" });
+      doc.setFontSize(10);
+      doc.text(
+        `Factor Pengali: ${multiplier.toFixed(1)}x`,
+        pageWidth / 2,
+        28,
+        { align: "center" }
+      );
 
       const head = [[
+        "No",
         "Outlet",
         "Bahan Baku",
         "Usage Mingguan",
@@ -461,7 +491,8 @@ export default function ForecastPage() {
         "Rekomendasi Kirim",
         "Satuan",
       ]];
-      const body = allRows.map((r: any) => [
+      const body = allRows.map((r: any, idx: number) => [
+        idx + 1,
         r._outletName || "",
         r.item_name || "",
         `${(Number(r._usage) || 0).toFixed(2)}`,
@@ -473,13 +504,14 @@ export default function ForecastPage() {
       (autoTable as any)(doc, {
         head,
         body,
-        startY: 25,
+        startY: 36,
         styles: { fontSize: 8 },
-        headStyles: { fillColor: [37, 99, 235], textColor: 255 },
+        headStyles: { fillColor: [37, 99, 235], textColor: 255, halign: "center" },
         bodyStyles: { halign: "center" },
         columnStyles: {
-          0: { halign: "left" },
-          1: { halign: "left" },
+          0: { halign: "center" },
+          1: { halign: "center" },
+          2: { halign: "center" },
         },
         margin: { left: 10, right: 10 },
       });
@@ -650,14 +682,25 @@ export default function ForecastPage() {
 
         const doc = new jsPDF("p", "mm", "a4");
         const pageWidth = doc.internal.pageSize.getWidth();
+        const todayStr = new Date().toLocaleDateString("id-ID");
 
         doc.setFontSize(14);
         doc.text("Total Bahan Baku Minggu Ini", pageWidth / 2, 15, {
           align: "center",
         });
+        doc.setFontSize(9);
+        doc.text(`Tanggal: ${todayStr}`, pageWidth / 2, 22, { align: "center" });
+        doc.setFontSize(10);
+        doc.text(
+          `Factor Pengali: ${multiplier.toFixed(1)}x`,
+          pageWidth / 2,
+          28,
+          { align: "center" }
+        );
 
-        const head = [["Bahan Baku", "Total Rekomendasi Kirim", "Satuan"]];
-        const body = Array.from(agg.values()).map((v) => [
+        const head = [["No", "Bahan Baku", "Total Rekomendasi Kirim", "Satuan"]];
+        const body = Array.from(agg.values()).map((v, idx) => [
+          idx + 1,
           v.itemName,
           `${v.totalRekom.toFixed(2)}`,
           v.unitName,
@@ -666,11 +709,15 @@ export default function ForecastPage() {
         (autoTable as any)(doc, {
           head,
           body,
-          startY: 25,
+          startY: 36,
           styles: { fontSize: 8 },
-          headStyles: { fillColor: [16, 185, 129], textColor: 255 },
+          headStyles: { fillColor: [16, 185, 129], textColor: 255, halign: "center" },
           bodyStyles: { halign: "center" },
-          columnStyles: { 0: { halign: "left" }, 2: { halign: "center" } },
+          columnStyles: {
+            0: { halign: "center" },
+            1: { halign: "center" },
+            3: { halign: "center" },
+          },
           margin: { left: 10, right: 10 },
         });
 
@@ -1109,7 +1156,7 @@ export default function ForecastPage() {
                   <button
                     type="button"
                     onClick={() => setShowExportMenu((prev) => !prev)}
-                    className="inline-flex items-center justify-center px-3 sm:px-4 py-2 rounded-md border border-gray-300 text-[11px] sm:text-xs font-semibold text-gray-700 bg-white hover:bg-gray-50 whitespace-nowrap"
+                    className="inline-flex items-center justify-center px-3 sm:px-4 py-2 rounded-md border border-gray-300 text-[11px] sm:text-xs font-semibold text-gray-700 bg-white hover:bg-gray-50"
                   >
                     Export
                   </button>
@@ -1156,7 +1203,7 @@ export default function ForecastPage() {
                   <button
                     type="button"
                     onClick={() => setShowOutletFilter((prev) => !prev)}
-                    className="inline-flex items-center justify-center px-3 sm:px-4 py-2 rounded-md border border-gray-300 text-[11px] sm:text-xs font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 whitespace-nowrap"
+                    className="inline-flex items-center justify-center px-3 sm:px-4 py-2 rounded-md border border-gray-300 text-[11px] sm:text-xs font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100"
                   >
                     Filter Outlet
                     {selectedOutletIds.length > 0 && (
@@ -1275,22 +1322,22 @@ export default function ForecastPage() {
               <table className="min-w-full text-xs sm:text-sm">
                 <thead>
                   <tr className="bg-gray-50 text-gray-500">
-                    <th className="px-4 py-3 text-center font-semibold whitespace-nowrap">
+                    <th className="px-4 py-3 text-center font-semibold">
                       Nama Outlet
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold whitespace-nowrap">
+                    <th className="px-4 py-3 text-center font-semibold">
                       Bahan Baku
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold whitespace-nowrap">
+                    <th className="px-4 py-3 text-center font-semibold">
                       Satuan
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold whitespace-nowrap">
+                    <th className="px-4 py-3 text-center font-semibold">
                       Penggunaan Mingguan
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold whitespace-nowrap">
+                    <th className="px-4 py-3 text-center font-semibold">
                       Sisa Stok Opname
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold whitespace-nowrap text-emerald-600">
+                    <th className="px-4 py-3 text-center font-semibold text-emerald-600">
                       Rekomendasi Kirim
                     </th>
                   </tr>
@@ -1329,7 +1376,7 @@ export default function ForecastPage() {
                         key={`${row._outletId || "-"}-${row.item_id || row.warehouse_item_id || idx}`}
                         className="hover:bg-gray-50/60"
                       >
-                        <td className="px-4 py-3 align-top whitespace-nowrap">
+                        <td className="px-4 py-3 align-top">
                           <div className="flex items-start gap-2">
                             {row._isFirstForOutlet && (
                               <div className="w-0.5 h-10 bg-emerald-400 rounded-full"/>
@@ -1348,29 +1395,29 @@ export default function ForecastPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3 align-top whitespace-nowrap">
+                        <td className="px-4 py-3 align-top">
                           <div className="space-y-1">
                             <p className="text-sm text-gray-800">
                               {row.item_name || "(Tanpa nama)"}
                             </p>
                           </div>
                         </td>
-                        <td className="px-4 py-3 align-top whitespace-nowrap">
+                        <td className="px-4 py-3 align-top text-center">
                           <div className="space-y-1 text-gray-800">
                             <p>{row.unit_name || ""}</p>
                           </div>
                         </td>
-                        <td className="px-4 py-3 align-top whitespace-nowrap">
+                        <td className="px-4 py-3 align-top text-center">
                           <div className="space-y-1 text-gray-800">
                             <p>{row._usage.toFixed(2)}</p>
                           </div>
                         </td>
-                        <td className="px-4 py-3 align-top whitespace-nowrap">
+                        <td className="px-4 py-3 align-top text-center">
                           <div className="space-y-1 text-red-500 font-medium">
                             <p>{row._sisaOpname.toFixed(2)}</p>
                           </div>
                         </td>
-                        <td className="px-4 py-3 align-top whitespace-nowrap">
+                        <td className="px-4 py-3 align-top text-center">
                           <div className="space-y-1 text-emerald-600 font-semibold">
                             <p>{row._rekomendasi.toFixed(2)}</p>
                           </div>
