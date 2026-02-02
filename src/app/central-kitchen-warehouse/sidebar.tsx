@@ -774,6 +774,55 @@ export default function CashierSidebar() {
                     } ${sidebarOpen ? "pl-6" : "pl-0"}
                     `}
                   >
+                    {/* Order Supplier List - diletakkan di atas Stok Opname */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try {
+                          router.push(
+                            "/central-kitchen-warehouse/inventory/order-supplier-list"
+                          );
+                        } catch {}
+                      }}
+                      className={`w-full flex items-center ${
+                        sidebarOpen
+                          ? "justify-between px-3"
+                          : "justify-center px-0"
+                      } py-2 rounded-lg text-gray-700 hover:bg-gray-50 transition-all duration-300 ease-smooth cursor-pointer`}
+                      title={!sidebarOpen ? "Order Supplier List" : undefined}
+                    >
+                      <div
+                        className={`flex items-center ${
+                          sidebarOpen ? "space-x-4" : ""
+                        }`}
+                      >
+                        <svg
+                          aria-hidden="true"
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="28"
+                          height="28"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="#000000"
+                          strokeWidth="1"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M4 4h16v4H4z" />
+                          <path d="M4 10h16v10H4z" />
+                          <path d="M8 14h4" />
+                          <path d="M8 17h8" />
+                        </svg>
+                        <span
+                          className={`text-sm lg:text-[15px] font-semibold ${
+                            sidebarOpen ? "block" : "hidden"
+                          }`}
+                        >
+                          Order Supplier List
+                        </span>
+                      </div>
+                    </button>
+
                     {/* Stock Opname - Laporan SO */}
                     <button
                       type="button"
