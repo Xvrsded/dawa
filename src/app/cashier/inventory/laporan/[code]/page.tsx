@@ -395,36 +395,60 @@ export default function DynamicLaporanPage() {
       textColor: 'text-green-700'
     },
     'bahan_baku_mingguan': {
-      color: 'emerald',
-      icon: '🌿',
+      color: 'blue',
+      icon: '📦',
       displayName: 'Laporan Bahan Baku Mingguan',
+      bgColor: 'bg-blue-50',
+      borderColor: 'border-blue-400',
+      textColor: 'text-blue-700'
+    },
+    'bahan_baku_bulanan': {
+      color: 'emerald',
+      icon: '📊',
+      displayName: 'Laporan Bahan Baku Bulanan',
       bgColor: 'bg-emerald-50',
       borderColor: 'border-emerald-400',
       textColor: 'text-emerald-700'
     },
-    'peralatan': {
+    'peralatan_mingguan': {
+      color: 'sky',
+      icon: '🔧',
+      displayName: 'Laporan Peralatan Mingguan',
+      bgColor: 'bg-sky-50',
+      borderColor: 'border-sky-400',
+      textColor: 'text-sky-700'
+    },
+    'peralatan_harian': {
+      color: 'cyan',
+      icon: '⚡',
+      displayName: 'Laporan Peralatan Harian',
+      bgColor: 'bg-cyan-50',
+      borderColor: 'border-cyan-400',
+      textColor: 'text-cyan-700'
+    },
+    'peralatan_bulanan': {
       color: 'blue',
       icon: '🧰',
-      displayName: 'Laporan Peralatan',
+      displayName: 'Laporan Peralatan Bulanan',
       bgColor: 'bg-blue-50',
       borderColor: 'border-blue-400',
       textColor: 'text-blue-700'
     },
     'besar_rutin': {
-      color: 'orange',
+      color: 'indigo',
       icon: '🗓️',
       displayName: 'Laporan Besar Rutin',
-      bgColor: 'bg-orange-50',
-      borderColor: 'border-orange-400',
-      textColor: 'text-orange-700'
+      bgColor: 'bg-indigo-50',
+      borderColor: 'border-indigo-400',
+      textColor: 'text-indigo-700'
     },
     'besar_khusus': {
-      color: 'red',
+      color: 'pink',
       icon: '🔍',
       displayName: 'Laporan Besar Khusus',
-      bgColor: 'bg-red-50',
-      borderColor: 'border-red-400',
-      textColor: 'text-red-700'
+      bgColor: 'bg-pink-50',
+      borderColor: 'border-pink-400',
+      textColor: 'text-pink-700'
     }
   };
 
@@ -2841,13 +2865,16 @@ export default function DynamicLaporanPage() {
                           <textarea
                           value={catatan || ""}
                           onChange={(e) => setCatatan(e.target.value)}
-                          className={`w-full px-3 py-1 sm:py-2 bg-white border-2 ${
-                              code.replace(/-/g, "_") === "besar_rutin"
-                              ? "border-orange-300 focus:ring-orange-500"
-                              : code.replace(/-/g, "_") === "besar_khusus"
-                              ? "border-red-300 focus:ring-red-500"
-                              : "border-gray-300 focus:ring-gray-500"
-                          } rounded min-h-20 text-gray-700 text-sm sm:text-base focus:outline-none focus:ring-2`}
+                          className={`w-full px-3 py-1 sm:py-2 bg-white border-2 rounded min-h-20 text-gray-700 text-sm sm:text-base focus:outline-none focus:ring-2 ${
+                              (() => {
+                                  const apiCode = code.replace(/-/g, "_");
+                                  const themeConfig = inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig];
+                                  if (themeConfig) {
+                                      return `${themeConfig.borderColor.replace('400', '300')} focus:ring-${themeConfig.color}-500`;
+                                  }
+                                  return 'border-gray-300 focus:ring-gray-500';
+                              })()
+                          }`}
                           placeholder={`Tulis Catatan Tambahan ${inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.displayName || "Stock Opname"} di sini`}
                           />
                       </div>
@@ -2863,17 +2890,15 @@ export default function DynamicLaporanPage() {
                                   className={`px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
                                       isSavingDraft || (!isEditMode && (isCheckingDraftLimit || draftLimitReached))
                                           ? 'bg-gray-400 text-gray-200 cursor-not-allowed border-2 border-gray-400' 
-                                          : code.replace(/-/g, "_") === "besar_rutin"
-                                          ? 'bg-orange-600 text-white border-2 border-orange-600 hover:bg-orange-700 hover:border-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer'
-                                          : code.replace(/-/g, "_") === "besar_khusus"
-                                          ? 'bg-red-600 text-white border-2 border-red-600 hover:bg-red-700 hover:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 cursor-pointer'
-                                          : code.replace(/-/g, "_") === "bahan_baku_harian"
-                                          ? 'bg-green-600 text-white border-2 border-green-600 hover:bg-green-700 hover:border-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 cursor-pointer'
-                                          : code.replace(/-/g, "_") === "bahan_baku_mingguan"
-                                          ? 'bg-emerald-600 text-white border-2 border-emerald-600 hover:bg-emerald-700 hover:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer'
-                                          : code.replace(/-/g, "_") === "peralatan"
-                                          ? 'bg-blue-600 text-white border-2 border-blue-600 hover:bg-blue-700 hover:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer'
-                                          : 'bg-blue-600 text-white border-2 border-blue-600 hover:bg-blue-700 hover:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer'
+                                          : (() => {
+                                              const apiCode = code.replace(/-/g, "_");
+                                              const themeConfig = inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig];
+                                              if (themeConfig) {
+                                                  const color = themeConfig.color;
+                                                  return `bg-${color}-600 text-white border-2 border-${color}-600 hover:bg-${color}-700 hover:border-${color}-700 focus:outline-none focus:ring-2 focus:ring-${color}-500 cursor-pointer`;
+                                              }
+                                              return 'bg-blue-600 text-white border-2 border-blue-600 hover:bg-blue-700 hover:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer';
+                                          })()
                                   }`}
                               >
                                   {isSavingDraft ? 'Menyimpan...' : 

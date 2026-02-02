@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import CashierSidebar from "./Sidebar";
 import Navigation from "./Navigation";
 import { CashierStateProvider, useCashierState } from "./StateContext";
+import { SOWarningProvider } from "./SOWarningContext";
+import WarningReportSO from "./components/Inventory/WarningReportSO";
 import UserDetailModal from "./components/UserDetailModal";
 import PrinterWarningModal from "./components/PrinterWarningModal";
 import { useAuth } from "../contexts/AuthContext";
@@ -16,11 +18,14 @@ import {
 export default function CashierLayout({ children }: { children: ReactNode }) {
   return (
     <CashierStateProvider>
-      <div className="min-h-screen bg-gray-50 flex">
-        <CashierSidebar />
+      <SOWarningProvider>
+        <div className="min-h-screen bg-gray-50 flex">
+          <CashierSidebar />
 
-        <LayoutInner>{children}</LayoutInner>
-      </div>
+          <LayoutInner>{children}</LayoutInner>
+        </div>
+        <WarningReportSO />
+      </SOWarningProvider>
     </CashierStateProvider>
   );
 }
