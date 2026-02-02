@@ -550,7 +550,7 @@ export default function ForecastPage() {
         for (const outletId of allOutletIds) {
           const params = new URLSearchParams();
           params.append("outlet_id", outletId);
-          params.append("opname_type", "bahan_baku");
+          params.append("opname_type", "bahan_baku_harian");
 
           const url = "/api/warehouse/forecasting" +
             (params.toString() ? `?${params.toString()}` : "");
@@ -820,7 +820,9 @@ export default function ForecastPage() {
         for (const outletId of selectedOutletIds) {
           const params = new URLSearchParams();
           params.append("outlet_id", outletId);
-          params.append("opname_type", "bahan_baku");
+          // Gunakan kode kategori spesifik untuk SO Bahan Baku Harian,
+          // agar stok opname tidak tercampur dengan SO Besar.
+          params.append("opname_type", "bahan_baku_harian");
 
           const url = "/api/warehouse/forecasting" +
             (params.toString() ? `?${params.toString()}` : "");
@@ -979,15 +981,6 @@ export default function ForecastPage() {
         continue;
       }
 
-      const opnameQtyMap = new Map<string, number>();
-      for (const it of out.opnameItems || []) {
-        if (it && it.item_id) {
-          const key = String(it.item_id);
-          const qty = typeof it.qty === "number" ? it.qty : Number(it.qty) || 0;
-          opnameQtyMap.set(key, qty);
-        }
-      }
-
       out.items.forEach((wi: any, idx: number) => {
         const itemId = String(wi.item_id || "");
         const usageFromMap = out.usageMap?.get(itemId);
@@ -999,7 +992,18 @@ export default function ForecastPage() {
           usageFromMap !== undefined && usageFromMap !== null
             ? usageFromMap
             : usageFallback;
-        const sisaOpname = opnameQtyMap.get(itemId) ?? 0;
+        // Sisa stok opname harusnya = qty - rusak.
+        // Backend sudah menghitungnya sebagai outlet_qty (dan juga mencoba
+        // memetakan ke opname_stock_qty). Namun karena opname_stock_qty saat ini
+        // masih sama dengan qty mentah, prioritaskan outlet_qty terlebih dulu
+        // agar konsisten dengan tampilan Monitoring SO.
+        const sisaOpnameRaw =
+          wi.outlet_qty !== undefined && wi.outlet_qty !== null
+            ? wi.outlet_qty
+            : wi.opname_stock_qty !== undefined && wi.opname_stock_qty !== null
+            ? wi.opname_stock_qty
+            : 0;
+        const sisaOpname = Number(sisaOpnameRaw) || 0;
         const rawRekom = usage * multiplier - sisaOpname;
         const rekom = rawRekom > 0 ? rawRekom : 0;
 
