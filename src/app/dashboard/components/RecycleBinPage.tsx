@@ -24,6 +24,7 @@ interface DeletedItem {
   owner_count?: number;
   menu_count?: number;
   dependency_count?: number;
+  attendance_count?: number;
 }
 
 interface DependencyDetail {
@@ -43,6 +44,12 @@ interface RecycleBinData {
   supplier: DeletedItem[];
   menu_category: DeletedItem[];
   item_category: DeletedItem[];
+  topup_history: DeletedItem[];
+  goods_receipt: DeletedItem[];
+  warehouse_sale: DeletedItem[];
+  transaction: DeletedItem[];
+  cash_ledger: DeletedItem[];
+  attendance: DeletedItem[];
 }
 
 export default function RecycleBinPage() {
@@ -78,6 +85,12 @@ export default function RecycleBinPage() {
     { key: 'customer' as const, label: 'Pelanggan', icon: '👥' },
     { key: 'supplier' as const, label: 'Supplier', icon: '🚚' },
     { key: 'menu_category' as const, label: 'Kategori Produk', icon: '📂' },
+    { key: 'topup_history' as const, label: 'Riwayat Topup', icon: '💸' },
+    { key: 'goods_receipt' as const, label: 'Pembelian WH', icon: '📥' },
+    { key: 'warehouse_sale' as const, label: 'Penjualan WH', icon: '📤' },
+    { key: 'transaction' as const, label: 'Penjualan Outlet', icon: '🛍️' },
+    { key: 'cash_ledger' as const, label: 'Pembelian Outlet', icon: '💸' },
+    { key: 'attendance' as const, label: 'Absensi', icon: '👤' },
     // Item Category moved to Warehouse Recycle Bin
   ];
 
@@ -223,6 +236,38 @@ export default function RecycleBinPage() {
           { label: 'Transaksi Penjualan Terkait', count: 999 },
         ],
         deleteOrder: '1. Transaksi, Resep, Promo → 2. Produk → 3. Kategori Produk',
+      },
+      topup_history: {
+        type: 'Riwayat Topup',
+        icon: '💸',
+        items: [
+             { label: 'Mutasi Saldo (Credit)', count: 1 }
+        ],
+        deleteOrder: '1. Mutasi Saldo → 2. Riwayat Topup',
+      },
+      goods_receipt: {
+        type: 'Pembelian WH',
+        icon: '📥',
+        items: [{ label: 'Item Pembelian', count: item.dependency_count || 0 }],
+        deleteOrder: '1. Item Pembelian → 2. Laporan',
+      },
+      warehouse_sale: {
+        type: 'Penjualan WH',
+        icon: '📤',
+        items: [{ label: 'Item Penjualan', count: item.dependency_count || 0 }],
+        deleteOrder: '1. Item Penjualan → 2. Laporan',
+      },
+      transaction: {
+        type: 'Penjualan Outlet',
+        icon: '🛍️',
+        items: [{ label: 'Item Penjualan', count: item.dependency_count || 0 }],
+        deleteOrder: '1. Item Penjualan → 2. Laporan',
+      },
+      cash_ledger: {
+        type: 'Pembelian Outlet',
+        icon: '💸',
+        items: [],
+        deleteOrder: 'Langsung dihapus',
       },
       // item_category moved to warehouse recycle bin
     };
@@ -385,14 +430,14 @@ export default function RecycleBinPage() {
   return (
     <div className="space-y-6 p-4 md:p-0">
       {/* Header */}
-      <div className="bg-white rounded-2xl md:rounded-3xl border border-[#e6eef7] shadow-lg overflow-hidden">
-        <div className="h-20 md:h-24 bg-gradient-to-r from-[#ff6b6b] via-[#ff5252] to-[#ff4444] flex items-center px-4 md:px-8 gap-3 md:gap-4">
-          <div className="w-10 md:w-12 h-10 md:h-12 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
-            <TrashIcon className="w-5 md:w-8 h-5 md:h-8 text-white" />
+      <div className="bg-white rounded-xl border border-[#e6eef7] shadow-sm overflow-hidden">
+        <div className="h-16 md:h-20 bg-white border-b border-[#eef2f7] flex items-center px-4 md:px-6 gap-3 md:gap-4">
+          <div className="w-10 md:w-12 h-10 md:h-12 bg-red-50 rounded-xl flex items-center justify-center flex-shrink-0">
+            <TrashIcon className="w-5 md:w-6 h-5 md:h-6 text-red-500" />
           </div>
           <div className="flex-1 min-w-0">
-            <h1 className="text-lg md:text-2xl font-bold text-white truncate">Recycle Bin</h1>
-            <p className="text-white/80 text-xs md:text-sm">Kelola data yang telah dihapus</p>
+            <h1 className="text-lg md:text-xl font-bold text-[#1d2430] truncate">Recycle Bin</h1>
+            <p className="text-[#7a8190] text-xs md:text-sm">Kelola data yang telah dihapus</p>
           </div>
         </div>
 
@@ -506,10 +551,10 @@ export default function RecycleBinPage() {
       </div>
 
       {/* Content */}
-      <div className="bg-white rounded-2xl md:rounded-3xl border border-[#e6eef7] shadow-lg overflow-hidden">
+      <div className="bg-white rounded-xl border border-[#e6eef7] shadow-sm overflow-hidden">
         {currentItems.length === 0 ? (
           <div className="py-12 md:py-16 px-4 text-center">
-            <div className="w-16 md:w-20 h-16 md:h-20 bg-gradient-to-br from-gray-100 to-gray-50 rounded-full flex items-center justify-center mx-auto mb-3 md:mb-4 shadow-sm">
+            <div className="w-16 md:w-20 h-16 md:h-20 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3 md:mb-4 shadow-sm">
               <TrashIcon className="w-8 md:w-10 h-8 md:h-10 text-gray-400" />
             </div>
             <p className="text-gray-600 font-semibold mb-1 text-sm md:text-base">Tidak ada data</p>
@@ -520,10 +565,11 @@ export default function RecycleBinPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead className="bg-gradient-to-r from-[#f9fafb] to-[#f3f4f6] border-b border-[#eef2f7]">
+              <thead className="bg-gray-50 border-b border-[#eef2f7]">
                 <tr>
                   <th className="px-4 md:px-6 py-3 md:py-4 w-10">
                      <input
+                        type="checkbox"
                         className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
                         checked={currentItems.length > 0 && currentItems.every(i => selectedForDelete.has(i.id))}
                         onChange={(e) => {
@@ -619,26 +665,24 @@ export default function RecycleBinPage() {
                         </p>
                       </td>
                       <td className="px-4 md:px-6 py-3 md:py-4">
-                        <div className="flex gap-1.5 md:gap-2 justify-end flex-col md:flex-row">
+                        <div className="flex gap-1.5 md:gap-2 justify-end flex-row">
                           <button
                             onClick={() => handleRestore(item)}
                             disabled={isRestoring}
-                            className="px-2 md:px-3 py-1.5 md:py-2 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-600 font-bold rounded-lg text-xs md:text-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center md:justify-start gap-1 md:gap-1.5"
+                            className="px-2 md:px-3 py-1.5 md:py-2 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-600 font-bold rounded-lg text-xs md:text-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
                             title="Kembalikan data"
                           >
-                            <RotateCcwIcon className="w-3.5 md:w-4 h-3.5 md:h-4 flex-shrink-0" />
-                            <span className="hidden md:inline">Kembalikan</span>
-                            <span className="md:hidden text-xs">Kembali</span>
+                            <RotateCcwIcon className="w-4 h-4" />
+                            <span className="hidden md:inline">Pulihkan</span>
                           </button>
                           <button
                             onClick={() => handleDeletePermanent(item)}
                             disabled={isDeleting}
-                            className="px-2 md:px-3 py-1.5 md:py-2 bg-red-50 hover:bg-red-100 active:bg-red-200 text-red-600 font-bold rounded-lg text-xs md:text-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center md:justify-start gap-1 md:gap-1.5"
+                            className="px-2 md:px-3 py-1.5 md:py-2 bg-red-50 hover:bg-red-100 active:bg-red-200 text-red-600 font-bold rounded-lg text-xs md:text-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
                             title="Hapus permanen"
                           >
-                            <TrashIcon className="w-3.5 md:w-4 h-3.5 md:h-4 flex-shrink-0" />
+                            <TrashIcon className="w-4 h-4" />
                             <span className="hidden md:inline">Hapus</span>
-                            <span className="md:hidden text-xs">Hapus</span>
                           </button>
                         </div>
                       </td>

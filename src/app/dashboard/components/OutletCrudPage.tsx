@@ -100,6 +100,10 @@ export default function OutletCrudPage() {
   const [selectedOutlets, setSelectedOutlets] = useState<string[]>([]);
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
 
+  // State for pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(25);
+
   // Helpers: format WhatsApp number to always start with +62
   const formatWa = (raw: string) => {
     // keep only digits
@@ -114,6 +118,15 @@ export default function OutletCrudPage() {
       digits = "62" + digits;
     }
     return "+" + digits;
+  };
+
+  const validateKeeperPassword = (password: string) => {
+    const pw = String(password || "");
+    if (pw.length < 8) return "Password minimal 8 karakter.";
+    if (!/[A-Z]/.test(pw)) return "Password harus mengandung minimal 1 huruf kapital.";
+    if (!/[0-9]/.test(pw)) return "Password harus mengandung minimal 1 angka.";
+    if (!/[^A-Za-z0-9]/.test(pw)) return "Password harus mengandung minimal 1 simbol.";
+    return "";
   };
 
   // Helpers: parse lat,lng from Google Maps URL ATAU teks koordinat langsung
@@ -450,7 +463,8 @@ export default function OutletCrudPage() {
             successCount++;
           } else {
             failCount++;
-            console.error(`Failed to import outlet: ${namaOutlet}`);
+            const errorBody = await res.json().catch(() => ({ error: "Unknown error" }));
+            console.error(`Failed to import outlet: ${namaOutlet}`, res.status, errorBody);
           }
         } catch (e: any) {
           console.error(`Error importing outlet ${namaOutlet}:`, e);
@@ -459,7 +473,7 @@ export default function OutletCrudPage() {
       }
 
       // Refresh outlets list
-      const res = await fetch('/api/outlet');
+      const res = await fetch('/api/outlet?limit=9999');
       const json = await res.json();
       if (json.success) {
         const mapped: OutletData[] = (json.data as any[]).map((o) => {
@@ -683,7 +697,7 @@ export default function OutletCrudPage() {
       { s: { r: 1, c: 0 }, e: { r: 1, c: 22 } }, // Instruction
     ];
 
-    // 6. Column Widths
+    // 5. Column Widths
     worksheet['!cols'] = [
       { wch: 5 },  // No
       { wch: 12 }, // Kode Outlet
@@ -709,6 +723,23 @@ export default function OutletCrudPage() {
       { wch: 20 }, // Nama Pemilik 3
       { wch: 15 }, // WA Pemilik 3
     ];
+
+    // 6. Footer Credit
+    const footerRow = data.length;
+    XLSX.utils.sheet_add_aoa(worksheet, [["Created by leeasy.id"]], { origin: { r: footerRow, c: 0 } });
+    if (!worksheet["!merges"]) worksheet["!merges"] = [];
+    worksheet["!merges"].push({ s: { r: footerRow, c: 0 }, e: { r: footerRow, c: 22 } });
+    const footerRef = XLSX.utils.encode_cell({ r: footerRow, c: 0 });
+    if (!worksheet[footerRef]) worksheet[footerRef] = { t: 's', v: "Created by leeasy.id" };
+    worksheet[footerRef].s = {
+      font: { italic: true, sz: 10, color: { rgb: "555555" } },
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    // Update range
+    const rangeRef = XLSX.utils.decode_range(worksheet['!ref'] as string);
+    rangeRef.e.r = footerRow;
+    worksheet['!ref'] = XLSX.utils.encode_range(rangeRef);
 
     // Row Heights
     worksheet['!rows'] = [
@@ -840,7 +871,8 @@ export default function OutletCrudPage() {
     const fetchOutlets = async () => {
       try {
         setIsLoading(true);
-        const res = await fetch('/api/outlet');
+        // Fetch all outlets without pagination limit
+        const res = await fetch('/api/outlet?limit=9999');
         const json = await res.json();
         if (json.success) {
           const mapped: OutletData[] = (json.data as any[]).map((o) => {
@@ -930,6 +962,11 @@ export default function OutletCrudPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.akunPenjagaPassword) {
+      const complexityError = validateKeeperPassword(formData.akunPenjagaPassword);
+      if (complexityError) {
+        setPasswordError(complexityError);
+        return;
+      }
       const confirm = (formData as any).akunPenjagaPasswordConfirm || "";
       if (formData.akunPenjagaPassword !== confirm) {
         setPasswordError("Password akun penjaga dan konfirmasi password tidak sama.");
@@ -1335,6 +1372,49 @@ export default function OutletCrudPage() {
     outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  // Pagination calculations
+  const totalPages = Math.ceil(filteredOutlets.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedOutlets = filteredOutlets.slice(startIndex, endIndex);
+
+  // Reset to page 1 when search changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery]);
+
+  // Generate page numbers to display
+  const getPageNumbers = () => {
+    const pages = [];
+    const maxPagesToShow = 5;
+
+    if (totalPages <= maxPagesToShow) {
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      if (currentPage <= 3) {
+        for (let i = 1; i <= 4; i++) pages.push(i);
+        pages.push('...');
+        pages.push(totalPages);
+      } else if (currentPage >= totalPages - 2) {
+        pages.push(1);
+        pages.push('...');
+        for (let i = totalPages - 3; i <= totalPages; i++) pages.push(i);
+      } else {
+        pages.push(1);
+        pages.push('...');
+        pages.push(currentPage - 1);
+        pages.push(currentPage);
+        pages.push(currentPage + 1);
+        pages.push('...');
+        pages.push(totalPages);
+      }
+    }
+
+    return pages;
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -1351,18 +1431,14 @@ export default function OutletCrudPage() {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
-            <span>Lihat Jumlah Outlet</span>
+            <span>Total: {outlets.length} Outlet</span>
           </button>
           <button
             onClick={openAddModal}
-            disabled={outlets.length >= 200}
-            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors ${outlets.length >= 200
-              ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
-              : 'bg-[#1283e3] text-white hover:bg-[#0f6bb8]'
-              }`}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
           >
             <PlusIcon className="w-4 h-4" />
-            <span>{outlets.length >= 200 ? 'Batas Maksimal Tercapai' : 'Tambah Outlet'}</span>
+            <span>Tambah Outlet</span>
           </button>
 
           {/* New Buttons */}
@@ -1481,11 +1557,11 @@ export default function OutletCrudPage() {
                 <tr>
                   <td colSpan={10} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
                 </tr>
-              ) : filteredOutlets.length === 0 ? (
+              ) : paginatedOutlets.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="px-6 py-6 text-center text-[#7a8190]">Tidak ada data outlet</td>
                 </tr>
-              ) : filteredOutlets.map((outlet, index) => (
+              ) : paginatedOutlets.map((outlet, index) => (
                 <tr key={outlet.id} className="hover:bg-[#f8fafc]">
                   <td className="px-6 py-4 text-center">
                     <input
@@ -1498,7 +1574,7 @@ export default function OutletCrudPage() {
                   <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">
                     {outlet.code && String(outlet.code).trim().length > 0
                       ? outlet.code
-                      : String(index + 1).padStart(3, "0")}
+                      : String(startIndex + index + 1).padStart(3, "0")}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">{outlet.idUsername}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-[#1d2430]">{outlet.namaOutlet}</td>
@@ -1541,7 +1617,7 @@ export default function OutletCrudPage() {
         </div>
         {/* Cards for mobile */}
         <div className="md:hidden divide-y divide-[#e6eef7]">
-          {filteredOutlets.map((outlet) => (
+          {paginatedOutlets.map((outlet) => (
             <div key={outlet.id} className="p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -1563,6 +1639,103 @@ export default function OutletCrudPage() {
             </div>
           ))}
         </div>
+
+        {/* Pagination Controls */}
+        {filteredOutlets.length > 0 && (
+          <div className="px-6 py-4 border-t border-[#e6eef7] flex flex-col sm:flex-row items-center justify-between gap-4">
+            {/* Info and Items Per Page */}
+            <div className="flex flex-col sm:flex-row items-center gap-4 text-sm text-[#7a8190]">
+              <div>
+                Menampilkan {startIndex + 1} - {Math.min(endIndex, filteredOutlets.length)} dari {filteredOutlets.length} outlet
+              </div>
+              <div className="flex items-center gap-2">
+                <label htmlFor="itemsPerPage" className="whitespace-nowrap">Per halaman:</label>
+                <select
+                  id="itemsPerPage"
+                  value={itemsPerPage}
+                  onChange={(e) => {
+                    setItemsPerPage(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                  className="px-3 py-1.5 border border-[#e6eef7] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                >
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Page Navigation */}
+            <div className="flex items-center gap-2">
+              {/* First Page */}
+              <button
+                onClick={() => setCurrentPage(1)}
+                disabled={currentPage === 1}
+                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                title="Halaman Pertama"
+              >
+                ««
+              </button>
+
+              {/* Previous Page */}
+              <button
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                title="Halaman Sebelumnya"
+              >
+                «
+              </button>
+
+              {/* Page Numbers */}
+              <div className="hidden sm:flex items-center gap-2">
+                {getPageNumbers().map((page, idx) => (
+                  page === '...' ? (
+                    <span key={`ellipsis-${idx}`} className="px-2 text-[#7a8190]">...</span>
+                  ) : (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page as number)}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${currentPage === page
+                        ? 'bg-[#1283e3] text-white'
+                        : 'border border-[#e6eef7] text-[#1d2430] hover:bg-[#f8fafc]'
+                        }`}
+                    >
+                      {page}
+                    </button>
+                  )
+                ))}
+              </div>
+
+              {/* Mobile: Current Page Display */}
+              <div className="sm:hidden px-3 py-1.5 text-sm font-medium text-[#1d2430]">
+                {currentPage} / {totalPages}
+              </div>
+
+              {/* Next Page */}
+              <button
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                title="Halaman Berikutnya"
+              >
+                »
+              </button>
+
+              {/* Last Page */}
+              <button
+                onClick={() => setCurrentPage(totalPages)}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                title="Halaman Terakhir"
+              >
+                »»
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Loading Overlay */}
@@ -1911,7 +2084,15 @@ export default function OutletCrudPage() {
                           <input
                             type={showKeeperPassword ? "text" : "password"}
                             value={formData.akunPenjagaPassword}
-                            onChange={(e) => setFormData(prev => ({ ...prev, akunPenjagaPassword: e.target.value }))}
+                            onChange={(e) => {
+                              const value = e.target.value;
+                              setFormData(prev => ({ ...prev, akunPenjagaPassword: value }));
+                              if (value) {
+                                setPasswordError(validateKeeperPassword(value));
+                              } else {
+                                setPasswordError("");
+                              }
+                            }}
                             placeholder={editingOutlet ? "Password Akun Penjaga Baru" : "Password akun penjaga"}
                             className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent pr-16"
                             required={!editingOutlet}
@@ -1924,6 +2105,9 @@ export default function OutletCrudPage() {
                             {showKeeperPassword ? "Sembunyikan" : "Tampilkan"}
                           </button>
                         </div>
+                        <p className="mt-1 text-xs text-[#7a8190]">
+                          Minimal 8 karakter, mengandung huruf kapital, angka, dan simbol.
+                        </p>
                         <button
                           type="button"
                           onClick={handleSetDefaultKeeperPassword}

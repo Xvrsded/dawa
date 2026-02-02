@@ -687,6 +687,23 @@ export default function RecipePage() {
       { wch: 25 }, // Keterangan
     ];
 
+    // 7. Footer Credit
+    const footerRow = data.length;
+    XLSX.utils.sheet_add_aoa(worksheet, [["Created by leeasy.id"]], { origin: { r: footerRow, c: 0 } });
+    if (!worksheet["!merges"]) worksheet["!merges"] = [];
+    worksheet["!merges"].push({ s: { r: footerRow, c: 0 }, e: { r: footerRow, c: 6 } });
+    const footerRef = XLSX.utils.encode_cell({ r: footerRow, c: 0 });
+    if (!worksheet[footerRef]) worksheet[footerRef] = { t: 's', v: "Created by leeasy.id" };
+    worksheet[footerRef].s = {
+      font: { italic: true, sz: 10, color: { rgb: "555555" } },
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    // Update range
+    const rangeRef = XLSX.utils.decode_range(worksheet['!ref'] as string);
+    rangeRef.e.r = footerRow;
+    worksheet['!ref'] = XLSX.utils.encode_range(rangeRef);
+
     // Row Heights
     worksheet['!rows'] = [
       { hpt: 30 }, // Title height

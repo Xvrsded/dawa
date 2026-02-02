@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend, AreaChart, Area, XAxis, YAxis, CartesianGrid } from "recharts";
+import ExcelJS from 'exceljs';
+import { toPng } from 'html-to-image';
+import { saveAs } from 'file-saver';
 
 type TxItem = {
   id: string;
@@ -36,6 +39,91 @@ type Tx = {
 
 
 
+interface SearchableSelectProps {
+  options: { id: string; name: string }[];
+  value: string;
+  onChange: (val: string) => void;
+  placeholder?: string;
+}
+
+const SearchableSelect = ({ options, value, onChange, placeholder = "Pilih..." }: SearchableSelectProps) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const selectedOption = options.find((o) => o.id === value);
+  const filteredOptions = options.filter((o) =>
+    o.name.toLowerCase().includes(search.toLowerCase())
+  );
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  return (
+    <div className="relative w-full" ref={containerRef}>
+      <div
+        className="w-full h-10 px-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] flex items-center justify-between cursor-pointer focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        <span className="truncate">{value === "all" ? "Semua" : (selectedOption ? selectedOption.name : placeholder)}</span>
+        <span className="text-gray-400 text-xs flex items-center justify-center w-4 h-4">▼</span>
+      </div>
+
+      {isOpen && (
+        <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+          <div className="p-2 sticky top-0 bg-white border-b border-gray-100">
+            <input
+              type="text"
+              className="w-full p-1.5 text-xs border border-gray-300 rounded bg-gray-50 outline-none focus:border-blue-500 text-gray-700"
+              placeholder="Cari..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              autoFocus
+              onClick={(e) => e.stopPropagation()} 
+            />
+          </div>
+          <div className="py-1">
+            <div
+              className={`px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 ${value === "all" ? "bg-blue-50 text-blue-600 font-medium" : "text-gray-700"}`}
+              onClick={() => {
+                onChange("all");
+                setIsOpen(false);
+                setSearch("");
+              }}
+            >
+              Semua
+            </div>
+            {filteredOptions.length > 0 ? (
+              filteredOptions.map((opt) => (
+                <div
+                  key={opt.id}
+                  className={`px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 ${value === opt.id ? "bg-blue-50 text-blue-600 font-medium" : "text-gray-700"}`}
+                  onClick={() => {
+                    onChange(opt.id);
+                    setIsOpen(false);
+                    setSearch("");
+                  }}
+                >
+                  {opt.name}
+                </div>
+              ))
+            ) : (
+              <div className="px-3 py-2 text-xs text-gray-500 text-center">Tidak ditemukan</div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 export default function TransactionPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,14 +142,246 @@ export default function TransactionPage() {
   const router = useRouter();
 
   const formatRp = (n: number | string | null | undefined) =>
-    `Rp ${Number(n || 0).toLocaleString("id-ID")}`;
+    `Rp ${Number(n || 0).toLocaleString("id-ID", { maximumFractionDigits: 0 })}`;
+
+  const handleExportExcel = async () => {
+    if (filteredData.length === 0) {
+      alert("Tidak ada data untuk diexport");
+      return;
+    }
+
+    try {
+      // 1. Capture Charts
+      const pieElement = document.getElementById('chart-pie-card');
+      const trendElement = document.getElementById('chart-trend-card');
+
+      let pieImageId = -1;
+      let trendImageId = -1;
+      const workbook = new ExcelJS.Workbook();
+
+      // Capture logic
+      // Capture logic
+      const captureChart = async (elementId: string) => {
+        const element = document.getElementById(elementId);
+        if (!element) return -1;
+
+        try {
+          // Use html-to-image which handles modern CSS (like oklch/lab) better than html2canvas
+          const dataUrl = await toPng(element, {
+            cacheBust: true,
+            backgroundColor: '#ffffff',
+            pixelRatio: 2 // Better quality
+          });
+
+          const buffer = dataUrl.replace(/^data:image\/png;base64,/, "");
+          return workbook.addImage({
+            base64: buffer,
+            extension: 'png',
+          });
+        } catch (err) {
+          console.error(`Failed to capture chart ${elementId}:`, err);
+          return -1;
+        }
+      };
+
+      if (pieElement) {
+        pieImageId = await captureChart('chart-pie-card');
+      }
+
+      if (trendElement) {
+        trendImageId = await captureChart('chart-trend-card');
+      }
+
+      // 2. Setup Sheet
+      const ws = workbook.addWorksheet('Data Transaksi');
+
+      // Styles
+      const titleFont = { name: 'Arial', family: 4, size: 16, bold: true };
+      const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '2F75B5' } } as ExcelJS.Fill;
+      const headerFont = { name: 'Arial', color: { argb: 'FFFFFF' }, bold: true };
+      const centerAlign = { vertical: 'middle', horizontal: 'center' } as Partial<ExcelJS.Alignment>;
+      const borderStyle = {
+        top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' }
+      } as Partial<ExcelJS.Borders>;
+
+      let currentRow = 1;
+
+      // Title
+      ws.mergeCells(`A${currentRow}:I${currentRow}`);
+      const titleCell = ws.getCell(`A${currentRow}`);
+      titleCell.value = "LAPORAN TRANSAKSI";
+      titleCell.font = titleFont;
+      titleCell.alignment = centerAlign;
+      currentRow += 2;
+
+      // Info
+      const dateStr = new Date().toLocaleDateString("id-ID", { day: 'numeric', month: 'long', year: 'numeric' });
+      ws.getCell(`A${currentRow}`).value = `Tanggal Cetak: ${dateStr}`;
+      currentRow++;
+      ws.getCell(`A${currentRow}`).value = `Filter Status: ${selectedStatus === 'all' ? 'Semua' : selectedStatus}`;
+      currentRow++;
+      ws.getCell(`A${currentRow}`).value = `Filter Outlet: ${selectedOutlet === 'all' ? 'Semua' : outlets.find(o => o.id === selectedOutlet)?.name || '-'}`;
+      currentRow += 2;
+
+      // 1. Insert Images (Charts First)
+      if (pieImageId !== -1) {
+        ws.addImage(pieImageId, {
+          tl: { col: 0, row: currentRow - 1 }, // A relative
+          ext: { width: 350, height: 250 }
+        });
+      }
+
+      if (trendImageId !== -1) {
+        ws.addImage(trendImageId, {
+          tl: { col: 4, row: currentRow - 1 }, // E relative
+          ext: { width: 500, height: 250 }
+        });
+      }
+
+      // Add spacer for images
+      if (pieImageId !== -1 || trendImageId !== -1) {
+        currentRow += 15; // Space for charts
+      }
+
+      // 2. Summary Table (Cards)
+      const sumTotalTransaksi = filteredData.length;
+      const sumValidData = selectedStatus === "all" ? filteredData.filter((t) => t.status === "success") : filteredData;
+      const sumTotalNominal = sumValidData.reduce((s, t) => s + Number(t.total_amount || 0), 0);
+      const sumTotalItems = filteredData.reduce((s, t) => {
+        return s + (Array.isArray(t.items) ? t.items.length : 0);
+      }, 0);
+
+      const methodCounts: Record<string, number> = {};
+      filteredData.forEach((t) => {
+        const method = t.payment_method_name || "Tidak Diketahui";
+        methodCounts[method] = (methodCounts[method] || 0) + 1;
+      });
+      const topMethod = Object.entries(methodCounts).sort((a, b) => b[1] - a[1])[0];
+      const sumPangsaDominan = topMethod ? `${topMethod[0]} (${((topMethod[1] / (sumTotalTransaksi || 1)) * 100).toFixed(1)}%)` : "-";
+
+      const summaryHeaders = ["Total Transaksi", "Total Nominal", "Total Item Terjual", "Pangsa Dominan"];
+      const summaryValues = [
+        sumTotalTransaksi,
+        Number(sumTotalNominal),
+        sumTotalItems,
+        sumPangsaDominan
+      ];
+
+      // Render Summary with Merged Cells to allow more width
+      // Pair 1: A-B, Pair 2: C-D, Pair 3: E-F, Pair 4: G-H
+      summaryHeaders.forEach((h, i) => {
+        const colStart = (i * 2); // 0, 2, 4, 6
+        const startCell = ws.getCell(currentRow, colStart + 1);
+
+        ws.mergeCells(currentRow, colStart + 1, currentRow, colStart + 2); // Merge 2 columns
+        startCell.value = h;
+        startCell.fill = headerFill;
+        startCell.font = headerFont;
+        startCell.alignment = centerAlign;
+        startCell.border = borderStyle;
+
+        // Apply style to the merged neighbor as well for border consistency
+        ws.getCell(currentRow, colStart + 2).border = borderStyle;
+      });
+      currentRow++;
+
+      summaryValues.forEach((v, i) => {
+        const colStart = (i * 2);
+        const startCell = ws.getCell(currentRow, colStart + 1);
+
+        ws.mergeCells(currentRow, colStart + 1, currentRow, colStart + 2);
+        startCell.value = v;
+        startCell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        startCell.border = borderStyle;
+        startCell.font = { bold: true, size: 12 };
+        if (i === 1) startCell.numFmt = '#,##0';
+
+        ws.getCell(currentRow, colStart + 2).border = borderStyle;
+      });
+      currentRow += 2;
+
+      // 3. Main Data Headers
+      const headers = ["No", "No. Order", "Waktu", "Outlet", "Pelanggan", "Status", "Metode Bayar", "Total Nominal", "Keterangan"];
+      const headerRow = ws.getRow(currentRow);
+      headerRow.values = headers;
+
+      headers.forEach((h, i) => {
+        const cell = ws.getCell(currentRow, i + 1);
+        cell.fill = headerFill;
+        cell.font = headerFont;
+        cell.alignment = centerAlign;
+        cell.border = borderStyle;
+      });
+      currentRow++;
+
+      // Data
+      filteredData.forEach((item, index) => {
+        const rowValues = [
+          index + 1,
+          item.order_number || "-",
+          new Date(item.created_at).toLocaleString("id-ID"),
+          item.outlet?.name || "-",
+          item.customer?.name || "Umum",
+          item.status || "-",
+          item.payment_method_name || "-",
+          Number(item.total_amount || 0),
+          item.note || "-"
+        ];
+        const row = ws.getRow(currentRow);
+        row.values = rowValues;
+
+        // Styles for data row
+        row.eachCell((cell, colNumber) => {
+          cell.border = borderStyle;
+          cell.alignment = { vertical: 'middle', wrapText: true };
+          if (colNumber === 1 || colNumber === 6 || colNumber === 2) {
+            cell.alignment = { ...cell.alignment, horizontal: 'center' };
+          }
+          if (colNumber === 8) { // Total Nominal (H)
+            cell.numFmt = '#,##0';
+          }
+        });
+        currentRow++;
+      });
+
+      currentRow += 2;
+
+      // Column Widths
+      ws.getColumn(1).width = 5;
+      ws.getColumn(2).width = 20;
+      ws.getColumn(3).width = 22;
+      ws.getColumn(4).width = 20;
+      ws.getColumn(5).width = 20;
+      ws.getColumn(6).width = 15;
+      ws.getColumn(7).width = 20;
+      ws.getColumn(8).width = 15;
+      ws.getColumn(9).width = 30;
+
+      // Footer
+      ws.mergeCells(`A${currentRow}:I${currentRow}`);
+      const footerCell = ws.getCell(`A${currentRow}`);
+      footerCell.value = "Created by leeasy.id";
+      footerCell.font = { italic: true, color: { argb: '555555' }, size: 10 };
+      footerCell.alignment = centerAlign;
+
+      // Export
+      const buffer = await workbook.xlsx.writeBuffer();
+      const fileName = `Laporan_Transaksi_${dateStr.replace(/ /g, "_")}.xlsx`;
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      saveAs(blob, fileName);
+
+    } catch (e: any) {
+      console.error(e);
+      alert("Gagal export excel: " + e.message);
+    }
+  };
 
   const highlightText = (text: string, search: string) => {
     if (!search.trim()) return text;
-    
+
     const regex = new RegExp(`(${search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
     const parts = text.split(regex);
-    
+
     return (
       <span>
         {parts.map((part, index) => {
@@ -84,6 +404,9 @@ export default function TransactionPage() {
     const run = async () => {
       setLoading(true);
       setError(null);
+      
+
+
       try {
         const url = new URL(typeof window !== 'undefined' ? window.location.origin + "/api/transaction" : "http://localhost/api/transaction");
         if (selectedOutlet !== "all") url.searchParams.set("outlet_id", selectedOutlet);
@@ -98,15 +421,15 @@ export default function TransactionPage() {
         let list: Tx[] = Array.isArray(json?.data)
           ? json.data.filter((item: any) => item.status !== 'draft')
           : Array.isArray(json)
-          ? json.filter((item: any) => item.status !== 'draft')
-          : [];
-        
+            ? json.filter((item: any) => item.status !== 'draft')
+            : [];
+
         if (mounted) setData(list);
       } catch (e: any) {
         console.error("Fetch error:", e);
         if (mounted) {
-           setError(e?.message || "Gagal memuat data");
-           setData([]);
+          setError(e?.message || "Gagal memuat data");
+          setData([]);
         }
       } finally {
         if (mounted) setLoading(false);
@@ -123,15 +446,15 @@ export default function TransactionPage() {
     let mounted = true;
     const loadOutlets = async () => {
       try {
-        const res = await fetch('/api/outlet', { cache: 'no-store', credentials: 'include' });
+        const res = await fetch('/api/outlet?limit=1000', { cache: 'no-store', credentials: 'include' });
         if (res.status === 401) {
           if (mounted) router.push('/login');
           return;
         }
         const json = await res.json().catch(() => ({}));
         const rows: any[] = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
-        let opt = rows.map((o) => ({ id: o.id, name: o.name || '-' }));
-        
+        let opt = rows.map((o) => ({ id: String(o.id), name: o.name || '-' }));
+
         if (mounted) setOutlets(opt);
       } catch {
         if (mounted) setOutlets([]);
@@ -217,7 +540,7 @@ export default function TransactionPage() {
 
   const trendData = useMemo(() => {
     const dailyMap: Record<string, number> = {};
-    
+
     // Gunakan filteredData agar KONSISTEN dengan Total Nominal & Tabel
     filteredData.forEach((t) => {
       const dateKey = new Date(t.created_at).toLocaleDateString("en-CA"); // YYYY-MM-DD
@@ -235,6 +558,22 @@ export default function TransactionPage() {
 
     return sortedData;
   }, [filteredData]);
+
+  /* PAGINATION STATE */
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedStatus, selectedOutlet, startDate, endDate, selectedPaymentMethod]);
+
+  const paginatedData = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredData.slice(start, start + itemsPerPage);
+  }, [filteredData, currentPage]);
+
+  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
 
   const COLORS = [
     "#0ea5e9", // Sky 500
@@ -280,81 +619,80 @@ export default function TransactionPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
         {/* Pie Chart Section */}
-        <div className="lg:col-span-1 bg-white rounded-xl border border-[#e6eef7] p-5 shadow-sm flex flex-col">
+        <div id="chart-pie-card" className="lg:col-span-1 bg-white rounded-xl border border-[#e6eef7] p-5 shadow-sm flex flex-col">
           <div className="text-sm font-semibold text-[#1d2430] mb-4 flex items-center gap-2">
             <span>📊</span> Distribusi Metode Bayar
           </div>
-          
+
           <div className="flex flex-col sm:flex-row items-center gap-4 h-full">
             {/* Chart Area */}
             <div className="relative w-[180px] h-[180px] flex-shrink-0">
-               {/* Center Text */}
-               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10">
-                  <span className="text-[10px] text-gray-400 font-medium uppercase tracking-wide">Total</span>
-                  <span className="text-xl font-bold text-gray-800">{totalTransaksi}</span>
-               </div>
-               
-               {chartData.length > 0 ? (
-                 <ResponsiveContainer width="100%" height="100%">
-                   <PieChart>
-                     <Pie
-                       data={chartData}
-                       cx="50%"
-                       cy="50%"
-                       innerRadius={60}
-                       outerRadius={80}
-                       paddingAngle={3}
-                       dataKey="value"
-                       onMouseEnter={(_, index) => setPieIndex(index)}
-                       onMouseLeave={() => setPieIndex(undefined)}
-                       onClick={(data) => setSelectedMethodDetail(data.name)}
-                       className="cursor-pointer outline-none focus:outline-none"
-                     >
-                       {chartData.map((entry, index) => (
-                         <Cell 
-                           key={`cell-${index}`} 
-                           fill={COLORS[index % COLORS.length]} 
-                           stroke={pieIndex === index ? "#fff" : "transparent"}
-                           strokeWidth={pieIndex === index ? 2 : 0}
-                           style={{ 
-                             outline: 'none',
-                             filter: pieIndex === index ? 'drop-shadow(0px 4px 6px rgba(0,0,0,0.15))' : 'none',
-                             opacity: pieIndex !== undefined && pieIndex !== index ? 0.6 : 1,
-                             transition: 'all 0.3s ease'
-                           }}
-                           className="transition-all duration-300"
-                         />
-                       ))}
-                     </Pie>
-                     <Tooltip 
-                       cursor={false}
-                       contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                     />
-                   </PieChart>
-                 </ResponsiveContainer>
-               ) : (
-                 <div className="flex items-center justify-center h-full text-gray-300 text-xs italic">
-                   No Data
-                 </div>
-               )}
+              {/* Center Text */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10">
+                <span className="text-[10px] text-gray-400 font-medium uppercase tracking-wide">Total</span>
+                <span className="text-xl font-bold text-gray-800">{totalTransaksi}</span>
+              </div>
+
+              {chartData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={chartData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={80}
+                      paddingAngle={3}
+                      dataKey="value"
+                      onMouseEnter={(_, index) => setPieIndex(index)}
+                      onMouseLeave={() => setPieIndex(undefined)}
+                      onClick={(data) => setSelectedMethodDetail(data.name)}
+                      className="cursor-pointer outline-none focus:outline-none"
+                    >
+                      {chartData.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={COLORS[index % COLORS.length]}
+                          stroke={pieIndex === index ? "#fff" : "transparent"}
+                          strokeWidth={pieIndex === index ? 2 : 0}
+                          style={{
+                            outline: 'none',
+                            filter: pieIndex === index ? 'drop-shadow(0px 4px 6px rgba(0,0,0,0.15))' : 'none',
+                            opacity: pieIndex !== undefined && pieIndex !== index ? 0.6 : 1,
+                            transition: 'all 0.3s ease'
+                          }}
+                          className="transition-all duration-300"
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      cursor={false}
+                      contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex items-center justify-center h-full text-gray-300 text-xs italic">
+                  No Data
+                </div>
+              )}
             </div>
 
             {/* Custom Legend */}
             <div className="flex-1 w-full flex flex-col justify-center gap-2 overflow-y-auto max-h-[200px] pr-1">
               {chartData.map((entry, index) => (
-                <div 
-                  key={index} 
-                  className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all ${
-                    pieIndex === index ? 'bg-gray-50 ring-1 ring-gray-200' : 'hover:bg-gray-50'
-                  }`}
+                <div
+                  key={index}
+                  className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all ${pieIndex === index ? 'bg-gray-50 ring-1 ring-gray-200' : 'hover:bg-gray-50'
+                    }`}
                   onMouseEnter={() => setPieIndex(index)}
                   onMouseLeave={() => setPieIndex(undefined)}
                   onClick={() => setSelectedMethodDetail(entry.name)}
                 >
                   <div className="flex items-center gap-2 overflow-hidden">
-                    <div 
-                      className="w-3 h-3 rounded-full flex-shrink-0 shadow-sm" 
-                      style={{ backgroundColor: COLORS[index % COLORS.length] }} 
+                    <div
+                      className="w-3 h-3 rounded-full flex-shrink-0 shadow-sm"
+                      style={{ backgroundColor: COLORS[index % COLORS.length] }}
                     />
                     <span className={`text-xs text-gray-600 truncate font-medium ${pieIndex === index ? 'text-gray-900' : ''}`}>
                       {entry.name}
@@ -378,16 +716,16 @@ export default function TransactionPage() {
             Let's put filters in the remaining 2/3 on desktop or keep them separate.
         */}
         <div className="lg:col-span-2 flex flex-col gap-4">
-          <div className="bg-white border border-[#e6eef7] rounded-xl p-5 shadow-sm flex flex-col h-full w-full">
+          <div id="chart-trend-card" className="bg-white border border-[#e6eef7] rounded-xl p-5 shadow-sm flex flex-col h-full w-full">
             <div className="flex items-center justify-between mb-2">
               <div className="text-sm font-semibold text-[#1d2430] flex items-center gap-2">
                 <span className="text-lg">📈</span> Tren Pendapatan
               </div>
               <div className="text-xs font-medium px-2 py-1 bg-blue-50 text-blue-700 rounded-lg">
-                Rata-rata: {formatRp(totalNominal / (validData.length || 1))} / Trx
+                Rata-rata: {formatRp(totalNominal / (trendData.length || 1))} / Hari
               </div>
             </div>
-            
+
             <p className="text-xs text-[#7a8190] mb-4">
               Grafik pergerakan omset transaksi harian (Sesuai Filter Tabel).
             </p>
@@ -398,20 +736,20 @@ export default function TransactionPage() {
                   <AreaChart data={trendData}>
                     <defs>
                       <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4}/>
-                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05}/>
+                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
+                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                    <XAxis 
-                      dataKey="displayDate" 
+                    <XAxis
+                      dataKey="displayDate"
                       axisLine={false}
                       tickLine={false}
                       tick={{ fontSize: 11, fill: '#94a3b8' }}
                       dy={10}
                       minTickGap={30}
                     />
-                    <YAxis 
+                    <YAxis
                       hide={false}
                       axisLine={false}
                       tickLine={false}
@@ -419,10 +757,10 @@ export default function TransactionPage() {
                       tickFormatter={(value) => `${value / 1000}k`}
                       width={40}
                     />
-                    <Tooltip 
-                      contentStyle={{ 
-                        borderRadius: '12px', 
-                        border: '1px solid rgba(255, 255, 255, 0.8)', 
+                    <Tooltip
+                      contentStyle={{
+                        borderRadius: '12px',
+                        border: '1px solid rgba(255, 255, 255, 0.8)',
                         boxShadow: '0 8px 32px rgba(0, 0, 0, 0.08)',
                         fontSize: '12px',
                         padding: '12px',
@@ -434,13 +772,13 @@ export default function TransactionPage() {
                       labelStyle={{ color: '#64748b', marginBottom: '4px', fontSize: '11px', fontWeight: 500 }}
                       cursor={{ stroke: '#93c5fd', strokeWidth: 1, strokeDasharray: '4 4' }}
                     />
-                    <Area 
-                      type="monotone" 
-                      dataKey="total" 
-                      stroke="#3b82f6" 
+                    <Area
+                      type="monotone"
+                      dataKey="total"
+                      stroke="#3b82f6"
                       strokeWidth={3}
-                      fillOpacity={1} 
-                      fill="url(#colorTotal)" 
+                      fillOpacity={1}
+                      fill="url(#colorTotal)"
                       animationDuration={1500}
                       activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2, fill: '#3b82f6' }}
                     />
@@ -462,7 +800,7 @@ export default function TransactionPage() {
       <div className="bg-white rounded-xl border border-[#e6eef7] p-5 mb-4 shadow-sm">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
           {/* Search */}
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-3">
             <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Pencarian</label>
             <div className="h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] flex items-center gap-2 focus-within:ring-2 focus-within:ring-[#1283e3]/20 focus-within:border-[#1283e3] transition-all">
               <span className="text-[#94a3b8]">🔍</span>
@@ -482,7 +820,7 @@ export default function TransactionPage() {
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-xs font-medium text-[#7a8190]">Periode Transaksi</label>
               {(startDate || endDate) && (
-                <button 
+                <button
                   onClick={() => { setStartDate(""); setEndDate(""); }}
                   className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-medium"
                 >
@@ -508,20 +846,16 @@ export default function TransactionPage() {
           </div>
 
           {/* Filters Row */}
-          <div className="lg:col-span-4 grid grid-cols-3 gap-3">
-             {/* Outlet */}
-             <div>
+          <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {/* Outlet */}
+            <div className="relative z-50">
               <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Outlet</label>
-              <select
-                className="w-full h-10 px-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+              <SearchableSelect
+                options={outlets}
                 value={selectedOutlet}
-                onChange={(e) => setSelectedOutlet(e.target.value)}
-              >
-                <option value="all">Semua</option>
-                {outlets.map((o) => (
-                  <option key={o.id} value={o.id}>{o.name}</option>
-                ))}
-              </select>
+                onChange={setSelectedOutlet}
+                placeholder="Semua"
+              />
             </div>
 
             {/* Status */}
@@ -540,7 +874,7 @@ export default function TransactionPage() {
             </div>
 
             {/* Payment Method */}
-             <div>
+            <div>
               <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Metode Bayar</label>
               <select
                 className="w-full h-10 px-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
@@ -554,6 +888,18 @@ export default function TransactionPage() {
                   </option>
                 ))}
               </select>
+            </div>
+
+            {/* Export Button */}
+            <div>
+              <label className="block text-xs font-medium text-transparent mb-1.5">.</label>
+              <button
+                onClick={handleExportExcel}
+                className="w-full h-10 px-2 rounded-lg bg-green-50 text-green-600 border border-green-200 text-sm font-semibold hover:bg-green-100 transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                title="Export Data ke Excel"
+              >
+                <span>📊 Excel</span>
+              </button>
             </div>
           </div>
         </div>
@@ -595,8 +941,8 @@ export default function TransactionPage() {
                     </td>
                   </tr>
                 )}
-                {!loading && !error && filteredData.length > 0 && (
-                  filteredData.map((t) => (
+                {!loading && !error && paginatedData.length > 0 && (
+                  paginatedData.map((t) => (
                     <tr
                       key={t.id}
                       onClick={() => setDetail(t)}
@@ -611,17 +957,22 @@ export default function TransactionPage() {
                         {isSearchFocused && search ? highlightText(t.outlet?.name || "-", search) : (t.outlet?.name || "-")}
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          t.status === 'success' ? 'bg-green-100 text-green-800' :
-                          t.status === 'cancelled' ? 'bg-red-100 text-red-800' :
-                          t.status === 'failed' ? 'bg-yellow-100 text-yellow-800' :
-                          'bg-gray-100 text-gray-800'
-                        }`}>
-                          {t.status || "-"}
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold
+                            ${t.status === "success" ? "bg-green-50 text-green-600" :
+                              t.status === "cancelled" ? "bg-red-50 text-red-600" :
+                                t.status === "draft" ? "bg-gray-50 text-gray-600" :
+                                  "bg-yellow-50 text-yellow-600"
+                            }`}
+                        >
+                          {t.status === "success" ? "Sukses" :
+                            t.status === "cancelled" ? "Batal" :
+                              t.status === "draft" ? "Draft" :
+                                t.status === "failed" ? "Gagal" : t.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-center pr-2">{t.payment_method_name || "-"}</td>
-                      <td className="px-4 py-3 text-center pr-2 font-semibold">{formatRp(t.total_amount)}</td>
+                      <td className="px-4 py-3 text-center text-[#525a69]">{t.payment_method_name || "-"}</td>
+                      <td className="px-4 py-3 text-center font-medium text-[#1d2430]">{formatRp(t.total_amount)}</td>
                     </tr>
                   ))
                 )}
@@ -629,21 +980,70 @@ export default function TransactionPage() {
             </table>
           </div>
         </div>
+
+        {/* PAGINATION CONTROLS */}
+        {!loading && !error && filteredData.length > 0 && (
+          <div className="flex items-center justify-between px-4 py-3 border-t border-[#eef2f7] bg-gray-50/50">
+            <div className="text-sm text-gray-500">
+              Menampilkan {((currentPage - 1) * itemsPerPage) + 1} - {Math.min(currentPage * itemsPerPage, filteredData.length)} dari {filteredData.length} data
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1 text-xs rounded border bg-white disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors text-gray-700"
+              >
+                Prev
+              </button>
+              <div className="flex items-center gap-1">
+                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  let pageNum = i + 1;
+                  if (totalPages > 5) {
+                     if(currentPage > 3) pageNum = currentPage - 2 + i;
+                     if(pageNum > totalPages) pageNum = totalPages - (4 - i); 
+                     // Fix negative page nums if currentPage is near end but totalPages huge
+                     if(pageNum < 1) pageNum = i + 1; 
+                  }
+                  
+                  return (
+                    <button
+                      key={pageNum}
+                      onClick={() => setCurrentPage(pageNum)}
+                      className={`w-7 h-7 flex items-center justify-center rounded text-xs border transition-colors
+                        ${currentPage === pageNum 
+                          ? "bg-blue-600 text-white border-blue-600" 
+                          : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"}`}
+                    >
+                      {pageNum}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1 text-xs rounded border bg-white disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors text-gray-700"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {detail && (
-        <div 
+        <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
           onClick={() => setDetail(null)}
         >
-          <div 
+          <div
             className="bg-white rounded-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-5 py-4 border-b">
               <div className="font-semibold text-lg">Detail Transaksi</div>
-              <button 
-                className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 text-sm font-medium transition-colors" 
+              <button
+                className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 text-sm font-medium transition-colors"
                 onClick={() => setDetail(null)}
               >
                 Tutup
@@ -676,16 +1076,16 @@ export default function TransactionPage() {
 
               <div>
                 <div className="text-[#1d2430] font-semibold mb-2">Produk</div>
-                
+
                 {/* Group items by order_type */}
                 {(() => {
                   const items = detail?.items || [];
                   const dineInItems = items.filter((it: any) => it.order_type === 'DINE_IN');
                   const takeAwayItems = items.filter((it: any) => it.order_type === 'TAKE_AWAY');
-                  
+
                   const renderProductTable = (tableItems: any[], title: string, bgColor: string) => {
                     if (tableItems.length === 0) return null;
-                    
+
                     return (
                       <div className="mb-4">
                         <h5 className="font-semibold text-gray-800 mb-2 flex items-center gap-2">
@@ -720,11 +1120,10 @@ export default function TransactionPage() {
                                     {it.menu_name || "-"}
                                   </td>
                                   <td className="p-2 border text-center w-[12%]">
-                                    <span className={`px-2 py-1 rounded text-xs font-medium ${
-                                      it.item_type === 'PROMO' 
-                                        ? 'bg-yellow-100 text-yellow-800' 
-                                        : 'bg-green-100 text-green-800'
-                                    }`}>
+                                    <span className={`px-2 py-1 rounded text-xs font-medium ${it.item_type === 'PROMO'
+                                      ? 'bg-yellow-100 text-yellow-800'
+                                      : 'bg-green-100 text-green-800'
+                                      }`}>
                                       {it.item_type || "-"}
                                     </span>
                                   </td>
@@ -740,7 +1139,7 @@ export default function TransactionPage() {
                       </div>
                     );
                   };
-                  
+
                   return (
                     <>
                       {renderProductTable(dineInItems, 'Dine In', 'bg-orange-100 text-orange-800')}
@@ -765,7 +1164,7 @@ export default function TransactionPage() {
                       const subtotal = Number(detail.total_amount || 0);
                       const discount = 0; // Tidak ada discount di dashboard
                       const totalAfter = Math.max(0, subtotal - discount);
-                      
+
                       if (discount > 0) {
                         return (
                           <span className="flex flex-col items-end">
@@ -813,11 +1212,11 @@ export default function TransactionPage() {
         </div>
       )}
       {selectedMethodDetail && (
-        <div 
+        <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-[45] p-4"
           onClick={() => setSelectedMethodDetail(null)}
         >
-          <div 
+          <div
             className="bg-white rounded-xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
@@ -829,8 +1228,8 @@ export default function TransactionPage() {
                   {selectedMethodDetail}
                 </div>
               </div>
-              <button 
-                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors" 
+              <button
+                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors"
                 onClick={() => setSelectedMethodDetail(null)}
               >
                 ✕
@@ -840,10 +1239,10 @@ export default function TransactionPage() {
             {/* Content Logic */}
             {(() => {
               // Filter data khusus metode ini
-              const methodTxs = filteredData.filter(t => 
+              const methodTxs = filteredData.filter(t =>
                 (t.payment_method_name || "Tidak Diketahui") === selectedMethodDetail
               );
-              
+
               const methodTotal = methodTxs.reduce((acc, curr) => acc + Number(curr.total_amount || 0), 0);
               const methodCount = methodTxs.length;
               const successCount = methodTxs.filter(t => t.status === 'success').length;
@@ -852,20 +1251,20 @@ export default function TransactionPage() {
                 <div className="flex flex-col h-full overflow-hidden">
                   {/* Summary Cards Mini */}
                   <div className="grid grid-cols-3 gap-4 p-6 bg-white border-b border-gray-100">
-                     <div className="bg-blue-50/50 border border-blue-100 p-3 rounded-xl">
-                        <div className="text-xs text-blue-600 font-medium mb-1">Total Masuk</div>
-                        <div className="text-lg font-bold text-gray-900">{formatRp(methodTotal)}</div>
-                     </div>
-                     <div className="bg-purple-50/50 border border-purple-100 p-3 rounded-xl">
-                        <div className="text-xs text-purple-600 font-medium mb-1">Jumlah Transaksi</div>
-                        <div className="text-lg font-bold text-gray-900">{methodCount} <span className="text-xs font-normal text-gray-500">order</span></div>
-                     </div>
-                     <div className="bg-emerald-50/50 border border-emerald-100 p-3 rounded-xl">
-                        <div className="text-xs text-emerald-600 font-medium mb-1">Sukses Rate</div>
-                        <div className="text-lg font-bold text-gray-900">
-                          {methodCount > 0 ? ((successCount / methodCount) * 100).toFixed(0) : 0}%
-                        </div>
-                     </div>
+                    <div className="bg-blue-50/50 border border-blue-100 p-3 rounded-xl">
+                      <div className="text-xs text-blue-600 font-medium mb-1">Total Masuk</div>
+                      <div className="text-lg font-bold text-gray-900">{formatRp(methodTotal)}</div>
+                    </div>
+                    <div className="bg-purple-50/50 border border-purple-100 p-3 rounded-xl">
+                      <div className="text-xs text-purple-600 font-medium mb-1">Jumlah Transaksi</div>
+                      <div className="text-lg font-bold text-gray-900">{methodCount} <span className="text-xs font-normal text-gray-500">order</span></div>
+                    </div>
+                    <div className="bg-emerald-50/50 border border-emerald-100 p-3 rounded-xl">
+                      <div className="text-xs text-emerald-600 font-medium mb-1">Sukses Rate</div>
+                      <div className="text-lg font-bold text-gray-900">
+                        {methodCount > 0 ? ((successCount / methodCount) * 100).toFixed(0) : 0}%
+                      </div>
+                    </div>
                   </div>
 
                   {/* Table List */}
@@ -883,8 +1282,8 @@ export default function TransactionPage() {
                       <tbody className="divide-y divide-gray-100">
                         {methodTxs.length > 0 ? (
                           methodTxs.map((t) => (
-                            <tr 
-                              key={t.id} 
+                            <tr
+                              key={t.id}
                               className="hover:bg-blue-50/40 cursor-pointer transition-colors"
                               onClick={() => setDetail(t)} // Buka detail single transaction
                             >
@@ -894,11 +1293,10 @@ export default function TransactionPage() {
                               <td className="px-6 py-3 font-medium text-gray-900">{t.order_number}</td>
                               <td className="px-6 py-3 text-gray-600">{t.customer?.name || "-"}</td>
                               <td className="px-6 py-3 text-center">
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
-                                  t.status === 'success' ? 'bg-green-100 text-green-700' :
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${t.status === 'success' ? 'bg-green-100 text-green-700' :
                                   t.status === 'cancelled' ? 'bg-red-100 text-red-700' :
-                                  'bg-gray-100 text-gray-700'
-                                }`}>
+                                    'bg-gray-100 text-gray-700'
+                                  }`}>
                                   {t.status}
                                 </span>
                               </td>

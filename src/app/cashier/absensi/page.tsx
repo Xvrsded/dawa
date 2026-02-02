@@ -49,9 +49,14 @@ function buildOsmEmbed(lat: number, lon: number, deltaDeg = 0.01): string {
 export default function AbsensiPage() {
   const { setAttendanceChangedTick, sidebarOpen } = useCashierState();
 
-  const [now, setNow] = useState<Date>(new Date());
+  const [now, setNow] = useState<Date>(() => new Date());
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
+    const t = setInterval(() => {
+      // Gunakan waktu Jakarta (WIB/UTC+7)
+      const currentTime = new Date();
+      const jakartaTime = new Date(currentTime.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+      setNow(jakartaTime);
+    }, 1000);
     return () => clearInterval(t);
   }, []);
   const [isClient, setIsClient] = useState(false);
@@ -335,7 +340,9 @@ export default function AbsensiPage() {
     ctx.drawImage(video, 0, 0, width, height);
 
     const ts = new Date();
-    const tsText = ts.toLocaleString("id-ID");
+    // Konversi ke waktu Jakarta untuk timestamp foto
+    const jakartaTime = new Date(ts.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+    const tsText = jakartaTime.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" });
     const boxHeight = 32;
     ctx.fillStyle = "rgba(0,0,0,0.6)";
     ctx.fillRect(0, height - boxHeight, width, boxHeight);
@@ -769,13 +776,13 @@ export default function AbsensiPage() {
   const formatTime = (iso?: string | null) => {
     if (!iso) return "-";
     const d = new Date(iso);
-    return d.toLocaleTimeString("id-ID", { hour12: false });
+    return d.toLocaleTimeString("id-ID", { hour12: false, timeZone: "Asia/Jakarta" });
   };
 
   const formatDate = (iso?: string | null) => {
     if (!iso) return "-";
     const d = new Date(iso);
-    return d.toLocaleDateString("id-ID");
+    return d.toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" });
   };
 
   // Format waktu jadwal (TIME dari DB) menjadi HH:MM
@@ -919,7 +926,7 @@ export default function AbsensiPage() {
                 suppressHydrationWarning
               >
                 <span className={`font-semibold ${sidebarOpen ? "block lg:hidden" : "block sm:hidden"}`}>Waktu:</span>{" "}
-                {isClient ? now.toLocaleString("id-ID") : ""}
+                {isClient ? now.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : ""}
               </div>
             </div>
 
@@ -1012,7 +1019,7 @@ export default function AbsensiPage() {
                           className="mt-1 text-[11px] sm:text-xs text-gray-600 font-semibold"
                           suppressHydrationWarning
                         >
-                          Timestamp: {isClient ? now.toLocaleString("id-ID") : ""}
+                          Timestamp: {isClient ? now.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : ""}
                         </div>
                       </div>
 
@@ -1072,7 +1079,7 @@ export default function AbsensiPage() {
                             className="mt-1 text-[11px] text-gray-600 font-semibold"
                             suppressHydrationWarning
                           >
-                            Timestamp: {isClient ? now.toLocaleString("id-ID") : ""}
+                            Timestamp: {isClient ? now.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : ""}
                           </div>
                         </div>
                       ) : (
@@ -1553,7 +1560,7 @@ export default function AbsensiPage() {
             <h4 className="text-lg font-semibold text-gray-900 mb-2">Konfirmasi Check Out</h4>
             <p className="text-sm text-gray-700 mb-4">
               Apakah anda yakin ingin melakukan Check Out pada jam{" "}
-              {now.toLocaleTimeString("id-ID", { hour12: false })}?
+              {now.toLocaleTimeString("id-ID", { hour12: false, timeZone: "Asia/Jakarta" })}?
             </p>
             <div className="flex gap-3">
               <button

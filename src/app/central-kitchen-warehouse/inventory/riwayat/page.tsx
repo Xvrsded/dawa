@@ -383,17 +383,35 @@ export default function RiwayatPage() {
                     <table className="min-w-full divide-y divide-gray-200 text-sm">
                       <thead className="bg-gray-50">
                         <tr>
-                          <th scope="col" className="px-6 py-4 text-left font-semibold text-gray-900 uppercase tracking-wider text-xs">
+                          <th
+                            scope="col"
+                            className="px-6 py-4 text-left font-semibold text-gray-900 uppercase tracking-wider text-xs"
+                          >
                             Nama Barang
                           </th>
-                          <th scope="col" className="px-6 py-4 text-left font-semibold text-gray-900 uppercase tracking-wider text-xs">
+                          <th
+                            scope="col"
+                            className="px-6 py-4 text-left font-semibold text-gray-900 uppercase tracking-wider text-xs"
+                          >
                             Satuan
                           </th>
-                          <th scope="col" className="px-6 py-4 text-right font-semibold text-gray-900 uppercase tracking-wider text-xs">
+                          <th
+                            scope="col"
+                            className="px-6 py-4 text-right font-semibold text-gray-900 uppercase tracking-wider text-xs"
+                          >
                             Rusak
                           </th>
-                          <th scope="col" className="px-6 py-4 text-right font-semibold text-gray-900 uppercase tracking-wider text-xs">
+                          <th
+                            scope="col"
+                            className="px-6 py-4 text-right font-semibold text-gray-900 uppercase tracking-wider text-xs"
+                          >
                             Jumlah
+                          </th>
+                          <th
+                            scope="col"
+                            className="px-6 py-4 text-right font-semibold text-gray-900 uppercase tracking-wider text-xs"
+                          >
+                            Stok Akhir
                           </th>
                         </tr>
                       </thead>
@@ -413,6 +431,9 @@ export default function RiwayatPage() {
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-right text-gray-900 font-semibold">
                               {item.qty}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-right text-gray-900 font-semibold">
+                              {Math.max(0, item.qty - item.rusak)}
                             </td>
                           </tr>
                         ))}

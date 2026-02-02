@@ -3,33 +3,30 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import * as XLSX from 'xlsx';
-import { 
-  SearchIcon, 
-  FilterIcon, 
-  DownloadIcon, 
+import {
+  SearchIcon,
+  FilterIcon,
+  DownloadIcon,
   CalendarIcon,
   BuildingIcon,
   ShoppingBagIcon,
-  TrendingUpIcon,
-  InfoIcon
+  TrendingUpIcon
 } from "../../components/Icons";
 
-interface SalesReport {
+type CashLedgerRow = {
   id: string;
-  order_number: string;
-  total_amount: number;
-  total_cost: number;
-  discount_amount: number;
-  payment_method: string;
-  note: string;
+  outlet_id: string | null;
+  cash_ledger_category_id: string | null;
+  amount: number;
+  description: string | null;
+  file_attachment?: string | null;
+  source_type?: string | null;
   created_at: string;
-  outlet_name: string;
-  outlet_code: string;
-  customer_name: string;
-  customer_wa: string;
-  total_items: number;
-  total_qty: number;
-}
+  updated_at?: string | null;
+  outlet_name?: string | null;
+  category_name?: string | null;
+  category_type?: string | null;
+};
 
 interface Outlet {
   id: string;
@@ -42,11 +39,9 @@ export default function RiwayatLaporanPenjualanPage() {
   const [selectedOutlet, setSelectedOutlet] = useState("");
   const [dateRange, setDateRange] = useState("all");
   const [sortBy, setSortBy] = useState("Tanggal Terbaru");
-  const [showInfoModal, setShowInfoModal] = useState(false);
-  const [selectedReport, setSelectedReport] = useState<any>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [salesReports, setSalesReports] = useState<SalesReport[]>([]);
+  const [salesReports, setSalesReports] = useState<CashLedgerRow[]>([]);
   const [outlets, setOutlets] = useState<Outlet[]>([]);
   const [summary, setSummary] = useState({
     totalSales: 0,
@@ -79,52 +74,87 @@ export default function RiwayatLaporanPenjualanPage() {
 
   // Fetch sales reports
   useEffect(() => {
-    const fetchSalesReports = async () => {
+    const fetchSalesReports = async (): Promise<void> => {
       setIsLoading(true);
       try {
         const params = new URLSearchParams();
-        if (selectedOutlet) params.append('outlet_id', selectedOutlet);
-        if (dateRange && dateRange !== 'all') {
+        if (selectedOutlet) params.append("outlet_id", selectedOutlet);
+        if (dateRange && dateRange !== "all") {
           const endDate = new Date();
           const startDate = new Date();
           startDate.setDate(endDate.getDate() - parseInt(dateRange));
-          params.append('start_date', startDate.toISOString().split('T')[0]);
-          params.append('end_date', endDate.toISOString().split('T')[0]);
+          params.append("start_date", startDate.toISOString().split("T")[0]);
+          params.append("end_date", endDate.toISOString().split("T")[0]);
         }
-        params.append('page', '1');
-        params.append('limit', '50');
+        params.append("type", "in");
 
-        const response = await fetch(`/api/laporan-penjualan?${params}`, { credentials: 'include', cache: 'no-store' });
+        const response = await fetch(`/api/cash-ledger?${params.toString()}`, {
+          credentials: "include",
+          cache: "no-store",
+        });
         if (response.status === 401) {
-          router.push('/login');
+          setErrorMsg("Session habis. Silakan login kembali.");
+          router.push("/login");
           return;
         }
         const data = await response.json();
-        
+
         if (data.success) {
-          setSalesReports(data.data);
-          
+          const rows: CashLedgerRow[] = Array.isArray(data.data) ? data.data : [];
+          setSalesReports(rows);
+
           // Calculate summary
-          const totalSales = data.data.reduce((sum: number, report: SalesReport) => sum + parseFloat(report.total_amount.toString()), 0);
-          const totalTransactions = data.data.length;
-          const uniqueOutlets = new Set(data.data.map((report: SalesReport) => report.outlet_name)).size;
-          const averagePerTransaction = data.data.length > 0 ? totalSales / data.data.length : 0;
-          
+          const totalSales = rows.reduce(
+            (sum: number, r: CashLedgerRow) => sum + Number(r.amount || 0),
+            0
+          );
+          const totalTransactions = rows.length;
+          const uniqueOutlets = new Set(
+            rows.map((r: CashLedgerRow) => r.outlet_name || "")
+          ).size;
+          const averagePerTransaction = rows.length > 0 ? totalSales / rows.length : 0;
+
           setSummary({
             totalSales,
             totalTransactions,
             activeOutlets: uniqueOutlets,
-            averagePerTransaction
+            averagePerTransaction,
           });
         }
       } catch (error) {
-        console.error('Error fetching sales reports:', error);
+        console.error("Error fetching cash ledger (in):", error);
       } finally {
         setIsLoading(false);
       }
     };
-    fetchSalesReports();
+
+    void fetchSalesReports();
   }, [selectedOutlet, dateRange]);
+
+  const handleDelete = async (report: SalesReport) => {
+    if (!confirm('Apakah Anda yakin ingin menghapus laporan ini? Data akan dipindahkan ke Recycle Bin.')) return;
+
+    try {
+      const params = new URLSearchParams({
+          id: report.id
+      });
+
+      const response = await fetch(`/api/laporan-penjualan?${params}`, {
+        method: 'DELETE',
+      });
+      const result = await response.json();
+
+      if (result.success) {
+        alert("Laporan berhasil dihapus");
+        loadReports();
+      } else {
+        alert("Gagal menghapus laporan: " + result.error);
+      }
+    } catch (error) {
+      console.error("Error deleting report:", error);
+      alert("Terjadi kesalahan saat menghapus laporan");
+    }
+  };
 
   // Derived data: apply client-side sort & search
   const sortedReports = [...salesReports].sort((a, b) => {
@@ -134,10 +164,10 @@ export default function RiwayatLaporanPenjualanPage() {
       );
     }
     if (sortBy === "Jumlah Terbesar") {
-      return Number(b.total_amount) - Number(a.total_amount);
+      return Number(b.amount) - Number(a.amount);
     }
     if (sortBy === "Jumlah Terkecil") {
-      return Number(a.total_amount) - Number(b.total_amount);
+      return Number(a.amount) - Number(b.amount);
     }
     // Default: Tanggal Terbaru
     return (
@@ -152,75 +182,86 @@ export default function RiwayatLaporanPenjualanPage() {
       .toLocaleDateString("id-ID")
       .toLowerCase();
     return (
-      report.outlet_name.toLowerCase().includes(q) ||
-      (report.customer_name || "").toLowerCase().includes(q) ||
-      (report.note || "").toLowerCase().includes(q) ||
-      String(report.order_number || "").toLowerCase().includes(q) ||
-      String(report.total_amount).includes(q) ||
+      String(report.outlet_name || "").toLowerCase().includes(q) ||
+      String(report.category_name || "").toLowerCase().includes(q) ||
+      String(report.description || "").toLowerCase().includes(q) ||
+      String(report.amount).includes(q) ||
       dateStr.includes(q)
     );
   });
 
   const handleDownloadExcel = () => {
     setIsDownloading(true);
-    
+
     // Create Excel data from real data
-    const headers = ["Tanggal", "Outlet", "Customer", "Order Number", "Total Amount", "Payment Method", "Total Items"];
+    const headers = ["Tanggal", "Outlet", "Kategori", "Jumlah", "Deskripsi"];
     const data = [
       headers,
       ...filteredReports.map(report => [
         new Date(report.created_at).toLocaleDateString('id-ID'),
-        report.outlet_name,
-        report.customer_name || '-',
-        report.order_number || '-',
-        Math.round(report.total_amount).toLocaleString('id-ID'),
-        report.payment_method || '-',
-        report.total_items
+        report.outlet_name || '-',
+        report.category_name || '-',
+        Math.round(Number(report.amount || 0)).toLocaleString('id-ID'),
+        report.description || '-'
       ])
     ];
+
+    // Add footer
+    data.push([""]); // Spacer
+    data.push(["Created by leeasy.id"]);
 
     // Create workbook and worksheet
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet(data);
-    
+
     // Set column widths
     ws['!cols'] = [
       { wch: 12 }, // Tanggal
       { wch: 20 }, // Outlet
-      { wch: 15 }, // Customer
-      { wch: 15 }, // Order Number
-      { wch: 15 }, // Total Amount
-      { wch: 15 }, // Payment Method
-      { wch: 12 }  // Total Items
+      { wch: 20 }, // Kategori
+      { wch: 15 }, // Jumlah
+      { wch: 30 }  // Deskripsi
     ];
 
+    // Merge footer
+    const footerRowIndex = data.length - 1;
+    if (!ws['!merges']) ws['!merges'] = [];
+    ws['!merges'].push({ s: { r: footerRowIndex, c: 0 }, e: { r: footerRowIndex, c: 6 } });
+
+    // Attempt styling (center align)
+    const footerCell = XLSX.utils.encode_cell({ r: footerRowIndex, c: 0 });
+    if (ws[footerCell]) {
+      ws[footerCell].s = {
+        font: { italic: true, color: { rgb: "555555" } },
+        alignment: { horizontal: "center" }
+      };
+    }
+
     // Add worksheet to workbook (sheet name maks 31 karakter)
-    XLSX.utils.book_append_sheet(wb, ws, "Laporan Penjualan Outlet");
+    XLSX.utils.book_append_sheet(wb, ws, "Kas Masuk Outlet");
 
     // Generate Excel file and download
-    XLSX.writeFile(wb, `riwayat_laporan_penjualan_outlet_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.writeFile(wb, `riwayat_kas_masuk_outlet_${new Date().toISOString().split('T')[0]}.xlsx`);
     
     setIsDownloading(false);
   };
 
   const handleDownloadCSV = () => {
-    const headers = ["Tanggal","Outlet","Customer","Order Number","Total Amount","Payment Method","Total Items"];
+    const headers = ["Tanggal","Outlet","Kategori","Jumlah","Deskripsi"];
 
     const rows = filteredReports.map(r => [
       new Date(r.created_at).toLocaleDateString('id-ID'),
-      r.outlet_name,
-      r.customer_name || '-',
-      r.order_number || '-',
-      Math.round(Number(r.total_amount)),
-      r.payment_method || '-',
-      r.total_items
+      r.outlet_name || '-',
+      r.category_name || '-',
+      Math.round(Number(r.amount || 0)),
+      (r.description || '').replace(/\n|\r/g, ' ')
     ]);
-    const csv = [headers, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    const csv = [headers, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const blob = new Blob(["\ufeff" + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `riwayat_laporan_penjualan_outlet_${new Date().toISOString().split('T')[0]}.csv`;
+    a.download = `riwayat_kas_masuk_outlet_${new Date().toISOString().split('T')[0]}.csv`;
 
     a.click();
     URL.revokeObjectURL(url);
@@ -232,33 +273,28 @@ export default function RiwayatLaporanPenjualanPage() {
     const rows = filteredReports.map(r => `
       <tr>
         <td style="padding:6px;border:1px solid #e6eef7">${new Date(r.created_at).toLocaleDateString('id-ID')}</td>
-        <td style="padding:6px;border:1px solid #e6eef7">${r.outlet_name}</td>
-        <td style="padding:6px;border:1px solid #e6eef7">${r.customer_name || '-'}</td>
-        <td style="padding:6px;border:1px solid #e6eef7">${r.order_number || '-'}</td>
-        <td style="padding:6px;border:1px solid #e6eef7">Rp ${Math.round(Number(r.total_amount)).toLocaleString('id-ID')}</td>
-        <td style="padding:6px;border:1px solid #e6eef7">${r.payment_method || '-'}</td>
+        <td style="padding:6px;border:1px solid #e6eef7">${r.outlet_name || '-'}</td>
+        <td style="padding:6px;border:1px solid #e6eef7">${r.category_name || '-'}</td>
+        <td style="padding:6px;border:1px solid #e6eef7">Rp ${Math.round(Number(r.amount || 0)).toLocaleString('id-ID')}</td>
+        <td style="padding:6px;border:1px solid #e6eef7">${r.description || '-'}</td>
       </tr>
     `).join('');
     win.document.write(`
-      <html><head><title>Riwayat Laporan Penjualan Outlet</title>
+      <html><head><title>Riwayat Kas Masuk Outlet</title>
       <style>body{font-family:Arial,Helvetica,sans-serif;color:#1d2430}h1{font-size:18px}table{border-collapse:collapse;width:100%}th{background:#f8fafc;border:1px solid #e6eef7;padding:6px;text-align:left}</style>
       </head><body>
-      <h1>Riwayat Laporan Penjualan Outlet</h1>
+      <h1>Riwayat Kas Masuk Outlet</h1>
       <table>
         <thead><tr>
-          <th>Tanggal</th><th>Outlet</th><th>Customer</th><th>Order Number</th><th>Total Amount</th><th>Payment Method</th>
+          <th>Tanggal</th><th>Outlet</th><th>Kategori</th><th>Jumlah</th><th>Deskripsi</th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      <div style="text-align:center;color:#999;font-size:12px;margin-top:20px;font-style:italic;">Created by https://leeasy.id</div>
       </body></html>`);
     win.document.close();
     win.focus();
     win.print();
-  };
-
-  const handleInfoClick = (report: any) => {
-    setSelectedReport(report);
-    setShowInfoModal(true);
   };
 
   return (
@@ -272,14 +308,14 @@ export default function RiwayatLaporanPenjualanPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#1d2430]">Riwayat Laporan Penjualan Outlet</h1>
+          <h1 className="text-2xl font-bold text-[#1d2430]">Riwayat Kas Masuk Outlet</h1>
 
           <p className="text-[#7a8190] mt-1">
-            Dashboard untuk merekap hasil penjualan di masing-masing cabang
+            Dashboard untuk melihat riwayat kas masuk berdasarkan kategori kas
           </p>
         </div>
         <div className="flex gap-2">
-          <button 
+          <button
             onClick={handleDownloadExcel}
             disabled={isDownloading}
             className="flex items-center gap-2 bg-[#1283e3] text-white px-4 py-2 rounded-lg hover:bg-[#0f6bb8] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -369,7 +405,7 @@ export default function RiwayatLaporanPenjualanPage() {
         <div className="bg-white rounded-lg border border-[#e6eef7] p-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-[#7a8190]">Total Penjualan</p>
+              <p className="text-sm text-[#7a8190]">Total Kas Masuk</p>
               <p className="text-2xl font-bold text-[#1d2430]">
                 Rp {Math.round(summary.totalSales).toLocaleString('id-ID')}
               </p>
@@ -427,17 +463,16 @@ export default function RiwayatLaporanPenjualanPage() {
               <tr>
                 <th className="px-4 py-3 text-left text-sm font-medium text-[#7a8190]">Tanggal</th>
                 <th className="px-4 py-3 text-left text-sm font-medium text-[#7a8190]">Outlet</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-[#7a8190]">Customer</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-[#7a8190]">Order Number</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-[#7a8190]">Total Amount</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-[#7a8190]">Payment Method</th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-[#7a8190]">Kategori</th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-[#7a8190]">Jumlah</th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-[#7a8190]">Deskripsi</th>
                 <th className="px-4 py-3 text-left text-sm font-medium text-[#7a8190]">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e6eef7]">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-[#7a8190]">
+                  <td colSpan={5} className="px-4 py-8 text-center text-[#7a8190]">
                     <div className="flex items-center justify-center gap-2">
                       <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#1283e3]"></div>
                       Memuat data...
@@ -446,9 +481,8 @@ export default function RiwayatLaporanPenjualanPage() {
                 </tr>
               ) : filteredReports.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-[#7a8190]">
-                    Tidak ada data laporan penjualan. Jika data Anda hilang, harap login kembali untuk sinkronisasi. {" "}
-                    <a href="/login" className="text-[#1283e3] underline">Login</a>
+                  <td colSpan={5} className="px-4 py-8 text-center text-[#7a8190]">
+                    Tidak ada data kas masuk
                   </td>
                 </tr>
               ) : (
@@ -457,60 +491,63 @@ export default function RiwayatLaporanPenjualanPage() {
                     <td className="px-4 py-3 text-sm text-[#1d2430]">
                       {new Date(report.created_at).toLocaleDateString('id-ID')}
                     </td>
-                    <td className="px-4 py-3 text-sm text-[#1d2430]">{report.outlet_name}</td>
-                    <td className="px-4 py-3 text-sm text-[#1d2430]">{report.customer_name || '-'}</td>
-                    <td className="px-4 py-3 text-sm text-[#1d2430]">{report.order_number || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-[#1d2430]">{report.outlet_name || '-'}</td>
+                    <td className="px-4 py-3 text-sm text-[#1d2430]">{report.category_name || '-'}</td>
                     <td className="px-4 py-3 text-sm text-[#1d2430]">
-                      Rp {Math.round(report.total_amount).toLocaleString('id-ID')}
+                      Rp {Math.round(Number(report.amount || 0)).toLocaleString('id-ID')}
                     </td>
-                    <td className="px-4 py-3 text-sm text-[#1d2430]">
-                      {report.payment_method || '-'}
-                    </td>
+                    <td className="px-4 py-3 text-sm text-[#1d2430]">{report.description || '-'}</td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
                         <button 
-                          onClick={() => handleInfoClick(report)}
-                          className="text-[#1283e3] hover:text-[#0f6bb8] text-sm"
-                        >
-                          Detail
-                        </button>
-                        <button 
                           onClick={() => {
                             // Create Excel data for single report
-                            const headers = ["Tanggal", "Outlet", "Customer", "Order Number", "Total Amount", "Payment Method", "Total Items"];
+                            const headers = ["Tanggal", "Outlet", "Kategori", "Jumlah", "Deskripsi"];
                             const data = [
                               headers,
                               [
                                 new Date(report.created_at).toLocaleDateString('id-ID'),
-                                report.outlet_name,
-                                report.customer_name || '-',
-                                report.order_number || '-',
-                                Math.round(report.total_amount).toLocaleString('id-ID'),
-                                report.payment_method || '-',
-                                report.total_items
+                                report.outlet_name || '-',
+                                report.category_name || '-',
+                                Math.round(Number(report.amount || 0)).toLocaleString('id-ID'),
+                                report.description || '-'
                               ]
                             ];
+
+                            // Add footer
+                            data.push([""]);
+                            data.push(["Created by leeasy.id"]);
 
                             // Create workbook and worksheet
                             const wb = XLSX.utils.book_new();
                             const ws = XLSX.utils.aoa_to_sheet(data);
-                            
+
                             // Set column widths
                             ws['!cols'] = [
-                              { wch: 12 }, // Tanggal
-                              { wch: 20 }, // Outlet
-                              { wch: 15 }, // Customer
-                              { wch: 15 }, // Order Number
-                              { wch: 15 }, // Total Amount
-                              { wch: 15 }, // Payment Method
-                              { wch: 12 }  // Total Items
+                              { wch: 12 },
+                              { wch: 20 },
+                              { wch: 20 },
+                              { wch: 15 },
+                              { wch: 30 }
                             ];
 
+                            // Merge footer
+                            const footerRowIndex = data.length - 1;
+                            if (!ws['!merges']) ws['!merges'] = [];
+                            ws['!merges'].push({ s: { r: footerRowIndex, c: 0 }, e: { r: footerRowIndex, c: 6 } });
+                            const footerCell = XLSX.utils.encode_cell({ r: footerRowIndex, c: 0 });
+                            if (ws[footerCell]) {
+                              ws[footerCell].s = {
+                                font: { italic: true, color: { rgb: "555555" } },
+                                alignment: { horizontal: "center" }
+                              };
+                            }
+
                             // Add worksheet to workbook
-                            XLSX.utils.book_append_sheet(wb, ws, "Laporan Penjualan");
+                            XLSX.utils.book_append_sheet(wb, ws, "Kas Masuk");
 
                             // Generate Excel file and download
-                            XLSX.writeFile(wb, `laporan_penjualan_${report.id}.xlsx`);
+                            XLSX.writeFile(wb, `kas_masuk_${report.id}.xlsx`);
                           }}
                           className="text-[#1283e3] hover:text-[#0f6bb8] text-sm"
                         >
@@ -525,55 +562,6 @@ export default function RiwayatLaporanPenjualanPage() {
           </table>
         </div>
       </div>
-
-      {/* Info Modal */}
-      {showInfoModal && selectedReport && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-[#1d2430]">Detail Laporan</h3>
-              <button
-                onClick={() => setShowInfoModal(false)}
-                className="text-[#7a8190] hover:text-[#1d2430]"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="space-y-3">
-              <div>
-                <p className="text-sm text-[#7a8190]">Tanggal</p>
-                <p className="text-sm text-[#1d2430]">{new Date(selectedReport.created_at).toLocaleDateString('id-ID')}</p>
-              </div>
-              <div>
-                <p className="text-sm text-[#7a8190]">Outlet</p>
-                <p className="text-sm text-[#1d2430]">{selectedReport.outlet_name}</p>
-              </div>
-              <div>
-                <p className="text-sm text-[#7a8190]">Customer</p>
-                <p className="text-sm text-[#1d2430]">{selectedReport.customer_name || '-'}</p>
-              </div>
-              <div>
-                <p className="text-sm text-[#7a8190]">Total Amount</p>
-                <p className="text-sm text-[#1d2430]">Rp {Math.round(selectedReport.total_amount).toLocaleString('id-ID')}</p>
-              </div>
-              <div>
-                <p className="text-sm text-[#7a8190]">Payment Method</p>
-                <p className="text-sm text-[#1d2430]">{selectedReport.payment_method || '-'}</p>
-              </div>
-              <div>
-                <p className="text-sm text-[#7a8190]">Total Items</p>
-                <p className="text-sm text-[#1d2430]">{selectedReport.total_items}</p>
-              </div>
-              {selectedReport.note && (
-                <div>
-                  <p className="text-sm text-[#7a8190]">Note</p>
-                  <p className="text-sm text-[#1d2430]">{selectedReport.note}</p>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
