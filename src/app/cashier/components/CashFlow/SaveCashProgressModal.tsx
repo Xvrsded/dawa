@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import ModalBase from "./ModalBase";
+import ModalBase from "../ModalBase";
 
 type SaveStatus = "loading" | "success" | "error";
 
@@ -63,7 +63,7 @@ export default function SaveCashProgressModal({
   const title = showError
     ? `Gagal Menyimpan Laporan Kas ${jenis}...`
     : showSuccess
-    ? `Berhasil Menyimpan Laporan Stock Opname ${jenis}...`
+    ? `Berhasil Menyimpan Laporan Kas ${jenis}...`
     : `Menyimpan Laporan Kas ${jenis}...`;
 
   return (

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../contexts/AuthContext";
 import { useCashierState } from "../StateContext";
-import SaveCashProgressModal from "../components/SaveCashProgressModal";
+import SaveCashProgressModal from "../components/CashFlow/SaveCashProgressModal";
 import { TrendingUp, TrendingDown } from "lucide-react";
 
 export default function CashFlowPage() {

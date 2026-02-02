@@ -33,40 +33,40 @@ const inventoryThemeConfig: Record<InventoryType, {
     textColor: 'text-blue-700'
   },
   'bahan_baku_bulanan': {
-    color: 'purple',
+    color: 'emerald',
     icon: '📊',
     displayName: 'Laporan Bahan Baku Bulanan',
-    bgColor: 'bg-purple-50',
-    borderColor: 'border-purple-400',
-    textColor: 'text-purple-700'
+    bgColor: 'bg-emerald-50',
+    borderColor: 'border-emerald-400',
+    textColor: 'text-emerald-700'
   },
   'peralatan_mingguan': {
-    color: 'orange',
+    color: 'sky',
     icon: '🔧',
     displayName: 'Laporan Peralatan Mingguan',
-    bgColor: 'bg-orange-50',
-    borderColor: 'border-orange-400',
-    textColor: 'text-orange-700'
+    bgColor: 'bg-sky-50',
+    borderColor: 'border-sky-400',
+    textColor: 'text-sky-700'
   },
   'peralatan_harian': {
-    color: 'yellow',
+    color: 'cyan',
     icon: '⚡',
     displayName: 'Laporan Peralatan Harian',
-    bgColor: 'bg-yellow-50',
-    borderColor: 'border-yellow-400',
-    textColor: 'text-yellow-700'
+    bgColor: 'bg-cyan-50',
+    borderColor: 'border-cyan-400',
+    textColor: 'text-cyan-700'
   },
   'peralatan_bulanan': {
-    color: 'red',
-    icon: '🔴',
+    color: 'blue',
+    icon: '🧰',
     displayName: 'Laporan Peralatan Bulanan',
-    bgColor: 'bg-red-50',
-    borderColor: 'border-red-400',
-    textColor: 'text-red-700'
+    bgColor: 'bg-blue-50',
+    borderColor: 'border-blue-400',
+    textColor: 'text-blue-700'
   },
   'besar_rutin': {
     color: 'indigo',
-    icon: '🏢',
+    icon: '🗓️',
     displayName: 'Laporan Besar Rutin',
     bgColor: 'bg-indigo-50',
     borderColor: 'border-indigo-400',
@@ -74,7 +74,7 @@ const inventoryThemeConfig: Record<InventoryType, {
   },
   'besar_khusus': {
     color: 'pink',
-    icon: '⭐',
+    icon: '🔍',
     displayName: 'Laporan Besar Khusus',
     bgColor: 'bg-pink-50',
     borderColor: 'border-pink-400',
