@@ -15,6 +15,9 @@ export async function GET(request: NextRequest) {
     const whereClauses: string[] = [];
     const params: any[] = [];
 
+    // Filter archived
+    whereClauses.push(`(ws.archived IS FALSE OR ws.archived IS NULL)`);
+
     if (warehouseId) {
       params.push(warehouseId);
       whereClauses.push(`ws.warehouse_id = $${params.length}`);
@@ -79,5 +82,30 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Error fetching WH sales report:', error);
     return NextResponse.json({ success: false, error: 'Failed to fetch WH sales report' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+      return NextResponse.json({ success: false, error: 'ID is required' }, { status: 400 });
+    }
+
+    // Soft delete
+    await query(
+      `UPDATE warehouse_sale SET archived = TRUE, updated_at = NOW() WHERE id = $1`,
+      [id]
+    );
+
+    return NextResponse.json({ success: true, message: 'Data berhasil dihapus (soft delete)' });
+  } catch (error: any) {
+    console.error('Error deleting WH sales report:', error);
+    return NextResponse.json(
+      { success: false, error: 'Gagal menghapus data' },
+      { status: 500 }
+    );
   }
 }

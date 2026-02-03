@@ -83,9 +83,25 @@ export async function POST(req: Request) {
       totalAmount += qty * price;
     }
 
-    // Status verifikasi awal selalu "pending".
-    // Akan berubah menjadi "diverifikasi" hanya melalui proses verifikasi oleh outlet.
+    // Status verifikasi awal default "pending".
+    // Dapat diubah menjadi "diverifikasi" secara otomatis jika setting mengizinkan.
     let verificationStatus: "pending" | "diverifikasi" = "pending";
+
+    const AUTO_VERIFY_SETTING_KEY = "AUTO_VERIFIED_WAREHOUSE_SALE";
+    const settingRes = await client.query(
+      `SELECT "value"
+         FROM setting
+        WHERE "key" = $1
+          AND COALESCE(archived, FALSE) = FALSE
+        LIMIT 1`,
+      [AUTO_VERIFY_SETTING_KEY]
+    );
+    const settingValueRaw = String(settingRes.rows[0]?.value ?? "false")
+      .trim()
+      .toLowerCase();
+    if (settingValueRaw === "true") {
+      verificationStatus = "diverifikasi";
+    }
 
     // Insert ke warehouse_sale (sumber utama tampilan transaksi ke outlet)
     const saleInsert = await client.query(
@@ -133,7 +149,9 @@ export async function POST(req: Request) {
     const yearShort = String(now.getFullYear()).slice(-2);
     const datePart = `${day}${month}${yearShort}`; // DDMMYY
 
-    const statusCode = "D"; // awalnya draft/pending
+    // Jika auto-verify aktif (verificationStatus = "diverifikasi"), gunakan kode 'S'.
+    // Jika tidak, tetap 'D' (draft/pending).
+    const statusCode = verificationStatus === "diverifikasi" ? "S" : "D";
 
     // =============================
     // Generate sequence untuk order_number per outlet per hari

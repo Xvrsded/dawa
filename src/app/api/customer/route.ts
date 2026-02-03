@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get('search');
 
     // Build query conditions
-    let whereConditions = [];
+    let whereConditions = ['COALESCE(c.archived, FALSE) = FALSE'];
     let queryParams = [];
     let paramIndex = 1;
 
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
       paramIndex++;
     }
 
-    const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
+    const whereClause = `WHERE ${whereConditions.join(' AND ')}`;
 
     // Query untuk mendapatkan data customer
     const query = `
@@ -166,8 +166,11 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    // Delete customer
-    const result = await pool.query('DELETE FROM customer WHERE id = $1', [id]);
+    // Soft delete customer
+    const result = await pool.query(
+      'UPDATE customer SET archived = TRUE, updated_at = NOW() WHERE id = $1', 
+      [id]
+    );
 
     if (result.rowCount === 0) {
       return NextResponse.json(
@@ -178,7 +181,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Customer deleted successfully'
+      message: 'Customer moved to recycle bin successfully'
     });
 
   } catch (error) {

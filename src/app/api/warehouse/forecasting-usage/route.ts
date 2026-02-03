@@ -107,10 +107,9 @@ export async function POST(req: NextRequest) {
     }
 
     // 3) Ambil semua recipe_item untuk recipe tersebut.
-    //    Di sini kita secara eksplisit memakai kolom qty_per_kg sebagai dasar
-    //    perhitungan usage per item (bukan kolom qty biasa).
+    //    Gunakan kolom qty_basic sebagai dasar perhitungan usage per item.
     const riRes = await pool.query(
-      `SELECT recipe_id, item_id, qty_per_kg
+      `SELECT recipe_id, item_id, qty_basic
          FROM recipe_item
         WHERE recipe_id = ANY($1::uuid[])
           AND COALESCE(archived, FALSE) = FALSE
@@ -120,7 +119,7 @@ export async function POST(req: NextRequest) {
     const recipeItems = riRes.rows as {
       recipe_id: string;
       item_id: string;
-      qty_per_kg: any;
+      qty_basic: any;
     }[];
 
     if (!recipeItems.length) {
@@ -133,8 +132,8 @@ export async function POST(req: NextRequest) {
     for (const ri of recipeItems) {
       if (!ri.item_id) continue;
 
-      // perUnit merepresentasikan kebutuhan per 1 kg (qty_per_kg)
-      const perUnit = parseRecipeQty(ri.qty_per_kg);
+      // perUnit merepresentasikan kebutuhan per 1 unit dasar (qty_basic)
+      const perUnit = parseRecipeQty(ri.qty_basic);
       if (!Number.isFinite(perUnit) || perUnit <= 0) continue;
 
       const recipeId = String(ri.recipe_id);

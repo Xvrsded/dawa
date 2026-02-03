@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as XLSX from "xlsx-js-style";
 import { Activity } from "lucide-react";
+import { formatDateTimeLengkap } from "@/utils/datetime";
 
 type OutletOption = {
   outlet_id: string;
@@ -50,7 +51,12 @@ function MonitoringLowStockOutletInner() {
   };
 
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    const timer = setInterval(() => {
+      // Get current time in Jakarta timezone
+      const now = new Date();
+      const jakartaTime = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+      setCurrentTime(jakartaTime);
+    }, 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -59,6 +65,8 @@ function MonitoringLowStockOutletInner() {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
+      timeZone: "Asia/Jakarta",
+      hour12: false
     });
   };
 
@@ -68,6 +76,7 @@ function MonitoringLowStockOutletInner() {
       day: "numeric",
       month: "long",
       year: "numeric",
+      timeZone: "Asia/Jakarta"
     });
   };
 
@@ -251,7 +260,7 @@ function MonitoringLowStockOutletInner() {
             {formatTime(currentTime)}
           </div>
           <div className="text-sm sm:text-base lg:text-xl text-emerald-500 uppercase font-semibold mt-1">
-            {formatDate(currentTime)}
+            {formatDateTimeLengkap(currentTime)}
           </div>
         </div>
       </header>

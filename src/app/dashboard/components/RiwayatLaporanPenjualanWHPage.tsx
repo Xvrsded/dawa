@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import * as XLSX from "xlsx";
-import { SearchIcon, FilterIcon, DownloadIcon, CalendarIcon, BuildingIcon, ShoppingBagIcon, TrendingUpIcon } from "../../components/Icons";
+import { SearchIcon, FilterIcon, DownloadIcon, CalendarIcon, BuildingIcon, ShoppingBagIcon, TrendingUpIcon, TrashIcon } from "../../components/Icons";
 
 type Row = {
   id: string;
@@ -40,8 +40,10 @@ export default function RiwayatLaporanPenjualanWHPage() {
     const loadRefs = async () => {
       try {
         const [whRes, outRes] = await Promise.all([
-          fetch("/api/warehouse"),
-          fetch("/api/outlet"),
+          // Fetch all warehouses with a large limit to ensure we get all of them
+          fetch("/api/warehouse?limit=1000"),
+          // Fetch all outlets with a large limit to ensure we get all of them
+          fetch("/api/outlet?limit=1000"),
         ]);
         const whData = await whRes.json();
         const outData = await outRes.json();
@@ -52,36 +54,53 @@ export default function RiwayatLaporanPenjualanWHPage() {
     loadRefs();
   }, []);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      try {
-        const params = new URLSearchParams();
-        if (selectedWarehouse) params.append("warehouse_id", selectedWarehouse);
-        if (selectedOutlet) params.append("outlet_id", selectedOutlet);
-        if (dateRange && dateRange !== "all") {
-          const endDate = new Date();
-          const startDate = new Date();
-          startDate.setDate(endDate.getDate() - parseInt(dateRange));
-          params.append("start_date", startDate.toISOString().split("T")[0]);
-          params.append("end_date", endDate.toISOString().split("T")[0]);
-        }
-        params.append("page", "1");
-        params.append("limit", "100");
-        const res = await fetch(`/api/laporan-penjualan-wh?${params}`);
-        const json = await res.json();
-        const data: Row[] = json?.data || [];
-        setRows(data);
-        const totalAmount = data.reduce((s, r) => s + Number(r.total_amount || 0), 0);
-        const totalQty = data.reduce((s, r) => s + Number(r.total_qty || 0), 0);
-        setSummary({ totalAmount, totalQty, totalTx: data.length });
-      } catch (e) {
-      } finally {
-        setIsLoading(false);
+  const loadData = async () => {
+    setIsLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (selectedWarehouse) params.append("warehouse_id", selectedWarehouse);
+      if (selectedOutlet) params.append("outlet_id", selectedOutlet);
+      if (dateRange && dateRange !== "all") {
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(endDate.getDate() - parseInt(dateRange));
+        params.append("start_date", startDate.toISOString().split("T")[0]);
+        params.append("end_date", endDate.toISOString().split("T")[0]);
       }
-    };
-    fetchData();
+      params.append("page", "1");
+      params.append("limit", "100");
+      const res = await fetch(`/api/laporan-penjualan-wh?${params}`);
+      const json = await res.json();
+      const data: Row[] = json?.data || [];
+      setRows(data);
+      const totalAmount = data.reduce((s, r) => s + Number(r.total_amount || 0), 0);
+      const totalQty = data.reduce((s, r) => s + Number(r.total_qty || 0), 0);
+      setSummary({ totalAmount, totalQty, totalTx: data.length });
+    } catch (e) {
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
   }, [selectedWarehouse, selectedOutlet, dateRange]);
+
+  const handleDelete = async (row: Row) => {
+    if (!confirm('Apakah Anda yakin ingin menghapus laporan ini? Data akan dipindahkan ke Recycle Bin.')) return;
+    try {
+      const res = await fetch(`/api/laporan-penjualan-wh?id=${row.id}`, { method: "DELETE" });
+      const json = await res.json();
+      if (json.success) {
+        alert("Berhasil dihapus");
+        loadData();
+      } else {
+        alert("Gagal: " + json.error);
+      }
+    } catch (e) {
+      alert("Error menghapus");
+    }
+  };
 
   const filtered = rows.filter((r) => {
     if (!searchQuery) return true;
@@ -167,13 +186,29 @@ export default function RiwayatLaporanPenjualanWHPage() {
           <SearchIcon className="w-4 h-4 text-gray-500" />
           <input className="w-full py-2 outline-none" placeholder="Cari..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
         </div>
-        <select className="border rounded-lg px-3 py-2" value={selectedWarehouse} onChange={(e) => setSelectedWarehouse(e.target.value)}>
+        <select
+          className="border rounded-lg px-3 py-2 max-h-60 overflow-y-auto"
+          style={{
+            maxHeight: '240px',
+            overflowY: 'auto'
+          }}
+          value={selectedWarehouse}
+          onChange={(e) => setSelectedWarehouse(e.target.value)}
+        >
           <option value="">Semua Gudang</option>
           {warehouses.map((w) => (
             <option key={w.id} value={w.id}>{w.name}</option>
           ))}
         </select>
-        <select className="border rounded-lg px-3 py-2" value={selectedOutlet} onChange={(e) => setSelectedOutlet(e.target.value)}>
+        <select
+          className="border rounded-lg px-3 py-2 max-h-60 overflow-y-auto"
+          style={{
+            maxHeight: '240px',
+            overflowY: 'auto'
+          }}
+          value={selectedOutlet}
+          onChange={(e) => setSelectedOutlet(e.target.value)}
+        >
           <option value="">Semua Outlet</option>
           {outlets.map((o) => (
             <option key={o.id} value={o.id}>{o.name}</option>
@@ -217,7 +252,7 @@ export default function RiwayatLaporanPenjualanWHPage() {
                   <td className="px-4 py-2 text-right">{r.total_qty}</td>
                   <td className="px-4 py-2 text-right">{Number(r.total_amount || 0).toLocaleString()}</td>
                   <td className="px-4 py-2">{r.status || "-"}</td>
-                  <td className="px-4 py-2">
+                  <td className="px-4 py-2 flex gap-2">
                     <button
                       className="px-3 py-1.5 rounded bg-[#1283e3] text-white text-xs hover:bg-[#0f6bb8]"
                       onClick={async () => {
@@ -242,6 +277,13 @@ export default function RiwayatLaporanPenjualanWHPage() {
                       }}
                     >
                       Detail
+                    </button>
+                    <button
+                      className="px-3 py-1.5 rounded bg-red-600 text-white text-xs hover:bg-red-700"
+                      onClick={() => handleDelete(r)}
+                      title="Hapus"
+                    >
+                      <TrashIcon className="w-4 h-4" />
                     </button>
                   </td>
                 </tr>

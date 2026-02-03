@@ -18,6 +18,9 @@ export async function GET(request: NextRequest) {
     const queryParams: any[] = [];
     let paramIndex = 1;
 
+    // Filter archived
+    whereConditions.push(`(cl.archived IS FALSE OR cl.archived IS NULL)`);
+
     if (outletId) {
       whereConditions.push(`cl.outlet_id = $${paramIndex}`);
       queryParams.push(outletId);
@@ -93,6 +96,36 @@ export async function GET(request: NextRequest) {
         detail: error?.message || String(error),
       },
       { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const outlet_id = searchParams.get('outlet_id');
+    const date = searchParams.get('date');
+
+    if (!outlet_id || !date) {
+      return NextResponse.json({ success: false, error: 'outlet_id and date are required' }, { status: 400 });
+    }
+
+    // Soft delete all cash_ledger entries for this outlet on this date
+    // Note: This matches the grouping used in GET
+    const query = `
+      UPDATE cash_ledger 
+      SET archived = TRUE, updated_at = NOW() 
+      WHERE outlet_id = $1 AND DATE(created_at) = $2
+    `;
+
+    await pool.query(query, [outlet_id, date]);
+
+    return NextResponse.json({ success: true, message: 'Laporan berhasil dihapus (soft delete)' });
+  } catch (error: any) {
+    console.error('Error deleting purchase report:', error);
+    return NextResponse.json(
+      { success: false, error: 'Gagal menghapus data' },
+      { status: 500 }
     );
   }
 }

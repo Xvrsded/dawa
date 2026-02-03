@@ -100,6 +100,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => ({}));
     const password = typeof body?.password === "string" ? body.password : "";
+    const selectedIds = Array.isArray(body?.selectedIds) ? body.selectedIds : [];
 
     if (!password) {
       return NextResponse.json(
@@ -120,38 +121,68 @@ export async function POST(req: NextRequest) {
 
     await client.query("BEGIN");
 
-    const before = await client.query(
-      `SELECT COUNT(*)::bigint AS cnt FROM maintenance_job`
-    );
+    let deletedCount = 0;
+    
+    if (selectedIds.length > 0) {
+      // Delete specific selected IDs
+      const validIds = selectedIds.filter(id => typeof id === 'string' && id.trim() !== '');
+      if (validIds.length === 0) {
+        await client.query("ROLLBACK");
+        return NextResponse.json({ error: "No valid IDs provided" }, { status: 400 });
+      }
+      
+      // Delete dependent records first
+      await client.query(
+        `DELETE FROM maintenance_job_technician WHERE maintenance_job_id = ANY($1::uuid[])`,
+        [validIds]
+      );
+      await client.query(
+        `DELETE FROM maintenance_job_item WHERE maintenance_job_id = ANY($1::uuid[])`,
+        [validIds]
+      );
+      
+      // Delete main records
+      const result = await client.query(
+        `DELETE FROM maintenance_job WHERE id = ANY($1::uuid[])`,
+        [validIds]
+      );
+      deletedCount = result.rowCount || 0;
+    } else {
+      // Delete all records (original behavior)
+      const before = await client.query(
+        `SELECT COUNT(*)::bigint AS cnt FROM maintenance_job`
+      );
 
-    // Delete dependent tables first to avoid FK violations
-    // (e.g. maintenance_job_asset might reference maintenance_job)
-    const fkRes = await client.query(
-      `
-      SELECT conrelid::regclass::text AS table_name
-      FROM pg_constraint
-      WHERE confrelid = 'maintenance_job'::regclass
-        AND contype = 'f';
-      `
-    );
+      // Delete dependent tables first to avoid FK violations
+      const fkRes = await client.query(
+        `
+        SELECT conrelid::regclass::text AS table_name
+        FROM pg_constraint
+        WHERE confrelid = 'maintenance_job'::regclass
+          AND contype = 'f';
+        `
+      );
 
-    for (const row of fkRes.rows || []) {
-      const tableName = String(row.table_name || "");
-      if (!tableName) continue;
-      await client.query(`DELETE FROM ${quoteQualifiedName(tableName)}`);
+      for (const row of fkRes.rows || []) {
+        const tableName = String(row.table_name || "");
+        if (!tableName) continue;
+        await client.query(`DELETE FROM ${quoteQualifiedName(tableName)}`);
+      }
+
+      // Best-effort cleanup for common child tables (no-op if already emptied)
+      await client.query(`DELETE FROM maintenance_job_technician`);
+      await client.query(`DELETE FROM maintenance_job_item`);
+      await client.query(`DELETE FROM maintenance_job`);
+      
+      deletedCount = Number(before.rows?.[0]?.cnt || 0);
     }
-
-    // Best-effort cleanup for common child tables (no-op if already emptied)
-    await client.query(`DELETE FROM maintenance_job_technician`);
-    await client.query(`DELETE FROM maintenance_job_item`);
-    await client.query(`DELETE FROM maintenance_job`);
 
     await client.query("COMMIT");
 
     return NextResponse.json({
       success: true,
       deleted: {
-        maintenance_job: Number(before.rows?.[0]?.cnt || 0),
+        maintenance_job: deletedCount,
       },
     });
   } catch (err: any) {

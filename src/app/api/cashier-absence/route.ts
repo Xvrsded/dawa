@@ -71,6 +71,7 @@ export async function POST(req: NextRequest) {
       note,
       type, // checkin / checkout
       photoDataUrl,
+      timestamp, // client timestamp
     } = await req.json();
 
     if (!type) {
@@ -80,10 +81,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Hitung window hari absensi berdasarkan jadwal masuk/pulang outlet.
-    // Gunakan NOW() dari database sebagai sumber waktu tunggal agar tidak terjadi mismatch
-    // timezone antara server aplikasi dan database.
-    let now: Date;
+    // Use client timestamp if available, otherwise server time.
+    // Important: We assume client sends a proper ISO string (UTC-based or absolute).
+    const now = timestamp ? new Date(timestamp) : new Date();
 
     // Ambil jadwal outlet (schedule_in & schedule_out) sekaligus nama outlet untuk penamaan foto
     let outletName: string | null = null;
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
     let scheduleOutToday: Date;
     try {
       const outletRes = await client.query(
-        "SELECT name, schedule_in, schedule_out, NOW() as now_ts FROM outlet WHERE id = $1 LIMIT 1",
+        "SELECT name, schedule_in, schedule_out FROM outlet WHERE id = $1 LIMIT 1",
         [outletId]
       );
       if (outletRes.rowCount === 0) {
@@ -108,11 +108,8 @@ export async function POST(req: NextRequest) {
         name: string | null;
         schedule_in: string | null;
         schedule_out: string | null;
-        now_ts: string;
       };
 
-      // Gunakan waktu dari database sebagai "now" untuk seluruh validasi
-      now = new Date(row.now_ts);
 
       outletName = row.name || null;
 
@@ -127,11 +124,35 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const parseTimeToday = (base: Date, timeStr: string) => {
+      // Helper: parse time string HH:MM:SS in Jakarta/WIB context
+      const parseJakartaTime = (baseUtcFn: () => Date, timeStr: string) => {
+        // Base UTC time
+        const base = baseUtcFn();
+        // Convert to Jakarta time to get "current day in Jakarta"
+        const jakartaDateStr = base.toLocaleString("en-US", { timeZone: "Asia/Jakarta" });
+        const jakartaDate = new Date(jakartaDateStr);
+
         const [h, m, s] = timeStr.split(":");
-        const d = new Date(base);
-        d.setHours(Number(h) || 0, Number(m) || 0, Number(s) || 0, 0);
-        return d;
+        jakartaDate.setHours(Number(h) || 0, Number(m) || 0, Number(s) || 0, 0);
+
+        // Return as Date object (which wraps the timestamp)
+        // Note: We need to be careful. 'jakartaDate' is a Date object representing the time IN LOCAL SYSTEM equivalent to Jakarta string.
+        // If we want to compare with 'now' (UTC), we should convert 'jakartaDate' back to proper timestamp.
+        // Actually, let's keep it simple: Compare timestamps.
+
+        // But wait, if schedule is 08:00 (WIB), that is 01:00 UTC.
+        // We construct a Date that represents 08:00 WIB.
+        // 'jakartaDate' constructed above from 'toLocaleString' results in a Date object whose LOCAL time components match Jakarta.
+        // BUT the timestamp is shifted by local machine timezone.
+        // We need 08:00 WIB -> Timestamp.
+        // 08:00 WIB = 01:00 UTC.
+
+        // Easier way:
+        // 1. Get current Jakarta YYYY-MM-DD
+        const jakStr = base.toLocaleString("en-CA", { timeZone: "Asia/Jakarta" }).split(",")[0]; // YYYY-MM-DD
+        // 2. Append time
+        const timeIso = `${jakStr}T${timeStr.trim()}+07:00`;
+        return new Date(timeIso);
       };
 
       // Tentukan apakah jadwal melewati tengah malam (mis. 16:00 s/d 01:00)
@@ -141,25 +162,30 @@ export async function POST(req: NextRequest) {
       const outMinutes = outH * 60 + outM;
       const isCrossMidnight = outMinutes <= inMinutes;
 
-      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      // Get current Jakarta time components for logic comparison
+      const nowJakartaStr = now.toLocaleString("en-US", { timeZone: "Asia/Jakarta" });
+      const nowJakarta = new Date(nowJakartaStr);
+      const nowMinutes = nowJakarta.getHours() * 60 + nowJakarta.getMinutes();
 
       // Untuk semua jadwal:
-      // - Jika sekarang masih sebelum jam schedule_in (contoh: 02:09, schedule_in 08:00),
-      //   maka kita masih berada di window hari sebelumnya (shift kemarin).
-      //   Geser baseDate ke hari sebelumnya, sehingga window menjadi: kemarin schedule_in → hari ini schedule_in.
-      // Untuk jadwal yang melewati tengah malam, schedule_out juga akan digeser ke hari berikutnya (lihat di bawah).
-      let baseDateForSchedule = new Date(now);
+      // - Jika sekarang (WIB) masih sebelum jam schedule_in, 
+      //   maka kita masih berada di shift kemarin.
+
+      let baseDateRef = new Date(now);
       if (nowMinutes < inMinutes) {
-        baseDateForSchedule.setDate(baseDateForSchedule.getDate() - 1);
+        // Shift kemarin
+        baseDateRef.setTime(baseDateRef.getTime() - 24 * 60 * 60 * 1000);
       }
 
-      scheduleInToday = parseTimeToday(baseDateForSchedule, row.schedule_in);
-      scheduleOutToday = parseTimeToday(baseDateForSchedule, row.schedule_out);
+      scheduleInToday = parseJakartaTime(() => baseDateRef, row.schedule_in);
+      scheduleOutToday = parseJakartaTime(() => baseDateRef, row.schedule_out);
 
       // Jika jadwal melewati tengah malam, schedule_out berada di hari berikutnya
       if (isCrossMidnight) {
-        scheduleOutToday.setDate(scheduleOutToday.getDate() + 1);
+        // Add 1 day
+        scheduleOutToday.setTime(scheduleOutToday.getTime() + 24 * 60 * 60 * 1000);
       }
+
     } catch (e) {
       console.error("Gagal mengambil jadwal outlet untuk absensi:", e);
       return NextResponse.json(
@@ -316,8 +342,8 @@ export async function POST(req: NextRequest) {
           outletId,
           outletKeeperId,
           user.id,
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // WIB time
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // WIB time
+          now.toISOString(), // Jakarta time
+          now.toISOString(), // Jakarta time
         ]
       );
 
@@ -359,14 +385,14 @@ export async function POST(req: NextRequest) {
           outletId,
           outletKeeperId,
           user.id,
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // WIB time (UTC+7)
+          now.toISOString(), // Jakarta time
           savedPhotoUrl,
           latitude || null,
           longitude || null,
           status || "hadir",
           note || null,
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // created_at in WIB
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // updated_at in WIB
+          now.toISOString(), // created_at in Jakarta time
+          now.toISOString(), // updated_at in Jakarta time
         ]
       );
     }
@@ -411,11 +437,11 @@ export async function POST(req: NextRequest) {
           WHERE id = $7
         `,
         [
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // WIB time for check_out
-          savedPhotoUrl, 
-          latitude || null, 
-          longitude || null, 
-          new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString(), // updated_at in WIB
+          now.toISOString(), // Jakarta time for check_out
+          savedPhotoUrl,
+          latitude || null,
+          longitude || null,
+          now.toISOString(), // updated_at in Jakarta time
           note || null,
           attendanceId
         ]

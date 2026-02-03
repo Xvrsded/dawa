@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     const url = new URL(req.url);
 
     const outletId = url.searchParams.get("outlet_id");
-    const opnameType = url.searchParams.get("opname_type") || "bahan_baku";
+    const rawOpnameType = url.searchParams.get("opname_type") || "bahan_baku";
     const multiplierRaw = url.searchParams.get("multiplier_factor");
     const multiplierFactor = (() => {
       if (!multiplierRaw) return 1;
@@ -88,20 +88,30 @@ export async function GET(req: NextRequest) {
     // =========================
     let latestOpname: any = null;
 
+    // Normalisasi opnameType ke daftar kode kategori SO yang dipakai di sistem
+    // Jika user kirim 'bahan_baku', kita ambil gabungan dari bahan_baku_harian, besar_rutin, besar_khusus
+    const opnameTypeCodes: string[] = (() => {
+      if (rawOpnameType === "bahan_baku") {
+        return ["bahan_baku_harian", "besar_rutin", "besar_khusus"];
+      }
+      return [rawOpnameType];
+    })();
+
     if (outletId) {
       const opnameRes = await pool.query(
         `
         WITH latest_so AS (
           SELECT
             so.id AS stock_opname_id,
-            so.opname_type,
+            cat.code AS opname_type,
             so.created_at,
             sos.opname_date
           FROM stock_opname so
+          JOIN master_stock_opname_category cat ON cat.id = so.so_category
           LEFT JOIN stock_opname_session sos ON so.stock_opname_session_id = sos.id
           WHERE so.outlet_id = $1
             AND so.status = 'success'
-            AND so.opname_type = $2
+            AND cat.code = ANY($2)
           ORDER BY COALESCE(sos.opname_date, so.created_at) DESC, so.created_at DESC
           LIMIT 1
         )
@@ -126,7 +136,7 @@ export async function GET(req: NextRequest) {
         LEFT JOIN unit u ON soi.unit_id = u.id
         ORDER BY soi.created_at ASC;
       `,
-        [outletId, opnameType]
+        [outletId, opnameTypeCodes]
       );
 
       const rows = opnameRes.rows;
@@ -158,7 +168,7 @@ export async function GET(req: NextRequest) {
         SELECT
           soi.item_id,
           so.outlet_id,
-          soi.qty AS outlet_qty,
+          (soi.qty - COALESCE(soi.damaged, 0)) AS outlet_qty,
           i.name AS item_name,
           i.sku,
           i.description,
@@ -189,9 +199,11 @@ export async function GET(req: NextRequest) {
     // =========================
     // 4) PENGGUNAAN BAHAN BAKU DARI TRANSAKSI (7 HARI TERAKHIR)
     //    transaction, transaction_item, menu, recipe, recipe_item
-    //    usage = SUM(ti.qty * ri.qty_per_kg) per item_id
+    //    usage = SUM(ti.qty * ri.qty_basic) per item_id
+    //    sekaligus ambil satuan dasar dari recipe_item.unit_basic_id
     // =========================
     let itemUsageMap: Record<string, number> = {};
+    let itemUnitBasicMap: Record<string, string> = {};
 
     if (outletId) {
       const usageRes = await pool.query(
@@ -210,12 +222,14 @@ export async function GET(req: NextRequest) {
         )
         SELECT
           ri.item_id,
-          SUM(ti.qty * ri.qty_per_kg) AS total_usage
+          SUM(ti.qty * ri.qty_basic) AS total_usage,
+          MAX(ub.code) AS unit_basic
         FROM transaction t
         JOIN transaction_item ti ON ti.transaction_id = t.id
         JOIN menu m ON m.id = ti.menu_id
         JOIN latest_recipe r ON r.menu_id = m.id
         JOIN recipe_item ri ON ri.recipe_id = r.id
+        LEFT JOIN unit ub ON ub.id = ri.unit_basic_id AND COALESCE(ub.archived, FALSE) = FALSE
         CROSS JOIN bounds b
         WHERE t.outlet_id = $1
           AND t.status = 'success'
@@ -235,6 +249,11 @@ export async function GET(req: NextRequest) {
         const key = String(row.item_id);
         const val = Number(row.total_usage) || 0;
         acc[key] = val;
+
+        if (row.unit_basic) {
+          itemUnitBasicMap[key] = String(row.unit_basic);
+        }
+
         return acc;
       }, {} as Record<string, number>);
     }
@@ -243,22 +262,75 @@ export async function GET(req: NextRequest) {
     const opnameStockMap: Record<string, number> = (latestOpname?.items || []).reduce(
       (acc: Record<string, number>, it: any) => {
         const key = String(it.item_id);
-        const val = Number(it.qty) || 0;
+        const qty = Number(it.qty) || 0;
+        const damaged = Number((it as any).damaged ?? 0) || 0;
+        const val = qty - damaged;
         acc[key] = val;
         return acc;
       },
       {} as Record<string, number>
     );
 
-    // Gabungkan ke outletItems: tambahkan usage & rekomendasi kirim per item
-    const enrichedOutletItems = outletItems.map((row) => {
+    // Gabungkan ke outletItems: pastikan item yang hanya punya usage (tanpa SO) juga ikut muncul.
+    const outletItemById = new Map<string, any>();
+    for (const row of outletItems) {
+      outletItemById.set(String(row.item_id), row);
+    }
+
+    const missingUsageItemIds = Object.keys(itemUsageMap).filter(
+      (id) => !outletItemById.has(id)
+    );
+
+    if (outletId && missingUsageItemIds.length > 0) {
+      const extraRes = await pool.query(
+        `
+        SELECT
+          i.id AS item_id,
+          $1::uuid AS outlet_id,
+          0 AS outlet_qty,
+          i.name AS item_name,
+          i.sku,
+          i.description,
+          i.image,
+          COALESCE(ios.safety_stock, 0) AS safety_stock,
+          COALESCE(ios.safety_stock, 0) AS safety_stock_outlet,
+          i.unit_id AS unit_id,
+          u.name AS unit_name,
+          ic.id AS category_id,
+          ic.name AS category_name,
+          i.created_at,
+          i.updated_at
+        FROM item i
+        LEFT JOIN item_category ic ON i.item_category_id = ic.id
+        LEFT JOIN unit u ON u.id = i.unit_id
+        LEFT JOIN item_outlet_safety_stock ios
+          ON ios.item_id = i.id AND ios.outlet_id = $1::uuid
+        WHERE i.id = ANY($2::uuid[])
+      `,
+        [outletId, missingUsageItemIds]
+      );
+
+      for (const row of extraRes.rows) {
+        outletItemById.set(String(row.item_id), row);
+      }
+    }
+
+    const allBaseItems = Array.from(outletItemById.values());
+
+    // Tambahkan usage & rekomendasi kirim per item di union (SO ∪ usage)
+    const enrichedOutletItems = allBaseItems.map((row) => {
       const key = String(row.item_id);
       const usage = itemUsageMap[key] ?? 0;
       const sisaStok = opnameStockMap[key] ?? 0;
       const rekomendasi = usage * multiplierFactor - sisaStok;
 
+      const unitBasic = itemUnitBasicMap[key];
+
       return {
         ...row,
+        // Pakai satuan dasar dari recipe_item.unit_basic_id jika tersedia,
+        // fallback ke unit_name existing jika tidak ada mapping.
+        unit_name: unitBasic || row.unit_name,
         usage_qty: usage,
         opname_stock_qty: sisaStok,
         rekomendasi_kirim: rekomendasi > 0 ? rekomendasi : 0,

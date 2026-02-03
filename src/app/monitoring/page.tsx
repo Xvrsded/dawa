@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { formatDateTimeLengkap } from "@/utils/datetime";
 import { fetchMaintenanceJobs, fetchMaintenanceJobTechnicians, fetchOutletAttendance, fetchMonitoringTransactionSummary, fetchMonitoringOutletPerformance } from "../services/database";
 import {
   Clock,
@@ -27,11 +28,11 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
   const [totalMaintenanceTickets, setTotalMaintenanceTickets] = useState<number>(0);
   const [urgentMaintenanceTickets, setUrgentMaintenanceTickets] = useState<number>(0);
   const [stockAlertsWarehouse, setStockAlertsWarehouse] = useState<
-    { item: string; stock: number; region: string; status: string }[]
+    { item: string; stock: number; region: string; status: string; unit_name: string | null }[]
   >([]);
   const [stockAlertsWarehouseError, setStockAlertsWarehouseError] = useState<string | null>(null);
   const [stockAlertsOutlet, setStockAlertsOutlet] = useState<
-    { item: string; stock: number; region: string; status: string }[]
+    { item: string; stock: number; region: string; status: string; unit_name: string | null }[]
   >([]);
   const [stockAlertsOutletError, setStockAlertsOutletError] = useState<string | null>(null);
   const [outletPerformance, setOutletPerformance] = useState<
@@ -47,6 +48,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
       displayId: string;
       timestamp: string;
       outlet: string;
+      category: string;
       issue: string;
       priority: string;
       tech: string;
@@ -160,18 +162,25 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
 
 
 
-  // Efek jam digital real-time
+  // Efek jam digital real-time dengan timezone Jakarta
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    const timer = setInterval(() => {
+      // Get current time in Jakarta timezone
+      const now = new Date();
+      const jakartaTime = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+      setCurrentTime(jakartaTime);
+    }, 1000);
     return () => clearInterval(timer);
   }, []);
 
-  // Format tanggal dan waktu
+  // Format tanggal dan waktu dengan timezone Jakarta
   const formatTime = (date: Date) => {
     return date.toLocaleTimeString("id-ID", {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
+      timeZone: "Asia/Jakarta",
+      hour12: false
     });
   };
 
@@ -181,6 +190,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
       day: "numeric",
       month: "long",
       year: "numeric",
+      timeZone: "Asia/Jakarta"
     });
   };
 
@@ -231,8 +241,11 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
 
     const loadMaintenanceData = async () => {
       try {
-        const today = new Date();
-        const todayStr = today.toISOString().split("T")[0];
+        const todayJakarta = new Date();
+        const utc = todayJakarta.getTime() + (todayJakarta.getTimezoneOffset() * 60000);
+        const jakartaOffset = 7 * 60 * 60 * 1000;
+        const jakartaToday = new Date(utc + jakartaOffset);
+        const todayStr = jakartaToday.toISOString().split("T")[0];
 
         const [jobs, jobTechGroups, attendanceResp, txSummary, outletPerfResp] =
           await Promise.all([
@@ -306,13 +319,11 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
             const rawPriority = job.priority || "-";
             const normalizedPriority = mapPriority(rawPriority);
 
-            // Format timestamp dari created_at database (format: DD/M/YYYY, HH.MM.SS WIB)
+            // Format timestamp dari created_at database dengan timezone Jakarta
             let timestamp = "-";
             if (job.created_at) {
               const createdDate = new Date(job.created_at);
-              const dateStr = `${createdDate.getDate()}/${createdDate.getMonth() + 1}/${createdDate.getFullYear()}`;
-              const time = `${String(createdDate.getHours()).padStart(2, '0')}.${String(createdDate.getMinutes()).padStart(2, '0')}.${String(createdDate.getSeconds()).padStart(2, '0')}`;
-              timestamp = `${dateStr}, ${time} WIB`;
+              timestamp = formatDateTimeLengkap(createdDate);
             }
 
             return {
@@ -320,7 +331,8 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
               displayId: displayId, // ticket ID dari created_at + urutan di hari yang sama
               timestamp: timestamp, // waktu tiket dibuat dari database
               outlet: job.outlet_name || job.outlet_id || "-", // lokasi dari outlet_id/outlet_name
-              issue: job.title || job.description || "-", // masalah dari title/description
+              category: job.title || "-", // title as category
+              issue: job.description || "-", // description as issue detail
               priority: normalizedPriority, // prioritas yang sudah dinormalisasi (INDO)
               originalPriority: rawPriority, // simpan data asli jika perlu debug
               tech: techMap.get(job.id) || "Pending", // teknisi dari tabel relasi
@@ -342,7 +354,9 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
             id: row.id,
             outletName: row.outletName || row.outlet_name || "-",
             nama: row.nama || "-",
-            tanggal: row.tanggal || "",
+            // Use the pre-formatted timestamp from API (which now uses correct 14h offset)
+            // or re-format if needed. API returns 'timestamp' as "DD/MM/YYYY, HH.MM.SS WIB"
+            tanggal: row.timestamp || row.tanggal || "",
             jamMasuk: row.jamMasuk || row.jam_masuk || "",
             jamPulang: row.jamPulang || row.jam_pulang || "",
             status: row.status || "",
@@ -411,6 +425,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
               stock: qty,
               region: row.warehouse_name || "-",
               status: getStockStatus(qty),
+              unit_name: row.unit_name ?? null,
             };
           })
         );
@@ -463,6 +478,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
               stock: qty,
               region: row.warehouse_name || "-",
               status: getStockStatus(qty),
+              unit_name: row.unit_name ?? null,
             };
           })
         );
@@ -631,44 +647,44 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
     >
       {/* --- HEADER SECTION --- */}
       {!embedded && (
-      <header className="fixed top-0 left-0 right-0 z-40 flex flex-col md:grid md:grid-cols-3 md:items-center gap-2 border-b-4 border-emerald-600 pb-2 backdrop-blur-md bg-slate-900/30 p-3 mx-3 sm:mx-4 mt-2 sm:mt-3 rounded-lg shadow-lg">
-        {/* LEFT: Title */}
-        <div className="flex flex-col justify-center">
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-wider text-white uppercase leading-tight">
-            SPRINT DASHBOARD
-          </h1>
-          <p className="text-emerald-300 text-xs sm:text-sm lg:text-base uppercase tracking-widest">
-            Pusat Kendali Operasional Dawa
-          </p>
-        </div>
+        <header className="fixed top-0 left-0 right-0 z-40 flex flex-col md:grid md:grid-cols-3 md:items-center gap-2 border-b-4 border-emerald-600 pb-2 backdrop-blur-md bg-slate-900/30 p-3 mx-3 sm:mx-4 mt-2 sm:mt-3 rounded-lg shadow-lg">
+          {/* LEFT: Title */}
+          <div className="flex flex-col justify-center">
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-wider text-white uppercase leading-tight">
+              SPRINT DASHBOARD
+            </h1>
+            <p className="text-emerald-300 text-xs sm:text-sm lg:text-base uppercase tracking-widest">
+              Pusat Kendali Operasional Dawa
+            </p>
+          </div>
 
-        {/* CENTER: Logo */}
-        <div className="flex items-center justify-center">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 flex items-center justify-center relative group">
-            <img
-              src="/images/logo-dawa-round.png"
-              alt="Logo Dawa"
-              className="w-full h-full object-contain drop-shadow-2xl relative z-10"
-            />
-            {/* Glossy shine effect */}
-            <div className="absolute inset-0 rounded-full bg-gradient-to-br from-white/40 via-transparent to-transparent opacity-60 pointer-events-none z-20"></div>
-            {/* Animated shimmer effect */}
-            <div className="absolute inset-0 rounded-full overflow-hidden pointer-events-none z-30">
-              <div className="absolute -inset-full animate-[shimmer_4s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-white/30 to-transparent skew-x-12"></div>
+          {/* CENTER: Logo */}
+          <div className="flex items-center justify-center">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 flex items-center justify-center relative group">
+              <img
+                src="/images/logo-dawa-round.png"
+                alt="Logo Dawa"
+                className="w-full h-full object-contain drop-shadow-2xl relative z-10"
+              />
+              {/* Glossy shine effect */}
+              <div className="absolute inset-0 rounded-full bg-gradient-to-br from-white/40 via-transparent to-transparent opacity-60 pointer-events-none z-20"></div>
+              {/* Animated shimmer effect */}
+              <div className="absolute inset-0 rounded-full overflow-hidden pointer-events-none z-30">
+                <div className="absolute -inset-full animate-[shimmer_4s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-white/30 to-transparent skew-x-12"></div>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* RIGHT: Clock */}
-        <div className="text-left md:text-right flex flex-col justify-center">
-          <div className="text-2xl sm:text-3xl lg:text-5xl font-bold text-white tracking-widest tabular-nums leading-none">
-            {formatTime(currentTime)}
+          {/* RIGHT: Clock */}
+          <div className="text-left md:text-right flex flex-col justify-center">
+            <div className="text-2xl sm:text-3xl lg:text-5xl font-bold text-white tracking-widest tabular-nums leading-none">
+              {formatTime(currentTime)}
+            </div>
+            <div className="text-xs sm:text-sm lg:text-base text-emerald-400 uppercase font-semibold mt-0.5">
+              {formatDateTimeLengkap(currentTime)}
+            </div>
           </div>
-          <div className="text-xs sm:text-sm lg:text-base text-emerald-400 uppercase font-semibold mt-0.5">
-            {formatDate(currentTime)}
-          </div>
-        </div>
-      </header>
+        </header>
       )}
 
       {/* --- CONTENT WRAPPER WITH PADDING --- */}
@@ -741,7 +757,9 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
                       </div>
                     </div>
                     <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${alert.stock === 0 ? 'bg-red-900 text-white px-2 py-1 rounded animate-pulse' : getStatusColor(alert.status)}`}>
-                      {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
+                      {alert.stock === 0
+                        ? "HABIS"
+                        : `${alert.stock} ${alert.unit_name || ""}`.trim()}
                     </div>
                   </div>
                 ))}
@@ -784,7 +802,9 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
                       </div>
                     </div>
                     <div className={`font-bold font-mono text-sm sm:text-lg lg:text-xl whitespace-nowrap ${alert.stock === 0 ? 'bg-red-900 text-white px-2 py-1 rounded animate-pulse' : getStatusColor(alert.status)}`}>
-                      {alert.stock === 0 ? "HABIS" : `${alert.stock} PCS`}
+                      {alert.stock === 0
+                        ? "HABIS"
+                        : `${alert.stock} ${alert.unit_name || ""}`.trim()}
                     </div>
                   </div>
                 ))}
@@ -832,6 +852,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
                       Prioritas {getSortIcon("priority")}
                     </th>
                     <th className="p-2">Lokasi</th>
+                    <th className="p-2">Kategori</th>
                     <th className="p-2">Masalah</th>
                     <th className="p-2">Teknisi</th>
                   </tr>
@@ -849,7 +870,8 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
                         {row.priority}
                       </td>
                       <td className="p-2 text-white whitespace-nowrap">{row.outlet}</td>
-                      <td className="p-2 text-white">{row.issue}</td>
+                      <td className="p-2 text-emerald-300 font-semibold">{row.category}</td>
+                      <td className="p-2 text-white text-xs sm:text-sm max-w-[200px] truncate hover:text-clip hover:overflow-visible hover:whitespace-normal" title={row.issue}>{row.issue}</td>
                       <td className="p-2 text-emerald-300 flex items-center gap-1 whitespace-nowrap">
                         {row.tech !== "Pending" && <CheckCircle size={14} />} {row.tech}
                       </td>
@@ -885,7 +907,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
               <table className="w-full min-w-[520px] text-left">
                 <thead>
                   <tr className="text-emerald-300 uppercase text-xs sm:text-sm border-b border-emerald-700/50">
-                    <th className="p-2">Tanggal</th>
+                    <th className="p-2">Timestamp</th>
                     <th className="p-2">Outlet</th>
                     <th className="p-2">Nama</th>
                     <th className="p-2">Jam Masuk</th>
@@ -896,7 +918,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
                 <tbody className="text-sm sm:text-base lg:text-lg">
                   {outletAttendance.map((row) => (
                     <tr key={row.id} className="border-b border-emerald-900/30">
-                      <td className="p-2 font-mono text-emerald-200 whitespace-nowrap">
+                      <td className="p-2 font-mono text-emerald-400 whitespace-nowrap">
                         {row.tanggal}
                       </td>
                       <td className="p-2 text-white whitespace-nowrap">
@@ -1023,9 +1045,21 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
           </div>
         </div>
 
-        {/* FOOTER TICKER */}
-        <div className="backdrop-blur-md bg-emerald-900/20 text-emerald-400 p-2 sm:p-3 rounded border border-emerald-500/30 text-center uppercase text-[10px] sm:text-sm tracking-widest animate-pulse shadow-lg mt-4">
-          System Status: All Services Operational · Auto-Refresh: 10s (Data) / 15s (Stock) · Real-Time Monitoring Active · Manager on Duty: Bpk. Hartono
+
+        {/* FOOTER - LEEASY.ID BRANDING */}
+        <div className="backdrop-blur-md bg-emerald-900/20 text-emerald-400 p-3 sm:p-4 rounded border border-emerald-500/30 text-center shadow-lg mt-4">
+          <p className="text-xs sm:text-sm tracking-wide">
+            Sprint Dashboard Powered by{' '}
+            <a
+              href="https://leeasy.id"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-white font-bold hover:text-emerald-300 transition-colors duration-200 cursor-pointer underline decoration-emerald-400/50 hover:decoration-emerald-300"
+            >
+              leeasy.id
+            </a>
+            {' '}· Professional Business Intelligence & Real-Time Monitoring Solutions
+          </p>
         </div>
       </div>
 

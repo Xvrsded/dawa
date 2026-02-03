@@ -28,7 +28,9 @@ export async function GET(req: NextRequest) {
          o.code,
          o.address AS domicile,
          COALESCE(dns.header_background_color, '#FFFFFF') AS header_background_color,
-         COALESCE(dns.header_text_color, '#000000') AS header_text_color
+         COALESCE(dns.header_text_color, '#000000') AS header_text_color,
+         dns.domisili_name,
+         dns.domisili_type
        FROM outlet o
        LEFT JOIN delivery_note_setting dns
               ON dns.outlet_id = o.id
