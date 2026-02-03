@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { useAuth } from "../../contexts/AuthContext";
-import { useRouter } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 import ProductListPage from "./components/ProductListPage";
 import CategoryPage from "./components/CategoryPage";
 import PackagePage from "./components/PackagePage";
@@ -91,9 +91,11 @@ function stringToColor(str: string): string {
   return `hsl(${h} ${s}% ${l}%)`;
 }
 
-export default function DashboardPage() {
+export default function InvestorDynamicPage() {
   const { user, logout, isLoading, reloadUser } = useAuth();
   const router = useRouter();
+  const params = useParams();
+  const pageParam = params.page as string; // Mendapatkan parameter dari URL
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [showAccountDD, setShowAccountDD] = useState(false);
@@ -330,11 +332,18 @@ export default function DashboardPage() {
     }
   }, [open, expanded, currentPage, currentSubPage, activeTab]);
 
+  // Set currentPage berdasarkan parameter URL
+  useEffect(() => {
+    if (pageParam) {
+      setCurrentPage(pageParam);
+    }
+  }, [pageParam]);
+
   // Check authentication and role, redirect appropriately
   useEffect(() => {
     if (!isLoading) {
       const role = (user?.role || "").toLowerCase().trim();
-      console.log("🔍 Dashboard role check:", { role, user, isLoading });
+      // console.log("🔍 Dashboard role check:", { role, user, isLoading });
       
       const allowed = 
         role === "management" || 
@@ -963,29 +972,29 @@ export default function DashboardPage() {
       >
         {open ? (
           <div className="h-full flex flex-col">
-            <div className="px-4 pt-4 pb-3">
-              <div className="bg-[#1283e3] text-white rounded-2xl p-3">
+            <div className="px-4 pt-4 mb-3">
+              <div className="bg-gradient-to-r from-[#1283e3] via-[#0f6bb8] to-[#1283e3] bg-[length:200%_100%] animate-gradient-shift text-white rounded-2xl p-3 shadow-lg transition-all duration-500 ease-in-out">
                 <button
-                  className="w-full flex items-center justify-between"
+                  className="w-full flex items-center justify-between transition-all duration-300 ease-in-out hover:bg-white/10 rounded-xl p-2 cursor-pointer"
                   onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
                 >
-                  <div>
-                    <div className="font-semibold leading-tight">
+                  <div className="flex-1 text-center">
+                    <div className="font-semibold leading-tight transition-colors duration-300">
                       {(user?.full_name || user?.username) ?? "-"}
                     </div>
-                    <div className="text-xs opacity-90">
-                      Management
+                    <div className="text-xs opacity-90 transition-opacity duration-300">
+                      Investor
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <div
-                      className="w-10 h-10 rounded-full flex items-center justify-center ring-2 ring-white/40 shadow-md"
+                      className="w-10 h-10 rounded-full flex items-center justify-center ring-2 ring-white/40 shadow-md transition-all duration-300 hover:ring-white/60 hover:shadow-lg"
                       style={{ backgroundColor: avatarBg }}
                     >
-                      <span className="text-white font-bold">{initial}</span>
+                      <span className="text-white font-bold transition-transform duration-300">{initial}</span>
                     </div>
                     <ChevronDownIcon
-                      className={`w-4 h-4 chevron-smooth ${
+                      className={`w-4 h-4 transition-all duration-300 ease-in-out ${
                         profileDropdownOpen ? "rotate-180" : ""
                       }`}
                     />
@@ -994,7 +1003,7 @@ export default function DashboardPage() {
 
                 {/* Profile Dropdown Menu */}
                 <div
-                  className={`mt-3 overflow-hidden smooth-dropdown ${
+                  className={`${profileDropdownOpen ? "mt-3" : "mt-0"} overflow-hidden smooth-dropdown ${
                     profileDropdownOpen
                       ? "max-h-96 opacity-100"
                       : "max-h-0 opacity-0"
@@ -1012,7 +1021,7 @@ export default function DashboardPage() {
                         setShowProfileModal(true);
                         setProfileDropdownOpen(false);
                       }}
-                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/20 transition-all duration-200 ease-in-out text-left"
+                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/20 transition-all duration-200 ease-in-out text-left cursor-pointer"
                     >
                       <UserIcon className="w-4 h-4" />
                       <span>Profil</span>
@@ -1026,14 +1035,14 @@ export default function DashboardPage() {
                         setShowPasswordModal(true);
                         setProfileDropdownOpen(false);
                       }}
-                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/20 transition-all duration-200 ease-in-out text-left"
+                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/20 transition-all duration-200 ease-in-out text-left cursor-pointer"
                     >
                       <LockIcon className="w-4 h-4" />
                       <span>Ubah Password</span>
                     </button>
                     <button
                       onClick={() => setShowLogoutConfirm(true)}
-                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-red-500/20 transition-all duration-200 ease-in-out text-left text-red-200"
+                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-red-500/20 transition-all duration-200 ease-in-out text-left cursor-pointer text-red-200"
                     >
                       <LogoutIcon className="w-4 h-4" />
                       <span>Keluar</span>
@@ -1042,6 +1051,8 @@ export default function DashboardPage() {
                 </div>
               </div>
             </div>
+
+            
             <div className="px-4 text-sm text-[#1c2331] overflow-y-auto flex-1 pr-3 scroll-smooth">
               {sections.map((section) => (
                 <div key={section.key} className="mb-3">
@@ -2008,6 +2019,7 @@ export default function DashboardPage() {
         {currentPage === "data-master" && currentSubPage === "Tenant" && (
           <TenantPage />
         )}
+        
         {currentPage === "pin-sprint-dashboard" &&
           currentSubPage === "Setting Pin Sprint Dashboard" && (
             <div className="bg-white rounded-3xl border border-[#e6eef7] shadow-xl overflow-hidden max-w-2xl mx-auto">
@@ -2396,7 +2408,7 @@ export default function DashboardPage() {
       {showProfileModal && (
         <>
           <div
-            className="fixed inset-0 z-50 bg-black/30"
+            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm"
             onClick={() => {
               if (!profileSubmitting) {
                 setShowProfileModal(false);
@@ -2405,7 +2417,7 @@ export default function DashboardPage() {
               }
             }}
           />
-          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-sm w-[90%]">
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[95%]">
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -2445,89 +2457,134 @@ export default function DashboardPage() {
                 }
               }}
             >
-              <div className="relative bg-white rounded-3xl shadow-2xl border border-[#d9e2f2] overflow-hidden profile-card-anim">
-                <div className="h-20 bg-gradient-to-r from-[#1283e3] via-[#0f6bb8] to-[#1283e3]" />
-                <div className="p-6 pt-0 -mt-10">
-                  <div className="flex items-center gap-4 mb-6">
+              <div className="relative bg-white rounded-3xl shadow-2xl border border-[#e6eef7] overflow-hidden transform transition-all duration-500 ease-out">
+                {/* Header with animated gradient */}
+                <div className="relative h-28 bg-gradient-to-br from-[#1283e3] via-[#0f6bb8] to-[#1a7fc4] bg-[length:300%_300%] animate-gradient-shift text-white">
+                  <div className="absolute inset-0 bg-black/10"></div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-transparent to-white/20"></div>
+                  
+                  {/* Close button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!profileSubmitting) {
+                        setShowProfileModal(false);
+                        setProfileEditMode(false);
+                        setProfileError(null);
+                      }
+                    }}
+                    className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white hover:bg-white/30 transition-all duration-200 cursor-pointer"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+                
+                {/* Profile section */}
+                <div className="relative px-6 pb-6">
+                  {/* Avatar */}
+                  <div className="absolute -top-12 left-1/2 -translate-x-1/2">
                     <div
-                      className="w-16 h-16 rounded-full flex items-center justify-center text-white text-2xl font-bold ring-4 ring-white shadow-lg"
+                      className="w-24 h-24 rounded-full flex items-center justify-center text-white text-3xl font-bold shadow-xl ring-4 ring-white transition-all duration-300 hover:shadow-2xl hover:scale-105"
                       style={{ backgroundColor: avatarBg }}
                     >
                       {initial}
                     </div>
-                    <div>
-                      <div className="text-xl font-semibold text-white leading-tight">
-                        {(user?.full_name || user?.username) ?? "-"}
+                    {/* Edit indicator */}
+                    {profileEditMode && (
+                      <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-green-500 rounded-full flex items-center justify-center text-white text-xs">
+                        <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                          <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+                        </svg>
                       </div>
-                      <div className="text-xs tracking-[0.18em] text-black mt-2 uppercase">
-                        {user?.role || "-"}
-                      </div>
+                    )}
+                  </div>
+                  
+                  {/* User info */}
+                  <div className="text-center pt-14 pb-6">
+                    <h2 className="text-2xl font-bold text-gray-900 mb-1">
+                      {(user?.full_name || user?.username) ?? "-"}
+                    </h2>
+                    <div className="inline-flex items-center px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-sm font-semibold">
+                      {user?.role || "-"}
                     </div>
                   </div>
 
-                  <div className="border-t border-[#e6eef7] pt-4 mt-1" />
-
-                  <div className="space-y-3 text-sm mt-1">
-                    <div className="space-y-1">
-                      <div className="text-[#7a8190]">Nama Lengkap</div>
+                  {/* Form fields */}
+                  <div className="space-y-4">
+                    <div className="group">
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">
+                        Nama Lengkap
+                      </label>
                       {profileEditMode ? (
                         <input
-                          className="w-full px-3 py-2 rounded-lg border border-[#d0d7e6] focus:outline-none focus:ring-2 focus:ring-[#1283e3] text-[#1d2430]"
+                          className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1283e3] focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-400"
                           value={profileFullName}
                           onChange={(e) => setProfileFullName(e.target.value)}
                           disabled={profileSubmitting}
-                          placeholder="Nama Lengkap"
+                          placeholder="Masukkan nama lengkap"
                         />
                       ) : (
-                        <div className="font-medium break-all text-[#1d2430]">
+                        <div className="px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium">
                           {user?.full_name || "-"}
                         </div>
                       )}
                     </div>
-                    <div className="space-y-1">
-                      <div className="text-[#7a8190]">Username</div>
+
+                    <div className="group">
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">
+                        Username
+                      </label>
                       {profileEditMode ? (
                         <input
-                          className="w-full px-3 py-2 rounded-lg border border-[#d0d7e6] focus:outline-none focus:ring-2 focus:ring-[#1283e3] text-[#1d2430]"
+                          className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1283e3] focus:border-transparent transition-all duration-200 text-gray-900"
                           value={profileUsername}
                           onChange={(e) => setProfileUsername(e.target.value)}
                           disabled={profileSubmitting}
+                          placeholder="Masukkan username"
                         />
                       ) : (
-                        <div className="font-medium break-all text-[#1d2430]">
+                        <div className="px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium">
                           @{user?.username}
                         </div>
                       )}
                     </div>
-                    <div className="space-y-1">
-                      <div className="text-[#7a8190]">Whatsapp</div>
+
+                    <div className="group">
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">
+                        Nomor WhatsApp
+                      </label>
                       {profileEditMode ? (
                         <input
-                          className="w-full px-3 py-2 rounded-lg border border-[#d0d7e6] focus:outline-none focus:ring-2 focus:ring-[#1283e3] text-[#1d2430]"
+                          className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1283e3] focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-400"
                           value={profilePhone}
                           onChange={(e) => setProfilePhone(e.target.value)}
                           disabled={profileSubmitting}
-                          placeholder="Contoh: 08123456789"
+                          placeholder="08123456789"
                         />
                       ) : (
-                        <div className="font-medium break-all text-[#1d2430]">
+                        <div className="px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium">
                           {user?.phone || "-"}
                         </div>
                       )}
                     </div>
-                    <div className="space-y-1">
-                      <div className="text-[#7a8190]">Email</div>
+
+                    <div className="group">
+                      <label className="block text-sm font-semibold text-gray-700 mb-1">
+                        Email
+                      </label>
                       {profileEditMode ? (
                         <input
                           type="email"
-                          className="w-full px-3 py-2 rounded-lg border border-[#d0d7e6] focus:outline-none focus:ring-2 focus:ring-[#1283e3] text-[#1d2430]"
+                          className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1283e3] focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-400"
                           value={profileEmail}
                           onChange={(e) => setProfileEmail(e.target.value)}
                           disabled={profileSubmitting}
                           placeholder="nama@example.com"
                         />
                       ) : (
-                        <div className="font-medium break-all text-[#1d2430]">
+                        <div className="px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium">
                           {user?.email || "-"}
                         </div>
                       )}
@@ -2535,57 +2592,65 @@ export default function DashboardPage() {
                   </div>
 
                   {profileError && (
-                    <div className="mt-4 text-xs text-red-600">
+                    <div className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm animate-fade-in">
                       {profileError}
                     </div>
                   )}
 
-                  <div className="mt-7 flex justify-between items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (profileSubmitting) return;
-                        if (profileEditMode) {
+                  {/* Action buttons */}
+                  <div className="mt-6 flex gap-3">
+                    {!profileEditMode ? (
+                      <button
+                        type="button"
+                        onClick={() => {
                           setProfileFullName(user?.full_name || "");
                           setProfileUsername(user?.username || "");
                           setProfilePhone(user?.phone || "");
                           setProfileEmail(user?.email || "");
-                          setProfileEditMode(false);
-                          setProfileError(null);
-                        } else {
-                          setProfileFullName(user?.full_name || "");
                           setProfileEditMode(true);
-                        }
-                      }}
-                      className="px-4 py-2.5 rounded-lg border border-[#1283e3] text-[#1283e3] hover:bg-[#eef5ff] transition-colors text-sm font-semibold disabled:opacity-60"
-                      disabled={profileSubmitting}
-                    >
-                      {profileEditMode ? "Batal Edit" : "Edit"}
-                    </button>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (profileSubmitting) return;
-                          setShowProfileModal(false);
-                          setProfileEditMode(false);
                           setProfileError(null);
                         }}
-                        className="px-4 py-2.5 bg-gray-200 text-[#1d2430] rounded-lg hover:bg-gray-300 transition-colors text-sm font-semibold shadow-sm disabled:opacity-60"
-                        disabled={profileSubmitting}
+                        className="flex-1 px-6 py-3 bg-gradient-to-r from-[#1283e3] via-[#0f6bb8] to-[#1283e3] bg-[length:200%_100%] animate-gradient-shift text-white font-semibold rounded-xl hover:from-[#0f6bb8] hover:to-[#1283e3] transition-all duration-200 transform hover:scale-[1.02] shadow-lg cursor-pointer"
                       >
-                        Tutup
+                        Edit Profil
                       </button>
-                      {profileEditMode && (
+                    ) : (
+                      <>
                         <button
-                          type="submit"
-                          className="px-4 py-2.5 bg-[#1283e3] text-white rounded-lg hover:bg-[#0f6bb8] transition-colors text-sm font-semibold shadow-md disabled:opacity-60"
+                          type="button"
+                          onClick={() => {
+                            if (profileSubmitting) return;
+                            setProfileFullName(user?.full_name || "");
+                            setProfileUsername(user?.username || "");
+                            setProfilePhone(user?.phone || "");
+                            setProfileEmail(user?.email || "");
+                            setProfileEditMode(false);
+                            setProfileError(null);
+                          }}
+                          className="flex-1 px-6 py-3 bg-gray-100 text-gray-700 font-semibold rounded-xl hover:bg-gray-200 transition-all duration-200 cursor-pointer"
                           disabled={profileSubmitting}
                         >
-                          {profileSubmitting ? "Menyimpan..." : "Simpan"}
+                          Batal
                         </button>
-                      )}
-                    </div>
+                        <button
+                          type="submit"
+                          className="flex-1 px-6 py-3 bg-gradient-to-r from-[#1283e3] via-[#0f6bb8] to-[#1283e3] bg-[length:200%_100%] animate-gradient-shift text-white font-semibold rounded-xl hover:from-[#0f6bb8] hover:to-[#1283e3] transition-all duration-200 transform hover:scale-[1.02] shadow-lg disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none cursor-pointer"
+                          disabled={profileSubmitting}
+                        >
+                          {profileSubmitting ? (
+                            <span className="flex items-center justify-center gap-2">
+                              <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                              </svg>
+                              Menyimpan...
+                            </span>
+                          ) : (
+                            "Simpan"
+                          )}
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -2598,35 +2663,64 @@ export default function DashboardPage() {
       {showPasswordModal && (
         <>
           <div
-            className="fixed inset-0 z-50 bg-black/30"
+            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm"
             onClick={() => {
               if (!passwordSubmitting) {
                 setShowPasswordModal(false);
               }
             }}
           />
-          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-sm w-[90%]">
-            <div className="bg-white rounded-3xl shadow-2xl border border-[#d9e2f2] overflow-hidden">
-              <div className="h-16 bg-gradient-to-r from-[#1283e3] to-[#0f6bb8] flex items-center px-6">
-                <LockIcon className="w-5 h-5 text-white mr-2" />
-                <h3 className="text-white font-semibold">Ubah Password</h3>
-              </div>
-              <div className="p-6 space-y-4">
-                {passwordSuccess ? (
-                  <div className="py-8 flex flex-col items-center justify-center animate-fade-in text-center">
-                    <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mb-4 ring-8 ring-green-50">
-                      <CheckCircleIcon className="w-10 h-10 text-green-600 animate-bounce-short" />
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[95%]">
+            <div className="relative bg-white rounded-3xl shadow-2xl border border-[#e6eef7] overflow-hidden transform transition-all duration-500 ease-out">
+              {/* Header with animated gradient */}
+              <div className="relative h-24 bg-gradient-to-br from-[#1283e3] via-[#0f6bb8] to-[#1a7fc4] bg-[length:300%_300%] animate-gradient-shift">
+                <div className="absolute inset-0 bg-black/10"></div>
+                <div className="absolute inset-0 bg-gradient-to-t from-transparent to-white/20"></div>
+                
+                {/* Close button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!passwordSubmitting) {
+                      setShowPasswordModal(false);
+                    }
+                  }}
+                  className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white hover:bg-white/30 transition-all duration-200 cursor-pointer"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+                
+                {/* Header content */}
+                <div className="absolute bottom-4 left-6 right-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                      <LockIcon className="w-6 h-6 text-white" />
                     </div>
-                    <h4 className="text-xl font-bold text-[#1d2430] mb-2">
+                    <h3 className="text-xl font-bold text-white">Ubah Password</h3>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Content */}
+              <div className="px-6 pb-6 pt-6">
+                {passwordSuccess ? (
+                  <div className="py-8 flex flex-col items-center justify-center text-center">
+                    <div className="w-20 h-20 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center mb-6 ring-8 ring-green-50 shadow-lg">
+                      <CheckCircleIcon className="w-10 h-10 text-white animate-bounce-short" />
+                    </div>
+                    <h4 className="text-2xl font-bold text-gray-900 mb-3">
                       Password Diperbarui!
                     </h4>
-                    <p className="text-sm text-[#7a8190] leading-relaxed">
+                    <p className="text-gray-600 leading-relaxed max-w-sm">
                       Password baru Anda telah berhasil disimpan.<br />
                       Sesi login Anda tetap aktif.
                     </p>
                   </div>
                 ) : (
-                  <>
+                  <div className="space-y-5">
+                    {/* Default password button */}
                     <div className="flex justify-start">
                       <button
                         type="button"
@@ -2635,63 +2729,74 @@ export default function DashboardPage() {
                           setConfirmPassword("P@sswoD!");
                           setPasswordError(null);
                         }}
-                        className="text-[10px] uppercase tracking-wider font-bold px-2 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded-md hover:bg-amber-100 transition-colors"
+                        className="text-xs uppercase tracking-wider font-bold px-3 py-2 bg-amber-50 text-amber-600 border border-amber-200 rounded-lg hover:bg-amber-100 transition-all duration-200 cursor-pointer"
                       >
                         Set Default: P@sswoD!
                       </button>
                     </div>
-                    <div className="space-y-1">
-                      <label className="text-sm text-[#7a8190]">Password Baru</label>
-                      <div className="relative">
-                        <input
-                          type={showPasswords ? "text" : "password"}
-                          className="w-full px-3 py-2 rounded-lg border border-[#d0d7e6] focus:outline-none focus:ring-2 focus:ring-[#1283e3] text-[#1d2430] pr-10"
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          placeholder="Minimal 4 karakter"
-                          disabled={passwordSubmitting}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPasswords(!showPasswords)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7a8190] hover:text-[#1283e3] transition-colors"
-                        >
-                          {showPasswords ? <EyeSlashIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
-                        </button>
+
+                    {/* Password fields */}
+                    <div className="space-y-4">
+                      <div className="group">
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          Password Baru
+                        </label>
+                        <div className="relative">
+                          <input
+                            type={showPasswords ? "text" : "password"}
+                            className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1283e3] focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-400 pr-12"
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            placeholder="Minimal 4 karakter"
+                            disabled={passwordSubmitting}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPasswords(!showPasswords)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#1283e3] transition-colors p-1"
+                          >
+                            {showPasswords ? <EyeSlashIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-sm text-[#7a8190]">Konfirmasi Password</label>
-                      <div className="relative">
-                        <input
-                          type={showPasswords ? "text" : "password"}
-                          className="w-full px-3 py-2 rounded-lg border border-[#d0d7e6] focus:outline-none focus:ring-2 focus:ring-[#1283e3] text-[#1d2430] pr-10"
-                          value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
-                          placeholder="Ulangi password baru"
-                          disabled={passwordSubmitting}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPasswords(!showPasswords)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7a8190] hover:text-[#1283e3] transition-colors"
-                        >
-                          {showPasswords ? <EyeSlashIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
-                        </button>
+
+                      <div className="group">
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          Konfirmasi Password
+                        </label>
+                        <div className="relative">
+                          <input
+                            type={showPasswords ? "text" : "password"}
+                            className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1283e3] focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-400 pr-12"
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            placeholder="Ulangi password baru"
+                            disabled={passwordSubmitting}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPasswords(!showPasswords)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#1283e3] transition-colors p-1"
+                          >
+                            {showPasswords ? <EyeSlashIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
+                          </button>
+                        </div>
                       </div>
                     </div>
 
+                    {/* Error message */}
                     {passwordError && (
-                      <div className="text-xs text-red-600 bg-red-50 p-2 rounded border border-red-100 italic">
+                      <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm animate-fade-in">
                         {passwordError}
                       </div>
                     )}
 
-                    <div className="flex gap-2 pt-2">
+                    {/* Action buttons */}
+                    <div className="flex gap-3 pt-2">
                       <button
                         type="button"
                         onClick={() => setShowPasswordModal(false)}
-                        className="flex-1 px-4 py-2.5 rounded-lg border border-[#d0d7e6] text-[#7a8190] hover:bg-gray-50 transition-colors text-sm font-semibold"
+                        className="flex-1 px-6 py-3 bg-gray-100 text-gray-700 font-semibold rounded-xl hover:bg-gray-200 transition-all duration-200 cursor-pointer"
                         disabled={passwordSubmitting}
                       >
                         Batal
@@ -2729,13 +2834,23 @@ export default function DashboardPage() {
                             setPasswordSubmitting(false);
                           }
                         }}
-                        className="flex-1 px-4 py-2.5 rounded-lg bg-[#1283e3] text-white hover:bg-[#0f6bb8] transition-colors text-sm font-semibold shadow-md active:scale-95 disabled:opacity-60"
+                        className="flex-1 px-6 py-3 bg-gradient-to-r from-[#1283e3] via-[#0f6bb8] to-[#1283e3] bg-[length:200%_100%] animate-gradient-shift text-white font-semibold rounded-xl hover:from-[#0f6bb8] hover:to-[#1283e3] transition-all duration-200 transform hover:scale-[1.02] shadow-lg disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none cursor-pointer"
                         disabled={passwordSubmitting}
                       >
-                        {passwordSubmitting ? "Menyimpan..." : "Simpan"}
+                        {passwordSubmitting ? (
+                          <span className="flex items-center justify-center gap-2">
+                            <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                            </svg>
+                            Menyimpan...
+                          </span>
+                        ) : (
+                          "Simpan"
+                        )}
                       </button>
                     </div>
-                  </>
+                  </div>
                 )}
               </div>
             </div>
@@ -2790,6 +2905,35 @@ export default function DashboardPage() {
         isOpen={showDatabasePopup}
         onClose={() => setShowDatabasePopup(false)}
       />
+      
+      {/* CSS Animations */}
+      <style jsx global>{`
+        @keyframes gradient-shift {
+          0% {
+            background-position: 0% 50%;
+          }
+          25% {
+            background-position: 50% 25%;
+          }
+          50% {
+            background-position: 100% 50%;
+          }
+          75% {
+            background-position: 50% 75%;
+          }
+          100% {
+            background-position: 0% 50%;
+          }
+        }
+        
+        .animate-gradient-shift {
+          animation: gradient-shift 4s ease-in-out infinite;
+        }
+        
+        .smooth-dropdown {
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+      `}</style>
     </div>
   );
 }

@@ -335,7 +335,6 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!isLoading) {
       const role = (user?.role || "").toLowerCase().trim();
-      console.log("🔍 Dashboard role check:", { role, user, isLoading });
       
       const allowed = 
         role === "management" || 

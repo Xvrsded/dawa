@@ -24,33 +24,26 @@ export default function InvestorPage() {
     // Jika role bukan investor, arahkan ke halaman yang sesuai
     if (role !== "investor") {
       if (role === "super admin" || role === "superadmin") {
-        router.push("/admin/data-master/user");
+        router.replace("/admin/data-master/user");
       } else if (role === "management" || role.includes("management")) {
-        router.push("/dashboard");
+        router.replace("/dashboard");
       } else if (role === "penjaga outlet" || role.includes("penjaga")) {
-        router.push("/cashier/POS");
+        router.replace("/cashier/POS");
       } else if (role.includes("warehouse")) {
-        router.push("/central-kitchen-warehouse");
+        router.replace("/central-kitchen-warehouse");
       } else if (role.includes("teknisi")) {
-        router.push("/technician");
+        router.replace("/technician");
       } else {
         // Default fallback
-        router.push("/dashboard");
+        router.replace("/dashboard");
       }
       return;
     }
 
     // Jika role investor, arahkan ke dashboard investor
-    router.push("/investor/dashboard");
+    router.replace("/investor/dashboard");
   }, [user, isLoading, router]);
 
-  // Tampilkan loading screen
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-[#1283e3] via-[#0f6bb8] to-[#0a5a9a] flex items-center justify-center">
-      <div className="text-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-4"></div>
-        <p className="text-white text-lg">Mengarahkan ke Dashboard Investor...</p>
-      </div>
-    </div>
-  );
+  // Tidak render apa-apa karena langsung redirect
+  return null;
 }

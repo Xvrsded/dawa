@@ -1,11 +1,46 @@
 import { NextResponse } from 'next/server';
+import pool from '@/lib/db';
 
 export async function GET() {
   try {
-    const data: unknown[] = [];
-    return NextResponse.json(data);
+    // Query untuk mendapatkan semua user dengan role 'investor' yang sudah terhubung dengan outlet
+    const query = `
+      SELECT DISTINCT
+        u.id,
+        u.username,
+        u.full_name,
+        u.email,
+        u.phone,
+        u.created_at
+      FROM "user" u
+      LEFT JOIN role r ON r.id = u.role_id
+      WHERE LOWER(r.name) = LOWER('investor') 
+        AND u.archived = FALSE
+        AND u.is_active = TRUE
+      ORDER BY u.full_name ASC
+    `;
+    
+    const result = await pool.query(query);
+    
+    return NextResponse.json({
+      success: true,
+      data: result.rows.map((row: any) => ({
+        id: row.id,
+        nama: row.full_name,
+        username: row.username,
+        email: row.email,
+        noWa: row.phone,
+        createdAt: row.created_at
+      }))
+    });
   } catch (error) {
-    return NextResponse.json({ error: 'Failed to fetch outlet owners' }, { status: 500 });
+    console.error('Error fetching outlet owners:', error);
+    console.error('Error details:', error instanceof Error ? error.message : String(error));
+    return NextResponse.json({ 
+      success: false, 
+      error: 'Failed to fetch outlet owners',
+      details: error instanceof Error ? error.message : String(error)
+    }, { status: 500 });
   }
 }
 

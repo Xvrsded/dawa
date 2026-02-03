@@ -89,6 +89,8 @@ export async function GET(request: NextRequest) {
         COALESCE(string_agg(DISTINCT u.username, ', ') FILTER (WHERE u.username IS NOT NULL), '') AS keeper_usernames,
         COALESCE(string_agg(DISTINCT oo.owner_name, ', ') FILTER (WHERE oo.owner_name IS NOT NULL), '') AS owner_names,
         COALESCE(string_agg(DISTINCT oo.wa_number, ', ') FILTER (WHERE oo.wa_number IS NOT NULL), '') AS owner_was,
+        COALESCE(string_agg(DISTINCT u_owner.username, ', ') FILTER (WHERE u_owner.username IS NOT NULL), '') AS owner_usernames,
+        COALESCE(string_agg(DISTINCT u_owner.email, ', ') FILTER (WHERE u_owner.email IS NOT NULL), '') AS owner_emails,
         -- data akun penjaga utama (role 'penjaga outlet')
         MAX(u.id::text)       FILTER (WHERE LOWER(r.name) = LOWER('penjaga outlet')) AS keeper_account_user_id,
         MAX(u.username)       FILTER (WHERE LOWER(r.name) = LOWER('penjaga outlet')) AS keeper_account_username,
@@ -102,6 +104,8 @@ export async function GET(request: NextRequest) {
       LEFT JOIN "user" u ON ok.user_id = u.id
       LEFT JOIN role r ON u.role_id = r.id
       LEFT JOIN outlet_owner oo ON oo.outlet_id = o.id AND oo.archived = FALSE
+      LEFT JOIN "user" u_owner ON u_owner.full_name = oo.owner_name AND u_owner.archived = FALSE
+      LEFT JOIN role r_owner ON r_owner.id = u_owner.role_id AND LOWER(r_owner.name) = LOWER('investor')
       ${whereClause}
       GROUP BY o.id, o.code, o.name, o.address, o.mess_adress, o.latitude, o.longitude, o.gps_tolerance_meters, o.schedule_in, o.schedule_out, o.created_at, o.updated_at, t.full_name, t.wa_number
       ORDER BY o.created_at DESC
@@ -164,6 +168,9 @@ export async function POST(request: NextRequest) {
       // data tambahan dari UI untuk owner & keeper
       ownerNames,
       ownerWas,
+      ownerUsernames,
+      ownerEmails,
+      ownerPasswords,
       keeperDisplayName,
       keeperWa,
       keeperUsername,
@@ -255,7 +262,63 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // 3) (Opsional) Buat akun user penjaga jika data akun diisi
+      // 3) Buat akun user owner jika ada data username dan password
+      const ownerUsernamesArr: string[] = Array.isArray(ownerUsernames)
+        ? ownerUsernames
+        : [];
+      const ownerEmailsArr: string[] = Array.isArray(ownerEmails)
+        ? ownerEmails
+        : [];
+      const ownerPasswordsArr: string[] = Array.isArray(ownerPasswords)
+        ? ownerPasswords
+        : [];
+
+      if (ownerUsernamesArr.length > 0) {
+        // Ambil role_id untuk role "investor" (wajib ada)
+        const investorRoleRes = await client.query(
+          `SELECT id FROM role WHERE LOWER(name) = LOWER('investor') LIMIT 1`
+        );
+        if (!investorRoleRes.rows[0]?.id) {
+          throw new Error('Role "investor" tidak ditemukan di tabel role');
+        }
+        const investorRoleId = investorRoleRes.rows[0].id as string;
+
+        for (let i = 0; i < Math.max(ownerUsernamesArr.length, ownerNamesArr.length); i++) {
+          const username = ownerUsernamesArr[i]?.trim();
+          const email = ownerEmailsArr[i]?.trim() || null;
+          const password = ownerPasswordsArr[i]?.trim() || null;
+          const ownerName = ownerNamesArr[i]?.trim() || null;
+          const ownerWa = ownerWasArr[i]?.trim() || null;
+
+          if (username && password && ownerName) {
+            // Cek apakah user sudah ada based on username
+            const existingOwnerUserRes = await client.query(
+              `SELECT id FROM "user" WHERE username = $1`,
+              [username]
+            );
+
+            if ((existingOwnerUserRes.rowCount || 0) === 0) {
+              // User belum ada, buat baru
+              const hashedPass = await bcrypt.hash(password, 10);
+
+              await client.query(
+                `INSERT INTO "user" (id, username, full_name, email, phone, password, role_id, is_active, created_at, updated_at)
+                   VALUES (uuid_generate_v4(), $1, $2, $3, $4, $5, $6, TRUE, NOW(), NOW())`,
+                [
+                  username,
+                  ownerName,
+                  email,
+                  ownerWa,
+                  hashedPass,
+                  investorRoleId,
+                ]
+              );
+            }
+          }
+        }
+      }
+
+      // 4) (Opsional) Buat akun user penjaga jika data akun diisi
       let keeperUserId: string | null = null;
       const keeperUsernameFinal = keeperUsername ? String(keeperUsername).trim() : null;
       const keeperFullNameFinal = keeperFullName ? String(keeperFullName).trim() : null;
@@ -390,6 +453,9 @@ export async function PUT(request: NextRequest) {
       // tambahan dari UI untuk multi-tabel
       ownerNames,
       ownerWas,
+      ownerUsernames,
+      ownerEmails,
+      ownerPasswords,
       keeperDisplayName,
       keeperWa,
       keeperUsername,
@@ -476,7 +542,63 @@ export async function PUT(request: NextRequest) {
         }
       }
 
-      // 3) Sinkron outlet_keeper + user penjaga (boleh mengubah password jika dikirim)
+      // 3) Buat/update akun user owner jika ada data username dan password
+      const ownerUsernamesArr: string[] = Array.isArray(ownerUsernames)
+        ? ownerUsernames
+        : [];
+      const ownerEmailsArr: string[] = Array.isArray(ownerEmails)
+        ? ownerEmails
+        : [];
+      const ownerPasswordsArr: string[] = Array.isArray(ownerPasswords)
+        ? ownerPasswords
+        : [];
+
+      if (ownerUsernamesArr.length > 0) {
+        // Ambil role_id untuk role "investor" (wajib ada)
+        const investorRoleRes = await client.query(
+          `SELECT id FROM role WHERE LOWER(name) = LOWER('investor') LIMIT 1`
+        );
+        if (!investorRoleRes.rows[0]?.id) {
+          throw new Error('Role "investor" tidak ditemukan di tabel role');
+        }
+        const investorRoleId = investorRoleRes.rows[0].id as string;
+
+        for (let i = 0; i < Math.max(ownerUsernamesArr.length, ownerNamesArr.length); i++) {
+          const username = ownerUsernamesArr[i]?.trim();
+          const email = ownerEmailsArr[i]?.trim() || null;
+          const password = ownerPasswordsArr[i]?.trim() || null;
+          const ownerName = ownerNamesArr[i]?.trim() || null;
+          const ownerWa = ownerWasArr[i]?.trim() || null;
+
+          if (username && password && ownerName) {
+            // Cek apakah user sudah ada based on username
+            const existingOwnerUserRes = await client.query(
+              `SELECT id FROM "user" WHERE username = $1`,
+              [username]
+            );
+
+            if ((existingOwnerUserRes.rowCount || 0) === 0) {
+              // User belum ada, buat baru
+              const hashedPass = await bcrypt.hash(password, 10);
+
+              await client.query(
+                `INSERT INTO "user" (id, username, full_name, email, phone, password, role_id, is_active, created_at, updated_at)
+                   VALUES (uuid_generate_v4(), $1, $2, $3, $4, $5, $6, TRUE, NOW(), NOW())`,
+                [
+                  username,
+                  ownerName,
+                  email,
+                  ownerWa,
+                  hashedPass,
+                  investorRoleId,
+                ]
+              );
+            }
+          }
+        }
+      }
+
+      // 4) Sinkron outlet_keeper + user penjaga (boleh mengubah password jika dikirim)
       const keeperRes = await client.query(
         `SELECT id, user_id
            FROM outlet_keeper

@@ -377,7 +377,7 @@ export default function Navigation() {
             <div className="flex items-center space-x-2 sm:space-x-2">
               <PinSignal showLatency={true} className="mr-2" />
               {/* Draft POS Button */}
-              {!isPageLoading && currentSection === "Point of Sale" && (
+              {/* {!isPageLoading && currentSection === "Point of Sale" && (
                 <button
                   onClick={openDraftPage}
                   className="relative pl-1 p-2 hover:bg-white/10 rounded-lg transition-colors translate-y-0.5 cursor-pointer"
@@ -396,7 +396,7 @@ export default function Navigation() {
                     </span>
                   )}
                 </button>
-              )}
+              )} */}
               
               {/* Draft Stock Opname Button */}
               {!isPageLoading && currentSection.startsWith("laporan") && (

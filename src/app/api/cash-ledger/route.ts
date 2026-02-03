@@ -211,10 +211,10 @@ export async function GET(req: Request) {
       where.push(`cl.outlet_id = $${values.length}`);
     }
     // Filter archived = false
-    filter += " AND cl.archived = FALSE";
+    where.push("cl.archived = FALSE");
     if (scope !== "global" && dateParam) {
       // Mode normal: boleh minta tanggal spesifik
-      filter += ` AND DATE(cl.created_at) = '${dateParam}'`;
+      where.push(`DATE(cl.created_at) = '${dateParam}'`);
     } else {
       where.push("cl.created_at >= NOW() - INTERVAL '1 month'");
     }

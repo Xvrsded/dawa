@@ -1220,7 +1220,7 @@ export default function POSPage() {
   const fetchCustomers = async (page = 1, search = '') => {
     try {
       setCustomersLoading(true);
-      const response = await fetch(`/api/customer-per-outlet?page=${page}&limit=10&search=${search}`);
+      const response = await fetch(`/api/customer-all?page=${page}&limit=10&search=${search}`);
       const data = await response.json();
       
       if (data.success) {
@@ -3436,6 +3436,13 @@ export default function POSPage() {
     if (!(payerName || "").trim()) {
       setPayerNameError("Nama lengkap wajib diisi");
       hasError = true;
+    } else {
+      // Validasi minimal 3 huruf (tidak termasuk spasi dan simbol)
+      const lettersOnly = (payerName || "").replace(/[^a-zA-Z]/g, '');
+      if (lettersOnly.length < 3) {
+        setPayerNameError("Nama minimal harus 3 huruf");
+        hasError = true;
+      }
     }
 
     const whatsappValue = (payerWhatsapp || "").trim();
@@ -5072,19 +5079,28 @@ export default function POSPage() {
     try {
       setIsSharingPdf(true);
 
-      const fileName = buildEReceiptFileName();
-      const file = new File([pdfBlob], fileName, {
-        type: "application/pdf",
-      });
-
       const message =
-        "Hallo Pelanggan Setiap Dawa, Terima kasih atas kunjungannya hari ini, berikut struk belanja anda";
+        "Hallo Pelanggan Setia Dawa, Terima kasih atas kunjungannya hari ini, berikut struk belanja anda";
 
       const ua = (navigator && navigator.userAgent) || "";
-      const isAndroid = /Android/i.test(ua);
+      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
 
-      if (isAndroid) {
-        // Android / Tablet: gunakan Web Share API agar file bisa ter-attach
+      // Ambil nomor WhatsApp pelanggan
+      const buyerWhatsappRaw =
+        successTransaction.buyerWhatsapp || payerWhatsapp || "";
+      const normalized = normalizeToPlus62(buyerWhatsappRaw || "");
+      const digits = (normalized || "").replace(/\D+/g, "");
+      const waNumber = digits.startsWith("62")
+        ? digits
+        : `62${digits.replace(/^0+/, "")}`;
+
+      // Coba Web Share API untuk mobile (agar file bisa ter-attach)
+      if (isMobile) {
+        const fileName = buildEReceiptFileName();
+        const file = new File([pdfBlob], fileName, {
+          type: "application/pdf",
+        });
+
         const anyNavigator: any = navigator;
         if (
           anyNavigator?.canShare &&
@@ -5098,22 +5114,28 @@ export default function POSPage() {
           });
           return;
         }
-        // Jika Android tapi tidak bisa share file, jatuh ke wa.me saja
       }
 
-      // Non-Android (desktop/Windows, dll) atau fallback: langsung buka wa.me tanpa share sheet
-      const buyerWhatsappRaw =
-        successTransaction.buyerWhatsapp || payerWhatsapp || "";
-      const normalized = normalizeToPlus62(buyerWhatsappRaw || "");
-      const digits = (normalized || "").replace(/\D+/g, "");
-      const waNumber = digits.startsWith("62")
-        ? digits
-        : `62${digits.replace(/^0+/, "")}`;
-
-      const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(
-        message
-      )}`;
+      // Langsung buka WhatsApp (mobile atau desktop) tanpa pilihan
+      const waUrl = isMobile 
+        ? `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`
+        : `https://web.whatsapp.com/send?phone=${waNumber}&text=${encodeURIComponent(message)}`;
+      
+      // Auto download PDF untuk desktop agar mudah diattach
+      if (!isMobile) {
+        handleDownloadEReceiptPdf();
+      }
+      
       window.open(waUrl, "_blank");
+
+      // Notifikasi untuk desktop
+      if (!isMobile) {
+        await notifyWithVibration(
+          "info",
+          "PDF terdownload! Silakan drag & drop file PDF ke WhatsApp Web."
+        );
+      }
+
     } catch (error) {
       console.error("Error share E-Struk PDF:", error);
       await notifyWithVibration(
@@ -6856,8 +6878,25 @@ export default function POSPage() {
                       type="text"
                       value={payerName}
                       onChange={(e) => {
-                        setPayerName(e.target.value);
-                        setPayerNameError(""); // Clear error on change
+                        // Hanya menerima huruf, spasi, titik, koma, apostrofe, dan strip
+                        const validNamePattern = /^[a-zA-Z\s\.,'\-]*$/;
+                        let value = e.target.value;
+                        
+                        // Validasi karakter yang diperbolehkan
+                        if (!validNamePattern.test(value)) {
+                          // Hapus karakter yang tidak valid
+                          value = value.replace(/[^a-zA-Z\s\.,'\-]/g, '');
+                        }
+                        
+                        setPayerName(value);
+                        
+                        // Validasi minimal 3 huruf (tidak termasuk spasi dan simbol)
+                        const lettersOnly = value.replace(/[^a-zA-Z]/g, '');
+                        if (lettersOnly.length < 3 && value.length > 0) {
+                          setPayerNameError("Nama minimal harus 3 huruf");
+                        } else {
+                          setPayerNameError(""); // Clear error on change
+                        }
                         
                         // Cek kondisi untuk preserve cart data
                         checkAndSetPreserveCartData();

@@ -657,18 +657,27 @@ export default function TransaksiPage() {
     try {
       setIsSharingPdf(true);
 
-      const fileName = buildEReceiptFileNameFromDetail();
-      const file = new File([pdfBlob], fileName, {
-        type: "application/pdf",
-      });
-
       const message =
-        "Hallo Pelanggan Setiap Dawa, Terima kasih atas kunjungannya hari ini, berikut struk belanja anda";
+        "Hallo Pelanggan Setia Dawa, Terima kasih atas kunjungannya hari ini, berikut struk belanja anda";
 
       const ua = (navigator && navigator.userAgent) || "";
-      const isAndroid = /Android/i.test(ua);
+      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
 
-      if (isAndroid) {
+      // Ambil nomor WhatsApp pelanggan
+      const buyerWhatsappRaw = detailTx?.raw?.customer?.wa_number || "";
+      const normalized = normalizeToPlus62(buyerWhatsappRaw || "");
+      const digits = (normalized || "").replace(/\D+/g, "");
+      const waNumber = digits.startsWith("62")
+        ? digits
+        : `62${digits.replace(/^0+/, "")}`;
+
+      // Coba Web Share API untuk mobile (agar file bisa ter-attach)
+      if (isMobile) {
+        const fileName = buildEReceiptFileNameFromDetail();
+        const file = new File([pdfBlob], fileName, {
+          type: "application/pdf",
+        });
+
         const anyNavigator: any = navigator;
         if (
           anyNavigator?.canShare &&
@@ -684,17 +693,26 @@ export default function TransaksiPage() {
         }
       }
 
-      const buyerWhatsappRaw = detailTx?.raw?.customer?.wa_number || "";
-      const normalized = normalizeToPlus62(buyerWhatsappRaw || "");
-      const digits = (normalized || "").replace(/\D+/g, "");
-      const waNumber = digits.startsWith("62")
-        ? digits
-        : `62${digits.replace(/^0+/, "")}`;
-
-      const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(
-        message
-      )}`;
+      // Langsung buka WhatsApp (mobile atau desktop) tanpa pilihan
+      const waUrl = isMobile 
+        ? `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`
+        : `https://web.whatsapp.com/send?phone=${waNumber}&text=${encodeURIComponent(message)}`;
+      
+      // Auto download PDF untuk desktop agar mudah diattach
+      if (!isMobile) {
+        handleDownloadEReceiptPdfFromDetail();
+      }
+      
       window.open(waUrl, "_blank");
+
+      // Notifikasi untuk desktop
+      if (!isMobile) {
+        await notifyWithVibration(
+          "info",
+          "PDF terdownload! Silakan drag & drop file PDF ke WhatsApp Web."
+        );
+      }
+
     } catch (error) {
       console.error("Error share E-Struk PDF:", error);
       await notifyWithVibration(
