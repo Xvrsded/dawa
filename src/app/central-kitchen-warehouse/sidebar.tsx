@@ -60,6 +60,9 @@ export default function CashierSidebar() {
   const router = useRouter();
   const pathname = usePathname();
 
+  // Dropdown lokal untuk menu Laporan & Pembukuan
+  const [laporanPembukuanOpen, setLaporanPembukuanOpen] = useState(false);
+
   // Update active menu based on current route
   useEffect(() => {
     if (pathname) {
@@ -91,6 +94,10 @@ export default function CashierSidebar() {
         setDataMasterOpen(true);
       } else if (pathname.includes("/info-bantuan")) {
         setActiveMenu("Info & Bantuan");
+      }
+      else if (pathname.includes("/central-kitchen-warehouse/laporan")) {
+        setActiveMenu("Laporan & Pembukuan");
+        setLaporanPembukuanOpen(true);
       }
       // else if (pathname.includes("/ganti-operator"))
       //   setActiveMenu("Ganti Operator");
@@ -338,6 +345,29 @@ export default function CashierSidebar() {
     ),
     },
     {
+      name: "Laporan & Pembukuan",
+      icon: (
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="32"
+          height="32"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M9 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z" />
+          <path d="M9 7h10" />
+          <path d="M9 11h10" />
+          <path d="M9 15h6" />
+          <path d="M5 3h-1a2 2 0 0 0 -2 2v14a2 2 0 0 0 2 2h1" />
+        </svg>
+      ),
+    },
+    {
       name: "Info & Bantuan",
       icon: "❓",
     },
@@ -453,6 +483,7 @@ export default function CashierSidebar() {
       setRiwayatOpen(false);
       setDataMasterOpen(false);
       setMonitoringOutletOpen(false);
+      setLaporanPembukuanOpen(false);
 
       // Update state and navigate immediately (RouteChangeMonitor handles overlay)
       setActiveMenu(menuName);
@@ -566,6 +597,14 @@ export default function CashierSidebar() {
                       setInventoryOpen(false);
                       setMonitoringOutletOpen(false);
                       setDataMasterOpen(willOpen);
+                    } else if (item.name === "Laporan & Pembukuan") {
+                      setActiveMenu("Laporan & Pembukuan");
+                      const willOpen = !laporanPembukuanOpen;
+                      // Tutup dropdown lain saat Laporan dibuka
+                      setInventoryOpen(false);
+                      setMonitoringOutletOpen(false);
+                      setDataMasterOpen(false);
+                      setLaporanPembukuanOpen(willOpen);
                     } else {
                       onMenuClick(item.name);
                     }
@@ -711,6 +750,23 @@ export default function CashierSidebar() {
                     <svg
                       className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${
                         monitoringOutletOpen ? "rotate-180" : ""
+                      } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  )}
+                  {item.name === "Laporan & Pembukuan" && (
+                    <svg
+                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${
+                        laporanPembukuanOpen ? "rotate-180" : ""
                       } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
                       fill="none"
                       stroke="currentColor"
@@ -1392,6 +1448,181 @@ export default function CashierSidebar() {
                               <path d="M12 12v-1" />
                             </svg>
                             )
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                {item.name === "Laporan & Pembukuan" &&
+                  activeMenu === "Laporan & Pembukuan" && (
+                    <div
+                      className={`${
+                        sidebarOpen ? "pl-4 pr-2" : "pl-0 pr-0"
+                      } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${
+                        laporanPembukuanOpen ? "max-h-96" : "max-h-0"
+                      }`}
+                    >
+                      <div
+                        className={`${sidebarOpen ? "ml-3" : "ml-0"} mt-1 space-y-1`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            try {
+                              setActiveMenu("Laporan & Pembukuan");
+                              setDisplayedSection("Laporan & Pembukuan");
+                              setCurrentSection("Laporan & Pembukuan");
+                              if (typeof window !== "undefined") {
+                                localStorage.setItem(
+                                  "currentSection",
+                                  "Laporan & Pembukuan"
+                                );
+                                localStorage.setItem(
+                                  "activeMenu",
+                                  "Laporan & Pembukuan"
+                                );
+                                localStorage.setItem(
+                                  "displayedSection",
+                                  "Laporan & Pembukuan"
+                                );
+                              }
+                              router.push(
+                                "/central-kitchen-warehouse/laporan/riwayat-laporan-penjualan-wh"
+                              );
+                            } catch {}
+                          }}
+                          className={`w-full ${
+                            sidebarOpen ? "text-left px-3" : "text-center"
+                          } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                          title={!sidebarOpen ? "Riwayat Laporan Penjualan WH" : undefined}
+                        >
+                          {sidebarOpen ? (
+                            <span className="text-sm lg:text-[15px] font-semibold">
+                              Riwayat Laporan Penjualan WH
+                            </span>
+                          ) : (
+                            <span className="text-sm font-semibold">WH</span>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            try {
+                              setActiveMenu("Laporan & Pembukuan");
+                              setDisplayedSection("Laporan & Pembukuan");
+                              setCurrentSection("Laporan & Pembukuan");
+                              if (typeof window !== "undefined") {
+                                localStorage.setItem(
+                                  "currentSection",
+                                  "Laporan & Pembukuan"
+                                );
+                                localStorage.setItem(
+                                  "activeMenu",
+                                  "Laporan & Pembukuan"
+                                );
+                                localStorage.setItem(
+                                  "displayedSection",
+                                  "Laporan & Pembukuan"
+                                );
+                              }
+                              router.push(
+                                "/central-kitchen-warehouse/laporan/riwayat-laporan-pembelian-wh"
+                              );
+                            } catch {}
+                          }}
+                          className={`w-full ${
+                            sidebarOpen ? "text-left px-3" : "text-center"
+                          } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                          title={!sidebarOpen ? "Riwayat Laporan Pembelian WH" : undefined}
+                        >
+                          {sidebarOpen ? (
+                            <span className="text-sm lg:text-[15px] font-semibold">
+                              Riwayat Laporan Pembelian WH
+                            </span>
+                          ) : (
+                            <span className="text-sm font-semibold">WH</span>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            try {
+                              setActiveMenu("Laporan & Pembukuan");
+                              setDisplayedSection("Laporan & Pembukuan");
+                              setCurrentSection("Laporan & Pembukuan");
+                              if (typeof window !== "undefined") {
+                                localStorage.setItem(
+                                  "currentSection",
+                                  "Laporan & Pembukuan"
+                                );
+                                localStorage.setItem(
+                                  "activeMenu",
+                                  "Laporan & Pembukuan"
+                                );
+                                localStorage.setItem(
+                                  "displayedSection",
+                                  "Laporan & Pembukuan"
+                                );
+                              }
+                              router.push(
+                                "/central-kitchen-warehouse/laporan/laporan-laba-rugi"
+                              );
+                            } catch {}
+                          }}
+                          className={`w-full ${
+                            sidebarOpen ? "text-left px-3" : "text-center"
+                          } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                          title={!sidebarOpen ? "Laporan Laba Rugi" : undefined}
+                        >
+                          {sidebarOpen ? (
+                            <span className="text-sm lg:text-[15px] font-semibold">
+                              Laporan Laba Rugi
+                            </span>
+                          ) : (
+                            <span className="text-sm font-semibold">L/R</span>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            try {
+                              setActiveMenu("Laporan & Pembukuan");
+                              setDisplayedSection("Laporan & Pembukuan");
+                              setCurrentSection("Laporan & Pembukuan");
+                              if (typeof window !== "undefined") {
+                                localStorage.setItem(
+                                  "currentSection",
+                                  "Laporan & Pembukuan"
+                                );
+                                localStorage.setItem(
+                                  "activeMenu",
+                                  "Laporan & Pembukuan"
+                                );
+                                localStorage.setItem(
+                                  "displayedSection",
+                                  "Laporan & Pembukuan"
+                                );
+                              }
+                              router.push(
+                                "/central-kitchen-warehouse/laporan/riwayat-laporan-lr-bulanan"
+                              );
+                            } catch {}
+                          }}
+                          className={`w-full ${
+                            sidebarOpen ? "text-left px-3" : "text-center"
+                          } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                          title={!sidebarOpen ? "Riwayat Laporan L/R Bulanan" : undefined}
+                        >
+                          {sidebarOpen ? (
+                            <span className="text-sm lg:text-[15px] font-semibold">
+                              Riwayat Laporan L/R Bulanan
+                            </span>
+                          ) : (
+                            <span className="text-sm font-semibold">L/R</span>
                           )}
                         </button>
                       </div>

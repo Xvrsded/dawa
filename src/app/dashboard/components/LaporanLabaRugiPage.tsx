@@ -39,10 +39,16 @@ interface WarehouseAdmin {
   wa_number?: string;
 }
 
-export default function LaporanLabaRugiPage() {
+type LaporanLabaRugiPageProps = {
+  mode?: "both" | "management" | "warehouse";
+};
+
+export default function LaporanLabaRugiPage({ mode = "both" }: LaporanLabaRugiPageProps) {
   const [selectedOutlet, setSelectedOutlet] = useState("");
   const [selectedWarehouse, setSelectedWarehouse] = useState("");
-  const [reportType, setReportType] = useState<"management" | "warehouse">("management");
+  const [reportType, setReportType] = useState<"management" | "warehouse">(
+    mode === "warehouse" ? "warehouse" : "management"
+  );
   const [selectedAdmin, setSelectedAdmin] = useState("");
   const [selectedStartDate, setSelectedStartDate] = useState("");
   const [selectedEndDate, setSelectedEndDate] = useState("");
@@ -80,6 +86,27 @@ export default function LaporanLabaRugiPage() {
     persediaanBaru: "",
     peralatan: ""
   });
+
+  useEffect(() => {
+    if (mode === "warehouse" && reportType !== "warehouse") {
+      setReportType("warehouse");
+      setSelectedOutlet("");
+      setSelectedWarehouse("");
+      setSelectedAdmin("");
+      setShowDataCheck(false);
+      setDataComplete(false);
+      setShowForm(false);
+    }
+    if (mode === "management" && reportType !== "management") {
+      setReportType("management");
+      setSelectedOutlet("");
+      setSelectedWarehouse("");
+      setSelectedAdmin("");
+      setShowDataCheck(false);
+      setDataComplete(false);
+      setShowForm(false);
+    }
+  }, [mode, reportType]);
 
   // Load admins from API
   useEffect(() => {
@@ -960,81 +987,84 @@ export default function LaporanLabaRugiPage() {
       {/* Create New Report */}
       <div className="bg-white rounded-lg border border-[#e6eef7] p-6">
         <h3 className="text-lg font-semibold text-[#1d2430] mb-6">Buat Laporan Laba Rugi Baru</h3>
-        {/* Step 0: Pilih Jenis Laporan */}
-        <div className="mb-6">
-          <label className="block text-sm font-medium text-[#1d2430] mb-2">
-            Pilih Jenis Laporan
-          </label>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setReportType("management");
-                setSelectedWarehouse("");
-                setSelectedOutlet("");
-                setSelectedAdmin("");
-                setShowDataCheck(false);
-                setDataComplete(false);
-                setShowForm(false);
-                setFormData({
-                  penjualan: "",
-                  stokAwal: "",
-                  pembelianBahanBaku: "",
-                  stokAkhir: "",
-                  bebanPerlengkapanDapur: "",
-                  bebanPerlengkapanKasir: "",
-                  biayaSewa: "",
-                  bebanGaji: "",
-                  bebanLainLain: "",
-                  biayaUtilitas: "",
-                  kasAwal: "",
-                  persediaanBaru: "",
-                  peralatan: "",
-                });
-              }}
-              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${reportType === "management"
-                ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
-                : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
-                }`}
-            >
-              Laporan Laba Rugi Management
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setReportType("warehouse");
-                setSelectedWarehouse("");
-                setSelectedOutlet("");
-                setSelectedAdmin("");
-                setShowDataCheck(false);
-                setDataComplete(false);
-                setShowForm(false);
-                setFormData({
-                  penjualan: "",
-                  stokAwal: "",
-                  pembelianBahanBaku: "",
-                  stokAkhir: "",
-                  bebanPerlengkapanDapur: "",
-                  bebanPerlengkapanKasir: "",
-                  biayaSewa: "",
-                  bebanGaji: "",
-                  bebanLainLain: "",
-                  biayaUtilitas: "",
-                  kasAwal: "",
-                  persediaanBaru: "",
-                  peralatan: "",
-                });
-              }}
-              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${reportType === "warehouse"
-                ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
-                : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
-                }`}
-            >
-              Laporan Laba Rugi Warehouse
-            </button>
-          </div>
-        </div>
-
+        {mode === "both" && (
+          <>
+            {/* Step 0: Pilih Jenis Laporan */}
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                Pilih Jenis Laporan
+              </label>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportType("management");
+                    setSelectedWarehouse("");
+                    setSelectedOutlet("");
+                    setSelectedAdmin("");
+                    setShowDataCheck(false);
+                    setDataComplete(false);
+                    setShowForm(false);
+                    setFormData({
+                      penjualan: "",
+                      stokAwal: "",
+                      pembelianBahanBaku: "",
+                      stokAkhir: "",
+                      bebanPerlengkapanDapur: "",
+                      bebanPerlengkapanKasir: "",
+                      biayaSewa: "",
+                      bebanGaji: "",
+                      bebanLainLain: "",
+                      biayaUtilitas: "",
+                      kasAwal: "",
+                      persediaanBaru: "",
+                      peralatan: "",
+                    });
+                  }}
+                  className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${reportType === "management"
+                      ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
+                      : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
+                    }`}
+                >
+                  Laporan Laba Rugi Management
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportType("warehouse");
+                    setSelectedWarehouse("");
+                    setSelectedOutlet("");
+                    setSelectedAdmin("");
+                    setShowDataCheck(false);
+                    setDataComplete(false);
+                    setShowForm(false);
+                    setFormData({
+                      penjualan: "",
+                      stokAwal: "",
+                      pembelianBahanBaku: "",
+                      stokAkhir: "",
+                      bebanPerlengkapanDapur: "",
+                      bebanPerlengkapanKasir: "",
+                      biayaSewa: "",
+                      bebanGaji: "",
+                      bebanLainLain: "",
+                      biayaUtilitas: "",
+                      kasAwal: "",
+                      persediaanBaru: "",
+                      peralatan: "",
+                    });
+                  }}
+                  className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${reportType === "warehouse"
+                      ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
+                      : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
+                    }`}
+                >
+                  Laporan Laba Rugi Warehouse
+                </button>
+              </div>
+            </div>
+          </>
+        )}
         {/* Step 1: Select Outlet / Warehouse */}
         <div className="mb-6">
           <label className="block text-sm font-medium text-[#1d2430] mb-2">

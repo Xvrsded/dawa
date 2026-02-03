@@ -12,7 +12,7 @@ import ShortcutScroll from "./components/ShortcutScroll";
 export default function CashierLayout({ children }: { children: ReactNode }) {
   return (
     <CashierStateProvider>
-      <div className="min-h-screen bg-gray-50 flex">
+      <div className="min-h-screen bg-[#f5f7fb] text-[#212121] flex">
         <CashierSidebar />  
 
         <LayoutInner>{children}</LayoutInner>
