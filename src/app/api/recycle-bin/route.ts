@@ -602,6 +602,10 @@ export async function DELETE(req: NextRequest) {
         await client.query(`DELETE FROM profit_loss_variable WHERE profit_loss_report_id = $1`, [id]);
         await client.query(`DELETE FROM profit_loss_report WHERE id = $1`, [id]);
       },
+
+      attendance: async (id: string) => {
+        await client.query(`DELETE FROM deleted_items WHERE id = $1`, [id]);
+      },
     };
 
     const strategy = deleteStrategies[type];
@@ -876,6 +880,44 @@ export async function PUT(req: NextRequest) {
       profit_loss: async (id: string) => {
         await client.query(`UPDATE profit_loss_variable SET archived = FALSE, updated_at = NOW() WHERE profit_loss_report_id = $1`, [id]);
         await client.query(`UPDATE profit_loss_report SET archived = FALSE, updated_at = NOW() WHERE id = $1`, [id]);
+      },
+
+      attendance: async (id: string) => {
+        // 1. Get the data from deleted_items
+        const res = await client.query('SELECT data FROM deleted_items WHERE id = $1', [id]);
+        if (res.rowCount === 0) throw new Error('Data not found in recycle bin');
+        
+        const row = res.rows[0];
+        const data = JSON.parse(row.data);
+        
+        // 2. Insert back into outlet_attendance
+        // We assume the original ID is preserved in the data object
+        await client.query(`
+          INSERT INTO outlet_attendance (
+            id, outlet_id, outlet_keeper_id, user_id, 
+            check_in_time, check_out_time, status, note, 
+            check_in_photo, check_out_photo, created_at, updated_at
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+          ON CONFLICT (id) DO UPDATE SET
+            outlet_id = EXCLUDED.outlet_id,
+            updated_at = NOW()
+        `, [
+          data.id, 
+          data.outlet_id, 
+          data.outlet_keeper_id, 
+          data.user_id,
+          data.check_in_time,
+          data.check_out_time,
+          data.status,
+          data.note,
+          data.check_in_photo,
+          data.check_out_photo,
+          data.created_at,
+          data.updated_at
+        ]);
+
+        // 3. Delete from deleted_items
+        await client.query(`DELETE FROM deleted_items WHERE id = $1`, [id]);
       },
     };
 
