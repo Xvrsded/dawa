@@ -62,6 +62,10 @@ export default function LoginPage() {
         ) {
           router.push("/dashboard");
         } else if (
+          normalizedRole === "investor"
+        ) {
+          router.push("/investor");
+        } else if (
           normalizedRole === "penjaga outlet" ||
           normalizedRole === "penjagaoutlet" ||
           normalizedRole.includes("penjaga")
