@@ -262,14 +262,14 @@ export default function TransactionPage() {
     let mounted = true;
     const loadOutlets = async () => {
       try {
-        const res = await fetch('/api/outlet', { cache: 'no-store', credentials: 'include' });
+        const res = await fetch('/api/outlet?limit=1000', { cache: 'no-store', credentials: 'include' });
         if (res.status === 401) {
           if (mounted) router.push('/login');
           return;
         }
         const json = await res.json().catch(() => ({}));
         const rows: any[] = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
-        let opt = rows.map((o) => ({ id: o.id, name: o.name || '-' }));
+        let opt = rows.map((o) => ({ id: String(o.id), name: o.name || '-' }));
 
         if (mounted) setOutlets(opt);
       } catch {
@@ -374,6 +374,22 @@ export default function TransactionPage() {
 
     return sortedData;
   }, [filteredData]);
+
+  /* PAGINATION STATE */
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedStatus, selectedOutlet, startDate, endDate, selectedPaymentMethod]);
+
+  const paginatedData = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredData.slice(start, start + itemsPerPage);
+  }, [filteredData, currentPage]);
+
+  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
 
   const COLORS = [
     "#0ea5e9", // Sky 500
@@ -648,7 +664,7 @@ export default function TransactionPage() {
           {/* Filters Row */}
           <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
             {/* Outlet */}
-            <div>
+            <div className="relative z-50">
               <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Outlet</label>
               <SearchableSelect
                 options={outlets}
@@ -741,8 +757,8 @@ export default function TransactionPage() {
                     </td>
                   </tr>
                 )}
-                {!loading && !error && filteredData.length > 0 && (
-                  filteredData.map((t) => (
+                {!loading && !error && paginatedData.length > 0 && (
+                  paginatedData.map((t) => (
                     <tr
                       key={t.id}
                       onClick={() => setDetail(t)}
@@ -757,16 +773,22 @@ export default function TransactionPage() {
                         {isSearchFocused && search ? highlightText(t.outlet?.name || "-", search) : (t.outlet?.name || "-")}
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${t.status === 'success' ? 'bg-green-100 text-green-800' :
-                          t.status === 'cancelled' ? 'bg-red-100 text-red-800' :
-                            t.status === 'failed' ? 'bg-yellow-100 text-yellow-800' :
-                              'bg-gray-100 text-gray-800'
-                          }`}>
-                          {t.status || "-"}
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold
+                            ${t.status === "success" ? "bg-green-50 text-green-600" :
+                              t.status === "cancelled" ? "bg-red-50 text-red-600" :
+                                t.status === "draft" ? "bg-gray-50 text-gray-600" :
+                                  "bg-yellow-50 text-yellow-600"
+                            }`}
+                        >
+                          {t.status === "success" ? "Sukses" :
+                            t.status === "cancelled" ? "Batal" :
+                              t.status === "draft" ? "Draft" :
+                                t.status === "failed" ? "Gagal" : t.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-center pr-2">{t.payment_method_name || "-"}</td>
-                      <td className="px-4 py-3 text-center pr-2 font-semibold">{formatRp(t.total_amount)}</td>
+                      <td className="px-4 py-3 text-center text-[#525a69]">{t.payment_method_name || "-"}</td>
+                      <td className="px-4 py-3 text-center font-medium text-[#1d2430]">{formatRp(t.total_amount)}</td>
                     </tr>
                   ))
                 )}
@@ -774,6 +796,55 @@ export default function TransactionPage() {
             </table>
           </div>
         </div>
+
+        {/* PAGINATION CONTROLS */}
+        {!loading && !error && filteredData.length > 0 && (
+          <div className="flex items-center justify-between px-4 py-3 border-t border-[#eef2f7] bg-gray-50/50">
+            <div className="text-sm text-gray-500">
+              Menampilkan {((currentPage - 1) * itemsPerPage) + 1} - {Math.min(currentPage * itemsPerPage, filteredData.length)} dari {filteredData.length} data
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1 text-xs rounded border bg-white disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors text-gray-700"
+              >
+                Prev
+              </button>
+              <div className="flex items-center gap-1">
+                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  let pageNum = i + 1;
+                  if (totalPages > 5) {
+                     if(currentPage > 3) pageNum = currentPage - 2 + i;
+                     if(pageNum > totalPages) pageNum = totalPages - (4 - i); 
+                     // Fix negative page nums if currentPage is near end but totalPages huge
+                     if(pageNum < 1) pageNum = i + 1; 
+                  }
+                  
+                  return (
+                    <button
+                      key={pageNum}
+                      onClick={() => setCurrentPage(pageNum)}
+                      className={`w-7 h-7 flex items-center justify-center rounded text-xs border transition-colors
+                        ${currentPage === pageNum 
+                          ? "bg-blue-600 text-white border-blue-600" 
+                          : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"}`}
+                    >
+                      {pageNum}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1 text-xs rounded border bg-white disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors text-gray-700"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {detail && (

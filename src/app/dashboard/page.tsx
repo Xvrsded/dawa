@@ -39,6 +39,7 @@ import TopupApprovalPage from "./components/TopupApprovalPage";
 import TopupHistoryPage from "./components/TopupHistoryPage";
 import BankAccountsPage from "./components/BankAccountsPage";
 import WarehouseSaleBankAccountsPage from "./components/WarehouseSaleBankAccountsPage";
+import ApprovalManagementPage from "./components/ApprovalManagementPage";
 import {
   HomeIcon,
   PackageIcon,
@@ -375,19 +376,16 @@ export default function DashboardPage() {
     if (!newPin || !confirmPin) {
       const msg = "PIN baru dan konfirmasi wajib diisi";
       setManagementPinError(msg);
-      await showError(msg);
       return;
     }
     if (!/^\d{6}$/.test(newPin) || !/^\d{6}$/.test(confirmPin)) {
       const msg = "PIN harus 6 digit angka";
       setManagementPinError(msg);
-      await showError(msg);
       return;
     }
     if (newPin !== confirmPin) {
       const msg = "Konfirmasi PIN tidak sama";
       setManagementPinError(msg);
-      await showError(msg);
       return;
     }
 
@@ -405,13 +403,11 @@ export default function DashboardPage() {
       }
 
       setManagementPinMessage("PIN berhasil disimpan");
-      await showSuccess("PIN berhasil disimpan");
       setManagementPinNew("");
       setManagementPinConfirm("");
     } catch (e: any) {
       const msg = e?.message || "Gagal menyimpan PIN";
       setManagementPinError(msg);
-      await showError(msg);
     } finally {
       setManagementPinSubmitting(false);
     }
@@ -734,8 +730,8 @@ export default function DashboardPage() {
         title: "Laporan & Pembukuan",
         icon: <ReceiptIcon className="w-5 h-5" />,
         items: [
-          "Riwayat Laporan Pembelian Outlet",
-          "Riwayat Laporan Penjualan Outlet",
+          "Riwayat Kas Keluar Outlet",
+          "Riwayat Kas Masuk Outlet",
           "Riwayat Laporan Penjualan WH",
           "Riwayat Laporan Pembelian WH",
           "Laporan Laba Rugi",
@@ -746,7 +742,7 @@ export default function DashboardPage() {
         key: "operasional",
         title: "Maintenance/Teknisi Ops",
         icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash"],
+        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash", "Approval Management"],
       },
       {
         key: "warehouse",
@@ -861,11 +857,11 @@ export default function DashboardPage() {
             currentSubPage === "Kelola Outlet" &&
             "CRUD Akun Outlet / Kelola Outlet"}
           {currentPage === "laporan" &&
-            currentSubPage === "Riwayat Laporan Pembelian Outlet" &&
-            "Laporan & Pembukuan / Riwayat Laporan Pembelian Outlet"}
+            currentSubPage === "Riwayat Kas Keluar Outlet" &&
+            "Laporan & Pembukuan / Riwayat Kas Keluar Outlet"}
           {currentPage === "laporan" &&
-            currentSubPage === "Riwayat Laporan Penjualan Outlet" &&
-            "Laporan & Pembukuan / Riwayat Laporan Penjualan Outlet"}
+            currentSubPage === "Riwayat Kas Masuk Outlet" &&
+            "Laporan & Pembukuan / Riwayat Kas Masuk Outlet"}
           {currentPage === "laporan" &&
             currentSubPage === "Riwayat Laporan Penjualan WH" &&
             "Laporan & Pembukuan / Riwayat Laporan Penjualan WH"}
@@ -1973,11 +1969,11 @@ export default function DashboardPage() {
           )}
         {/* Laporan routes */}
         {currentPage === "laporan" &&
-          currentSubPage === "Riwayat Laporan Pembelian Outlet" && (
+          currentSubPage === "Riwayat Kas Keluar Outlet" && (
             <RiwayatLaporanPembelianPage />
           )}
         {currentPage === "laporan" &&
-          currentSubPage === "Riwayat Laporan Penjualan Outlet" && (
+          currentSubPage === "Riwayat Kas Masuk Outlet" && (
             <RiwayatLaporanPenjualanPage />
           )}
         {currentPage === "laporan" &&
@@ -2161,6 +2157,8 @@ export default function DashboardPage() {
             <BankAccountsPage />
           ) : currentSubPage === "History Petty Cash" ? (
             <TopupHistoryPage />
+          ) : currentSubPage === "Approval Management" ? (
+            <ApprovalManagementPage />
           ) : (
             <OperasionalPage
               activeTab={currentSubPage || "cash-ledger"}

@@ -395,94 +395,61 @@ export default function DynamicLaporanPage() {
       textColor: 'text-green-700'
     },
     'bahan_baku_mingguan': {
-      color: 'emerald',
-      icon: '🌿',
+      color: 'blue',
+      icon: '📦',
       displayName: 'Laporan Bahan Baku Mingguan',
+      bgColor: 'bg-blue-50',
+      borderColor: 'border-blue-400',
+      textColor: 'text-blue-700'
+    },
+    'bahan_baku_bulanan': {
+      color: 'emerald',
+      icon: '📊',
+      displayName: 'Laporan Bahan Baku Bulanan',
       bgColor: 'bg-emerald-50',
       borderColor: 'border-emerald-400',
       textColor: 'text-emerald-700'
     },
-    'peralatan': {
+    'peralatan_mingguan': {
+      color: 'sky',
+      icon: '🔧',
+      displayName: 'Laporan Peralatan Mingguan',
+      bgColor: 'bg-sky-50',
+      borderColor: 'border-sky-400',
+      textColor: 'text-sky-700'
+    },
+    'peralatan_harian': {
+      color: 'cyan',
+      icon: '⚡',
+      displayName: 'Laporan Peralatan Harian',
+      bgColor: 'bg-cyan-50',
+      borderColor: 'border-cyan-400',
+      textColor: 'text-cyan-700'
+    },
+    'peralatan_bulanan': {
       color: 'blue',
       icon: '🧰',
-      displayName: 'Laporan Peralatan',
+      displayName: 'Laporan Peralatan Bulanan',
       bgColor: 'bg-blue-50',
       borderColor: 'border-blue-400',
       textColor: 'text-blue-700'
     },
     'besar_rutin': {
-      color: 'orange',
+      color: 'indigo',
       icon: '🗓️',
       displayName: 'Laporan Besar Rutin',
-      bgColor: 'bg-orange-50',
-      borderColor: 'border-orange-400',
-      textColor: 'text-orange-700'
+      bgColor: 'bg-indigo-50',
+      borderColor: 'border-indigo-400',
+      textColor: 'text-indigo-700'
     },
     'besar_khusus': {
-      color: 'red',
+      color: 'pink',
       icon: '🔍',
       displayName: 'Laporan Besar Khusus',
-      bgColor: 'bg-red-50',
-      borderColor: 'border-red-400',
-      textColor: 'text-red-700'
+      bgColor: 'bg-pink-50',
+      borderColor: 'border-pink-400',
+      textColor: 'text-pink-700'
     }
-  };
-
-  // Helper untuk generate theme config berdasarkan code
-  const generateThemeConfig = (code: string, category: string) => {
-    const colorMap: Record<string, { color: string; icon: string; bgColor: string; borderColor: string; textColor: string }> = {
-      'bahan_baku_harian': {
-        color: 'green',
-        icon: '🌿',
-        bgColor: 'bg-green-50',
-        borderColor: 'border-green-400',
-        textColor: 'text-green-700'
-      },
-      'bahan_baku_mingguan': {
-        color: 'emerald',
-        icon: '🌿',
-        bgColor: 'bg-emerald-50',
-        borderColor: 'border-emerald-400',
-        textColor: 'text-emerald-700'
-      },
-      'peralatan': {
-        color: 'blue',
-        icon: '🧰',
-        bgColor: 'bg-blue-50',
-        borderColor: 'border-blue-400',
-        textColor: 'text-blue-700'
-      },
-      'besar_rutin': {
-        color: 'orange',
-        icon: '�️',
-        bgColor: 'bg-orange-50',
-        borderColor: 'border-orange-400',
-        textColor: 'text-orange-700'
-      },
-      'besar_khusus': {
-        color: 'red',
-        icon: '�',
-        bgColor: 'bg-red-50',
-        borderColor: 'border-red-400',
-        textColor: 'text-red-700'
-      }
-    };
-
-    const defaultTheme = {
-      color: 'gray',
-      icon: '📋',
-      bgColor: 'bg-gray-50',
-      borderColor: 'border-gray-400',
-      textColor: 'text-gray-700'
-    };
-
-    // Prioritaskan exact code match
-    const theme = colorMap[code] || defaultTheme;
-    
-    return {
-      ...theme,
-      displayName: `Laporan ${category}`
-    };
   };
 
   // Fetch user data dan current outlet
@@ -681,13 +648,6 @@ export default function DynamicLaporanPage() {
         }));
         
         setInventoryTypes(types);
-        
-        // Generate theme config untuk setiap type
-        const themeConfig: Record<InventoryType, any> = {};
-        types.forEach((type: any) => {
-          const theme = generateThemeConfig(type.code, type.category);
-          themeConfig[type.code] = theme;
-        });
         
         return types;
         // Update inventoryThemeConfig
@@ -2475,7 +2435,7 @@ export default function DynamicLaporanPage() {
       {warningPlaceholder && (() => {
         const apiCode = (params?.code as string).replace(/-/g, "_");
         return (
-          <div className={`w-full p-4 border-b-2 border-t-2 ${
+          <div className={`w-full px-6 pt-6 pb-4 border-b-2 ${
             warningType === 'urgent' 
               ? `${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.bgColor || 'bg-red-50'} ${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.borderColor || 'border-red-400'} ${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.textColor || 'text-red-700'}`
               : warningType === 'completed'
@@ -2483,7 +2443,7 @@ export default function DynamicLaporanPage() {
               : `${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.bgColor || 'bg-blue-50'} ${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.borderColor || 'border-blue-400'} ${inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig]?.textColor || 'text-blue-700'}`
           }`}>
             <div className="flex items-center space-x-3">
-              <span className="text-2xl">
+              <span className="text-xl sm:text-2xl">
                 {warningType === 'urgent' 
                   ? '⚠️' 
                   : warningType === 'completed' 
@@ -2492,11 +2452,11 @@ export default function DynamicLaporanPage() {
                 }
               </span>
               <div className="flex-1">
-                <p className="font-medium text-sm">
+                <p className="font-semibold text-xs sm:text-sm">
                   {warningPlaceholder}
                 </p>
                 {currentSOPeriod && warningType === 'urgent' && (
-                  <p className="text-xs opacity-75 mt-1">
+                  <p className="text-xs mt-1">
                     Periode: {formatDateIndonesian(currentSOPeriod.start)} 00:00 - {formatDateIndonesian(currentSOPeriod.end)} 23:59 WIB
                   </p>
                 )}
@@ -2526,8 +2486,8 @@ export default function DynamicLaporanPage() {
                     tabValue = 'mingguan';
                     break;
                   case 'monthly':
-                    tabName = 'Category';
-                    tabValue = 'category';
+                    tabName = 'Bulanan';
+                    tabValue = 'Bulanan';
                     break;
                   default:
                     tabName = category.name;
@@ -2556,7 +2516,7 @@ export default function DynamicLaporanPage() {
                         router.push(`/cashier/inventory/laporan/${category.code.replace(/_/g, "-")}`);
                       }
                     }}
-                    className={`pt-4 pb-2 px-1 border-b-2 font-semibold text-md ${
+                    className={`pt-4 pb-2 px-1 border-b-2 font-semibold text-sm sm:text-md ${
                       isActive
                         ? "border-blue-500 text-blue-600"
                         : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
@@ -2592,17 +2552,19 @@ export default function DynamicLaporanPage() {
       </div>
 
       {/* Form Laporan Kondisional */}
-      <div className="w-full">
-        <div className="bg-white p-6">
+      <div className="w-full h-full">
+        <div className="bg-white p-6 w-full h-full">
           <div>
                 {/* Cek apakah form laporan harus ditampilkan */}
                 {(() => {
                   // Jika sedang checking status, tampilkan loading
                   if (isCheckingStatus) {
                     return (
-                      <div className="flex flex-col items-center justify-center py-16">
-                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
-                        <p className="text-gray-600 font-medium">Memeriksa status laporan...</p>
+                      <div className="flex items-center justify-center min-h-full">
+                        <div className="flex flex-col items-center">
+                          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
+                          <p className="text-gray-600 font-semibold text-sm sm:text-base">Memeriksa status laporan...</p>
+                        </div>
                       </div>
                     );
                   }
@@ -2615,12 +2577,14 @@ export default function DynamicLaporanPage() {
                     const nextDate = nextPeriod ? formatDateIndonesian(nextPeriod.start) : '';
                     
                     return (
-                      <div className="flex flex-col items-center justify-center py-16">
-                        <div className="text-6xl mb-4">📅</div>
-                        <h3 className="text-xl font-semibold text-gray-700 mb-2">Hari ini belum waktunya laporan</h3>
-                        <p className="text-gray-600 text-center">
-                          Tunggu hingga tanggal {nextDate}
-                        </p>
+                      <div className="flex items-center justify-center min-h-full">
+                        <div className="flex flex-col items-center">
+                          <div className="text-4xl sm:text-6xl mb-4">📅</div>
+                          <h3 className="text-lg sm:text-xl font-semibold text-gray-700 mb-2">Hari ini belum waktunya laporan</h3>
+                          <p className="text-gray-600 text-center text-sm sm:text-base">
+                            Tunggu hingga tanggal {nextDate}
+                          </p>
+                        </div>
                       </div>
                     );
                   }
@@ -2633,10 +2597,10 @@ export default function DynamicLaporanPage() {
                     const nextDate = nextPeriod ? formatDateIndonesian(nextPeriod.start) : '';
                     
                     return (
-                      <div className="flex flex-col items-center justify-center py-16">
-                        <div className="text-6xl mb-4">✅</div>
-                        <h3 className="text-xl font-semibold text-green-700 mb-2">Outlet Anda sudah melakukan laporan</h3>
-                        <p className="text-gray-600 text-center">
+                      <div className="flex flex-col items-center justify-center min-h-full">
+                        <div className="text-4xl sm:text-6xl mb-4">✅</div>
+                        <h3 className="text-lg sm:text-xl font-semibold text-green-700 mb-2">Outlet Anda sudah melakukan laporan</h3>
+                        <p className="text-gray-600 text-center text-sm sm:text-base">
                           Tunggu hingga tanggal {nextDate}
                         </p>
                       </div>
@@ -2646,331 +2610,332 @@ export default function DynamicLaporanPage() {
                   // Jika semua kondisi terpenuhi, tampilkan form laporan
                   return (
                     <>
-                {/* Garis Pemisah */}
-                <hr className="my-2 sm:my-4 border-gray-300" />
+                      {/* Garis Pemisah */}
+                      <hr className="my-2 sm:my-4 border-gray-300" />
 
-                {/* Form Periode untuk Stock Opname Besar */}
-                <div className="mb-4 mt-6 flex flex-wrap items-center gap-1 sm:gap-3">
-                    <label className="text-sm sm:text-base font-semibold text-gray-800">
-                    Periode Tanggal:
-                    </label>
+                      {/* Form Periode untuk Stock Opname Besar */}
+                      <div className="mb-4 mt-6 flex flex-wrap items-center gap-1 sm:gap-3">
+                          <label className="text-sm sm:text-base font-semibold text-gray-800">
+                          Periode Tanggal:
+                          </label>
 
-                    {/* Dynamic Date Display from API */}
-                    {(() => {
-                        let displayText = "";
-                        let activeDate: string | null = null;
+                          {/* Dynamic Date Display from API */}
+                          {(() => {
+                              let displayText = "";
+                              let activeDate: string | null = null;
 
-                        if (loading) {
-                            displayText = "Memuat tanggal...";
-                        } else if (!scheduleDates || scheduleDates.length === 0) {
-                            displayText = "Tidak ada jadwal";
-                        } else {
-                            // Get current time
-                            const now = new Date();
-                            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                            today.setHours(0, 0, 0, 0);
-                            
-                            // Filter dates that are not in the past (using 'date' field)
-                            const futureDates = scheduleDates.filter(dateObj => {
-                                if (!dateObj || !dateObj.date) return false;
-                                const scheduleDate = new Date(dateObj.date);
-                                scheduleDate.setHours(0, 0, 0, 0);
-                                return scheduleDate.getTime() >= today.getTime();
-                            });
+                              if (loading) {
+                                  displayText = "Memuat tanggal...";
+                              } else if (!scheduleDates || scheduleDates.length === 0) {
+                                  displayText = "Tidak ada jadwal";
+                              } else {
+                                  // Get current time
+                                  const now = new Date();
+                                  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                                  today.setHours(0, 0, 0, 0);
+                                  
+                                  // Filter dates that are not in the past (using 'date' field)
+                                  const futureDates = scheduleDates.filter(dateObj => {
+                                      if (!dateObj || !dateObj.date) return false;
+                                      const scheduleDate = new Date(dateObj.date);
+                                      scheduleDate.setHours(0, 0, 0, 0);
+                                      return scheduleDate.getTime() >= today.getTime();
+                                  });
 
-                            // Find the closest date
-                            let closestDate = null;
-                            if (futureDates.length > 0) {
-                                // Sort future dates to find the closest one
-                                futureDates.sort((a, b) => {
-                                    const dateA = new Date(a.date);
-                                    const dateB = new Date(b.date);
-                                    return dateA.getTime() - dateB.getTime();
-                                });
-                                closestDate = futureDates[0];
-                            } else {
-                                // If no future dates, use the latest date from all dates
-                                const sortedDates = [...scheduleDates].sort((a, b) => {
-                                    const dateA = new Date(a.date);
-                                    const dateB = new Date(b.date);
-                                    return dateB.getTime() - dateA.getTime(); // Sort descending (latest first)
-                                });
-                                closestDate = sortedDates[0];
-                            }
+                                  // Find the closest date
+                                  let closestDate = null;
+                                  if (futureDates.length > 0) {
+                                      // Sort future dates to find the closest one
+                                      futureDates.sort((a, b) => {
+                                          const dateA = new Date(a.date);
+                                          const dateB = new Date(b.date);
+                                          return dateA.getTime() - dateB.getTime();
+                                      });
+                                      closestDate = futureDates[0];
+                                  } else {
+                                      // If no future dates, use the latest date from all dates
+                                      const sortedDates = [...scheduleDates].sort((a, b) => {
+                                          const dateA = new Date(a.date);
+                                          const dateB = new Date(b.date);
+                                          return dateB.getTime() - dateA.getTime(); // Sort descending (latest first)
+                                      });
+                                      closestDate = sortedDates[0];
+                                  }
 
-                            if (closestDate && closestDate.date) {
-                                activeDate = closestDate.date;
-                                const d = new Date(activeDate as string);
-                                if (!isNaN(d.getTime())) {
-                                    const day = d.getDate();
-                                    displayText = String(day).padStart(2, "0");
-                                } else {
-                                    displayText = activeDate || "Invalid date";
-                                }
-                            } else {
-                                // Fallback: use today's date if no valid dates found
-                                const todayDay = now.getDate();
-                                displayText = String(todayDay).padStart(2, "0");
-                            }
-                        }
+                                  if (closestDate && closestDate.date) {
+                                      activeDate = closestDate.date;
+                                      const d = new Date(activeDate as string);
+                                      if (!isNaN(d.getTime())) {
+                                          const day = d.getDate();
+                                          displayText = String(day).padStart(2, "0");
+                                      } else {
+                                          displayText = activeDate || "Invalid date";
+                                      }
+                                  } else {
+                                      // Fallback: use today's date if no valid dates found
+                                      const todayDay = now.getDate();
+                                      displayText = String(todayDay).padStart(2, "0");
+                                  }
+                              }
 
-                        return (
-                            <div className="inline-flex px-3 py-1 sm:py-1.5 border text-gray-600 font-semibold text-sm sm:text-base rounded bg-gray-50">
-                                {displayText}
-                            </div>
-                        );
-                    })()}
+                              return (
+                                  <div className="inline-flex px-3 py-1 sm:py-1.5 border text-gray-600 font-semibold text-sm sm:text-base rounded bg-gray-50">
+                                      {displayText}
+                                  </div>
+                              );
+                          })()}
 
-                    {/* Dynamic Month and Year Display */}
-                    {(() => {
-                        const now = new Date();
-                        const monthNames = [
-                            "Januari",
-                            "Februari",
-                            "Maret",
-                            "April",
-                            "Mei",
-                            "Juni",
-                            "Juli",
-                            "Agustus",
-                            "September",
-                            "Oktober",
-                            "November",
-                            "Desember",
-                        ];
-                        const monthLabel = monthNames[now.getMonth()];
-                        const yearLabel = now.getFullYear();
+                          {/* Dynamic Month and Year Display */}
+                          {(() => {
+                              const now = new Date();
+                              const monthNames = [
+                                  "Januari",
+                                  "Februari",
+                                  "Maret",
+                                  "April",
+                                  "Mei",
+                                  "Juni",
+                                  "Juli",
+                                  "Agustus",
+                                  "September",
+                                  "Oktober",
+                                  "November",
+                                  "Desember",
+                              ];
+                              const monthLabel = monthNames[now.getMonth()];
+                              const yearLabel = now.getFullYear();
 
-                        return (
-                            <>
-                            <div className="px-3 py-1 sm:py-1.5 border text-gray-600 font-semibold text-sm sm:text-base rounded bg-gray-50 min-w-[110px] text-center">
-                                {monthLabel}
-                            </div>
-                            <div className="px-3 py-1 sm:py-1.5 border text-gray-600 font-semibold text-sm sm:text-base rounded w-24 text-center bg-gray-50">
-                                {yearLabel}
-                            </div>
-                            </>
-                        );
-                    })()}
-                </div>
-
-                {/* Keterangan Stock Opname untuk Besar Khusus */}
-                {code.replace(/-/g, "_") === "besar_khusus" && (
-                    <>
-                    {/* Garis Pemisah antara tabel */}
-                    <hr className="my-2 sm:my-4 md:my-6 border-gray-300" />
-
-                    <div className="mb-4">
-                        <label className="block text-sm sm:text-base font-semibold mb-2 text-red-700">
-                        Keterangan Stock Opname:
-                        </label>
-                        {specialCategoriesLoading ? (
-                        <div className="w-full px-3 py-1 sm:py-2 border-2 text-sm sm:text-base border-red-300 rounded text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500">
-                            <p className="text-sm text-gray-500">Memuat...</p>
-                        </div>
-                        ) : (
-                        <select
-                            className="w-full px-3 py-1 sm:py-2 border-2 text-sm sm:text-base border-red-300 rounded text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500 cursor-pointer"
-                            value={selectedSpecialCategory}
-                            onChange={(e) => setSelectedSpecialCategory(e.target.value)}
-                        >
-                            <option value="">Pilih Keterangan</option>
-                            {filteredSpecialCategories.map((cat) => (
-                                <option key={cat.id} value={cat.id}>
-                                    {cat.name}
-                                </option>
-                            ))}
-                        </select>
-                        )}
-                    </div>
-                    </>
-                )}
-
-                {/* Garis Pemisah */}
-                <hr className="my-2 sm:my-4 border-gray-300" />
-
-                {/* Dynamic Tables per Category */}
-                {itemCategoriesLoading || itemsLoading ? (
-                  <div className="space-y-8">
-                    {isSmallInventory ? (
-                      // Small inventory: 1 table with 5 rows
-                      <SkeletonTable rows={5} categoryTitle="Loading..." />
-                    ) : (
-                      // Big inventory: 2 tables with 5 rows each
-                      <>
-                        <SkeletonTable rows={5} categoryTitle="Loading Category 1..." />
-                        <SkeletonTable rows={5} categoryTitle="Loading Category 2..." />
-                      </>
-                    )}
-                  </div>
-                ) : itemCategories.length === 0 ? (
-                  <div className="text-center py-8">
-                    <p className="text-gray-500">Tidak ada item untuk jenis stock opname ini</p>
-                  </div>
-                ) : (
-                  <div className="space-y-8">
-                    {itemCategories.map((category) => (
-                      <div key={category.id} className="border rounded-lg p-4 bg-gray-50">
-                        <h3 className={`text-lg font-semibold mb-4 ${inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.textColor || "text-gray-800"}`}>
-                          {category.name}
-                        </h3>
-                        
-                        {/* Garis Pemisah */}
-                        <hr className="my-2 sm:my-4 border-gray-300" />
-
-                        {/* Tombol reset per category */}
-                        <div className="mb-4 flex justify-end font-semibold">
-                          <button
-                            onClick={() => handleCategoryReset(category.id)}
-                            className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm cursor-pointer"
-                          >
-                            <svg
-                              className="w-4 h-4"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                              />
-                            </svg>
-                            Reset Table
-                          </button>
-                        </div>
-
-                        {/* Garis Pemisah */}
-                        <hr className="my-2 sm:my-4 border-gray-300" />
-                        
-                        <div className="overflow-x-auto">
-                          <TableStockOpname
-                            config={{
-                              columns: [
-                                ...getTableColumns(),
-                                {
-                                  key: "actions",
-                                  header: "Aksi",
-                                  width: "w-20",
-                                  type: "readonly" as const
-                                }
-                              ],
-                              data: tableData[category.id] || [],
-                              soData: getSOData(),
-                              theme: {
-                                headerBg: inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.bgColor || "bg-gray-100",
-                                headerText: inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.textColor || "text-gray-700",
-                                bodyBg: "bg-white",
-                                bodyText: "text-gray-700",
-                                border: inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.borderColor || "border-gray-300",
-                                hover: "hover:bg-gray-50"
-                              },
-                              loading: false,
-                              emptyMessage: "Tidak ada item untuk category ini"
-                            }}
-                            onCellChange={(rowIndex, columnKey, value) => 
-                              handleCellChange(category.id, rowIndex, columnKey, value)
-                            }
-                            onBlur={(rowIndex, columnKey, value) => 
-                              handleCellBlur(category.id, rowIndex, columnKey, value)
-                            }
-                            onRowAction={(rowIndex, action) => 
-                              handleRowAction(category.id, rowIndex, action)
-                            }
-                            complaintData={complaintData}
-                          />
-                        </div>
+                              return (
+                                  <>
+                                  <div className="px-3 py-1 sm:py-1.5 border text-gray-600 font-semibold text-sm sm:text-base rounded bg-gray-50 min-w-[110px] text-center">
+                                      {monthLabel}
+                                  </div>
+                                  <div className="px-3 py-1 sm:py-1.5 border text-gray-600 font-semibold text-sm sm:text-base rounded w-24 text-center bg-gray-50">
+                                      {yearLabel}
+                                  </div>
+                                  </>
+                              );
+                          })()}
                       </div>
-                    ))}
-                  </div>
-                )}
 
-                {/* Garis Pemisah */}
-                <hr className="my-2 sm:my-4 border-gray-300" />
+                      {/* Keterangan Stock Opname untuk Besar Khusus */}
+                      {code.replace(/-/g, "_") === "besar_khusus" && (
+                          <>
+                          {/* Garis Pemisah antara tabel */}
+                          <hr className="my-2 sm:my-4 md:my-6 border-gray-300" />
 
-                {/* Catatan */}
-                <div className="mt-2 sm:mt-6">
-                    <label
-                    className={`block text-sm sm:text-base font-semibold mb-2 sm:mb-4 ${
-                        inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.textColor || "text-gray-700"
-                    }`}
-                    >
-                        Catatan:
-                    </label>
-                    <textarea
-                    value={catatan || ""}
-                    onChange={(e) => setCatatan(e.target.value)}
-                    className={`w-full px-3 py-1 sm:py-2 bg-white border-2 ${
-                        code.replace(/-/g, "_") === "besar_rutin"
-                        ? "border-orange-300 focus:ring-orange-500"
-                        : code.replace(/-/g, "_") === "besar_khusus"
-                        ? "border-red-300 focus:ring-red-500"
-                        : "border-gray-300 focus:ring-gray-500"
-                    } rounded min-h-20 text-gray-700 text-sm sm:text-base focus:outline-none focus:ring-2`}
-                    placeholder={`Tulis Catatan Tambahan ${inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.displayName || "Stock Opname"} di sini`}
-                    />
-                </div>
+                          <div className="mb-4">
+                              <label className="block text-sm sm:text-base font-semibold mb-2 text-red-700">
+                              Keterangan Stock Opname:
+                              </label>
+                              {specialCategoriesLoading ? (
+                              <div className="w-full px-3 py-1 sm:py-2 border-2 text-sm sm:text-base border-red-300 rounded text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500">
+                                  <p className="text-sm text-gray-500">Memuat...</p>
+                              </div>
+                              ) : (
+                              <select
+                                  className="w-full px-3 py-1 sm:py-2 border-2 text-sm sm:text-base border-red-300 rounded text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500 cursor-pointer"
+                                  value={selectedSpecialCategory}
+                                  onChange={(e) => setSelectedSpecialCategory(e.target.value)}
+                              >
+                                  <option value="">Pilih Keterangan</option>
+                                  {filteredSpecialCategories.map((cat) => (
+                                      <option key={cat.id} value={cat.id}>
+                                          {cat.name}
+                                      </option>
+                                  ))}
+                              </select>
+                              )}
+                          </div>
+                          </>
+                      )}
 
-                {/* Garis Pemisah */}
-                <hr className="my-2 sm:my-4 border-gray-300" />
+                      {/* Garis Pemisah */}
+                      <hr className="my-2 sm:my-4 border-gray-300" />
 
-                <div className="p-3 flex items-center justify-between mt-0 sm:mt-3">
-                    <div>
-                        <button
-                            onClick={handleSaveDraft}
-                            disabled={isSavingDraft || (!isEditMode && (isCheckingDraftLimit || draftLimitReached))}
-                            className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
-                                isSavingDraft || (!isEditMode && (isCheckingDraftLimit || draftLimitReached))
-                                    ? 'bg-gray-400 text-gray-200 cursor-not-allowed border-2 border-gray-400' 
-                                    : code.replace(/-/g, "_") === "besar_rutin"
-                                    ? 'bg-orange-600 text-white border-2 border-orange-600 hover:bg-orange-700 hover:border-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer'
-                                    : code.replace(/-/g, "_") === "besar_khusus"
-                                    ? 'bg-red-600 text-white border-2 border-red-600 hover:bg-red-700 hover:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 cursor-pointer'
-                                    : code.replace(/-/g, "_") === "bahan_baku_harian"
-                                    ? 'bg-green-600 text-white border-2 border-green-600 hover:bg-green-700 hover:border-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 cursor-pointer'
-                                    : code.replace(/-/g, "_") === "bahan_baku_mingguan"
-                                    ? 'bg-emerald-600 text-white border-2 border-emerald-600 hover:bg-emerald-700 hover:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer'
-                                    : code.replace(/-/g, "_") === "peralatan"
-                                    ? 'bg-blue-600 text-white border-2 border-blue-600 hover:bg-blue-700 hover:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer'
-                                    : 'bg-blue-600 text-white border-2 border-blue-600 hover:bg-blue-700 hover:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer'
-                            }`}
-                        >
-                            {isSavingDraft ? 'Menyimpan...' : 
-                             isEditMode ? 'Update Draft' : 
-                             isCheckingDraftLimit ? 'Mengecek Limit...' : 
-                             draftLimitReached ? 'Limit Tercapai' : 'Simpan Draft'}
-                        </button>
-                        {!isEditMode && draftLimitReached && (
-                            <p className="mt-1 text-xs text-yellow-800">
-                                Anda sudah menyimpan 3 draft untuk laporan ini. Maksimal 3 draft.
-                            </p>
-                        )}
-                    </div>
+                      {/* Dynamic Tables per Category */}
+                      {itemCategoriesLoading || itemsLoading ? (
+                        <div className="space-y-8">
+                          {isSmallInventory ? (
+                            // Small inventory: 1 table with 5 rows
+                            <SkeletonTable rows={5} categoryTitle="Loading..." />
+                          ) : (
+                            // Big inventory: 2 tables with 5 rows each
+                            <>
+                              <SkeletonTable rows={5} categoryTitle="Loading Category 1..." />
+                              <SkeletonTable rows={5} categoryTitle="Loading Category 2..." />
+                            </>
+                          )}
+                        </div>
+                      ) : itemCategories.length === 0 ? (
+                        <div className="text-center py-8">
+                          <p className="text-gray-500">Tidak ada item untuk jenis stock opname ini</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-8">
+                          {itemCategories.map((category) => (
+                            <div key={category.id} className="border rounded-lg p-4 bg-gray-50">
+                              <h3 className={`text-md sm:text-lg font-semibold mb-4 ${inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.textColor || "text-gray-800"}`}>
+                                {category.name}
+                              </h3>
+                              
+                              {/* Garis Pemisah */}
+                              <hr className="my-2 sm:my-4 border-gray-300" />
 
-                    <div className="flex space-x-2">
-                        <button 
-                            onClick={handleCancelEdit}
-                            className="px-4 py-2 rounded-lg font-semibold text-sm bg-red-500 text-white border-2 border-red-500 hover:bg-red-600 hover:border-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 transition-all cursor-pointer"
-                        >
-                            Batal
-                        </button>
-                        <button 
-                            onClick={handleSaveReport}
-                            disabled={isSavingReport || hasReportToday || !isSOTimeValid || isCheckingStatus}
-                            className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
-                                isSavingReport || hasReportToday || !isSOTimeValid || isCheckingStatus
-                                    ? 'bg-gray-400 text-gray-200 cursor-not-allowed border-2 border-gray-400' 
-                                    : 'bg-green-600 text-white border-2 border-green-600 hover:bg-green-700 hover:border-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 cursor-pointer'
-                            }`}
-                        >
-                            {isCheckingStatus ? 'Memeriksa...' :
-                             hasReportToday ? 'Sudah Laporan' : 
-                             !isSOTimeValid ? 'Belum Waktunya' :
-                             isSavingReport ? 'Menyimpan...' : 'Simpan Laporan'}
-                        </button>
-                    </div>
-                </div>
+                              {/* Tombol reset per category */}
+                              <div className="mb-4 flex justify-end font-semibold">
+                                <button
+                                  onClick={() => handleCategoryReset(category.id)}
+                                  className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-xs sm:text-sm cursor-pointer"
+                                >
+                                  <svg
+                                    className="w-4 h-4"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                                    />
+                                  </svg>
+                                  Reset Table
+                                </button>
+                              </div>
+
+                              {/* Garis Pemisah */}
+                              <hr className="my-2 sm:my-4 border-gray-300" />
+                              
+                              <div className="overflow-x-auto">
+                                <TableStockOpname
+                                  config={{
+                                    columns: [
+                                      ...getTableColumns(),
+                                      {
+                                        key: "actions",
+                                        header: "Aksi",
+                                        width: "w-20",
+                                        type: "readonly" as const
+                                      }
+                                    ],
+                                    data: tableData[category.id] || [],
+                                    soData: getSOData(),
+                                    theme: {
+                                      headerBg: inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.bgColor || "bg-gray-100",
+                                      headerText: inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.textColor || "text-gray-700",
+                                      bodyBg: "bg-white",
+                                      bodyText: "text-gray-700",
+                                      border: inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.borderColor || "border-gray-300",
+                                      hover: "hover:bg-gray-50"
+                                    },
+                                    loading: false,
+                                    emptyMessage: "Tidak ada item untuk category ini"
+                                  }}
+                                  onCellChange={(rowIndex, columnKey, value) => 
+                                    handleCellChange(category.id, rowIndex, columnKey, value)
+                                  }
+                                  onBlur={(rowIndex, columnKey, value) => 
+                                    handleCellBlur(category.id, rowIndex, columnKey, value)
+                                  }
+                                  onRowAction={(rowIndex, action) => 
+                                    handleRowAction(category.id, rowIndex, action)
+                                  }
+                                  complaintData={complaintData}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Garis Pemisah */}
+                      <hr className="my-2 sm:my-4 border-gray-300" />
+
+                      {/* Catatan */}
+                      <div className="mt-2 sm:mt-6">
+                          <label
+                          className={`block text-sm sm:text-base font-semibold mb-2 sm:mb-4 ${
+                              inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.textColor || "text-gray-700"
+                          }`}
+                          >
+                              Catatan:
+                          </label>
+                          <textarea
+                          value={catatan || ""}
+                          onChange={(e) => setCatatan(e.target.value)}
+                          className={`w-full px-3 py-1 sm:py-2 bg-white border-2 rounded min-h-20 text-gray-700 text-sm sm:text-base focus:outline-none focus:ring-2 ${
+                              (() => {
+                                  const apiCode = code.replace(/-/g, "_");
+                                  const themeConfig = inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig];
+                                  if (themeConfig) {
+                                      return `${themeConfig.borderColor.replace('400', '300')} focus:ring-${themeConfig.color}-500`;
+                                  }
+                                  return 'border-gray-300 focus:ring-gray-500';
+                              })()
+                          }`}
+                          placeholder={`Tulis Catatan Tambahan ${inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.displayName || "Stock Opname"} di sini`}
+                          />
+                      </div>
+
+                      {/* Garis Pemisah */}
+                      <hr className="my-2 sm:my-4 border-gray-300" />
+
+                      <div className="p-3 flex items-center justify-between mt-0 sm:mt-3">
+                          <div>
+                              <button
+                                  onClick={handleSaveDraft}
+                                  disabled={isSavingDraft || (!isEditMode && (isCheckingDraftLimit || draftLimitReached))}
+                                  className={`px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
+                                      isSavingDraft || (!isEditMode && (isCheckingDraftLimit || draftLimitReached))
+                                          ? 'bg-gray-400 text-gray-200 cursor-not-allowed border-2 border-gray-400' 
+                                          : (() => {
+                                              const apiCode = code.replace(/-/g, "_");
+                                              const themeConfig = inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig];
+                                              if (themeConfig) {
+                                                  const color = themeConfig.color;
+                                                  return `bg-${color}-600 text-white border-2 border-${color}-600 hover:bg-${color}-700 hover:border-${color}-700 focus:outline-none focus:ring-2 focus:ring-${color}-500 cursor-pointer`;
+                                              }
+                                              return 'bg-blue-600 text-white border-2 border-blue-600 hover:bg-blue-700 hover:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer';
+                                          })()
+                                  }`}
+                              >
+                                  {isSavingDraft ? 'Menyimpan...' : 
+                                  isEditMode ? 'Update Draft' : 
+                                  isCheckingDraftLimit ? 'Mengecek Limit...' : 
+                                  draftLimitReached ? 'Limit Tercapai' : 'Simpan Draft'}
+                              </button>
+                              {!isEditMode && draftLimitReached && (
+                                  <p className="mt-1 text-xs text-yellow-800">
+                                      Anda sudah menyimpan 3 draft untuk laporan ini. Maksimal 3 draft.
+                                  </p>
+                              )}
+                          </div>
+
+                          <div className="flex space-x-2">
+                              <button 
+                                  onClick={handleCancelEdit}
+                                  className="px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm bg-red-500 text-white border-2 border-red-500 hover:bg-red-600 hover:border-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 transition-all cursor-pointer"
+                              >
+                                  Batal
+                              </button>
+                              <button 
+                                  onClick={handleSaveReport}
+                                  disabled={isSavingReport || hasReportToday || !isSOTimeValid || isCheckingStatus}
+                                  className={`px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition-all ${
+                                      isSavingReport || hasReportToday || !isSOTimeValid || isCheckingStatus
+                                          ? 'bg-gray-400 text-gray-200 cursor-not-allowed border-2 border-gray-400' 
+                                          : 'bg-green-600 text-white border-2 border-green-600 hover:bg-green-700 hover:border-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 cursor-pointer'
+                                  }`}
+                              >
+                                  {isCheckingStatus ? 'Memeriksa...' :
+                                  hasReportToday ? 'Sudah Laporan' : 
+                                  !isSOTimeValid ? 'Belum Waktunya' :
+                                  isSavingReport ? 'Menyimpan...' : 'Simpan Laporan'}
+                              </button>
+                          </div>
+                      </div>
                     </>
                   );
                 })()}

@@ -17,6 +17,9 @@ export async function GET(request: NextRequest) {
     let queryParams = [];
     let paramIndex = 1;
 
+    // Filter out archived records
+    whereConditions.push(`(t.archived IS FALSE OR t.archived IS NULL)`);
+
     if (outletId) {
       whereConditions.push(`t.outlet_id = $${paramIndex}`);
       queryParams.push(outletId);
@@ -107,6 +110,31 @@ export async function GET(request: NextRequest) {
   }
 }
 
+export async function DELETE(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+      return NextResponse.json({ success: false, error: 'ID is required' }, { status: 400 });
+    }
+
+    // Soft delete transaction
+    await pool.query(
+      `UPDATE transaction SET archived = TRUE, updated_at = NOW() WHERE id = $1`,
+      [id]
+    );
+
+    return NextResponse.json({ success: true, message: 'Data berhasil dihapus (soft delete)' });
+  } catch (error: any) {
+    console.error('Error deleting sales report:', error);
+    return NextResponse.json(
+      { success: false, error: 'Gagal menghapus data' },
+      { status: 500 }
+    );
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -131,7 +159,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Start transaction
-    await db.query('BEGIN');
+    await pool.query('BEGIN');
 
     try {
       // Insert transaction
@@ -144,7 +172,7 @@ export async function POST(request: NextRequest) {
         RETURNING id
       `;
       
-      const transactionResult = await db.query(transactionQuery, [
+      const transactionResult = await pool.query(transactionQuery, [
         outlet_id,
         customer_id,
         order_number,
@@ -167,7 +195,7 @@ export async function POST(request: NextRequest) {
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
         `;
         
-        await db.query(itemQuery, [
+        await pool.query(itemQuery, [
           transactionId,
           item.menu_id,
           item.qty,
@@ -179,7 +207,7 @@ export async function POST(request: NextRequest) {
         ]);
       }
 
-      await db.query('COMMIT');
+      await pool.query('COMMIT');
 
       return NextResponse.json({
         success: true,
@@ -188,7 +216,7 @@ export async function POST(request: NextRequest) {
       });
 
     } catch (error) {
-      await db.query('ROLLBACK');
+      await pool.query('ROLLBACK');
       throw error;
     }
 

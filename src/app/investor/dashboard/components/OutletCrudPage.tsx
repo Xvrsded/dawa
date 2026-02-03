@@ -1,0 +1,2304 @@
+"use client";
+
+import { useEffect, useState, useRef } from "react";
+import XLSX from "xlsx-js-style";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import {
+  SearchIcon,
+  PlusIcon,
+  EditIcon,
+  TrashIcon,
+  SaveIcon,
+  XIcon,
+  MapPinIcon,
+  PhoneIcon,
+  UserIcon,
+  BuildingIcon,
+  HomeIcon
+} from "../../../components/Icons";
+
+interface OutletData {
+  id: string;
+  code?: string | null;
+  idUsername: string;
+  namaPenjaga: string;
+  namaOutlet: string;
+  nomorWa: string;
+  lokasiGoogleMaps: string;
+  latitude: string;
+  longitude: string;
+  alamatOutlet: string;
+  alamatRumahPenjaga: string;
+  namaPemilik: string[];
+  waPemilik: string[];
+  akunPenjagaFullName: string;
+  akunPenjagaPhone: string;
+  akunPenjagaUsername: string;
+  akunPenjagaEmail: string;
+  akunPenjagaPassword: string;
+  scheduleIn: string;
+  scheduleOut: string;
+  keeperUserId?: string | null;
+  keeperIsActive?: boolean | null;
+}
+
+export default function OutletCrudPage() {
+  const [outlets, setOutlets] = useState<OutletData[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isLimitModalOpen, setIsLimitModalOpen] = useState(false);
+  const [editingOutlet, setEditingOutlet] = useState<OutletData | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [passwordError, setPasswordError] = useState<string>("");
+  const [showKeeperPassword, setShowKeeperPassword] = useState(false);
+  const [showKeeperPasswordConfirm, setShowKeeperPasswordConfirm] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [formData, setFormData] = useState<OutletData>({
+    id: "",
+    code: "",
+    idUsername: "",
+    namaPenjaga: "",
+    namaOutlet: "",
+    nomorWa: "",
+    lokasiGoogleMaps: "",
+    latitude: "",
+    longitude: "",
+    alamatOutlet: "",
+    alamatRumahPenjaga: "",
+    namaPemilik: [""],
+    waPemilik: [""],
+    akunPenjagaFullName: "",
+    akunPenjagaPhone: "",
+    akunPenjagaUsername: "",
+    akunPenjagaEmail: "",
+    akunPenjagaPassword: "",
+    scheduleIn: "",
+    scheduleOut: "",
+    keeperUserId: null,
+    keeperIsActive: null,
+  });
+
+  // State for import/export functionality
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState<string>("");
+  const [feedbackType, setFeedbackType] = useState<"success" | "error" | "">("");
+  const [showExportModal, setShowExportModal] = useState(false);
+
+  // State for delete confirmation modal
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [outletToDelete, setOutletToDelete] = useState<{ id: string; name: string } | null>(null);
+
+  // State for unsaved changes confirmation modal
+  const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+
+  // State for bulk selection and delete
+  const [selectedOutlets, setSelectedOutlets] = useState<string[]>([]);
+  const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
+
+  // Helpers: format WhatsApp number to always start with +62
+  const formatWa = (raw: string) => {
+    // keep only digits
+    let digits = raw.replace(/\D/g, "");
+    if (digits.length === 0) return "+62"; // minimal prefix
+    // if starts with 0 -> convert to 62
+    if (digits.startsWith("0")) {
+      digits = "62" + digits.slice(1);
+    }
+    // ensure starts with 62
+    if (!digits.startsWith("62")) {
+      digits = "62" + digits;
+    }
+    return "+" + digits;
+  };
+
+  // Helpers: parse lat,lng from Google Maps URL ATAU teks koordinat langsung
+  const parseLatLngFromUrl = (raw: string): { lat: string; lng: string } | null => {
+    if (!raw) return null;
+    try {
+      const url = String(raw).trim();
+
+      // pattern 1: ...@lat,lng,zoom
+      const atMatch = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (atMatch) {
+        return { lat: atMatch[1], lng: atMatch[2] };
+      }
+      // pattern 2: ?q=lat,lng or &q=lat,lng
+      const qMatch = url.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (qMatch) {
+        return { lat: qMatch[1], lng: qMatch[2] };
+      }
+
+      // pattern 3: /search/lat,lng di path (contoh: /maps/search/-6.187315,+106.869101?...)
+      const searchPathMatch = url.match(/\/search\/([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)/);
+      if (searchPathMatch) {
+        return { lat: searchPathMatch[1], lng: searchPathMatch[2] };
+      }
+
+      // pattern 4: teks koordinat langsung "lat,lng" (mis: -7.12345, 112.54321)
+      const coordMatch = url.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+      if (coordMatch) {
+        return { lat: coordMatch[1], lng: coordMatch[2] };
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  };
+
+  // Feedback helper function
+  const showFeedback = (type: "success" | "error", message: string) => {
+    setFeedbackType(type);
+    setFeedbackMessage(message);
+    setTimeout(() => {
+      setFeedbackType("");
+      setFeedbackMessage("");
+    }, 5000);
+  };
+
+  // Download Template function
+  const handleDownloadTemplate = () => {
+    // 1. Prepare Data
+    const title = [["TEMPLATE IMPORT AKUN OUTLET"]];
+    const instruction = [["PENTING: Isi semua kolom yang diperlukan. Kode Outlet digunakan sebagai ID untuk update data."]];
+    const headers = [[
+      "No",
+      "Kode Outlet",
+      "Nama Outlet",
+      "Nama Penjaga Outlet",
+      "No. WhatsApp Outlet",
+      "Alamat Outlet",
+      "Alamat Rumah Penjaga",
+      "Link Google Maps",
+      "Latitude",
+      "Longitude",
+      "Jam Masuk (HH:MM)",
+      "Jam Pulang (HH:MM)",
+      "Username Akun Penjaga",
+      "Nama Lengkap Akun Penjaga",
+      "Email Akun Penjaga",
+      "No. WA Akun Penjaga",
+      "Password Akun Penjaga",
+      "Nama Pemilik 1",
+      "WA Pemilik 1",
+      "Nama Pemilik 2",
+      "WA Pemilik 2",
+      "Nama Pemilik 3",
+      "WA Pemilik 3"
+    ]];
+
+    // Generate 5 empty rows for example
+    const blankRows = Array.from({ length: 5 }, (_, index) => [
+      index + 1, "", "", "", "", "", "", "", "", "", "15:00", "01:00", "", "", "", "", "", "", "", "", "", "", ""
+    ]);
+
+    // Combined Data (Array of Arrays)
+    const data = [...title, ...instruction, ...headers, ...blankRows];
+
+    // 2. Create Sheet
+    const workbook = XLSX.utils.book_new();
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+
+    // 3. Define Styles
+    const titleStyle = {
+      font: { bold: true, sz: 14, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "4F81BD" } },
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    const instructionStyle = {
+      font: { italic: true, color: { rgb: "C00000" }, bold: true },
+      fill: { fgColor: { rgb: "FFFFCC" } },
+      alignment: { horizontal: "left", vertical: "center", wrapText: true },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const headerStyle = {
+      font: { bold: true, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "2F75B5" } },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const cellStyle = {
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      },
+      alignment: { vertical: "center" }
+    };
+
+    const centerStyle = {
+      ...cellStyle,
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    // 4. Apply Styles
+    const range = XLSX.utils.decode_range(worksheet['!ref'] as string);
+
+    for (let R = range.s.r; R <= range.e.r; ++R) {
+      for (let C = range.s.c; C <= range.e.c; ++C) {
+        const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
+        if (!worksheet[cellAddress]) continue;
+
+        if (R === 0) {
+          // Title Row
+          worksheet[cellAddress].s = titleStyle;
+        } else if (R === 1) {
+          // Instruction Row
+          worksheet[cellAddress].s = instructionStyle;
+        } else if (R === 2) {
+          // Header Row
+          worksheet[cellAddress].s = headerStyle;
+        } else {
+          // Data Rows - Center "No" column (Column 0)
+          if (C === 0) {
+            worksheet[cellAddress].s = centerStyle;
+          } else {
+            worksheet[cellAddress].s = cellStyle;
+          }
+        }
+      }
+    }
+
+    // 5. Merge Cells
+    worksheet["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 22 } }, // Title
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 22 } }, // Instruction
+    ];
+
+    // 6. Column Widths
+    worksheet['!cols'] = [
+      { wch: 5 },  // No
+      { wch: 12 }, // Kode Outlet
+      { wch: 25 }, // Nama Outlet
+      { wch: 20 }, // Nama Penjaga Outlet
+      { wch: 18 }, // No. WhatsApp Outlet
+      { wch: 30 }, // Alamat Outlet
+      { wch: 30 }, // Alamat Rumah Penjaga
+      { wch: 25 }, // Link Google Maps
+      { wch: 12 }, // Latitude
+      { wch: 12 }, // Longitude
+      { wch: 15 }, // Jam Masuk
+      { wch: 15 }, // Jam Pulang
+      { wch: 20 }, // Username Akun
+      { wch: 25 }, // Nama Lengkap Akun
+      { wch: 25 }, // Email Akun
+      { wch: 18 }, // No WA Akun
+      { wch: 20 }, // Password Akun
+      { wch: 20 }, // Nama Pemilik 1
+      { wch: 15 }, // WA Pemilik 1
+      { wch: 20 }, // Nama Pemilik 2
+      { wch: 15 }, // WA Pemilik 2
+      { wch: 20 }, // Nama Pemilik 3
+      { wch: 15 }, // WA Pemilik 3
+    ];
+
+    // Row Heights
+    worksheet['!rows'] = [
+      { hpt: 30 }, // Title height
+      { hpt: 40 }, // Instruction height (wrap text)
+      { hpt: 30 }, // Header height
+    ];
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Template Outlet");
+
+    // Save file
+    const date = new Date().toISOString().split('T')[0];
+    XLSX.writeFile(workbook, `Template_Outlet_${date}.xlsx`);
+    showFeedback('success', 'Template berhasil didownload!');
+  };
+
+  // Import function
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsImporting(true);
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const workbook = XLSX.read(arrayBuffer);
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      // Start reading from row 3 (index 2) because row 1 is Title and row 2 is Instruction
+      const jsonData = XLSX.utils.sheet_to_json(worksheet, { range: 2 }) as any[];
+
+      if (jsonData.length === 0) {
+        showFeedback('error', 'File Excel kosong atau format salah');
+        setIsImporting(false);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        return;
+      }
+
+      let successCount = 0;
+      let failCount = 0;
+
+      for (const row of jsonData) {
+        // Normalize keys
+        const normalizedRow: any = {};
+        Object.keys(row).forEach(key => {
+          // Remove spaces, dots, and special characters, then lowercase
+          const normalizedKey = key.trim().toLowerCase().replace(/[.\s]/g, '');
+          normalizedRow[normalizedKey] = row[key];
+        });
+
+        // Mapping based on new unified template
+        // 'namaoutlet'
+        const namaOutlet = normalizedRow['namaoutlet'];
+        if (!namaOutlet) {
+          console.warn('Row skipped: Nama Outlet not found');
+          failCount++;
+          continue;
+        }
+
+        // Owners mapping
+        const namaPemilikArray = [];
+        const waPemilikArray = [];
+
+        // Check for unified format (Pemilik 1, 2, 3)
+        if (normalizedRow['namapemilik1']) {
+          namaPemilikArray.push(normalizedRow['namapemilik1']);
+          waPemilikArray.push(normalizedRow['wapemilik1'] || "");
+        }
+        if (normalizedRow['namapemilik2']) {
+          namaPemilikArray.push(normalizedRow['namapemilik2']);
+          waPemilikArray.push(normalizedRow['wapemilik2'] || "");
+        }
+        if (normalizedRow['namapemilik3']) {
+          namaPemilikArray.push(normalizedRow['namapemilik3']);
+          waPemilikArray.push(normalizedRow['wapemilik3'] || "");
+        }
+        // Fallback for misc keys if user modified header (legacy support)
+        if (namaPemilikArray.length === 0 && normalizedRow['namapemilik']) {
+          namaPemilikArray.push(normalizedRow['namapemilik']);
+          waPemilikArray.push(normalizedRow['wapemilik'] || "");
+        }
+
+        // Coordinate parsing from Link or Text
+        let latitude = normalizedRow['latitude'];
+        let longitude = normalizedRow['longitude'];
+        const mapLink = normalizedRow['linkgooglemaps'];
+
+        if ((!latitude || !longitude) && mapLink) {
+          const parsed = parseLatLngFromUrl(mapLink);
+          if (parsed) {
+            latitude = parsed.lat;
+            longitude = parsed.lng;
+          }
+        }
+
+        const payload = {
+          code: normalizedRow['kodeoutlet'] || undefined,
+          name: namaOutlet,
+          address: normalizedRow['alamatoutlet'] || "",
+          phone: normalizedRow['nowhatsappoutlet'] || normalizedRow['whatsapp'] || "",
+          latitude: latitude || null,
+          longitude: longitude || null,
+          mess_adress: normalizedRow['alamatrumahpenjaga'] || "",
+
+          ownerNames: namaPemilikArray,
+          ownerWas: waPemilikArray,
+
+          // Keeper Info
+          keeperDisplayName: normalizedRow['namapenjagaoutlet'] || normalizedRow['namapenjaga'] || "",
+          keeperWa: normalizedRow['nowhatsappoutlet'] || normalizedRow['whatsapp'] || "", // Defaulting keeper WA same as outlet WA if not specific, but usually outlet wa = keeper wa in simple version
+
+          // Keeper Account Info
+          keeperUsername: normalizedRow['usernameakunpenjaga'] || "",
+          keeperFullName: normalizedRow['namalengkapakunpenjaga'] || normalizedRow['namapenjagaoutlet'] || "",
+          keeperEmail: normalizedRow['emailakunpenjaga'] || "",
+          keeperPhone: normalizedRow['nowaakunpenjaga'] || normalizedRow['nowhatsappoutlet'] || "",
+          keeperPassword: normalizedRow['passwordakunpenjaga'] || "",
+
+          schedule_in: normalizedRow['jammasukhhmm'] || "15:00",
+          schedule_out: normalizedRow['jampulanghhmm'] || "01:00",
+        };
+
+        try {
+          // Check if outlet exists by code
+          const existingOutlet = outlets.find(o => o.code === payload.code && payload.code);
+          const method = existingOutlet ? "PUT" : "POST";
+
+          if (existingOutlet) {
+            (payload as any).id = existingOutlet.id;
+          }
+
+          const res = await fetch("/api/outlet", {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+          if (res.ok) {
+            successCount++;
+          } else {
+            failCount++;
+            console.error(`Failed to import outlet: ${namaOutlet}`);
+          }
+        } catch (e: any) {
+          console.error(`Error importing outlet ${namaOutlet}:`, e);
+          failCount++;
+        }
+      }
+
+      // Refresh outlets list
+      const res = await fetch('/api/outlet');
+      const json = await res.json();
+      if (json.success) {
+        const mapped: OutletData[] = (json.data as any[]).map((o) => {
+          const ownerNamesRaw = (o.owner_names || "") as string;
+          const ownerWasRaw = (o.owner_was || "") as string;
+          const ownerNames = ownerNamesRaw
+            ? ownerNamesRaw.split(",").map((s) => s.trim()).filter(Boolean)
+            : [];
+          const ownerWas = ownerWasRaw
+            ? ownerWasRaw.split(",").map((s) => s.trim()).filter(Boolean)
+            : [];
+          return {
+            id: o.id,
+            code: o.code ?? "",
+            idUsername: o.keeper_usernames || "",
+            namaPenjaga: o.keeper_names || "",
+            namaOutlet: o.name ?? "",
+            nomorWa: o.phone ?? "",
+            latitude: o.latitude ? String(o.latitude) : "",
+            longitude: o.longitude ? String(o.longitude) : "",
+            lokasiGoogleMaps: "",
+            alamatOutlet: o.address ?? "",
+            alamatRumahPenjaga: o.mess_adress ?? "",
+            namaPemilik: ownerNames.length ? ownerNames : [],
+            waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
+            akunPenjagaFullName: o.keeper_account_full_name || "",
+            akunPenjagaPhone: o.keeper_account_phone || "",
+            akunPenjagaUsername: o.keeper_account_username || "",
+            akunPenjagaEmail: o.keeper_account_email || "",
+            akunPenjagaPassword: "",
+            scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0, 5) : "",
+            scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0, 5) : "",
+            keeperUserId: (o.keeper_account_user_id as string) || null,
+            keeperIsActive: typeof o.keeper_account_is_active === 'boolean'
+              ? o.keeper_account_is_active
+              : o.keeper_account_is_active === null
+                ? null
+                : Boolean(o.keeper_account_is_active),
+          };
+        });
+        setOutlets(mapped);
+      }
+
+      if (failCount > 0) {
+        showFeedback('error', `Import selesai: ${successCount} berhasil, ${failCount} gagal. Cek Console.`);
+      } else {
+        showFeedback('success', `Import selesai: ${successCount} berhasil.`);
+      }
+
+    } catch (error: any) {
+      showFeedback('error', 'Gagal memproses file: ' + error.message);
+    } finally {
+      setIsImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  // Export to Excel function
+  const handleExportExcel = () => {
+    const filteredOutlets = outlets.filter(outlet =>
+      outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+    const dataToExport = filteredOutlets.length > 0 ? filteredOutlets : outlets;
+
+    if (dataToExport.length === 0) {
+      showFeedback('error', 'Tidak ada data untuk diexport');
+      return;
+    }
+
+    // 1. Prepare Data
+    const title = [["DAFTAR AKUN OUTLET"]];
+    const instruction = [["Data outlet yang telah terdaftar dalam sistem"]];
+    const headers = [[
+      "No",
+      "Kode Outlet",
+      "Nama Outlet",
+      "Nama Penjaga Outlet",
+      "No. WhatsApp Outlet",
+      "Alamat Outlet",
+      "Alamat Rumah Penjaga",
+      "Link Google Maps",
+      "Latitude",
+      "Longitude",
+      "Jam Masuk (HH:MM)",
+      "Jam Pulang (HH:MM)",
+      "Username Akun Penjaga",
+      "Nama Lengkap Akun Penjaga",
+      "Email Akun Penjaga",
+      "No. WA Akun Penjaga",
+      "Password Akun Penjaga",
+      "Nama Pemilik 1",
+      "WA Pemilik 1",
+      "Nama Pemilik 2",
+      "WA Pemilik 2",
+      "Nama Pemilik 3",
+      "WA Pemilik 3"
+    ]];
+
+    // Format real data
+    const dataRows = dataToExport.map((outlet, index) => {
+      // Helper to safely get owner info
+      const getOwner = (i: number) => outlet.namaPemilik[i] || "";
+      const getOwnerWa = (i: number) => outlet.waPemilik[i] || "";
+
+      // Generate Maps Link if Lat/Lng exists
+      let mapsLink = "";
+      if (outlet.latitude && outlet.longitude) {
+        mapsLink = `https://www.google.com/maps?q=${outlet.latitude},${outlet.longitude}`;
+      }
+
+      return [
+        index + 1,
+        outlet.code || "",
+        outlet.namaOutlet,
+        outlet.namaPenjaga,
+        outlet.nomorWa,
+        outlet.alamatOutlet,
+        outlet.alamatRumahPenjaga,
+        mapsLink,
+        outlet.latitude,
+        outlet.longitude,
+        outlet.scheduleIn,
+        outlet.scheduleOut,
+        outlet.akunPenjagaUsername,
+        outlet.akunPenjagaFullName,
+        outlet.akunPenjagaEmail,
+        outlet.akunPenjagaPhone,
+        "", // Password not exported
+        getOwner(0),
+        getOwnerWa(0),
+        getOwner(1),
+        getOwnerWa(1),
+        getOwner(2),
+        getOwnerWa(2)
+      ];
+    });
+
+    // Combined Data
+    const data = [...title, ...instruction, ...headers, ...dataRows];
+
+    // 2. Create Sheet
+    const workbook = XLSX.utils.book_new();
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+
+    // 3. Define Styles
+    const titleStyle = {
+      font: { bold: true, sz: 14, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "4F81BD" } },
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    const instructionStyle = {
+      font: { italic: true, color: { rgb: "1F4E78" }, bold: true },
+      fill: { fgColor: { rgb: "D9E1F2" } },
+      alignment: { horizontal: "left", vertical: "center", wrapText: true },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const headerStyle = {
+      font: { bold: true, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "2F75B5" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const cellStyle = {
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      },
+      alignment: { vertical: "center" }
+    };
+
+    const centerStyle = {
+      ...cellStyle,
+      alignment: { horizontal: "center", vertical: "center" }
+    };
+
+    // 4. Apply Styles
+    const range = XLSX.utils.decode_range(worksheet['!ref'] as string);
+
+    for (let R = range.s.r; R <= range.e.r; ++R) {
+      for (let C = range.s.c; C <= range.e.c; ++C) {
+        const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
+        if (!worksheet[cellAddress]) continue;
+
+        if (R === 0) {
+          worksheet[cellAddress].s = titleStyle;
+        } else if (R === 1) {
+          worksheet[cellAddress].s = instructionStyle;
+        } else if (R === 2) {
+          worksheet[cellAddress].s = headerStyle;
+        } else {
+          // Center No and some short columns
+          if (C === 0) {
+            worksheet[cellAddress].s = centerStyle;
+          } else {
+            worksheet[cellAddress].s = cellStyle;
+          }
+        }
+      }
+    }
+
+    // 5. Merge Cells
+    worksheet["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 22 } }, // Title
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 22 } }, // Instruction
+    ];
+
+    // 6. Column Widths
+    worksheet['!cols'] = [
+      { wch: 5 },  // No
+      { wch: 12 }, // Kode Outlet
+      { wch: 25 }, // Nama Outlet
+      { wch: 20 }, // Nama Penjaga Outlet
+      { wch: 18 }, // No. WhatsApp Outlet
+      { wch: 30 }, // Alamat Outlet
+      { wch: 30 }, // Alamat Rumah Penjaga
+      { wch: 25 }, // Link Google Maps
+      { wch: 12 }, // Latitude
+      { wch: 12 }, // Longitude
+      { wch: 15 }, // Jam Masuk
+      { wch: 15 }, // Jam Pulang
+      { wch: 20 }, // Username Akun
+      { wch: 25 }, // Nama Lengkap Akun
+      { wch: 25 }, // Email Akun
+      { wch: 18 }, // No WA Akun
+      { wch: 20 }, // Password Akun
+      { wch: 20 }, // Nama Pemilik 1
+      { wch: 15 }, // WA Pemilik 1
+      { wch: 20 }, // Nama Pemilik 2
+      { wch: 15 }, // WA Pemilik 2
+      { wch: 20 }, // Nama Pemilik 3
+      { wch: 15 }, // WA Pemilik 3
+    ];
+
+    // Row Heights
+    worksheet['!rows'] = [
+      { hpt: 30 }, // Title height
+      { hpt: 40 }, // Instruction height
+      { hpt: 30 }, // Header height
+    ];
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Daftar Outlet");
+
+    // Generate file name with timestamp
+    const date = new Date();
+    const fileName = `Daftar_Outlet_${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}.xlsx`;
+
+    // Save file
+    XLSX.writeFile(workbook, fileName);
+    showFeedback('success', 'Data berhasil diexport ke Excel');
+    setShowExportModal(false);
+  };
+
+  // Export to PDF function
+  const handleExportPDF = () => {
+    const filteredOutlets = outlets.filter(outlet =>
+      outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+    const dataToExport = filteredOutlets.length > 0 ? filteredOutlets : outlets;
+
+    if (dataToExport.length === 0) {
+      showFeedback('error', 'Tidak ada data untuk diexport');
+      return;
+    }
+
+    const doc = new jsPDF('landscape');
+
+    // Add title
+    doc.setFontSize(16);
+    doc.setFont('helvetica', 'bold');
+    doc.text('DAFTAR AKUN OUTLET', doc.internal.pageSize.getWidth() / 2, 15, { align: 'center' });
+
+    // Add date
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    const date = new Date();
+    const dateStr = `${date.getDate()}-${date.getMonth() + 1}-${date.getFullYear()}`;
+    doc.text(`Tanggal: ${dateStr}`, 14, 25);
+
+    // Prepare table data
+    const tableData = dataToExport.map((outlet, index) => {
+      // Combine keeper name and WA
+      const keeperInfo = outlet.namaPenjaga + (outlet.nomorWa ? `\n(${outlet.nomorWa})` : '');
+
+      // Combine owners
+      const owners = outlet.namaPemilik.filter(Boolean).join(", ") || "-";
+
+      return [
+        index + 1,
+        outlet.code || "-",
+        outlet.namaOutlet,
+        keeperInfo,
+        outlet.alamatOutlet,
+        owners,
+        outlet.keeperIsActive !== false ? "Aktif" : "Nonaktif"
+      ];
+    });
+
+    // Add table using autoTable
+    autoTable(doc, {
+      startY: 30,
+      head: [['No', 'Kode', 'Nama Outlet', 'Penjaga', 'Alamat', 'Pemilik', 'Status']],
+      body: tableData,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [47, 117, 181],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        halign: 'center',
+        valign: 'middle'
+      },
+      styles: {
+        fontSize: 8,
+        cellPadding: 3,
+        valign: 'middle',
+        overflow: 'linebreak'
+      },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 10 }, // No
+        1: { halign: 'center', cellWidth: 20 }, // Kode
+        2: { cellWidth: 40 },                   // Nama Outlet
+        3: { cellWidth: 40 },                   // Penjaga
+        4: { cellWidth: 80 },                   // Alamat (Lebar biar muat banyak)
+        5: { cellWidth: 40 },                   // Pemilik
+        6: { halign: 'center', cellWidth: 20 }  // Status
+      },
+      margin: { top: 30 },
+      didDrawPage: function (data: any) {
+        // Footer
+        const pageCount = doc.getNumberOfPages();
+        doc.setFontSize(8);
+        doc.text(
+          `Halaman ${data.pageNumber} dari ${pageCount}`,
+          doc.internal.pageSize.getWidth() / 2,
+          doc.internal.pageSize.getHeight() - 10,
+          { align: 'center' }
+        );
+
+        // Watermark
+        doc.setFontSize(10);
+        doc.setTextColor(150);
+        doc.text(
+          'Created by https://leeasy.id',
+          doc.internal.pageSize.getWidth() / 2,
+          doc.internal.pageSize.getHeight() - 5,
+          { align: 'center' }
+        );
+      }
+    });
+
+    // Save PDF
+    const fileName = `Daftar_Outlet_${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}.pdf`;
+    doc.save(fileName);
+    showFeedback('success', 'Data berhasil diexport ke PDF');
+    setShowExportModal(false);
+  };
+
+  // Fetch outlets from API
+  useEffect(() => {
+    const fetchOutlets = async () => {
+      try {
+        setIsLoading(true);
+        const res = await fetch('/api/outlet');
+        const json = await res.json();
+        if (json.success) {
+          const mapped: OutletData[] = (json.data as any[]).map((o) => {
+            const ownerNamesRaw = (o.owner_names || "") as string;
+            const ownerWasRaw = (o.owner_was || "") as string;
+            const ownerNames = ownerNamesRaw
+              ? ownerNamesRaw.split(",").map((s) => s.trim()).filter(Boolean)
+              : [];
+            const ownerWas = ownerWasRaw
+              ? ownerWasRaw.split(",").map((s) => s.trim()).filter(Boolean)
+              : [];
+            return {
+              id: o.id,
+              code: o.code ?? "",
+              idUsername: o.keeper_usernames || "",
+              namaPenjaga: o.keeper_names || "",
+              namaOutlet: o.name ?? "",
+              nomorWa: o.phone ?? "",
+              latitude: o.latitude ? String(o.latitude) : "",
+              longitude: o.longitude ? String(o.longitude) : "",
+              lokasiGoogleMaps: "",
+              alamatOutlet: o.address ?? "",
+              alamatRumahPenjaga: o.mess_adress ?? "",
+              namaPemilik: ownerNames.length ? ownerNames : [],
+              waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
+              akunPenjagaFullName: o.keeper_account_full_name || "",
+              akunPenjagaPhone: o.keeper_account_phone || "",
+              akunPenjagaUsername: o.keeper_account_username || "",
+              akunPenjagaEmail: o.keeper_account_email || "",
+              akunPenjagaPassword: "",
+              scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0, 5) : "",
+              scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0, 5) : "",
+              keeperUserId: (o.keeper_account_user_id as string) || null,
+              keeperIsActive: typeof o.keeper_account_is_active === 'boolean'
+                ? o.keeper_account_is_active
+                : o.keeper_account_is_active === null
+                  ? null
+                  : Boolean(o.keeper_account_is_active),
+            };
+          });
+          setOutlets(mapped);
+        }
+      } catch (e) {
+        console.error('Error fetching outlets', e);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchOutlets();
+  }, []);
+
+  const handleAddPemilik = () => {
+    setFormData(prev => ({
+      ...prev,
+      namaPemilik: [...prev.namaPemilik, ""],
+      waPemilik: [...prev.waPemilik, ""],
+    }));
+  };
+
+  const handleRemovePemilik = (index: number) => {
+    const ok = typeof window !== "undefined"
+      ? window.confirm("Apakah Anda yakin ingin menghapus pemilik ini?")
+      : true;
+    if (!ok) return;
+
+    setFormData(prev => ({
+      ...prev,
+      namaPemilik: prev.namaPemilik.filter((_, i) => i !== index),
+      waPemilik: prev.waPemilik.filter((_, i) => i !== index),
+    }));
+  };
+
+  const handlePemilikChange = (index: number, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      namaPemilik: prev.namaPemilik.map((name, i) => i === index ? value : name)
+    }));
+  };
+
+  const handlePemilikWaChange = (index: number, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      waPemilik: prev.waPemilik.map((wa, i) => i === index ? value : wa)
+    }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (formData.akunPenjagaPassword) {
+      const confirm = (formData as any).akunPenjagaPasswordConfirm || "";
+      if (formData.akunPenjagaPassword !== confirm) {
+        setPasswordError("Password akun penjaga dan konfirmasi password tidak sama.");
+        return;
+      }
+    }
+    setPasswordError("");
+    setIsSubmitting(true);
+    try {
+      if (editingOutlet) {
+        const payload = {
+          id: editingOutlet.id,
+          code: formData.code?.trim() || undefined,
+          name: formData.namaOutlet,
+          address: formData.alamatOutlet,
+          phone: formData.nomorWa,
+          latitude: formData.latitude ? formData.latitude : null,
+          longitude: formData.longitude ? formData.longitude : null,
+          mess_adress: formData.alamatRumahPenjaga,
+          technician_pic_id: undefined,
+          ownerNames: formData.namaPemilik,
+          ownerWas: formData.waPemilik,
+          keeperDisplayName: formData.namaPenjaga,
+          keeperWa: formData.nomorWa,
+          keeperUsername: formData.akunPenjagaUsername,
+          keeperFullName: formData.akunPenjagaFullName || formData.namaPenjaga,
+          keeperEmail: formData.akunPenjagaEmail,
+          keeperPhone: formData.akunPenjagaPhone || formData.nomorWa,
+          keeperPassword: formData.akunPenjagaPassword,
+          schedule_in: formData.scheduleIn || null,
+          schedule_out: formData.scheduleOut || null,
+        } as any;
+        const res = await fetch('/api/outlet', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error || 'Gagal update outlet');
+      } else {
+        if (outlets.length >= 200) {
+          alert("Maaf, Anda telah mencapai batas maksimal 200 akun outlet. Tidak dapat menambah outlet baru.");
+          return;
+        }
+        const payload = {
+          code: formData.code?.trim() || undefined,
+          name: formData.namaOutlet,
+          address: formData.alamatOutlet,
+          phone: formData.nomorWa,
+          latitude: formData.latitude ? formData.latitude : null,
+          longitude: formData.longitude ? formData.longitude : null,
+          mess_adress: formData.alamatRumahPenjaga,
+          technician_pic_id: undefined,
+          ownerNames: formData.namaPemilik,
+          ownerWas: formData.waPemilik,
+          keeperDisplayName: formData.namaPenjaga,
+          keeperWa: formData.nomorWa,
+          keeperUsername: formData.akunPenjagaUsername,
+          keeperFullName: formData.akunPenjagaFullName || formData.namaPenjaga,
+          keeperEmail: formData.akunPenjagaEmail,
+          keeperPhone: formData.akunPenjagaPhone || formData.nomorWa,
+          keeperPassword: formData.akunPenjagaPassword,
+          schedule_in: formData.scheduleIn || null,
+          schedule_out: formData.scheduleOut || null,
+        } as any;
+        const res = await fetch('/api/outlet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error || 'Gagal membuat outlet');
+      }
+      const resList = await fetch('/api/outlet');
+      const jsonList = await resList.json();
+      if (jsonList.success) {
+        const mapped: OutletData[] = (jsonList.data as any[]).map((o) => {
+          const ownerNamesRaw = (o.owner_names || "") as string;
+          const ownerWasRaw = (o.owner_was || "") as string;
+          const ownerNames = ownerNamesRaw
+            ? ownerNamesRaw.split(",").map((s) => s.trim()).filter(Boolean)
+            : [];
+          const ownerWas = ownerWasRaw
+            ? ownerWasRaw.split(",").map((s) => s.trim()).filter(Boolean)
+            : [];
+          return {
+            id: o.id,
+            code: o.code ?? "",
+            idUsername: o.keeper_usernames || "",
+            namaPenjaga: o.keeper_names || "",
+            namaOutlet: o.name ?? "",
+            nomorWa: o.phone ?? "",
+            latitude: o.latitude ? String(o.latitude) : "",
+            longitude: o.longitude ? String(o.longitude) : "",
+            lokasiGoogleMaps: "",
+            alamatOutlet: o.address ?? "",
+            alamatRumahPenjaga: o.mess_adress ?? "",
+            namaPemilik: ownerNames.length ? ownerNames : [],
+            waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
+            akunPenjagaFullName: o.keeper_account_full_name || "",
+            akunPenjagaPhone: o.keeper_account_phone || "",
+            akunPenjagaUsername: o.keeper_account_username || "",
+            akunPenjagaEmail: o.keeper_account_email || "",
+            akunPenjagaPassword: "",
+            scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0, 5) : "",
+            scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0, 5) : "",
+            keeperUserId: (o.keeper_account_user_id as string) || null,
+            keeperIsActive: typeof o.keeper_account_is_active === 'boolean'
+              ? o.keeper_account_is_active
+              : o.keeper_account_is_active === null
+                ? null
+                : Boolean(o.keeper_account_is_active),
+          };
+        });
+        setOutlets(mapped);
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Terjadi kesalahan saat menyimpan outlet');
+    } finally {
+      setIsSubmitting(false);
+    }
+
+    setIsModalOpen(false);
+    setEditingOutlet(null);
+    resetForm();
+  };
+
+  const handleEdit = (outlet: OutletData) => {
+    setEditingOutlet(outlet);
+    setIsModalOpen(true);
+    setFormData({
+      id: outlet.id,
+      code: outlet.code ?? "",
+      idUsername: outlet.idUsername,
+      namaPenjaga: outlet.namaPenjaga,
+      namaOutlet: outlet.namaOutlet,
+      nomorWa: outlet.nomorWa,
+      lokasiGoogleMaps: outlet.lokasiGoogleMaps,
+      latitude: outlet.latitude,
+      longitude: outlet.longitude,
+      alamatOutlet: outlet.alamatOutlet,
+      alamatRumahPenjaga: outlet.alamatRumahPenjaga,
+      namaPemilik: outlet.namaPemilik,
+      waPemilik: outlet.waPemilik,
+      akunPenjagaFullName: outlet.akunPenjagaFullName,
+      akunPenjagaPhone: outlet.akunPenjagaPhone,
+      akunPenjagaUsername: outlet.akunPenjagaUsername,
+      akunPenjagaEmail: outlet.akunPenjagaEmail,
+      akunPenjagaPassword: "",
+      scheduleIn: outlet.scheduleIn,
+      scheduleOut: outlet.scheduleOut,
+      keeperUserId: outlet.keeperUserId,
+      keeperIsActive: outlet.keeperIsActive,
+    });
+  };
+
+  const handleDelete = (id: string) => {
+    const outlet = outlets.find((o) => o.id === id);
+    const nama = outlet?.namaOutlet || 'outlet ini';
+    setOutletToDelete({ id, name: nama });
+    setShowDeleteModal(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!outletToDelete) return;
+
+    try {
+      setDeletingId(outletToDelete.id);
+      const res = await fetch(`/api/outlet?id=${encodeURIComponent(outletToDelete.id)}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Gagal menghapus outlet');
+      setOutlets((prev) => prev.filter((o) => o.id !== outletToDelete.id));
+      setShowDeleteModal(false);
+      setOutletToDelete(null);
+    } catch (err) {
+      console.error(err);
+      alert('Terjadi kesalahan saat menghapus outlet');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  // Handle select/deselect individual outlet
+  const handleSelectOutlet = (id: string) => {
+    setSelectedOutlets(prev =>
+      prev.includes(id)
+        ? prev.filter(outletId => outletId !== id)
+        : [...prev, id]
+    );
+  };
+
+  // Handle select/deselect all outlets
+  const handleSelectAll = () => {
+    if (selectedOutlets.length === filteredOutlets.length) {
+      setSelectedOutlets([]);
+    } else {
+      setSelectedOutlets(filteredOutlets.map(outlet => outlet.id));
+    }
+  };
+
+  // Handle bulk delete
+  const handleBulkDelete = () => {
+    if (selectedOutlets.length === 0) return;
+    setShowBulkDeleteModal(true);
+  };
+
+  // Confirm bulk delete
+  const confirmBulkDelete = async () => {
+    if (selectedOutlets.length === 0) return;
+
+    try {
+      setDeletingId('bulk');
+
+      // Delete all selected outlets
+      const deletePromises = selectedOutlets.map(id =>
+        fetch(`/api/outlet?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+          .then(res => res.json())
+      );
+
+      const results = await Promise.all(deletePromises);
+
+      // Check if all deletions were successful
+      const failedDeletions = results.filter(r => !r.success);
+
+      if (failedDeletions.length > 0) {
+        throw new Error(`Gagal menghapus ${failedDeletions.length} outlet`);
+      }
+
+      // Remove deleted outlets from state
+      setOutlets(prev => prev.filter(o => !selectedOutlets.includes(o.id)));
+      setSelectedOutlets([]);
+      setShowBulkDeleteModal(false);
+
+    } catch (err) {
+      console.error(err);
+      alert('Terjadi kesalahan saat menghapus outlet');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleToggleActive = async (outlet: OutletData) => {
+    if (!outlet.keeperUserId) {
+      alert('Akun kasir untuk outlet ini belum terhubung ke user id.');
+      return;
+    }
+
+    const currentlyActive = outlet.keeperIsActive !== false; // default true jika null/undefined
+    const targetActive = !currentlyActive;
+    const label = targetActive ? 'mengaktifkan' : 'menonaktifkan';
+    const ok = typeof window !== 'undefined'
+      ? window.confirm(`Apakah Anda yakin ingin ${label} akun kasir ini?`)
+      : true;
+    if (!ok) return;
+
+    try {
+      setTogglingId(outlet.id);
+      const res = await fetch(`/api/admin/user?id=${encodeURIComponent(outlet.keeperUserId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_active: targetActive }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.status === 401) {
+        alert('Anda tidak memiliki izin atau sesi login sudah kedaluwarsa. Silakan login ulang sebagai admin/management untuk mengubah status akun kasir.');
+        return;
+      }
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || 'Gagal mengubah status akun kasir');
+      }
+
+      setOutlets(prev => prev.map(o => o.id === outlet.id ? { ...o, keeperIsActive: targetActive } : o));
+    } catch (e) {
+      console.error(e);
+      alert('Terjadi kesalahan saat mengubah status akun kasir');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      id: "",
+      code: "",
+      idUsername: "",
+      namaPenjaga: "",
+      namaOutlet: "",
+      nomorWa: "",
+      lokasiGoogleMaps: "",
+      latitude: "",
+      longitude: "",
+      alamatOutlet: "",
+      alamatRumahPenjaga: "",
+      namaPemilik: [""],
+      waPemilik: [""],
+      akunPenjagaFullName: "",
+      akunPenjagaPhone: "",
+      akunPenjagaUsername: "",
+      akunPenjagaEmail: "",
+      akunPenjagaPassword: "",
+      // default jam absen untuk outlet baru: masuk 15:00, pulang 01:00
+      scheduleIn: "15:00",
+      scheduleOut: "01:00",
+      keeperUserId: null,
+      keeperIsActive: null,
+    });
+    setPasswordError("");
+    setShowKeeperPassword(false);
+    setShowKeeperPasswordConfirm(false);
+  };
+
+  const handleSetDefaultKeeperPassword = () => {
+    setFormData(prev => ({
+      ...prev,
+      akunPenjagaPassword: "P@ssword!",
+      akunPenjagaPasswordConfirm: "P@ssword!",
+    } as any));
+    setPasswordError("");
+  };
+
+  const openAddModal = () => {
+    resetForm();
+    setEditingOutlet(null);
+    setIsModalOpen(true);
+  };
+
+  // Helper: cek apakah ada perubahan di form yang belum disimpan
+  const hasUnsavedChanges = () => {
+    const baseline: OutletData = editingOutlet ?? {
+      id: "",
+      code: "",
+      idUsername: "",
+      namaPenjaga: "",
+      namaOutlet: "",
+      nomorWa: "",
+      lokasiGoogleMaps: "",
+      latitude: "",
+      longitude: "",
+      alamatOutlet: "",
+      alamatRumahPenjaga: "",
+      namaPemilik: [""],
+      waPemilik: [""],
+      akunPenjagaFullName: "",
+      akunPenjagaPhone: "",
+      akunPenjagaUsername: "",
+      akunPenjagaEmail: "",
+      akunPenjagaPassword: "",
+      // samakan default dengan resetForm: masuk 15:00, pulang 01:00
+      scheduleIn: "15:00",
+      scheduleOut: "01:00",
+      keeperUserId: null,
+      keeperIsActive: null,
+    };
+
+    // Normalisasi: trim spasi di semua string (termasuk array) agar perubahan spasi saja diabaikan
+    // Khusus nomorWa: perlakukan '+62' (hasil autofill onFocus tanpa input user) sama dengan kosong
+    const normalize = (data: OutletData): OutletData => ({
+      ...data,
+      namaPenjaga: data.namaPenjaga.trim(),
+      namaOutlet: data.namaOutlet.trim(),
+      nomorWa: (() => {
+        const trimmed = data.nomorWa.trim();
+        return trimmed === "+62" ? "" : trimmed;
+      })(),
+      lokasiGoogleMaps: data.lokasiGoogleMaps.trim(),
+      latitude: data.latitude.trim(),
+      longitude: data.longitude.trim(),
+      alamatOutlet: data.alamatOutlet.trim(),
+      alamatRumahPenjaga: data.alamatRumahPenjaga.trim(),
+      namaPemilik: data.namaPemilik.map((s) => s.trim()),
+      waPemilik: data.waPemilik.map((s) => s.trim()),
+      akunPenjagaFullName: data.akunPenjagaFullName.trim(),
+      akunPenjagaPhone: data.akunPenjagaPhone.trim(),
+      akunPenjagaUsername: data.akunPenjagaUsername.trim(),
+      akunPenjagaEmail: data.akunPenjagaEmail.trim(),
+      akunPenjagaPassword: data.akunPenjagaPassword.trim(),
+      scheduleIn: data.scheduleIn.trim(),
+      scheduleOut: data.scheduleOut.trim(),
+    });
+
+    const normalizedBaseline = normalize(baseline);
+    const normalizedCurrent = normalize(formData);
+
+    // Bandingkan nilai form saat ini dengan baseline (setelah normalisasi)
+    return JSON.stringify(normalizedCurrent) !== JSON.stringify(normalizedBaseline);
+  };
+
+  // Handler umum untuk menutup modal dengan konfirmasi jika ada perubahan
+  const handleCloseModal = () => {
+    if (hasUnsavedChanges()) {
+      setShowUnsavedModal(true);
+      return;
+    }
+
+    setIsModalOpen(false);
+    setEditingOutlet(null);
+    resetForm();
+  };
+
+  // Confirm close modal without saving
+  const confirmCloseModal = () => {
+    setShowUnsavedModal(false);
+    setIsModalOpen(false);
+    setEditingOutlet(null);
+    resetForm();
+  };
+
+  const filteredOutlets = outlets.filter(outlet =>
+    outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-[#1d2430]">CRUD Akun Outlet</h1>
+          <p className="text-[#7a8190] mt-1">Kelola data outlet dan informasi penjaga</p>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <button
+            onClick={() => setIsLimitModalOpen(true)}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-purple-600 text-white hover:bg-purple-700"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Lihat Jumlah Outlet</span>
+          </button>
+          <button
+            onClick={openAddModal}
+            disabled={outlets.length >= 200}
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors ${outlets.length >= 200
+              ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
+              : 'bg-[#1283e3] text-white hover:bg-[#0f6bb8]'
+              }`}
+          >
+            <PlusIcon className="w-4 h-4" />
+            <span>{outlets.length >= 200 ? 'Batas Maksimal Tercapai' : 'Tambah Outlet'}</span>
+          </button>
+
+          {/* New Buttons */}
+          <button
+            onClick={handleDownloadTemplate}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-green-600 text-white hover:bg-green-700"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Download Template</span>
+          </button>
+
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isImporting}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-blue-600 text-white hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <span>{isImporting ? 'Importing...' : 'Import'}</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls"
+            onChange={handleFileUpload}
+            className="hidden"
+          />
+
+          <button
+            onClick={() => setShowExportModal(true)}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-orange-600 text-white hover:bg-orange-700"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Export</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Feedback Message */}
+      {feedbackType && feedbackMessage && (
+        <div className={`p-4 rounded-lg ${feedbackType === 'success' ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
+          <div className="flex items-center gap-2">
+            {feedbackType === 'success' ? (
+              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+              </svg>
+            ) : (
+              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+              </svg>
+            )}
+            <p className="font-medium">{feedbackMessage}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Search */}
+      <div className="bg-white rounded-lg border border-[#e6eef7] p-4">
+        <div className="relative">
+          <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#7a8190]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari outlet atau nama penjaga..."
+            className="w-full pl-10 pr-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+          />
+        </div>
+      </div>
+
+      {/* Outlets List */}
+      <div className="bg-white rounded-lg border border-[#e6eef7] overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
+          <h3 className="text-lg font-semibold text-[#1d2430]">Daftar Outlet</h3>
+          {selectedOutlets.length > 0 && (
+            <button
+              onClick={handleBulkDelete}
+              className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+            >
+              <TrashIcon className="w-4 h-4" />
+              <span>Hapus Terpilih ({selectedOutlets.length})</span>
+            </button>
+          )}
+        </div>
+        {/* Table for md+ */}
+        <div className="overflow-x-auto hidden md:block">
+          <table className="w-full">
+            <thead className="bg-[#f8fafc]">
+              <tr>
+                <th className="px-6 py-3 text-center w-12">
+                  <input
+                    type="checkbox"
+                    checked={filteredOutlets.length > 0 && selectedOutlets.length === filteredOutlets.length}
+                    onChange={handleSelectAll}
+                    className="w-4 h-4 text-[#1283e3] border-gray-300 rounded focus:ring-[#1283e3] cursor-pointer"
+                  />
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">No Outlet</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">ID Username</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Nama Outlet</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Nama Penjaga</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">No. WhatsApp</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Alamat Outlet</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Pemilik</th>
+                <th className="px-6 py-3 text-center text-xs font-medium text-[#7a8190] uppercase tracking-wider">Status</th>
+                <th className="px-6 py-3 text-center text-xs font-medium text-[#7a8190] uppercase tracking-wider">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-[#e6eef7]">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={10} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
+                </tr>
+              ) : filteredOutlets.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="px-6 py-6 text-center text-[#7a8190]">Tidak ada data outlet</td>
+                </tr>
+              ) : filteredOutlets.map((outlet, index) => (
+                <tr key={outlet.id} className="hover:bg-[#f8fafc]">
+                  <td className="px-6 py-4 text-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedOutlets.includes(outlet.id)}
+                      onChange={() => handleSelectOutlet(outlet.id)}
+                      className="w-4 h-4 text-[#1283e3] border-gray-300 rounded focus:ring-[#1283e3] cursor-pointer"
+                    />
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">
+                    {outlet.code && String(outlet.code).trim().length > 0
+                      ? outlet.code
+                      : String(index + 1).padStart(3, "0")}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">{outlet.idUsername}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-[#1d2430]">{outlet.namaOutlet}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1d2430]">{outlet.namaPenjaga}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1d2430]">{outlet.nomorWa}</td>
+                  <td className="px-6 py-4 text-sm text-[#1d2430] max-w-xs truncate">{outlet.alamatOutlet}</td>
+                  <td className="px-6 py-4 text-sm text-[#1d2430]">
+                    <div className="flex flex-wrap gap-1">
+                      {outlet.namaPemilik.map((pemilik, index) => (
+                        <span key={index} className="inline-flex px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">{pemilik}</span>
+                      ))}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-center text-sm">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleActive(outlet)}
+                      disabled={!outlet.keeperUserId || deletingId === outlet.id || togglingId === outlet.id}
+                      className={`px-3 py-1.5 text-xs rounded border ${outlet.keeperIsActive !== false ? 'border-green-400 text-green-700 bg-green-50' : 'border-yellow-500 text-yellow-700 bg-yellow-50'}`}
+                    >
+                      {outlet.keeperIsActive !== false ? 'Aktif' : 'Nonaktif'}
+                    </button>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1283e3]">
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => handleEdit(outlet)} className="hover:underline flex items-center gap-1">
+                        <EditIcon className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
+                      <button onClick={() => handleDelete(outlet.id)} className="hover:underline text-red-600 flex items-center gap-1" disabled={deletingId === outlet.id || togglingId === outlet.id}>
+                        <TrashIcon className="w-3 h-3" />
+                        <span>Hapus</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {/* Cards for mobile */}
+        <div className="md:hidden divide-y divide-[#e6eef7]">
+          {filteredOutlets.map((outlet) => (
+            <div key={outlet.id} className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-semibold text-[#1d2430]">{outlet.namaOutlet}</div>
+                  <div className="text-sm text-[#7a8190]">Penjaga: {outlet.namaPenjaga}</div>
+                  <div className="text-sm text-[#7a8190]">WA: {outlet.nomorWa}</div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button onClick={() => handleEdit(outlet)} className="px-3 py-1.5 text-xs rounded bg-[#e7f3ff] text-[#1283e3]">Edit</button>
+                  <button onClick={() => handleDelete(outlet.id)} className="px-3 py-1.5 text-xs rounded bg-red-50 text-red-600" disabled={deletingId === outlet.id || togglingId === outlet.id}>Hapus</button>
+                </div>
+              </div>
+              <div className="mt-2 text-sm text-[#1d2430]">{outlet.alamatOutlet}</div>
+              <div className="mt-2 flex flex-wrap gap-1">
+                {outlet.namaPemilik.map((pemilik, i) => (
+                  <span key={i} className="inline-flex px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">{pemilik}</span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Loading Overlay */}
+      {(isSubmitting || deletingId || togglingId) && (
+        <div className="fixed inset-0 z-60 bg-black/40 flex items-center justify-center">
+          <div className="bg-white rounded-lg px-6 py-4 shadow-lg flex flex-col items-center gap-3">
+            <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+            <p className="text-sm font-medium text-[#1d2430]">
+              {deletingId
+                ? 'Menghapus outlet...'
+                : togglingId
+                  ? 'Mengubah status akun kasir...'
+                  : 'Menyimpan data outlet...'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Update Data */}
+      {isModalOpen && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/30" onClick={handleCloseModal} />
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-4xl w-[90%] max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-[#1d2430]">
+                  {editingOutlet ? "Edit Outlet" : "Tambah Outlet Baru"}
+                </h3>
+                <button
+                  onClick={handleCloseModal}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmit} className="p-6 space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Kode Outlet */}
+                  <div>
+                    <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                      Kode Outlet
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.code || ""}
+                      onChange={(e) => setFormData(prev => ({ ...prev, code: e.target.value }))}
+                      placeholder="Misal: Outlet 001"
+                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                    />
+                  </div>
+
+                  {/* Nama Penjaga Outlet */}
+                  <div>
+                    <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                      <UserIcon className="w-4 h-4 inline mr-2" />
+                      Nama Penjaga Outlet *
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.namaPenjaga}
+                      onChange={(e) => setFormData(prev => ({ ...prev, namaPenjaga: e.target.value }))}
+                      placeholder="Masukkan nama penjaga..."
+                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                      required
+                    />
+                  </div>
+
+                  {/* Jam Absen Masuk & Jam Absen Pulang */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:col-span-2">
+                    <div>
+                      <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                        Jam Absen Masuk
+                      </label>
+                      <input
+                        type="time"
+                        value={formData.scheduleIn}
+                        onChange={(e) => setFormData(prev => ({ ...prev, scheduleIn: e.target.value }))}
+                        className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                        Jam Absen Pulang
+                      </label>
+                      <input
+                        type="time"
+                        value={formData.scheduleOut}
+                        onChange={(e) => setFormData(prev => ({ ...prev, scheduleOut: e.target.value }))}
+                        className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {/* Nama Outlet */}
+                  <div>
+                    <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                      <BuildingIcon className="w-4 h-4 inline mr-2" />
+                      Nama Outlet *
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.namaOutlet}
+                      onChange={(e) => setFormData(prev => ({ ...prev, namaOutlet: e.target.value }))}
+                      placeholder="Masukkan nama outlet..."
+                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                      required
+                    />
+                  </div>
+
+                  {/* Nomor WA Penjaga */}
+                  <div>
+                    <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                      <PhoneIcon className="w-4 h-4 inline mr-2" />
+                      Nomor WA Outlet *
+                    </label>
+                    <input
+                      type="tel"
+                      value={formData.nomorWa}
+                      onChange={(e) => setFormData(prev => ({ ...prev, nomorWa: formatWa(e.target.value) }))}
+                      onFocus={() => {
+                        setFormData(prev => ({ ...prev, nomorWa: prev.nomorWa || "+62" }));
+                      }}
+                      placeholder="+62 812-3456-7890"
+                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                      required
+                    />
+                  </div>
+
+                  {/* Lokasi Google Maps */}
+                  <div>
+                    <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                      <MapPinIcon className="w-4 h-4 inline mr-2" />
+                      Lokasi Outlet (Google Maps) *
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.lokasiGoogleMaps}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setFormData(prev => {
+                          const next = { ...prev, lokasiGoogleMaps: value };
+                          const parsed = parseLatLngFromUrl(value);
+                          // Jika parsing URL/teks sukses, timpa latitude/longitude dengan nilai baru.
+                          if (parsed) {
+                            next.latitude = parsed.lat;
+                            next.longitude = parsed.lng;
+                          } else if (!value) {
+                            // Jika URL dikosongkan:
+                            // - untuk mode edit: kembalikan ke nilai default dari DB (editingOutlet)
+                            // - untuk mode tambah baru: kosongkan koordinat
+                            if (editingOutlet) {
+                              next.latitude = editingOutlet.latitude;
+                              next.longitude = editingOutlet.longitude;
+                            } else {
+                              next.latitude = "";
+                              next.longitude = "";
+                            }
+                          }
+                          return next;
+                        });
+                      }}
+                      placeholder="https://maps.google.com/?q=lat,lng"
+                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                      // URL wajib diisi hanya jika latitude/longitude masih kosong.
+                      // Jika lat & long sudah terisi (misalnya dari data lama),
+                      // user boleh menyimpan tanpa mengisi ulang URL.
+                      required={
+                        !formData.latitude && !formData.longitude
+                      }
+                    />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
+                      <div>
+                        <label className="block text-xs font-medium text-[#7a8190] mb-1">Latitude</label>
+                        <input
+                          type="text"
+                          value={formData.latitude}
+                          placeholder="Otomatis dari URL Maps"
+                          readOnly
+                          className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg bg-gray-50 text-gray-700 cursor-not-allowed"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-[#7a8190] mb-1">Longitude</label>
+                        <input
+                          type="text"
+                          value={formData.longitude}
+                          placeholder="Otomatis dari URL Maps"
+                          readOnly
+                          className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg bg-gray-50 text-gray-700 cursor-not-allowed"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Alamat Outlet */}
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                      <MapPinIcon className="w-4 h-4 inline mr-2" />
+                      Alamat Outlet *
+                    </label>
+                    <textarea
+                      value={formData.alamatOutlet}
+                      onChange={(e) => setFormData(prev => ({ ...prev, alamatOutlet: e.target.value }))}
+                      placeholder="Masukkan alamat lengkap outlet..."
+                      rows={3}
+                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                      required
+                    />
+                  </div>
+
+                  {/* Alamat Rumah Penjaga */}
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                      <HomeIcon className="w-4 h-4 inline mr-2" />
+                      Alamat Rumah Penjaga *
+                    </label>
+                    <textarea
+                      value={formData.alamatRumahPenjaga}
+                      onChange={(e) => setFormData(prev => ({ ...prev, alamatRumahPenjaga: e.target.value }))}
+                      placeholder="Masukkan alamat rumah penjaga..."
+                      rows={3}
+                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                      required
+                    />
+                  </div>
+
+                  {/* Nama Pemilik Outlet */}
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                      <UserIcon className="w-4 h-4 inline mr-2" />
+                      Nama Pemilik Outlet * (Bisa lebih dari 1)
+                    </label>
+                    <div className="space-y-2">
+                      {formData.namaPemilik.map((pemilik, index) => (
+                        <div key={index} className="flex flex-col md:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={pemilik}
+                            onChange={(e) => handlePemilikChange(index, e.target.value)}
+                            placeholder={`Pemilik ${index + 1}...`}
+                            className="flex-1 px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                            required={!editingOutlet}
+                          />
+                          <input
+                            type="tel"
+                            value={formData.waPemilik[index] || ""}
+                            onChange={(e) => handlePemilikWaChange(index, formatWa(e.target.value))}
+                            onFocus={() => {
+                              setFormData(prev => {
+                                const next = { ...prev };
+                                const current = next.waPemilik[index] || "";
+                                if (!current) {
+                                  next.waPemilik = next.waPemilik.map((wa, i) =>
+                                    i === index ? "+62" : (wa || "")
+                                  );
+                                }
+                                return next;
+                              });
+                            }}
+                            placeholder="No. WA Pemilik"
+                            className="flex-1 px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                            required={!editingOutlet}
+                          />
+                          {formData.namaPemilik.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePemilik(index)}
+                              className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
+                            >
+                              <XIcon className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={handleAddPemilik}
+                        className="flex items-center gap-2 text-[#1283e3] hover:text-[#0f6bb8] text-sm"
+                      >
+                        <PlusIcon className="w-4 h-4" />
+                        <span>Tambah Pemilik</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Section Akun Penjaga Outlet */}
+                  <div className="md:col-span-2 border-t border-[#e6eef7] pt-4 mt-2">
+                    <h4 className="text-sm font-semibold text-[#1d2430] mb-3">Akun Penjaga Outlet</h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-[#1d2430] mb-1">Username Penjaga</label>
+                        <input
+                          type="text"
+                          value={formData.akunPenjagaUsername}
+                          onChange={(e) => setFormData(prev => ({ ...prev, akunPenjagaUsername: e.target.value }))}
+                          placeholder="username penjaga"
+                          className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                          required={!editingOutlet}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-[#1d2430] mb-1">Nama Lengkap (Akun)</label>
+                        <input
+                          type="text"
+                          value={formData.akunPenjagaFullName}
+                          onChange={(e) => setFormData(prev => ({ ...prev, akunPenjagaFullName: e.target.value }))}
+                          placeholder="Nama lengkap penjaga untuk akun"
+                          className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                          required={!editingOutlet}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-[#1d2430] mb-1">Email Penjaga</label>
+                        <input
+                          type="email"
+                          value={formData.akunPenjagaEmail}
+                          onChange={(e) => setFormData(prev => ({ ...prev, akunPenjagaEmail: e.target.value }))}
+                          placeholder="Email penjaga (opsional)"
+                          className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                          required={!editingOutlet}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-[#1d2430] mb-1">No. WA Penjaga (Akun)</label>
+                        <input
+                          type="tel"
+                          value={formData.akunPenjagaPhone}
+                          onChange={(e) => setFormData(prev => ({ ...prev, akunPenjagaPhone: formatWa(e.target.value) }))}
+                          onFocus={() => {
+                            setFormData(prev => ({
+                              ...prev,
+                              akunPenjagaPhone: prev.akunPenjagaPhone || "+62",
+                            }));
+                          }}
+                          placeholder="No. WA untuk akun penjaga"
+                          className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                          required={!editingOutlet}
+                        />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="block text-sm font-medium text-[#1d2430] mb-1">Password Akun Penjaga</label>
+                        <div className="relative">
+                          <input
+                            type={showKeeperPassword ? "text" : "password"}
+                            value={formData.akunPenjagaPassword}
+                            onChange={(e) => setFormData(prev => ({ ...prev, akunPenjagaPassword: e.target.value }))}
+                            placeholder={editingOutlet ? "Password Akun Penjaga Baru" : "Password akun penjaga"}
+                            className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent pr-16"
+                            required={!editingOutlet}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowKeeperPassword(prev => !prev)}
+                            className="absolute inset-y-0 right-3 my-auto text-xs font-medium text-[#1283e3] hover:text-[#0f6bb8]"
+                          >
+                            {showKeeperPassword ? "Sembunyikan" : "Tampilkan"}
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleSetDefaultKeeperPassword}
+                          className="mt-1 text-[11px] font-bold text-[#1283e3] hover:text-[#0f6bb8] underline uppercase tracking-tight"
+                        >
+                          Gunakan Password Default
+                        </button>
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="block text-sm font-medium text-[#1d2430] mb-1">Konfirmasi Password Akun Penjaga</label>
+                        <div className="relative">
+                          <input
+                            type={showKeeperPasswordConfirm ? "text" : "password"}
+                            value={(formData as any).akunPenjagaPasswordConfirm || ""}
+                            onChange={(e) => {
+                              setPasswordError("");
+                              setFormData(prev => ({ ...(prev as any), akunPenjagaPasswordConfirm: e.target.value }));
+                            }}
+                            placeholder={editingOutlet ? "Konfirmasi Password Akun Penjaga Baru" : "Ulangi password akun penjaga"}
+                            className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent pr-16"
+                            required={!editingOutlet}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowKeeperPasswordConfirm(prev => !prev)}
+                            className="absolute inset-y-0 right-3 my-auto text-xs font-medium text-[#1283e3] hover:text-[#0f6bb8]"
+                          >
+                            {showKeeperPasswordConfirm ? "Sembunyikan" : "Tampilkan"}
+                          </button>
+                        </div>
+                        {passwordError && (
+                          <p className="mt-1 text-sm text-red-600">{passwordError}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Form Actions */}
+                <div className="flex justify-end gap-3 pt-4 border-t border-[#e6eef7]">
+                  <button
+                    type="button"
+                    onClick={handleCloseModal}
+                    className="px-4 py-2 text-[#7a8190] border border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex items-center gap-2 bg-[#1283e3] text-white px-4 py-2 rounded-lg hover:bg-[#0f6bb8] transition-colors"
+                  >
+                    <SaveIcon className="w-4 h-4" />
+                    <span>{editingOutlet ? "Update" : "Simpan"}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Modal Lihat Jumlah Outlet */}
+      {isLimitModalOpen && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/30" onClick={() => setIsLimitModalOpen(false)} />
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-2xl w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-[#1d2430]">
+                  Lihat Limit Jumlah Outlet
+                </h3>
+                <button
+                  onClick={() => setIsLimitModalOpen(false)}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-[#f8fafc]">
+                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">NO.</th>
+                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">NAMA ROLE</th>
+                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">KUOTA (LIMIT)</th>
+                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">TOTAL TERDAFTAR</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="hover:bg-[#f8fafc]">
+                        <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">1</td>
+                        <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">Outlet</td>
+                        <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">200</td>
+                        <td className="border border-[#e6eef7] px-4 py-3 text-sm font-semibold text-[#1d2430]">{outlets.length}</td>
+                      </tr>
+                      <tr className="bg-[#f8fafc] font-semibold">
+                        <td colSpan={3} className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430] text-right">
+                          JUMLAH TOTAL OUTLET TERDAFTAR:
+                        </td>
+                        <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1283e3] font-bold">
+                          {outlets.length}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <p className="mt-4 text-xs text-[#7a8190] italic">
+                  * Masukkan angka 0 jika ingin kuota tidak terbatas (unlimited).
+                </p>
+
+                <div className="flex justify-end mt-6">
+                  <button
+                    onClick={() => setIsLimitModalOpen(false)}
+                    className="px-6 py-2 bg-[#1283e3] text-white rounded-lg hover:bg-[#0f6bb8] transition-colors"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Modal Export */}
+      {showExportModal && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/30" onClick={() => setShowExportModal(false)} />
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-[#1d2430]">
+                  Export Data Outlet
+                </h3>
+                <button
+                  onClick={() => setShowExportModal(false)}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <p className="text-sm text-[#7a8190] mb-4">
+                  Pilih format file untuk export data outlet:
+                </p>
+
+                <div className="space-y-3">
+                  <button
+                    onClick={handleExportExcel}
+                    className="w-full flex items-center justify-between gap-3 p-4 border-2 border-green-200 rounded-lg hover:bg-green-50 hover:border-green-400 transition-all group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center group-hover:bg-green-200 transition-colors">
+                        <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                      </div>
+                      <div className="text-left">
+                        <div className="font-semibold text-[#1d2430]">Export ke Excel</div>
+                        <div className="text-xs text-[#7a8190]">Format .xlsx dengan styling</div>
+                      </div>
+                    </div>
+                    <svg className="w-5 h-5 text-[#7a8190] group-hover:text-green-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </button>
+
+                  <button
+                    onClick={handleExportPDF}
+                    className="w-full flex items-center justify-between gap-3 p-4 border-2 border-red-200 rounded-lg hover:bg-red-50 hover:border-red-400 transition-all group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center group-hover:bg-red-200 transition-colors">
+                        <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                        </svg>
+                      </div>
+                      <div className="text-left">
+                        <div className="font-semibold text-[#1d2430]">Export ke PDF</div>
+                        <div className="text-xs text-[#7a8190]">Format .pdf siap cetak</div>
+                      </div>
+                    </div>
+                    <svg className="w-5 h-5 text-[#7a8190] group-hover:text-red-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div className="flex justify-end mt-6">
+                  <button
+                    onClick={() => setShowExportModal(false)}
+                    className="px-6 py-2 text-[#7a8190] border border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors"
+                  >
+                    Batal
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Modal Delete Confirmation */}
+      {showDeleteModal && outletToDelete && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/30" onClick={() => setShowDeleteModal(false)} />
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between bg-red-50">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
+                    <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-lg font-semibold text-red-900">
+                    Konfirmasi Hapus
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setShowDeleteModal(false)}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <p className="text-[#1d2430] mb-2">
+                  Apakah Anda yakin ingin menghapus outlet:
+                </p>
+                <p className="text-lg font-semibold text-red-600 mb-4">
+                  {outletToDelete.name}
+                </p>
+                <p className="text-sm text-[#7a8190]">
+                  Tindakan ini tidak dapat dibatalkan. Semua data outlet akan dihapus secara permanen.
+                </p>
+
+                <div className="flex gap-3 mt-6">
+                  <button
+                    onClick={() => {
+                      setShowDeleteModal(false);
+                      setOutletToDelete(null);
+                    }}
+                    className="flex-1 px-6 py-2.5 text-[#7a8190] border-2 border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors font-medium"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    onClick={confirmDelete}
+                    disabled={deletingId !== null}
+                    className="flex-1 px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {deletingId === outletToDelete.id ? 'Menghapus...' : 'Ya, Hapus'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Modal Unsaved Changes Confirmation */}
+      {showUnsavedModal && (
+        <>
+          <div className="fixed inset-0 z-[60] bg-black/30" onClick={() => setShowUnsavedModal(false)} />
+          <div className="fixed z-[60] inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between bg-yellow-50">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                    <svg className="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-lg font-semibold text-yellow-900">
+                    Perubahan Belum Disimpan
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setShowUnsavedModal(false)}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <p className="text-[#1d2430] mb-4">
+                  Perubahan pada form belum disimpan. Apakah Anda yakin ingin menutup tanpa menyimpan?
+                </p>
+                <p className="text-sm text-[#7a8190]">
+                  Semua perubahan yang Anda buat akan hilang jika Anda menutup form ini.
+                </p>
+
+                <div className="flex gap-3 mt-6">
+                  <button
+                    onClick={() => setShowUnsavedModal(false)}
+                    className="flex-1 px-6 py-2.5 bg-[#1283e3] text-white rounded-lg hover:bg-[#0f6bb8] transition-colors font-medium"
+                  >
+                    Lanjut Edit
+                  </button>
+                  <button
+                    onClick={confirmCloseModal}
+                    className="flex-1 px-6 py-2.5 text-[#7a8190] border-2 border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors font-medium"
+                  >
+                    Tutup Tanpa Simpan
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Modal Bulk Delete Confirmation */}
+      {showBulkDeleteModal && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/30" onClick={() => setShowBulkDeleteModal(false)} />
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between bg-red-50">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
+                    <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-lg font-semibold text-red-900">
+                    Konfirmasi Hapus Massal
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setShowBulkDeleteModal(false)}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <p className="text-[#1d2430] mb-2">
+                  Apakah Anda yakin ingin menghapus:
+                </p>
+                <p className="text-lg font-semibold text-red-600 mb-4">
+                  {selectedOutlets.length} outlet terpilih
+                </p>
+                <p className="text-sm text-[#7a8190]">
+                  Tindakan ini tidak dapat dibatalkan. Semua data outlet yang dipilih akan dihapus secara permanen.
+                </p>
+
+                <div className="flex gap-3 mt-6">
+                  <button
+                    onClick={() => setShowBulkDeleteModal(false)}
+                    className="flex-1 px-6 py-2.5 text-[#7a8190] border-2 border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors font-medium"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    onClick={confirmBulkDelete}
+                    disabled={deletingId === 'bulk'}
+                    className="flex-1 px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {deletingId === 'bulk' ? 'Menghapus...' : 'Ya, Hapus Semua'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
