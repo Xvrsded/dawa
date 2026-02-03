@@ -23,6 +23,7 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
       full_name: string;
       wa_number?: string;
       created_at?: string;
+      original_id?: string; // Menyimpan ID asli database (UUID) karena field id dipakai untuk group key
       // optional extended fields from API
       total_spent?: number; // total belanja pelanggan
       outlet_name?: string; // lokasi outlet pendaftaran member
@@ -263,7 +264,7 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
             const customerId = String(c?.id ?? "");
 
             if (!grouped.has(key)) {
-              const rep = { ...c, id: key };
+              const rep = { ...c, id: key, original_id: c.id };
               const ids = new Set<string>();
               if (customerId) ids.add(customerId);
               grouped.set(key, {
@@ -278,7 +279,7 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
             if (customerId) g.customerIds.add(customerId);
             if (createdAtMs < g.earliestCreatedAtMs) {
               g.earliestCreatedAtMs = createdAtMs;
-              g.rep = { ...c, id: key };
+              g.rep = { ...c, id: key, original_id: c.id };
             }
           });
 
@@ -489,7 +490,7 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
             const customerId = String(c?.id ?? "");
 
             if (!grouped.has(key)) {
-              const rep = { ...c, id: key };
+              const rep = { ...c, id: key, original_id: c.id };
               const ids = new Set<string>();
               if (customerId) ids.add(customerId);
               grouped.set(key, {
@@ -506,7 +507,7 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
             // Pilih representatif: created_at paling awal
             if (createdAtMs < g.earliestCreatedAtMs) {
               g.earliestCreatedAtMs = createdAtMs;
-              g.rep = { ...c, id: key };
+              g.rep = { ...c, id: key, original_id: c.id };
             }
           });
 
@@ -1004,7 +1005,7 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
                       <td className="px-4 py-3 align-top text-[#1d2430] text-xs md:text-sm font-semibold">Rp {totalBelanja.toLocaleString("id-ID")}</td>
                       <td className="px-4 py-3 align-top text-right">
                         <button
-                          onClick={() => setConfirmDelete({ id: c.id, name: c.full_name })}
+                          onClick={() => setConfirmDelete({ id: c.original_id || c.id, name: c.full_name })}
                           className="p-1.5 hover:bg-red-50 text-gray-400 hover:text-red-500 rounded-lg transition-colors"
                           title="Hapus Pelanggan"
                         >
