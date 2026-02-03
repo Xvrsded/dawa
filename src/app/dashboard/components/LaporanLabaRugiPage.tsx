@@ -965,7 +965,7 @@ export default function LaporanLabaRugiPage({ mode = "both" }: LaporanLabaRugiPa
               <h4 className="text-md font-semibold text-[#1d2430] mb-4">Data Pengeluaran</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-[#1d2430] mb-1">Beban Perlengkapan Dapur</label>
+                  <label className="block text-sm font-medium text-[#1d2430] mb-1"> Beban Perlengkapan Dapur</label>
                   <input
                     type="number"
                     value={formData.bebanPerlengkapanDapur}
