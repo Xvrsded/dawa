@@ -663,14 +663,14 @@ export default function ForecastingWarehousePage() {
         {/* Main Content: Table and Multiplier */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-10 bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
-              <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4 max-w-full overflow-hidden">
+              <div className="flex-1 flex flex-wrap items-center gap-2 sm:gap-3">
                 <input
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Cari SKU / Bahan Baku..."
-                  className="w-full sm:w-64 px-3 py-2 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="flex-1 min-w-[140px] max-w-[240px] px-3 py-2 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
                 <div className="flex flex-wrap gap-2 text-[11px] sm:text-xs">
                   <div className="relative">
@@ -750,7 +750,7 @@ export default function ForecastingWarehousePage() {
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2 text-[11px] sm:text-xs">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end text-[10px] sm:text-xs">
                 <select
                   value={quickFilter || ""}
                   onChange={(e) =>
@@ -760,7 +760,7 @@ export default function ForecastingWarehousePage() {
                         : (e.target.value as 'paling_kritis' | 'high_impact' | 'perlu_dipantau')
                     )
                   }
-                  className="px-2 py-1.5 border border-gray-300 rounded-md bg-white text-gray-700 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="flex-shrink min-w-0 px-2 py-1 border border-gray-300 rounded-md bg-white text-gray-700 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 >
                   <option value="">Quick Filter</option>
                   <option value="paling_kritis">Paling Kritis</option>
@@ -770,7 +770,7 @@ export default function ForecastingWarehousePage() {
                 <select
                   value={exportMode}
                   onChange={(e) => setExportMode(e.target.value as any)}
-                  className="px-2 py-1.5 border border-emerald-200 rounded-md bg-white text-emerald-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-[11px] sm:text-xs"
+                  className="flex-shrink min-w-0 max-w-[120px] sm:max-w-none truncate px-2 py-1 border border-emerald-200 rounded-md bg-white text-emerald-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-[10px] sm:text-xs"
                 >
                   <option value="current_view">Export Tampilan Saat Ini</option>
                   <option value="all_sku">Export Semua SKU</option>
@@ -779,14 +779,14 @@ export default function ForecastingWarehousePage() {
                 <button
                   type="button"
                   onClick={handleExportXlsx}
-                  className="px-3 py-1.5 rounded-md border border-emerald-500 text-emerald-700 bg-white hover:bg-emerald-50 font-medium"
+                  className="flex-shrink min-w-0 px-2 py-1 text-[10px] sm:px-3 sm:py-1.5 sm:text-xs rounded-md border border-emerald-500 text-emerald-700 bg-white hover:bg-emerald-50 font-medium"
                 >
                   Export
                 </button>
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 font-medium"
+                  className="flex-shrink min-w-0 px-2 py-1 text-[10px] sm:px-3 sm:py-1.5 sm:text-xs rounded-md border border-emerald-500 text-emerald-700 bg-white hover:bg-emerald-50 font-medium"
                 >
                   Reset
                 </button>
