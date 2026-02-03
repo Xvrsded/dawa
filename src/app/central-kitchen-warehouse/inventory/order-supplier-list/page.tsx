@@ -8,12 +8,6 @@ export default function OrderSupplierListPage() {
           Order Supplier List
         </h1>
       </div>
-
-      {/* Panel lebar di atas untuk konten utama (nanti bisa diisi tabel / filter) */}
-      <div className="bg-white shadow-sm rounded-lg border border-gray-200 p-4 sm:p-6">
-        <p className="text-sm text-gray-600">
-        </p>
-      </div>
     </div>
   );
 }

@@ -2,14 +2,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/database";
 
 // API untuk mengelola jadwal SO berbasis tabel stock_opname_date
-// - GET  /api/warehouse/so-date?so_category=bahan_baku
-// - POST /api/warehouse/so-date  (upsert per so_category)
+// Catatan:
+// - so_category sekarang menggunakan kode kategori (master_stock_opname_category.code)
+//   misalnya: bahan_baku_harian, bahan_baku_mingguan, peralatan_bulanan, besar_rutin, besar_khusus
+// - GET  /api/warehouse/so-date?so_category=<code>
+// - POST /api/warehouse/so-date  (upsert per so_category code)
 
 const ALLOWED_CATEGORIES = new Set([
+  // kode lama
   "bahan_baku",
   "peralatan",
   "besar_rutin",
   "besar_khusus",
+  // Kode baru yang dipakai di master-setting-so dan outlet
+  "bahan_baku_harian",
+  "bahan_baku_mingguan",
+  "peralatan_bulanan",
 ]);
 
 const ALLOWED_SCHEDULE_TYPES = new Set(["harian", "tanggal", "akhir_bulan"]);
