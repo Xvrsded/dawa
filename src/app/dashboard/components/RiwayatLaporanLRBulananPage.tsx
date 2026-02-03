@@ -9,7 +9,8 @@ import {
   CalendarIcon,
   BuildingIcon,
   TrendingUpIcon,
-  BarChartIcon
+  BarChartIcon,
+  TrashIcon
 } from "../../components/Icons";
 
 interface MonthlyLRReport {
@@ -193,6 +194,38 @@ export default function RiwayatLaporanLRBulananPage() {
       alert('Terjadi kesalahan saat memasukkan sample data');
     } finally {
       setIsInsertingSample(false);
+    }
+  };
+
+  const handleDelete = async (report: MonthlyLRReport) => {
+    if (!confirm('Apakah Anda yakin ingin menghapus laporan ini? Data akan dipindahkan ke Recycle Bin.')) return;
+
+    try {
+      const response = await fetch(`/api/laporan-lr-bulanan?id=${report.id}`, {
+        method: 'DELETE',
+      });
+      const result = await response.json();
+
+      if (result.success) {
+        alert("Laporan berhasil dipindahkan ke Recycle Bin");
+        // Refresh data
+        const params = new URLSearchParams();
+        if (selectedOutlet) params.append('outlet_id', selectedOutlet);
+        if (selectedYear) params.append('year', selectedYear);
+        params.append('page', '1');
+        params.append('limit', '50');
+        const resp = await fetch(`/api/laporan-lr-bulanan?${params}`);
+        const data = await resp.json();
+        if (data.success) {
+          setMonthlyReports(data.data);
+          setSummary(data.summary);
+        }
+      } else {
+        alert("Gagal menghapus laporan: " + result.error);
+      }
+    } catch (error) {
+      console.error("Error deleting report:", error);
+      alert("Terjadi kesalahan saat menghapus laporan");
     }
   };
 
@@ -576,6 +609,13 @@ export default function RiwayatLaporanLRBulananPage() {
                           className="text-[#1283e3] hover:text-[#0f6bb8] text-sm"
                         >
                           Export
+                        </button>
+                        <button
+                          onClick={() => handleDelete(report)}
+                          className="text-red-500 hover:text-red-700 text-sm ml-2"
+                          title="Hapus Laporan"
+                        >
+                          <TrashIcon className="w-4 h-4" />
                         </button>
                       </div>
                     </td>

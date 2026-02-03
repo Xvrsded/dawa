@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { TrashIcon, AlertTriangleIcon, XIcon, CheckIcon } from "../../components/Icons";
 
 interface CustomersSuppliersPageProps {
   initialTab?: "pelanggan" | "tipe" | "ulasan" | "kepuasan" | "supplier";
@@ -40,6 +41,13 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
       total_amount: number;
     }>
   >([]);
+
+
+
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
 
   const [customerIdToGroupKey, setCustomerIdToGroupKey] = useState<Record<string, string>>({});
 
@@ -552,7 +560,28 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
     return () => {
       stop = true;
     };
-  }, []);
+  }, [refreshKey]);
+
+  const handleDelete = async () => {
+    if (!confirmDelete) return;
+    setIsDeleting(true);
+    try {
+      const res = await fetch(`/api/customer?id=${confirmDelete.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (json.success) {
+        setDeleteMessage("Pelanggan berhasil dihapus");
+        setTimeout(() => setDeleteMessage(null), 3000);
+        setRefreshKey(prev => prev + 1);
+        setConfirmDelete(null);
+      } else {
+        alert('Gagal menghapus: ' + (json.error || json.message));
+      }
+    } catch (e) {
+      alert('Gagal menghapus pelanggan');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   // Data yang difilter untuk tabel (dipengaruhi search, outlet, dan tanggal)
   const filteredTableCustomers = customers.filter((c) => {
@@ -857,6 +886,12 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
           <div className="rounded-xl border border-[#e6eef7] bg-white overflow-hidden">
             {/* Header Data Keseluruhan + Search + Filters */}
             <div className="flex flex-col gap-4 px-4 pt-4 pb-3 border-b border-[#e6eef7]">
+              {deleteMessage && (
+                <div className="mb-2 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2 text-green-700 text-sm">
+                  <CheckIcon className="w-4 h-4" />
+                  {deleteMessage}
+                </div>
+              )}
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <span className="text-[#1283e3] text-lg">📋</span>
@@ -923,6 +958,7 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
                     <th className="px-4 py-3">Lokasi outlet</th>
                     <th className="px-4 py-3">Tanggal join member</th>
                     <th className="px-4 py-3">Nilai belanja total</th>
+                    <th className="px-4 py-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#ecf0f8]">
@@ -966,6 +1002,15 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
                       <td className="px-4 py-3 align-top text-[#4a5260] text-xs md:text-sm">{outletName}</td>
                       <td className="px-4 py-3 align-top text-[#4a5260] text-xs md:text-sm">{joinDate}</td>
                       <td className="px-4 py-3 align-top text-[#1d2430] text-xs md:text-sm font-semibold">Rp {totalBelanja.toLocaleString("id-ID")}</td>
+                      <td className="px-4 py-3 align-top text-right">
+                        <button
+                          onClick={() => setConfirmDelete({ id: c.id, name: c.full_name })}
+                          className="p-1.5 hover:bg-red-50 text-gray-400 hover:text-red-500 rounded-lg transition-colors"
+                          title="Hapus Pelanggan"
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -975,6 +1020,54 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
           </div>
         )}
       </div>
+
+      {/* Delete Modal */}
+      {confirmDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
+            <div className="p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center">
+                  <AlertTriangleIcon className="w-6 h-6 text-red-500" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-gray-900">Hapus Pelanggan?</h3>
+                  <p className="text-sm text-gray-500">Tindakan ini akan memindahkan data ke Recycle Bin.</p>
+                </div>
+              </div>
+              
+              <div className="bg-gray-50 rounded-lg p-3 mb-6 border border-gray-100">
+                <div className="text-sm text-gray-500 mb-1">Nama Pelanggan:</div>
+                <div className="font-semibold text-gray-900">{confirmDelete.name}</div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3">
+                <button
+                  onClick={() => setConfirmDelete(null)}
+                  disabled={isDeleting}
+                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  onClick={handleDelete}
+                  disabled={isDeleting}
+                  className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 flex items-center gap-2"
+                >
+                  {isDeleting ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>Menghapus...</span>
+                    </>
+                  ) : (
+                    "Hapus"
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

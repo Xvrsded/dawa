@@ -637,6 +637,12 @@ export default function RiwayatLaporanPembelianPage() {
                         >
                           Export
                         </button>
+                        <button
+                          onClick={() => handleDelete(report)}
+                          className="text-red-500 hover:text-red-700 text-sm ml-2"
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </button>
                       </div>
                     </td>
                   </tr>
