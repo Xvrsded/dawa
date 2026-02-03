@@ -179,6 +179,19 @@ export default function Navigation() {
       return;
     }
 
+    // Order Supplier List juga submenu Inventori
+    if (
+      pathname ===
+      "/central-kitchen-warehouse/inventory/order-supplier-list"
+    ) {
+      if (currentSection !== "Inventori") {
+        setCurrentSection("Inventori");
+        setDisplayedSection("Inventori");
+        setActiveMenu("Inventori");
+      }
+      return;
+    }
+
     // Transfer Stok juga dianggap submenu Inventori
     if (
       pathname === "/central-kitchen-warehouse/inventory/transfer-stok" ||
