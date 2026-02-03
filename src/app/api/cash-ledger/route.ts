@@ -379,7 +379,7 @@ export async function DELETE(request: Request) {
     }
 
     const result = await client.query(
-      "DELETE FROM cash_ledger WHERE id = $1 RETURNING id",
+      "UPDATE cash_ledger SET archived = TRUE, updated_at = NOW() WHERE id = $1 RETURNING id",
       [id]
     );
 

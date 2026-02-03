@@ -131,14 +131,30 @@ async function getDeletedData(type: string) {
     cash_ledger: `
       SELECT 
         cl.id, 
-        ('Expense Outlet: ' || cl.amount::text || ' (' || COALESCE(cl.description, '-') || ')') as name, 
+        ((CASE WHEN clc.type = 'in' THEN 'Kas Masuk: ' ELSE 'Kas Keluar: ' END) || cl.amount::text || ' (' || COALESCE(cl.description, '-') || ')') as name, 
         cl.created_at, 
         cl.updated_at, 
         cl.archived,
         'cash_ledger' as data_type,
         0 as dependency_count
-      FROM cash_ledger cl WHERE archived = TRUE
-      ORDER BY updated_at DESC
+      FROM cash_ledger cl 
+      LEFT JOIN cash_ledger_category clc ON cl.cash_ledger_category_id = clc.id
+      WHERE cl.archived = TRUE
+      ORDER BY cl.updated_at DESC
+    `,
+    profit_loss: `
+      SELECT 
+        plr.id, 
+        ('Laporan L/R: ' || o.name || ' - ' || TO_CHAR(TO_DATE(plr.report_month::text, 'MM'), 'Month') || ' ' || plr.report_year) as name, 
+        plr.created_at, 
+        plr.updated_at, 
+        plr.archived,
+        'profit_loss' as data_type,
+        (SELECT COUNT(*) FROM profit_loss_variable WHERE profit_loss_report_id = plr.id) as variable_count
+      FROM profit_loss_report plr 
+      LEFT JOIN outlet o ON plr.outlet_id = o.id
+      WHERE plr.archived = TRUE
+      ORDER BY plr.updated_at DESC
     `,
     attendance: `
       SELECT 
@@ -191,6 +207,7 @@ export async function GET(req: NextRequest) {
         warehouseSales,
         transactions,
         cashLedgers,
+        profitLossReports,
       ] = await Promise.all([
         getDeletedData('menu'),
         getDeletedData('recipe'),
@@ -206,6 +223,7 @@ export async function GET(req: NextRequest) {
         getDeletedData('warehouse_sale'),
         getDeletedData('transaction'),
         getDeletedData('cash_ledger'),
+        getDeletedData('profit_loss'),
       ]);
 
       return NextResponse.json({
@@ -225,6 +243,7 @@ export async function GET(req: NextRequest) {
           warehouse_sale: warehouseSales,
           transaction: transactions,
           cash_ledger: cashLedgers,
+          profit_loss: profitLossReports,
         },
       });
     } else {
@@ -578,6 +597,11 @@ export async function DELETE(req: NextRequest) {
       cash_ledger: async (id: string) => {
         await client.query(`DELETE FROM cash_ledger WHERE id = $1`, [id]);
       },
+
+      profit_loss: async (id: string) => {
+        await client.query(`DELETE FROM profit_loss_variable WHERE profit_loss_report_id = $1`, [id]);
+        await client.query(`DELETE FROM profit_loss_report WHERE id = $1`, [id]);
+      },
     };
 
     const strategy = deleteStrategies[type];
@@ -847,6 +871,11 @@ export async function PUT(req: NextRequest) {
 
       cash_ledger: async (id: string) => {
         await client.query(`UPDATE cash_ledger SET archived = FALSE, updated_at = NOW() WHERE id = $1`, [id]);
+      },
+
+      profit_loss: async (id: string) => {
+        await client.query(`UPDATE profit_loss_variable SET archived = FALSE, updated_at = NOW() WHERE profit_loss_report_id = $1`, [id]);
+        await client.query(`UPDATE profit_loss_report SET archived = FALSE, updated_at = NOW() WHERE id = $1`, [id]);
       },
     };
 

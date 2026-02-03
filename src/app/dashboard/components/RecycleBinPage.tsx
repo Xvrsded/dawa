@@ -25,6 +25,7 @@ interface DeletedItem {
   menu_count?: number;
   dependency_count?: number;
   attendance_count?: number;
+  variable_count?: number;
 }
 
 interface DependencyDetail {
@@ -47,8 +48,9 @@ interface RecycleBinData {
   topup_history: DeletedItem[];
   goods_receipt: DeletedItem[];
   warehouse_sale: DeletedItem[];
-  transaction: DeletedItem[];
+
   cash_ledger: DeletedItem[];
+  profit_loss: DeletedItem[];
   attendance: DeletedItem[];
 }
 
@@ -85,11 +87,11 @@ export default function RecycleBinPage() {
     { key: 'customer' as const, label: 'Pelanggan', icon: '👥' },
     { key: 'supplier' as const, label: 'Supplier', icon: '🚚' },
     { key: 'menu_category' as const, label: 'Kategori Produk', icon: '📂' },
-    { key: 'topup_history' as const, label: 'Riwayat Topup', icon: '💸' },
+    { key: 'topup_history' as const, label: 'Petty Cash', icon: '💸' },
     { key: 'goods_receipt' as const, label: 'Pembelian WH', icon: '📥' },
     { key: 'warehouse_sale' as const, label: 'Penjualan WH', icon: '📤' },
-    { key: 'transaction' as const, label: 'Penjualan Outlet', icon: '🛍️' },
-    { key: 'cash_ledger' as const, label: 'Pembelian Outlet', icon: '💸' },
+    { key: 'cash_ledger' as const, label: 'Buku Kas', icon: '💸' },
+    { key: 'profit_loss' as const, label: 'Laporan L/R', icon: '📊' },
     { key: 'attendance' as const, label: 'Absensi', icon: '👤' },
     // Item Category moved to Warehouse Recycle Bin
   ];
@@ -238,12 +240,12 @@ export default function RecycleBinPage() {
         deleteOrder: '1. Transaksi, Resep, Promo → 2. Produk → 3. Kategori Produk',
       },
       topup_history: {
-        type: 'Riwayat Topup',
+        type: 'Petty Cash',
         icon: '💸',
         items: [
              { label: 'Mutasi Saldo (Credit)', count: 1 }
         ],
-        deleteOrder: '1. Mutasi Saldo → 2. Riwayat Topup',
+        deleteOrder: '1. Mutasi Saldo → 2. Petty Cash',
       },
       goods_receipt: {
         type: 'Pembelian WH',
@@ -257,18 +259,20 @@ export default function RecycleBinPage() {
         items: [{ label: 'Item Penjualan', count: item.dependency_count || 0 }],
         deleteOrder: '1. Item Penjualan → 2. Laporan',
       },
-      transaction: {
-        type: 'Penjualan Outlet',
-        icon: '🛍️',
-        items: [{ label: 'Item Penjualan', count: item.dependency_count || 0 }],
-        deleteOrder: '1. Item Penjualan → 2. Laporan',
-      },
+
       cash_ledger: {
-        type: 'Pembelian Outlet',
+        type: 'Buku Kas',
         icon: '💸',
         items: [],
         deleteOrder: 'Langsung dihapus',
       },
+      profit_loss: {
+        type: 'Laporan L/R',
+        icon: '📊',
+        items: [{ label: 'Variabel L/R', count: item.variable_count || 0 }],
+        deleteOrder: '1. Variabel L/R → 2. Laporan',
+      },
+
       // item_category moved to warehouse recycle bin
     };
 
@@ -655,7 +659,7 @@ export default function RecycleBinPage() {
                       </td>
                       <td className="px-4 md:px-6 py-3 md:py-4 hidden md:table-cell">
                         <p className="text-xs md:text-sm text-[#7a8190] font-medium">
-                          {new Date(item.updated_at).toLocaleDateString('id-ID', {
+                          {new Date(item.updated_at || item.created_at).toLocaleDateString('id-ID', {
                             year: 'numeric',
                             month: 'short',
                             day: 'numeric',
