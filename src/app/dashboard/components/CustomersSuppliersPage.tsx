@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import * as XLSX from "xlsx";
 
 interface CustomersSuppliersPageProps {
   initialTab?: "pelanggan" | "tipe" | "ulasan" | "kepuasan" | "supplier";
@@ -15,6 +16,7 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
   const [viewMode, setViewMode] = useState<"top10" | "all">("top10");
   const [selectedOutlet, setSelectedOutlet] = useState<string>("all");
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>({ start: "", end: "" });
+  const [phoneFilter, setPhoneFilter] = useState<"all" | "has" | "none">("all");
   const useDummy = process.env.NEXT_PUBLIC_USE_DUMMY_CUSTOMERS === "1";
   const [customers, setCustomers] = useState<
     Array<{
@@ -129,6 +131,13 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
     if (!v) return true;
     // nama yang hanya berisi tanda strip/dash
     return /^[\-\–\—_\s]+$/.test(v);
+  };
+
+  const hasPhoneNumber = (wa?: string) => {
+    const v = String(wa || "").trim();
+    if (!v) return false;
+    if (v === "-") return false;
+    return true;
   };
 
   const TabButton = ({ k, label, locked = false }: { k: typeof tab; label: string; locked?: boolean }) => (
@@ -558,6 +567,13 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
   const filteredTableCustomers = customers.filter((c) => {
     if (isInvalidCustomerName(c.full_name)) return false;
 
+    // Filter nomor HP
+    if (phoneFilter !== "all") {
+      const hasPhone = hasPhoneNumber(c.wa_number);
+      if (phoneFilter === "has" && !hasPhone) return false;
+      if (phoneFilter === "none" && hasPhone) return false;
+    }
+
     const q = search.toLowerCase();
     if (q) {
       const name = (c.full_name || "").toLowerCase();
@@ -612,6 +628,59 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
 
     return true;
   });
+
+  const exportFilteredCustomersToExcel = () => {
+    try {
+      const rows = filteredTableCustomers.map((c, index) => {
+        const agg = customerTotals[c.id];
+        const totalBelanja = agg
+          ? agg.total
+          : Number(
+              (c.total_spent as number | undefined) ??
+                (c.total_amount as number | undefined) ??
+                0
+            );
+
+        const outletNameFromAgg = agg?.outlet_id ? outletMap[agg.outlet_id] : undefined;
+        const outletName =
+          (c.outlet_name as string | undefined) ??
+          (c.registration_outlet_name as string | undefined) ??
+          outletNameFromAgg ??
+          "-";
+
+        const joinDate = c.created_at
+          ? new Date(c.created_at).toLocaleDateString("id-ID", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })
+          : "-";
+
+        return {
+          No: index + 1,
+          "Nama Pelanggan": c.full_name || "-",
+          "Nomor / ID": c.wa_number || "-",
+          "Lokasi Outlet": outletName,
+          "Tanggal Join Member": joinDate,
+          "Nilai Belanja Total": totalBelanja,
+        };
+      });
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Database Pelanggan");
+
+      const outletLabel = selectedOutlet === "all" ? "SemuaOutlet" : outletMap[selectedOutlet] || selectedOutlet;
+      const phoneLabel = phoneFilter === "all" ? "SemuaNomor" : phoneFilter === "has" ? "AdaNomor" : "TidakAdaNomor";
+      const startLabel = dateRange.start ? dateRange.start : "SemuaTanggal";
+      const endLabel = dateRange.end ? dateRange.end : "SemuaTanggal";
+      const fileName = `database_pelanggan_${outletLabel}_${phoneLabel}_${startLabel}_sd_${endLabel}.xlsx`;
+
+      XLSX.writeFile(wb, fileName);
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   // Data untuk ranking Top 10 (tidak terpengaruh search, outlet, dan tanggal)
   // Filter out customers with empty names or dashes
@@ -865,14 +934,23 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
                     <div className="text-xs text-[#6e7787]">Daftar semua pelanggan terdaftar</div>
                   </div>
                 </div>
-                <div className="w-full md:w-64 h-10 flex items-center rounded-md border border-[#dfe7f3] bg-white">
-                  <div className="px-3 text-[#97a1b2]">🔍</div>
-                  <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Cari nama, lokasi, atau nomor..."
-                    className="w-full h-full text-xs outline-none pr-3"
-                  />
+                <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+                  <div className="w-full md:w-64 h-10 flex items-center rounded-md border border-[#dfe7f3] bg-white">
+                    <div className="px-3 text-[#97a1b2]">🔍</div>
+                    <input
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Cari nama, lokasi, atau nomor..."
+                      className="w-full h-full text-xs outline-none pr-3"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={exportFilteredCustomersToExcel}
+                    className="h-10 px-4 rounded-md text-sm border transition-colors cursor-pointer bg-[#1283e3] text-white border-[#1283e3] hover:bg-[#0f6bb8]"
+                  >
+                    Export Excel
+                  </button>
                 </div>
               </div>
 
@@ -881,6 +959,20 @@ export default function CustomersSuppliersPage({ initialTab = "pelanggan", onTab
                 <div className="flex items-center gap-2">
                   <label className="text-xs font-medium text-[#4a5260]">Outlet:</label>
                   <OutletDropdown value={selectedOutlet} onChange={setSelectedOutlet} />
+                </div>
+
+                {/* Phone Filter */}
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-medium text-[#4a5260]">Nomor HP:</label>
+                  <select
+                    value={phoneFilter}
+                    onChange={(e) => setPhoneFilter(e.target.value as any)}
+                    className="px-3 py-2 text-xs border border-[#dfe7f3] rounded-md bg-white outline-none focus:border-[#1283e3]"
+                  >
+                    <option value="all">Semua</option>
+                    <option value="has">Ada nomor</option>
+                    <option value="none">Tidak ada</option>
+                  </select>
                 </div>
 
                 {/* Date Range Filter */}

@@ -98,6 +98,31 @@ export default function Navigation() {
       return "Data Master";
     }
 
+    if (pathname?.startsWith("/central-kitchen-warehouse/laporan")) {
+      if (
+        pathname ===
+        "/central-kitchen-warehouse/laporan/riwayat-laporan-penjualan-wh"
+      ) {
+        return "Laporan & Pembukuan > Riwayat Laporan Penjualan WH";
+      }
+      if (
+        pathname ===
+        "/central-kitchen-warehouse/laporan/riwayat-laporan-pembelian-wh"
+      ) {
+        return "Laporan & Pembukuan > Riwayat Laporan Pembelian WH";
+      }
+      if (pathname === "/central-kitchen-warehouse/laporan/laporan-laba-rugi") {
+        return "Laporan & Pembukuan > Laporan Laba Rugi";
+      }
+      if (
+        pathname ===
+        "/central-kitchen-warehouse/laporan/riwayat-laporan-lr-bulanan"
+      ) {
+        return "Laporan & Pembukuan > Riwayat Laporan L/R Bulanan";
+      }
+      return "Laporan & Pembukuan";
+    }
+
     return displayedSection;
   };
 
@@ -256,6 +281,19 @@ export default function Navigation() {
         setCurrentSection("Monitoring Outlet");
         setDisplayedSection("Monitoring Outlet");
         setActiveMenu("Monitoring Outlet");
+      }
+      return;
+    }
+
+    // Laporan & Pembukuan
+    if (
+      pathname === "/central-kitchen-warehouse/laporan" ||
+      pathname.startsWith("/central-kitchen-warehouse/laporan/")
+    ) {
+      if (currentSection !== "Laporan & Pembukuan") {
+        setCurrentSection("Laporan & Pembukuan");
+        setDisplayedSection("Laporan & Pembukuan");
+        setActiveMenu("Laporan & Pembukuan");
       }
       return;
     }
