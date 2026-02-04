@@ -453,17 +453,43 @@ export default function AbsensiPage() {
 
       const [h, m, s] = outlet.schedule_in.split(":");
       d.setHours(Number(h) || 0, Number(m) || 0, Number(s) || 0, 0);
+
+      // Mundurkan window absensi 2 jam untuk mengakomodir check-in awal
+      d.setMinutes(d.getMinutes() - 120);
+
       return d;
     }
 
     if (outlet?.schedule_in) {
       const [h, m, s] = outlet.schedule_in.split(":");
       d.setHours(Number(h) || 0, Number(m) || 0, Number(s) || 0, 0);
+
+      // Mundurkan window absensi 2 jam untuk mengakomodir check-in awal
+      d.setMinutes(d.getMinutes() - 120);
+
       return d;
     }
 
     d.setHours(0, 0, 0, 0);
+    d.setHours(0, 0, 0, 0);
     return d;
+  };
+
+  const getJakartaDate = (dateStr: string | null | undefined) => {
+    if (!dateStr) return null;
+
+    // 1. Parse as UTC
+    let d: Date;
+    if (dateStr.endsWith("Z") || dateStr.includes("+")) {
+      d = new Date(dateStr);
+    } else {
+      // Force ISO
+      d = new Date(dateStr.replace(' ', 'T') + "Z");
+    }
+
+    // 2. Add 7 hours (Standard WIB)
+    const OFFSET_COMPENSATION = 7 * 60 * 60 * 1000;
+    return new Date(d.getTime() + OFFSET_COMPENSATION);
   };
 
   // Get today's attendance record berdasarkan window hari absensi per user & outlet
@@ -474,15 +500,19 @@ export default function AbsensiPage() {
     // Prefer an open record (no check_out_time) within the window
     const open = records.find((r) => {
       if (!r.check_in_time) return false;
-      const checkInTime = new Date(r.check_in_time).getTime();
+      const d = getJakartaDate(r.check_in_time);
+      if (!d) return false;
+      const checkInTime = d.getTime();
       return checkInTime >= windowStart && !r.check_out_time;
     });
     if (open) return open;
 
-    // Otherwise, take the latest record within the window (with check_out_time)
+
     const candidates = records.filter((r) => {
       if (!r.check_in_time) return false;
-      const checkInTime = new Date(r.check_in_time).getTime();
+      const d = getJakartaDate(r.check_in_time);
+      if (!d) return false;
+      const checkInTime = d.getTime();
       return checkInTime >= windowStart;
     });
     if (candidates.length === 0) return null;
@@ -578,13 +608,28 @@ export default function AbsensiPage() {
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
     // Untuk semua jadwal:
-    // - Jika sekarang masih sebelum jam schedule_in (contoh: 02:09, schedule_in 08:00
-    //   atau 00:54 dengan schedule_in 16:00), maka kita masih berada di "shift kemarin".
-    //   Geser baseDate ke hari sebelumnya, sehingga window menjadi: kemarin schedule_in → hari ini schedule_in.
-    // Untuk jadwal yang melewati tengah malam, schedule_out juga akan digeser ke hari berikutnya.
+    // - Jika sekarang masih sebelum jam schedule_in
+    //   Cek apakah selisihnya masih masuk dalam "early checkin buffer" (2 jam)
+    //   Jika ya, berarti ini adalah shift HARI INI (masuk lebih awal).
+    //   Jika tidak (selisih > 2 jam), berarti masih dianggap shift KEMARIN.
+
+    const EARLY_CHECKIN_BUFFER_MINUTES = 120;
+
+    // hitung difference dalam menit (0..1440 scaling isn't circular, but simple subtraction works if same day)
+    // Case 1: 07:00 vs 08:00. Diff 60. < 120. Today.
+    // Case 2: 05:00 vs 08:00. Diff 180. > 120. Yesterday.
+    // Case Cross-Midnight handled by isCrossMidnight checks later? No, this sets base date.
+
     let baseDateForSchedule = new Date(now);
+    let diffMinutes = inMinutes - nowMinutes;
+    // Jika diff negatif (misal now 23:00, in 08:00), maka now > in. Block ini (now < in) tidak jalan.
+
     if (nowMinutes < inMinutes) {
-      baseDateForSchedule.setDate(baseDateForSchedule.getDate() - 1);
+      if (diffMinutes > EARLY_CHECKIN_BUFFER_MINUTES) {
+        // Terlalu pagi untuk dianngap hari ini -> mundurkan ke kemarin
+        baseDateForSchedule.setDate(baseDateForSchedule.getDate() - 1);
+      }
+      // Else: biarkan baseDate hari ini (Early Checkin)
     }
 
     const scheduleInRef = parseScheduleTime(baseDateForSchedule, outlet.schedule_in);
@@ -604,15 +649,19 @@ export default function AbsensiPage() {
       nextScheduleIn.getTime() - 60 * 60 * 1000
     );
 
+    // Allow check-in within buffer
+    const EARLY_CHECKIN_MINUTES = 120; // 2 jam sebelum jadwal
+    const earliestCheckinTime = new Date(scheduleInRef.getTime() - EARLY_CHECKIN_MINUTES * 60000);
+
     // Validasi window absensi untuk check-in / check-out
     if (!hasCheckedIn) {
-      // Check-in hanya boleh dari schedule_in (S1) sampai sebelum lastCheckinTime (1 jam sebelum S2)
-      if (now < scheduleInRef) {
+      // Check-in hanya boleh dari earliestCheckinTime sampai sebelum lastCheckinTime
+      if (now < earliestCheckinTime) {
         alert(
-          `Belum waktunya check-in. Check-in baru bisa dilakukan mulai jam ${outlet.schedule_in?.slice(
+          `Belum waktunya check-in. Check-in baru bisa dilakukan mulai 2 jam sebelum jadwal masuk (${outlet.schedule_in?.slice(
             0,
             5
-          )}.`
+          )}).`
         );
         return;
       }
@@ -670,6 +719,7 @@ export default function AbsensiPage() {
             status: "hadir",
             note: checkInNote || "-",
             photoDataUrl: capturedPhoto || null,
+            timestamp: now.toISOString(), // Send client time
           }),
         });
         const json = await res.json();
@@ -691,7 +741,7 @@ export default function AbsensiPage() {
         // Reset kamera, foto, dan lokasi setelah check-in berhasil
         resetUiAfterSubmit("checkin");
         // Sinyalkan ke sidebar bahwa status absensi berubah
-        setAttendanceChangedTick((prev) => prev + 1);
+        setAttendanceChangedTick(Date.now());
       } catch (e: any) {
         alert("Gagal melakukan check-in: " + (e?.message || e));
         setCheckoutStatus("error");
@@ -735,6 +785,7 @@ export default function AbsensiPage() {
           longitude: currentLocation?.lng || null,
           note: note || checkInNote || "-",
           photoDataUrl: capturedPhoto || null,
+          timestamp: now.toISOString(), // Send client time
         }),
       });
       const json = await res.json();
@@ -751,38 +802,31 @@ export default function AbsensiPage() {
       await fetchAttendanceRecords();
       alert("Check-out berhasil!");
       setCheckoutStatus("success");
-      // Reset seluruh UI (kamera, foto, lokasi, dan catatan) setelah checkout berhasil
-      resetUiAfterSubmit("checkout");
-      setHasNewHistory(true);
-      // Sinyalkan ke sidebar bahwa status absensi berubah
-      setAttendanceChangedTick((prev) => prev + 1);
-      // Tutup modal setelah status berhasil ditampilkan sebentar
-      setTimeout(() => {
-        setShowConfirmOut(false);
-        setShowUpdateNoteConfirm(false);
-        setCheckoutStatus("idle");
-      }, 1500);
-    } catch (e: any) {
-      alert("Gagal melakukan check-out: " + (e?.message || e));
-      setCheckoutStatus("error");
-      setTimeout(() => {
-        setCheckoutStatus("retry");
-      }, 4000);
     } finally {
       setSubmitting(false);
     }
   };
 
+
+
   const formatTime = (iso?: string | null) => {
     if (!iso) return "-";
-    const d = new Date(iso);
-    return d.toLocaleTimeString("id-ID", { hour12: false, timeZone: "Asia/Jakarta" });
+    const d = getJakartaDate(iso);
+    if (!d) return "-";
+
+    const h = d.getUTCHours().toString().padStart(2, '0');
+    const m = d.getUTCMinutes().toString().padStart(2, '0');
+    const s = d.getUTCSeconds().toString().padStart(2, '0');
+    return `${h}.${m}.${s}`;
   };
 
   const formatDate = (iso?: string | null) => {
-    if (!iso) return "-";
-    const d = new Date(iso);
-    return d.toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" });
+    const d = getJakartaDate(iso);
+    if (!d) return "-";
+    const day = d.getUTCDate();
+    const month = d.getUTCMonth() + 1;
+    const year = d.getUTCFullYear();
+    return `${day}/${month}/${year}`;
   };
 
   // Format waktu jadwal (TIME dari DB) menjadi HH:MM
@@ -842,19 +886,19 @@ export default function AbsensiPage() {
   let buttonLabel = !hasCheckedIn
     ? "Check In"
     : hasCheckedIn && !hasCheckedOut
-    ? "Check Out"
-    : "Selesai";
+      ? "Check Out"
+      : "Selesai";
 
   const checkoutButtonLabel =
     checkoutStatus === "loading"
       ? "Mengirim..."
       : checkoutStatus === "success"
-      ? "Berhasil"
-      : checkoutStatus === "error"
-      ? "Gagal!"
-      : checkoutStatus === "retry"
-      ? "Coba Lagi"
-      : "Ya";
+        ? "Berhasil"
+        : checkoutStatus === "error"
+          ? "Gagal!"
+          : checkoutStatus === "retry"
+            ? "Coba Lagi"
+            : "Ya";
 
   return (
     <div className="min-h-screen bg-gray-100 overflow-x-hidden">
@@ -867,8 +911,8 @@ export default function AbsensiPage() {
                 <p className="text-sm sm:text-base text-gray-600 mt-1 mb-1 sm:mb-1.5">
                   Kelola kehadiran Anda
                 </p>
-                
-                {loadingOutlet  ? (
+
+                {loadingOutlet ? (
                   <div className={`w-full mt-1 border border-gray-200 rounded-md px-3 py-2 bg-gray-50 text-xs sm:text-sm text-gray-800 ${sidebarOpen ? "hidden lg:block" : "hidden sm:block"}`}>
                     Memuat...
                   </div>
@@ -935,11 +979,10 @@ export default function AbsensiPage() {
               <button
                 type="button"
                 onClick={() => setActiveTab("absen")}
-                className={`px-3 sm:px-4 py-1.5 text-sm sm:text-base font-semibold border-b-2 transition-colors ${
-                  activeTab === "absen"
-                    ? "border-blue-600 text-blue-600"
-                    : "border-transparent text-gray-500 hover:text-gray-700"
-                }`}
+                className={`px-3 sm:px-4 py-1.5 text-sm sm:text-base font-semibold border-b-2 transition-colors ${activeTab === "absen"
+                  ? "border-blue-600 text-blue-600"
+                  : "border-transparent text-gray-500 hover:text-gray-700"
+                  }`}
               >
                 Absen
               </button>
@@ -949,11 +992,10 @@ export default function AbsensiPage() {
                   setActiveTab("riwayat");
                   setHasNewHistory(false);
                 }}
-                className={`relative px-3 sm:px-4 py-1.5 text-sm sm:text-base font-semibold border-b-2 transition-colors ${
-                  activeTab === "riwayat"
-                    ? "border-blue-600 text-blue-600"
-                    : "border-transparent text-gray-500 hover:text-gray-700"
-                }`}
+                className={`relative px-3 sm:px-4 py-1.5 text-sm sm:text-base font-semibold border-b-2 transition-colors ${activeTab === "riwayat"
+                  ? "border-blue-600 text-blue-600"
+                  : "border-transparent text-gray-500 hover:text-gray-700"
+                  }`}
               >
                 Riwayat
                 {hasNewHistory && (
@@ -1109,13 +1151,12 @@ export default function AbsensiPage() {
                       <button
                         type="button"
                         onClick={isBusy ? undefined : handleToggleCamera}
-                        className={`flex-1 py-1 sm:py-2 ${sidebarOpen ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'} px-4 rounded-lg font-semibold transition-colors ${
-                          isBusy || isOpeningCamera || isStoppingCamera
-                            ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                            : cameraStream
+                        className={`flex-1 py-1 sm:py-2 ${sidebarOpen ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'} px-4 rounded-lg font-semibold transition-colors ${isBusy || isOpeningCamera || isStoppingCamera
+                          ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                          : cameraStream
                             ? "bg-red-600 hover:bg-red-700 text-white cursor-pointer"
                             : "bg-gray-800 hover:bg-gray-900 text-white cursor-pointer"
-                        } h-10`}
+                          } h-10`}
                         disabled={isBusy || isOpeningCamera || isStoppingCamera}
                       >
                         {(() => {
@@ -1139,11 +1180,10 @@ export default function AbsensiPage() {
                           onClick={
                             isBusy || !cameraStream ? undefined : handleCapturePhoto
                           }
-                          className={`w-full py-1 sm:py-2 text-sm sm:text-base px-4 rounded-lg font-semibold transition-colors ${
-                            isBusy || !cameraStream
-                              ? "bg-blue-200 text-white cursor-not-allowed"
-                              : "bg-blue-700 hover:bg-blue-800 text-white cursor-pointer"
-                          } h-7 sm:h-10`}
+                          className={`w-full py-1 sm:py-2 text-sm sm:text-base px-4 rounded-lg font-semibold transition-colors ${isBusy || !cameraStream
+                            ? "bg-blue-200 text-white cursor-not-allowed"
+                            : "bg-blue-700 hover:bg-blue-800 text-white cursor-pointer"
+                            } h-7 sm:h-10`}
                           disabled={isBusy || !cameraStream}
                         >
                           {sidebarOpen
@@ -1151,8 +1191,8 @@ export default function AbsensiPage() {
                               ? "Foto Lagi"
                               : "Foto"
                             : capturedPhoto
-                            ? "Ambil Foto Lagi..."
-                            : "Ambil Foto..."}
+                              ? "Ambil Foto Lagi..."
+                              : "Ambil Foto..."}
                         </button>
 
                         {/* Status mengambil gambar khusus mobile saat delay 2 detik */}
@@ -1176,144 +1216,139 @@ export default function AbsensiPage() {
 
                     <canvas ref={canvasRef} className="hidden" />
 
-                      {/* Catatan */}
-                      {!hasCheckedIn ? (
-                        <div className="mt-4">
-                          <label className="block sm:text-sm sm:text-[16px] font-semibold text-gray-900 mb-2">
-                            Catatan:
-                          </label>
-                          <textarea
-                            value={checkInNote}
-                            onChange={(e) => setCheckInNote(e.target.value)}
-                            className="w-full px-3 py-2 border border-blue-300 rounded-lg text-gray-900 text-sm sm:text-base bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[80px]"
-                            placeholder="Catatan"
-                          />
-                        </div>
-                      ) : hasCheckedIn && !hasCheckedOut ? (
-                        <div className="mt-4">
-                          <label className="block sm:text-sm sm:text-[16px]  font-semibold text-gray-700 mb-1 sm:mb-2">
-                            Catatan:
-                          </label>
-                          {checkInNote && (
-                            <div className=" text-xs sm:text-sm text-gray-600 bg-blue-50 p-2 rounded">
-                              Catatan sudah dikirim pada saat check-in: "{checkInNote}"
-                            </div>
-                          )}
-                          <textarea
-                            value={note}
-                            onChange={(e) => setNote(e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-700 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-orange-500 min-h-[80px]"
-                            placeholder="Catatan"
-                          />
-                        </div>
-                      ) : (
-                        <div className="mt-4 text-sm sm:text-base font-semibold text-gray-800">
-                          Catatan dapat digunakan kembali di jam {scheduleInLabel}.
-                        </div>
-                      )}
-
-                      {/* Info Lokasi Anda Saat Ini */}
-                      <div
-                        className={`text-sm text-gray-700 ${
-                          hasCheckedIn && hasCheckedOut ? "mt-4" : "mt-8"
-                        } border-t border-gray-400 pt-4`}
-                      >
-                        {locating ? (
-                          <span className="text-gray-800 font-semibold text-sm mt-2">
-                            Memuat...
-                          </span>
-                        ) : locationError ? (
-                          <span className="text-red-600 font-semibold text-sm mt-2">
-                            {locationError}
-                          </span>
-                        ) : currentLocation && outlet ? (
-                          <>
-                            <div className="font-semibold text-gray-900 mb-2 text-sm sm:text-base">
-                              Status Lokasi Anda
-                            </div>
-                            <div
-                              className={`border rounded-lg p-3 ${
-                                typeof currentDistance === "number" &&
-                                outlet?.gps_tolerance_meters != null
-                                  ? currentDistance <= Number(outlet.gps_tolerance_meters)
-                                    ? "bg-green-50 border-green-400"
-                                    : "bg-red-50 border-red-400"
-                                  : "bg-gray-50 border-gray-300"
-                              }`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="text-gray-800 font-semibold text-sm">
-                                  {outlet.name}
-                                </span>
-                                <span
-                                  className={`text-sm font-semibold ${
-                                    outlet?.gps_tolerance_meters != null &&
-                                    typeof currentDistance === "number"
-                                      ? currentDistance <= Number(outlet.gps_tolerance_meters)
-                                        ? "text-green-700"
-                                        : "text-red-700"
-                                      : "text-gray-900"
-                                  }`}
-                                >
-                                  {outlet?.gps_tolerance_meters != null &&
-                                  typeof currentDistance === "number"
-                                    ? currentDistance <= Number(outlet.gps_tolerance_meters)
-                                      ? "Jarak Anda Berada di dalam 50 Meter"
-                                      : "Jarak Anda Melebihi 50 Meter"
-                                    : "Memeriksa jarak..."}
-                                </span>
-                              </div>
-                            </div>
-                          </>
-                        ) : (
-                          <span className="text-gray-800 font-semibold text-sm mt-2">
-                            Klik "Lokasi Saat Ini" untuk Melihat Hasilnya.
-                          </span>
-                        )}
+                    {/* Catatan */}
+                    {!hasCheckedIn ? (
+                      <div className="mt-4">
+                        <label className="block sm:text-sm sm:text-[16px] font-semibold text-gray-900 mb-2">
+                          Catatan:
+                        </label>
+                        <textarea
+                          value={checkInNote}
+                          onChange={(e) => setCheckInNote(e.target.value)}
+                          className="w-full px-3 py-2 border border-blue-300 rounded-lg text-gray-900 text-sm sm:text-base bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[80px]"
+                          placeholder="Catatan"
+                        />
                       </div>
+                    ) : hasCheckedIn && !hasCheckedOut ? (
+                      <div className="mt-4">
+                        <label className="block sm:text-sm sm:text-[16px]  font-semibold text-gray-700 mb-1 sm:mb-2">
+                          Catatan:
+                        </label>
+                        {checkInNote && (
+                          <div className=" text-xs sm:text-sm text-gray-600 bg-blue-50 p-2 rounded">
+                            Catatan sudah dikirim pada saat check-in: "{checkInNote}"
+                          </div>
+                        )}
+                        <textarea
+                          value={note}
+                          onChange={(e) => setNote(e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-700 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-orange-500 min-h-[80px]"
+                          placeholder="Catatan"
+                        />
+                      </div>
+                    ) : (
+                      <div className="mt-4 text-sm sm:text-base font-semibold text-gray-800">
+                        Catatan dapat digunakan kembali di jam {scheduleInLabel}.
+                      </div>
+                    )}
 
-                      {/* Lokasi Saat Ini + Catatan + Info Lokasi + Info Outlet */}
+                    {/* Info Lokasi Anda Saat Ini */}
+                    <div
+                      className={`text-sm text-gray-700 ${hasCheckedIn && hasCheckedOut ? "mt-4" : "mt-8"
+                        } border-t border-gray-400 pt-4`}
+                    >
+                      {locating ? (
+                        <span className="text-gray-800 font-semibold text-sm mt-2">
+                          Memuat...
+                        </span>
+                      ) : locationError ? (
+                        <span className="text-red-600 font-semibold text-sm mt-2">
+                          {locationError}
+                        </span>
+                      ) : currentLocation && outlet ? (
+                        <>
+                          <div className="font-semibold text-gray-900 mb-2 text-sm sm:text-base">
+                            Status Lokasi Anda
+                          </div>
+                          <div
+                            className={`border rounded-lg p-3 ${typeof currentDistance === "number" &&
+                              outlet?.gps_tolerance_meters != null
+                              ? currentDistance <= Number(outlet.gps_tolerance_meters)
+                                ? "bg-green-50 border-green-400"
+                                : "bg-red-50 border-red-400"
+                              : "bg-gray-50 border-gray-300"
+                              }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-gray-800 font-semibold text-sm">
+                                {outlet.name}
+                              </span>
+                              <span
+                                className={`text-sm font-semibold ${outlet?.gps_tolerance_meters != null &&
+                                  typeof currentDistance === "number"
+                                  ? currentDistance <= Number(outlet.gps_tolerance_meters)
+                                    ? "text-green-700"
+                                    : "text-red-700"
+                                  : "text-gray-900"
+                                  }`}
+                              >
+                                {outlet?.gps_tolerance_meters != null &&
+                                  typeof currentDistance === "number"
+                                  ? currentDistance <= Number(outlet.gps_tolerance_meters)
+                                    ? "Jarak Anda Berada di dalam 50 Meter"
+                                    : "Jarak Anda Melebihi 50 Meter"
+                                  : "Memeriksa jarak..."}
+                              </span>
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-gray-800 font-semibold text-sm mt-2">
+                          Klik "Lokasi Saat Ini" untuk Melihat Hasilnya.
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Lokasi Saat Ini + Catatan + Info Lokasi + Info Outlet */}
                     <div className="mt-3 sm:mt-4 space-y-2 border-b pb-4 border-gray-400">
                       <button
                         onClick={isBusy ? undefined : requestCurrentLocation}
                         disabled={isBusy}
-                        className={`w-full py-1 sm:py-2 text-sm sm:text-base px-4 rounded-lg font-semibold transition-colors ${
-                          isBusy
-                            ? "bg-blue-300 text-white cursor-not-allowed"
-                            : locating
+                        className={`w-full py-1 sm:py-2 text-sm sm:text-base px-4 rounded-lg font-semibold transition-colors ${isBusy
+                          ? "bg-blue-300 text-white cursor-not-allowed"
+                          : locating
                             ? "bg-blue-600 text-white cursor-wait"
                             : lastLocationTimeout
-                            ? "bg-red-600 hover:bg-red-700 text-white cursor-pointer"
-                            : hasScannedLocation
-                            ? "bg-green-600 hover:bg-green-700 text-white cursor-pointer"
-                            : "bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
-                        }`}
+                              ? "bg-red-600 hover:bg-red-700 text-white cursor-pointer"
+                              : hasScannedLocation
+                                ? "bg-green-600 hover:bg-green-700 text-white cursor-pointer"
+                                : "bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
+                          }`}
                       >
                         {locating
                           ? "Mengambil Lokasi..."
                           : hasScannedLocation
-                          ? "Scan Lokasi Lagi"
-                          : "Lokasi Saat Ini"}
+                            ? "Scan Lokasi Lagi"
+                            : "Lokasi Saat Ini"}
                       </button>
 
-                    {!currentLocation && buttonLabel !== "Selesai" && (
-                      <p className="text-xs text-red-600 font-semibold">
-                        Scan lokasi Anda jika ingin melakukan {buttonLabel}.
-                      </p>
-                    )}
+                      {!currentLocation && buttonLabel !== "Selesai" && (
+                        <p className="text-xs text-red-600 font-semibold">
+                          Scan lokasi Anda jika ingin melakukan {buttonLabel}.
+                        </p>
+                      )}
                     </div>
 
                     {/* Tombol Check in Check Out */}
                     <button
                       onClick={isBusy ? undefined : handleClickAttendance}
                       disabled={buttonDisabled || submitting || checkoutStatus === "loading"}
-                      className={`w-full mt-3 sm:mt-6 py-1 sm:py-2 text-sm sm:text-base px-4 rounded-lg font-semibold transition-colors ${
-                        buttonDisabled
-                          ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                          : buttonLabel === "Check Out"
+                      className={`w-full mt-3 sm:mt-6 py-1 sm:py-2 text-sm sm:text-base px-4 rounded-lg font-semibold transition-colors ${buttonDisabled
+                        ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                        : buttonLabel === "Check Out"
                           ? "bg-gradient-to-r from-orange-500 via-orange-600 to-orange-700 text-white shadow-md hover:from-orange-600 hover:via-orange-700 hover:to-red-700 cursor-pointer animate-pulse"
                           : "bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 text-white shadow-md hover:from-blue-600 hover:via-blue-700 hover:to-indigo-700 cursor-pointer animate-pulse"
-                      }`}
+                        }`}
                     >
                       {buttonLabel}
                     </button>
@@ -1424,19 +1459,18 @@ export default function AbsensiPage() {
                         Status Hari Ini:
                       </p>
                       <span
-                        className={`flex items-center justify-center px-2 sm:px-2.5 py-1 sm:py-1.5 w-40 rounded-full text-xs sm:text-sm font-semibold ${
-                          hasCheckedIn && hasCheckedOut
-                            ? "bg-green-100 text-green-800 border border-green-300"
-                            : hasCheckedIn
+                        className={`flex items-center justify-center px-2 sm:px-2.5 py-1 sm:py-1.5 w-40 rounded-full text-xs sm:text-sm font-semibold ${hasCheckedIn && hasCheckedOut
+                          ? "bg-green-100 text-green-800 border border-green-300"
+                          : hasCheckedIn
                             ? "bg-yellow-100 text-yellow-800 border border-yellow-300"
                             : "bg-gray-100 text-gray-800 border border-gray-300"
-                        } mt-2`}
+                          } mt-2`}
                       >
                         {hasCheckedIn && hasCheckedOut
                           ? "Hadir (Check Out)"
                           : hasCheckedIn
-                          ? "Hadir (Check In)"
-                          : "Belum Hadir"}
+                            ? "Hadir (Check In)"
+                            : "Belum Hadir"}
                       </span>
                     </div>
                   </div>
@@ -1577,10 +1611,10 @@ export default function AbsensiPage() {
                   (checkoutStatus === "error" || checkoutStatus === "retry"
                     ? "bg-red-600 text-white hover:bg-red-700 cursor-pointer"
                     : checkoutStatus === "success"
-                    ? "bg-green-600 text-white cursor-not-allowed"
-                    : checkoutStatus === "loading"
-                    ? "bg-green-500 text-white cursor-wait"
-                    : "bg-green-600 text-white hover:bg-green-700 cursor-pointer")
+                      ? "bg-green-600 text-white cursor-not-allowed"
+                      : checkoutStatus === "loading"
+                        ? "bg-green-500 text-white cursor-wait"
+                        : "bg-green-600 text-white hover:bg-green-700 cursor-pointer")
                 }
               >
                 {checkoutButtonLabel}

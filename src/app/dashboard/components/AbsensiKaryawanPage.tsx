@@ -26,7 +26,7 @@ export default function AbsensiKaryawanPage() {
     return { start: toStr(start), end: toStr(end) };
   });
   const [q, setQ] = useState("");
-  const [outlets, setOutlets] = useState<{id: string; name: string}[]>([]);
+  const [outlets, setOutlets] = useState<{ id: string; name: string }[]>([]);
   const [selectedOutlet, setSelectedOutlet] = useState<string>("");
   const [rows, setRows] = useState<Attendance[]>([]);
   const [loading, setLoading] = useState(false);
@@ -145,12 +145,12 @@ export default function AbsensiKaryawanPage() {
             (r.status || "").toLowerCase() === "present"
               ? "Hadir"
               : (r.status || "").toLowerCase() === "late"
-              ? "Hadir"
-              : (r.status || "").toLowerCase() === "absent"
-              ? "Alfa"
-              : (r.status || "").toLowerCase() === "outside_area"
-              ? "Izin"
-              : ((r.status || "Hadir") as Attendance["status"]),
+                ? "Hadir"
+                : (r.status || "").toLowerCase() === "absent"
+                  ? "Alfa"
+                  : (r.status || "").toLowerCase() === "outside_area"
+                    ? "Izin"
+                    : ((r.status || "Hadir") as Attendance["status"]),
           checkInPhoto: r.checkInPhoto || r.check_in_photo || null,
           checkOutPhoto: r.checkOutPhoto || r.check_out_photo || null,
         }));
@@ -169,7 +169,8 @@ export default function AbsensiKaryawanPage() {
   useEffect(() => {
     const fetchOutlets = async () => {
       try {
-        const res = await fetch('/api/outlet');
+        // Fetch all outlets with a large limit to ensure we get all of them
+        const res = await fetch('/api/outlet?limit=1000');
         if (res.ok) {
           const data = await res.json();
           setOutlets(data.data || []);
@@ -225,7 +226,11 @@ export default function AbsensiKaryawanPage() {
           <select
             value={selectedOutlet}
             onChange={(e) => setSelectedOutlet(e.target.value)}
-            className="border border-[#e6eef7] rounded-lg px-3 py-2 w-56"
+            className="border border-[#e6eef7] rounded-lg px-3 py-2 w-56 max-h-60 overflow-y-auto"
+            style={{
+              maxHeight: '240px',
+              overflowY: 'auto'
+            }}
           >
             <option value="">Semua Outlet</option>
             {outlets.map((outlet) => (
@@ -234,7 +239,7 @@ export default function AbsensiKaryawanPage() {
               </option>
             ))}
           </select>
-        </div> 
+        </div>
         <button
           onClick={() => {
             try {
@@ -250,7 +255,7 @@ export default function AbsensiKaryawanPage() {
 
               // Create worksheet
               const ws = XLSX.utils.json_to_sheet(exportData);
-              
+
               // Set column widths for better readability
               const colWidths = [
                 { wch: 15 }, // Tanggal
@@ -261,7 +266,7 @@ export default function AbsensiKaryawanPage() {
                 { wch: 12 }, // Status
               ];
               ws['!cols'] = colWidths;
-              
+
               // Apply text center alignment - simpler approach
               const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
               for (let R = range.s.r; R <= range.e.r; ++R) {
@@ -273,30 +278,30 @@ export default function AbsensiKaryawanPage() {
                 if (cellTimestamp && !cellTimestamp.s) {
                   cellTimestamp.s = { alignment: { horizontal: 'center' } };
                 }
-                
+
                 // Jam Masuk (Column D - index 3)
                 const cellJamMasuk = ws[XLSX.utils.encode_cell({ r: R, c: 3 })];
                 if (cellJamMasuk && !cellJamMasuk.s) {
                   cellJamMasuk.s = { alignment: { horizontal: 'center' } };
                 }
-                
+
                 // Jam Pulang (Column E - index 4)
                 const cellJamPulang = ws[XLSX.utils.encode_cell({ r: R, c: 4 })];
                 if (cellJamPulang && !cellJamPulang.s) {
                   cellJamPulang.s = { alignment: { horizontal: 'center' } };
                 }
-                
+
                 // Status (Column F - index 5)
                 const cellStatus = ws[XLSX.utils.encode_cell({ r: R, c: 5 })];
                 if (cellStatus && !cellStatus.s) {
                   cellStatus.s = { alignment: { horizontal: 'center' } };
                 }
               }
-              
+
               // Create workbook
               const wb = XLSX.utils.book_new();
               XLSX.utils.book_append_sheet(wb, ws, 'Absensi Karyawan');
-              
+
               // Generate Excel file
               const dateRange = `${range.s.r === 0 ? 'all' : range.s.r}_to_${range.e.r}`;
               XLSX.writeFile(wb, `Absensi_Karyawan_${dateRange}.xlsx`);
@@ -432,7 +437,7 @@ export default function AbsensiKaryawanPage() {
         </table>
       </div>
 
-    
+
       {photoModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
           <div className="bg-white rounded-lg shadow-lg max-w-3xl w-[90%] md:w-auto p-4 md:p-6">

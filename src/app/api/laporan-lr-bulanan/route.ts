@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
       paramIndex++;
     }
 
-    const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
+    const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')} AND plr.archived = FALSE` : 'WHERE plr.archived = FALSE';
 
     // Query untuk mendapatkan data riwayat laporan L/R bulanan
     const query = `
@@ -351,19 +351,15 @@ export async function DELETE(request: NextRequest) {
     await pool.query('BEGIN');
 
     try {
-      // Delete variables first (foreign key constraint)
-      await pool.query('DELETE FROM profit_loss_variable WHERE profit_loss_report_id = $1', [id]);
-      
-      // Delete report
-      await pool.query('DELETE FROM profit_loss_report WHERE id = $1', [id]);
+      // Soft delete report
+      await pool.query('UPDATE profit_loss_report SET archived = TRUE, updated_at = NOW() WHERE id = $1', [id]);
 
       await pool.query('COMMIT');
 
       return NextResponse.json({
         success: true,
-        message: 'Monthly profit loss report deleted successfully'
+        message: 'Monthly profit loss report moved to recycle bin'
       });
-
     } catch (error) {
       await pool.query('ROLLBACK');
       throw error;

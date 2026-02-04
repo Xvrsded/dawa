@@ -98,6 +98,31 @@ export default function Navigation() {
       return "Data Master";
     }
 
+    if (pathname?.startsWith("/central-kitchen-warehouse/laporan")) {
+      if (
+        pathname ===
+        "/central-kitchen-warehouse/laporan/riwayat-laporan-penjualan-wh"
+      ) {
+        return "Laporan & Pembukuan > Riwayat Laporan Penjualan WH";
+      }
+      if (
+        pathname ===
+        "/central-kitchen-warehouse/laporan/riwayat-laporan-pembelian-wh"
+      ) {
+        return "Laporan & Pembukuan > Riwayat Laporan Pembelian WH";
+      }
+      if (pathname === "/central-kitchen-warehouse/laporan/laporan-laba-rugi") {
+        return "Laporan & Pembukuan > Laporan Laba Rugi";
+      }
+      if (
+        pathname ===
+        "/central-kitchen-warehouse/laporan/riwayat-laporan-lr-bulanan"
+      ) {
+        return "Laporan & Pembukuan > Riwayat Laporan L/R Bulanan";
+      }
+      return "Laporan & Pembukuan";
+    }
+
     return displayedSection;
   };
 
@@ -146,12 +171,22 @@ export default function Navigation() {
       return;
     }
 
+    // Halaman Forecasting Outlet
+    if (pathname === "/central-kitchen-warehouse/forecast/forecasting-outlet") {
+      if (currentSection !== "Forecasting Outlet") {
+        setCurrentSection("Forecasting Outlet");
+        setDisplayedSection("Forecasting Outlet");
+        setActiveMenu("Forecasting Outlet");
+      }
+      return;
+    }
+
     // Halaman Forecasting Warehouse
-    if (pathname === "/central-kitchen-warehouse/forecasting-warehouse") {
-      if (currentSection !== "Forecasting Pengiriman") {
-        setCurrentSection("Forecasting Pengiriman");
-        setDisplayedSection("Forecasting Pengiriman");
-        setActiveMenu("Forecasting Pengiriman");
+    if (pathname === "/central-kitchen-warehouse/forecast/forecasting-warehouse") {
+      if (currentSection !== "Forecasting Warehouse") {
+        setCurrentSection("Forecasting Warehouse");
+        setDisplayedSection("Forecasting Warehouse");
+        setActiveMenu("Forecasting Warehouse");
       }
       return;
     }
@@ -160,6 +195,19 @@ export default function Navigation() {
     if (
       pathname === "/central-kitchen-warehouse/inventory/stok-masuk" ||
       pathname === "/central-kitchen-warehouse/stok-masuk"
+    ) {
+      if (currentSection !== "Inventori") {
+        setCurrentSection("Inventori");
+        setDisplayedSection("Inventori");
+        setActiveMenu("Inventori");
+      }
+      return;
+    }
+
+    // Order Supplier List juga submenu Inventori
+    if (
+      pathname ===
+      "/central-kitchen-warehouse/inventory/order-supplier-list"
     ) {
       if (currentSection !== "Inventori") {
         setCurrentSection("Inventori");
@@ -256,6 +304,19 @@ export default function Navigation() {
         setCurrentSection("Monitoring Outlet");
         setDisplayedSection("Monitoring Outlet");
         setActiveMenu("Monitoring Outlet");
+      }
+      return;
+    }
+
+    // Laporan & Pembukuan
+    if (
+      pathname === "/central-kitchen-warehouse/laporan" ||
+      pathname.startsWith("/central-kitchen-warehouse/laporan/")
+    ) {
+      if (currentSection !== "Laporan & Pembukuan") {
+        setCurrentSection("Laporan & Pembukuan");
+        setDisplayedSection("Laporan & Pembukuan");
+        setActiveMenu("Laporan & Pembukuan");
       }
       return;
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import * as XLSX from 'xlsx';
 import {
@@ -10,7 +10,8 @@ import {
   CalendarIcon,
   BuildingIcon,
   ShoppingBagIcon,
-  TrendingUpIcon
+  TrendingUpIcon,
+  TrashIcon
 } from "../../components/Icons";
 
 type CashLedgerRow = {
@@ -56,7 +57,8 @@ export default function RiwayatLaporanPenjualanPage() {
   useEffect(() => {
     const fetchOutlets = async () => {
       try {
-        const response = await fetch('/api/outlet', { credentials: 'include', cache: 'no-store' });
+        // Fetch all outlets with a large limit to ensure we get all of them
+        const response = await fetch('/api/outlet?limit=1000', { credentials: 'include', cache: 'no-store' });
         if (response.status === 401) {
           router.push('/login');
           return;
@@ -73,82 +75,82 @@ export default function RiwayatLaporanPenjualanPage() {
   }, []);
 
   // Fetch sales reports
-  useEffect(() => {
-    const fetchSalesReports = async (): Promise<void> => {
-      setIsLoading(true);
-      try {
-        const params = new URLSearchParams();
-        if (selectedOutlet) params.append("outlet_id", selectedOutlet);
-        if (dateRange && dateRange !== "all") {
-          const endDate = new Date();
-          const startDate = new Date();
-          startDate.setDate(endDate.getDate() - parseInt(dateRange));
-          params.append("start_date", startDate.toISOString().split("T")[0]);
-          params.append("end_date", endDate.toISOString().split("T")[0]);
-        }
-        params.append("type", "in");
-
-        const response = await fetch(`/api/cash-ledger?${params.toString()}`, {
-          credentials: "include",
-          cache: "no-store",
-        });
-        if (response.status === 401) {
-          setErrorMsg("Session habis. Silakan login kembali.");
-          router.push("/login");
-          return;
-        }
-        const data = await response.json();
-
-        if (data.success) {
-          const rows: CashLedgerRow[] = Array.isArray(data.data) ? data.data : [];
-          setSalesReports(rows);
-
-          // Calculate summary
-          const totalSales = rows.reduce(
-            (sum: number, r: CashLedgerRow) => sum + Number(r.amount || 0),
-            0
-          );
-          const totalTransactions = rows.length;
-          const uniqueOutlets = new Set(
-            rows.map((r: CashLedgerRow) => r.outlet_name || "")
-          ).size;
-          const averagePerTransaction = rows.length > 0 ? totalSales / rows.length : 0;
-
-          setSummary({
-            totalSales,
-            totalTransactions,
-            activeOutlets: uniqueOutlets,
-            averagePerTransaction,
-          });
-        }
-      } catch (error) {
-        console.error("Error fetching cash ledger (in):", error);
-      } finally {
-        setIsLoading(false);
+  const fetchSalesReports = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (selectedOutlet) params.append("outlet_id", selectedOutlet);
+      if (dateRange && dateRange !== "all") {
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(endDate.getDate() - parseInt(dateRange));
+        params.append("start_date", startDate.toISOString().split("T")[0]);
+        params.append("end_date", endDate.toISOString().split("T")[0]);
       }
-    };
+      params.append("type", "in");
 
-    void fetchSalesReports();
-  }, [selectedOutlet, dateRange]);
+      const response = await fetch(`/api/cash-ledger?${params.toString()}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (response.status === 401) {
+        setErrorMsg("Session habis. Silakan login kembali.");
+        router.push("/login");
+        return;
+      }
+      const data = await response.json();
 
-  const handleDelete = async (report: SalesReport) => {
+      if (data.success) {
+        const rows: CashLedgerRow[] = Array.isArray(data.data) ? data.data : [];
+        setSalesReports(rows);
+
+        // Calculate summary
+        const totalSales = rows.reduce(
+          (sum: number, r: CashLedgerRow) => sum + Number(r.amount || 0),
+          0
+        );
+        const totalTransactions = rows.length;
+        const uniqueOutlets = new Set(
+          rows.map((r: CashLedgerRow) => r.outlet_name || "")
+        ).size;
+        const averagePerTransaction = rows.length > 0 ? totalSales / rows.length : 0;
+
+        setSummary({
+          totalSales,
+          totalTransactions,
+          activeOutlets: uniqueOutlets,
+          averagePerTransaction,
+        });
+      }
+    } catch (error) {
+      console.error("Error fetching cash ledger (in):", error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [selectedOutlet, dateRange, router]);
+
+  useEffect(() => {
+    fetchSalesReports();
+  }, [fetchSalesReports]);
+
+  const handleDelete = async (report: CashLedgerRow) => {
     if (!confirm('Apakah Anda yakin ingin menghapus laporan ini? Data akan dipindahkan ke Recycle Bin.')) return;
 
     try {
-      const params = new URLSearchParams({
-          id: report.id
-      });
-
-      const response = await fetch(`/api/laporan-penjualan?${params}`, {
+      const response = await fetch('/api/cash-ledger', {
         method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ id: report.id }),
       });
       const result = await response.json();
 
-      if (result.success) {
-        alert("Laporan berhasil dihapus");
-        loadReports();
+      if (response.ok) {
+        alert("Laporan berhasil dihapus (Recycle Bin)");
+        fetchSalesReports();
       } else {
-        alert("Gagal menghapus laporan: " + result.error);
+        alert("Gagal menghapus laporan: " + (result.error || result.message));
       }
     } catch (error) {
       console.error("Error deleting report:", error);
@@ -358,7 +360,11 @@ export default function RiwayatLaporanPenjualanPage() {
             <select
               value={selectedOutlet}
               onChange={(e) => setSelectedOutlet(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none"
+              className="w-full pl-10 pr-4 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none max-h-60 overflow-y-auto"
+              style={{
+                maxHeight: '240px',
+                overflowY: 'auto'
+              }}
             >
               <option value="">Semua Outlet</option>
               {outlets.map((outlet) => (
@@ -552,6 +558,12 @@ export default function RiwayatLaporanPenjualanPage() {
                           className="text-[#1283e3] hover:text-[#0f6bb8] text-sm"
                         >
                           Export
+                        </button>
+                        <button
+                          onClick={() => handleDelete(report)}
+                          className="text-red-500 hover:text-red-700 text-sm ml-2"
+                        >
+                          <TrashIcon className="w-4 h-4" />
                         </button>
                       </div>
                     </td>

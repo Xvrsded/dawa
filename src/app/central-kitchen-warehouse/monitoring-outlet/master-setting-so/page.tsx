@@ -12,10 +12,8 @@ export default function MasterSettingSOPage() {
     "Senin" | "Selasa" | "Rabu" | "Kamis" | "Jumat" | "Sabtu" | "Minggu" | ""
   >("");
   const [aturPeriodeDates, setAturPeriodeDates] = useState<string[]>([]);
-  const [aturMode, setAturMode] = useState<"jadwal" | "barang" | "tolerance">("jadwal");
+  const [aturMode, setAturMode] = useState<"jadwal" | "barang">("jadwal");
   const [editingNamaSoKategori, setEditingNamaSoKategori] = useState<string | null>(null);
-  const [toleranceDays, setToleranceDays] = useState<string>("0");
-  const [toleranceNote, setToleranceNote] = useState<string>("");
   const [barangItems, setBarangItems] = useState<any[]>([]);
   const [barangLoading, setBarangLoading] = useState(false);
   const [barangSearch, setBarangSearch] = useState("");
@@ -151,7 +149,7 @@ export default function MasterSettingSOPage() {
       const label = selectedKategoriOption;
       if (label === "Bahan Baku Harian") return "bahan_baku_harian";
       if (label === "Bahan Baku Mingguan") return "bahan_baku_mingguan";
-      if (label === "Peralatan") return "peralatan";
+      if (label === "Peralatan") return "peralatan_bulanan";
       if (label === "Besar Rutin") return "besar_rutin";
       if (label === "Besar Khusus") return "besar_khusus";
       return null;
@@ -311,7 +309,7 @@ export default function MasterSettingSOPage() {
               if (code === "bahan_baku_harian" || code === "bahan_baku_mingguan") {
                 return "Bahan Baku" as const;
               }
-              if (code === "peralatan") return "Peralatan" as const;
+              if (code === "peralatan_bulanan") return "Peralatan" as const;
               if (code === "besar_rutin") return "Besar Rutin" as const;
               if (code === "besar_khusus") return "Besar Khusus" as const;
               return "";
@@ -451,7 +449,7 @@ export default function MasterSettingSOPage() {
         if (
           row.scheduleType === "harian" &&
           row.isActive &&
-          (row.soCategoryCode === "bahan_baku_mingguan" || row.soCategoryCode === "peralatan") &&
+          (row.soCategoryCode === "bahan_baku_mingguan" || row.soCategoryCode === "peralatan_bulanan") &&
           row.tanggalDisplay &&
           row.tanggalDisplay.trim()
         ) {
@@ -505,7 +503,7 @@ export default function MasterSettingSOPage() {
           !(row.kategori in allowedDatesByKategori) ||
           !(
             row.soCategoryCode === "bahan_baku_mingguan" ||
-            row.soCategoryCode === "peralatan"
+            row.soCategoryCode === "peralatan_bulanan"
           )
         ) {
           return row;
@@ -534,8 +532,6 @@ export default function MasterSettingSOPage() {
     setShowAturModal(false);
     setAturMode("jadwal");
     setEditingNamaSoKategori(null);
-    setToleranceDays("0");
-    setToleranceNote("");
   };
 
   useEffect(() => {
@@ -577,7 +573,7 @@ export default function MasterSettingSOPage() {
     const label = selectedKategoriOption;
     if (label === "Bahan Baku Harian") return "bahan_baku_harian";
     if (label === "Bahan Baku Mingguan") return "bahan_baku_mingguan";
-    if (label === "Peralatan") return "peralatan";
+    if (label === "Peralatan") return "peralatan_bulanan";
     if (label === "Besar Rutin") return "besar_rutin";
     if (label === "Besar Khusus") return "besar_khusus";
     return null;
@@ -655,7 +651,7 @@ export default function MasterSettingSOPage() {
           const code = label === "Bahan Baku Mingguan" ? "bahan_baku_mingguan" : "bahan_baku_harian";
           merged = await fetchByCategory(code);
         } else if (key === "PERALATAN") {
-          merged = await fetchByCategory("peralatan");
+          merged = await fetchByCategory("peralatan_bulanan");
         } else if (key === "BESAR_RUTIN") {
           merged = await fetchByCategory("besar_rutin");
         } else if (key === "BESAR_KHUSUS") {
@@ -751,7 +747,7 @@ export default function MasterSettingSOPage() {
                         const labelToCode: Record<string, string> = {
                           "Bahan Baku Harian": "bahan_baku_harian",
                           "Bahan Baku Mingguan": "bahan_baku_mingguan",
-                          Peralatan: "peralatan",
+                          Peralatan: "peralatan_bulanan",
                           "Besar Rutin": "besar_rutin",
                           "Besar Khusus": "besar_khusus",
                         };
@@ -869,7 +865,7 @@ export default function MasterSettingSOPage() {
             </div>
           </div>
 
-            {/* Kanan: + Atur Item, + Toleransi, Panduan */}
+            {/* Kanan: + Atur Item, Panduan */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -895,43 +891,6 @@ export default function MasterSettingSOPage() {
                 className="px-4 py-2 rounded-md bg-blue-200 hover:bg-blue-300 text-xs sm:text-sm font-semibold text-black disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 + Atur Item
-              </button>
-
-              <button
-                type="button"
-                onClick={async () => {
-                  setAturMode("tolerance");
-                  try {
-                    const res = await fetch("/api/warehouse/so-tolerance", {
-                      method: "POST",
-                      headers: {
-                        "Content-Type": "application/json",
-                        Accept: "application/json",
-                      },
-                      body: JSON.stringify({}),
-                    });
-                    const json = await res.json().catch(() => null);
-                    if (res.ok && json?.success && json.data) {
-                      const days = json.data.tolerance_days;
-                      setToleranceDays(
-                        days === null || days === undefined
-                          ? "0"
-                          : String(days)
-                      );
-                      setToleranceNote(json.data.note ?? "");
-                    } else {
-                      setToleranceDays("0");
-                      setToleranceNote("");
-                    }
-                  } catch {
-                    setToleranceDays("0");
-                    setToleranceNote("");
-                  }
-                  setShowAturModal(true);
-                }}
-                className="px-4 py-2 rounded-md bg-purple-200 hover:bg-purple-300 text-xs sm:text-sm font-semibold text-black"
-              >
-                + Toleransi
               </button>
 
               <button
@@ -1072,8 +1031,6 @@ export default function MasterSettingSOPage() {
               <h3 className="text-sm font-semibold text-gray-900">
                 {aturMode === "barang"
                   ? "Atur Barang"
-                  : aturMode === "tolerance"
-                  ? "Atur Toleransi"
                   : "Atur Jadwal"}
               </h3>
             </div>
@@ -1251,38 +1208,6 @@ export default function MasterSettingSOPage() {
                   </div>
                 </div>
               )
-            ) : aturMode === "tolerance" ? (
-              <div className="space-y-3 mb-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">
-                    Banyak Waktu (hari)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={toleranceDays}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      if (v === "" || /^\d+$/.test(v)) {
-                        setToleranceDays(v);
-                      }
-                    }}
-                    className="w-full px-3 py-2 border rounded-md text-sm text-gray-800"
-                    placeholder="Misal: 3"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">
-                    Catatan
-                  </label>
-                  <textarea
-                    value={toleranceNote}
-                    onChange={(e) => setToleranceNote(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-md text-sm text-gray-800 resize-none min-h-[80px]"
-                    placeholder="Catatan tambahan (opsional)"
-                  />
-                </div>
-              </div>
             ) : (
               <div className="mb-4 space-y-3">
                 {(() => {
@@ -1428,34 +1353,6 @@ export default function MasterSettingSOPage() {
               <button
                 type="button"
                 onClick={async () => {
-                  if (aturMode === "tolerance") {
-                    const trimmed = toleranceDays.trim();
-                    const num = trimmed === "" ? NaN : Number(trimmed);
-                    if (!Number.isInteger(num) || num < 0) {
-                      // Nilai tidak valid, abaikan simpan.
-                      return;
-                    }
-
-                    try {
-                      await fetch("/api/warehouse/so-tolerance", {
-                        method: "POST",
-                        headers: {
-                          "Content-Type": "application/json",
-                          Accept: "application/json",
-                        },
-                        body: JSON.stringify({
-                          tolerance_days: num,
-                          note: toleranceNote,
-                        }),
-                      }).catch(() => undefined);
-                    } catch (e) {
-                      console.error("Gagal menyimpan tolerance SO:", e);
-                    }
-
-                    closeAturModal();
-                    return;
-                  }
-
                   if (aturMode === "barang") {
                     const key = getCurrentKategoriKey();
                     if (key) {
@@ -1688,10 +1585,6 @@ export default function MasterSettingSOPage() {
                 <h4 className="font-bold text-gray-900 mb-1">3. Mengatur Jadwal</h4>
                 <p>Klik tab <b>Jadwal</b> untuk melihat kapan SO dilaksanakan. Centang kotak <b>Status Aktif</b> untuk mengaktifkan jadwal pada hari/tanggal tertentu. Perubahan otomatis tersimpan.</p>
                 <p className="mt-1 text-gray-500 text-xs">Anda juga bisa mengubah jenis jadwal (Harian/Mingguan/Bulanan) lewat tombol di sebelah kategori.</p>
-              </section>
-              <section>
-                <h4 className="font-bold text-gray-900 mb-1">4. Toleransi</h4>
-                <p>Gunakan tombol <b>+ Toleransi</b> untuk mengatur batas waktu keterlambatan input SO.</p>
               </section>
             </div>
             <div className="px-6 py-4 bg-gray-50 text-right">

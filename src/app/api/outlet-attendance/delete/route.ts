@@ -17,6 +17,20 @@ export async function POST(req: NextRequest) {
     // Start transaction
     await query("BEGIN");
 
+    // Ensure deleted_items table exists (Generic Recycle Bin)
+    await query(`
+      CREATE TABLE IF NOT EXISTS deleted_items (
+        id SERIAL PRIMARY KEY,
+        name TEXT,
+        data_type VARCHAR(50),
+        original_id TEXT,
+        data TEXT,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW(),
+        archived BOOLEAN DEFAULT FALSE
+      )
+    `);
+
     try {
       // Move to recycle bin first
       for (const id of ids) {
@@ -43,12 +57,12 @@ export async function POST(req: NextRequest) {
           LEFT JOIN "user" u ON u.id = oa.user_id
           WHERE oa.id = $1
         `;
-        
+
         const attendanceResult = await query(attendanceQuery, [id]);
-        
+
         if (attendanceResult.length > 0) {
           const attendance = attendanceResult[0];
-          
+
           // Insert into recycle bin
           const recycleQuery = `
             INSERT INTO deleted_items (
@@ -61,7 +75,7 @@ export async function POST(req: NextRequest) {
               archived
             ) VALUES ($1, $2, $3, $4, NOW(), NOW(), false)
           `;
-          
+
           await query(recycleQuery, [
             attendance.nama || `Absensi - ${attendance.outlet_name}`,
             'attendance',
@@ -77,14 +91,14 @@ export async function POST(req: NextRequest) {
         DELETE FROM outlet_attendance 
         WHERE id IN (${placeholders})
       `;
-      
+
       await query(deleteQuery, ids);
 
       await query("COMMIT");
 
-      return NextResponse.json({ 
-        ok: true, 
-        message: `Successfully deleted ${ids.length} attendance records` 
+      return NextResponse.json({
+        ok: true,
+        message: `Successfully deleted ${ids.length} attendance records`
       });
 
     } catch (error) {
