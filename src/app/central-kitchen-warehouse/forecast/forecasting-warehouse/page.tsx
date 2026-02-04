@@ -353,10 +353,14 @@ export default function ForecastingWarehousePage() {
       // Jika tidak ada status dipilih, jangan batasi berdasarkan status
       if (statusFilter.size > 0 && !statusFilter.has(item.status)) return false;
 
+      // Bucket coverage mengikuti batasan baru:
+      // Defisit: coverage <= 0
+      // Risky  : 0 < coverage < 1
+      // Aman   : coverage >= 1
       let coverageBucket: string;
-      if (item.coverage < 1.0) coverageBucket = '<1.0';
-      else if (item.coverage >= 1.0 && item.coverage <= 1.2) coverageBucket = '1.0-1.2';
-      else coverageBucket = '>1.2';
+      if (item.coverage <= 0) coverageBucket = '≤0';
+      else if (item.coverage < 1) coverageBucket = '0–1';
+      else coverageBucket = '≥1';
       // Jika tidak ada bucket coverage dipilih, jangan batasi berdasarkan coverage
       if (coverageFilter.size > 0 && !coverageFilter.has(coverageBucket)) return false;
 
@@ -663,7 +667,7 @@ export default function ForecastingWarehousePage() {
         {/* Main Content: Table and Multiplier */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-10 bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4 max-w-full overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4 max-w-full">
               <div className="flex-1 flex flex-wrap items-center gap-2 sm:gap-3">
                 <input
                   type="text"
@@ -708,18 +712,23 @@ export default function ForecastingWarehousePage() {
                       <span className="text-[9px] text-gray-500">▼</span>
                     </button>
                     {showCoverageDropdown && (
-                      <div className="absolute z-20 mt-1 w-40 bg-white border border-gray-200 rounded-md shadow-lg p-2 space-y-1">
-                        {['<1.0', '1.0-1.2', '>1.2'].map((c) => (
-                          <label key={c} className="flex items-center gap-2 text-[11px] text-gray-700 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={coverageFilter.has(c)}
-                              onChange={() => toggleCoverage(c)}
-                              className="h-3 w-3 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
-                            />
-                            <span>{c}</span>
-                          </label>
-                        ))}
+                      <div className="absolute z-20 mt-1 w-44 bg-white border border-gray-200 rounded-md shadow-lg p-2 space-y-1">
+                        {['≤0', '0–1', '≥1'].map((label) => {
+                          // Key internal harus konsisten dengan bucket di filteredDetails
+                          const key = label.startsWith('≤0') ? '≤0' : label.startsWith('0–1') ? '0–1' : '≥1';
+                          const checked = coverageFilter.has(key);
+                          return (
+                            <label key={label} className="flex items-center gap-2 text-[11px] text-gray-700 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleCoverage(key)}
+                                className="h-3 w-3 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
+                              />
+                              <span>{label}</span>
+                            </label>
+                          );
+                        })}
                       </div>
                     )}
                   </div>

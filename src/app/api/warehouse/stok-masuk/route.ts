@@ -159,6 +159,8 @@ export async function POST(request: NextRequest) {
       received_at,
       status,
       note,
+      purchase_order_id,
+      source_type,
     } = await request.json();
 
     console.log("[warehouse/stok-masuk] Creating goods receipt:", invoice_number);
@@ -212,11 +214,16 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const normalizedSourceType =
+      (source_type || "").toString().toUpperCase() === "PO" ? "PO" : "MANUAL";
+
     const result = await query(
-      "INSERT INTO goods_receipt (warehouse_id, supplier_id, invoice_number, received_at, status, note, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW()) RETURNING id, warehouse_id, supplier_id, invoice_number, received_at, status, note, created_at, updated_at",
+      "INSERT INTO goods_receipt (warehouse_id, supplier_id, purchase_order_id, source_type, invoice_number, received_at, status, note, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW()) RETURNING id, warehouse_id, supplier_id, purchase_order_id, source_type, invoice_number, received_at, status, note, created_at, updated_at",
       [
         effectiveWarehouseId,
         supplier_id || null,
+        purchase_order_id || null,
+        normalizedSourceType,
         invoice_number || null,
         received_at || null,
         status || null,
