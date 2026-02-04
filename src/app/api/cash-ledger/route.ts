@@ -213,27 +213,9 @@ export async function GET(req: Request) {
 
     // Filter archived = false
     where.push("cl.archived = FALSE");
-    where.push("clc.archived = FALSE");
-
-    // Filter tanggal
-    // - Jika date diset, ambil tanggal itu
-    // - Jika start/end diset, ambil rentang
-    // - Jika tidak ada filter tanggal, batasi 1 bulan terakhir
-    if (dateParam) {
-      values.push(dateParam);
-      where.push(`DATE(cl.created_at) = $${values.length}`);
-    } else if (startDateParam && endDateParam) {
-      values.push(startDateParam);
-      values.push(endDateParam);
-      where.push(
-        `DATE(cl.created_at) BETWEEN $${values.length - 1} AND $${values.length}`
-      );
-    } else if (startDateParam) {
-      values.push(startDateParam);
-      where.push(`DATE(cl.created_at) >= $${values.length}`);
-    } else if (endDateParam) {
-      values.push(endDateParam);
-      where.push(`DATE(cl.created_at) <= $${values.length}`);
+    if (scope !== "global" && dateParam) {
+      // Mode normal: boleh minta tanggal spesifik
+      where.push(`DATE(cl.created_at) = '${dateParam}'`);
     } else {
       where.push("cl.created_at >= NOW() - INTERVAL '1 month'");
     }

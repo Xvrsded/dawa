@@ -15,8 +15,10 @@ import {
   PhoneIcon,
   UserIcon,
   BuildingIcon,
-  HomeIcon
-} from "../../components/Icons";
+  HomeIcon,
+  Eye,
+  EyeOff
+} from "lucide-react";
 
 interface OutletData {
   id: string;
@@ -32,6 +34,10 @@ interface OutletData {
   alamatRumahPenjaga: string;
   namaPemilik: string[];
   waPemilik: string[];
+  ownerUsername: string[];
+  ownerEmail: string[];
+  ownerPassword: string[];
+  ownerPasswordConfirm: string[];
   akunPenjagaFullName: string;
   akunPenjagaPhone: string;
   akunPenjagaUsername: string;
@@ -54,6 +60,14 @@ export default function OutletCrudPage() {
   const [passwordError, setPasswordError] = useState<string>("");
   const [showKeeperPassword, setShowKeeperPassword] = useState(false);
   const [showKeeperPasswordConfirm, setShowKeeperPasswordConfirm] = useState(false);
+  // Owner password visibility states
+  const [showOwnerPasswords, setShowOwnerPasswords] = useState<boolean[]>([]);
+  const [showOwnerPasswordConfirms, setShowOwnerPasswordConfirms] = useState<boolean[]>([]);
+  // Investor selection modal states
+  const [showInvestorModal, setShowInvestorModal] = useState(false);
+  const [existingInvestors, setExistingInvestors] = useState<any[]>([]);
+  const [selectedInvestor, setSelectedInvestor] = useState<any>(null);
+  const [showInvestorList, setShowInvestorList] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -71,6 +85,11 @@ export default function OutletCrudPage() {
     alamatRumahPenjaga: "",
     namaPemilik: [""],
     waPemilik: [""],
+    // User account data for each owner
+    ownerUsername: [""],
+    ownerEmail: [""],
+    ownerPassword: [""],
+    ownerPasswordConfirm: [""],
     akunPenjagaFullName: "",
     akunPenjagaPhone: "",
     akunPenjagaUsername: "",
@@ -175,10 +194,15 @@ export default function OutletCrudPage() {
 
   // Download Template function
   const handleDownloadTemplate = () => {
+    // Configuration for dynamic owner columns
+    const maxOwners = 3; // Bisa diubah sesuai kebutuhan
+    
     // 1. Prepare Data
     const title = [["TEMPLATE IMPORT AKUN OUTLET"]];
     const instruction = [["PENTING: Isi semua kolom yang diperlukan. Kode Outlet digunakan sebagai ID untuk update data."]];
-    const headers = [[
+    
+    // Build headers dynamically
+    const baseHeaders = [
       "No",
       "Kode Outlet",
       "Nama Outlet",
@@ -195,18 +219,62 @@ export default function OutletCrudPage() {
       "Nama Lengkap Akun Penjaga",
       "Email Akun Penjaga",
       "No. WA Akun Penjaga",
-      "Password Akun Penjaga",
-      "Nama Pemilik 1",
-      "WA Pemilik 1",
-      "Nama Pemilik 2",
-      "WA Pemilik 2",
-      "Nama Pemilik 3",
-      "WA Pemilik 3"
-    ]];
+      "Password Akun Penjaga"
+    ];
+    
+    // Add owner columns dynamically
+    const ownerHeaders = [];
+    for (let i = 1; i <= maxOwners; i++) {
+      ownerHeaders.push(
+        `Username Pemilik ${i}`,
+        `Nama Pemilik ${i}`,
+        `WA Pemilik ${i}`,
+        `Email Pemilik ${i}`,
+        `Password Pemilik ${i}`
+      );
+    }
+    
+    const headers = [baseHeaders.concat(ownerHeaders)];
+    
+    // Build column widths dynamically
+    const baseWidths = [
+      { wch: 5 },  // No
+      { wch: 12 }, // Kode Outlet
+      { wch: 25 }, // Nama Outlet
+      { wch: 20 }, // Nama Penjaga Outlet
+      { wch: 18 }, // No. WhatsApp Outlet
+      { wch: 30 }, // Alamat Outlet
+      { wch: 30 }, // Alamat Rumah Penjaga
+      { wch: 25 }, // Link Google Maps
+      { wch: 12 }, // Latitude
+      { wch: 12 }, // Longitude
+      { wch: 15 }, // Jam Masuk
+      { wch: 15 }, // Jam Pulang
+      { wch: 20 }, // Username Akun
+      { wch: 25 }, // Nama Lengkap Akun
+      { wch: 25 }, // Email Akun
+      { wch: 18 }, // No WA Akun
+      { wch: 20 }, // Password Akun
+    ];
+    
+    // Add owner column widths dynamically
+    const ownerWidths = [];
+    for (let i = 1; i <= maxOwners; i++) {
+      ownerWidths.push(
+        { wch: 18 }, // Username Pemilik
+        { wch: 20 }, // Nama Pemilik
+        { wch: 15 }, // WA Pemilik
+        { wch: 25 }, // Email Pemilik
+        { wch: 20 }  // Password Pemilik
+      );
+    }
+    
+    const columnWidths = baseWidths.concat(ownerWidths);
 
     // Generate 5 empty rows for example
+    const totalColumns = baseHeaders.length + (maxOwners * 5);
     const blankRows = Array.from({ length: 5 }, (_, index) => [
-      index + 1, "", "", "", "", "", "", "", "", "", "15:00", "01:00", "", "", "", "", "", "", "", "", "", "", ""
+      index + 1, ...Array(totalColumns - 1).fill("")
     ]);
 
     // Combined Data (Array of Arrays)
@@ -292,36 +360,12 @@ export default function OutletCrudPage() {
 
     // 5. Merge Cells
     worksheet["!merges"] = [
-      { s: { r: 0, c: 0 }, e: { r: 0, c: 22 } }, // Title
-      { s: { r: 1, c: 0 }, e: { r: 1, c: 22 } }, // Instruction
+      { s: { r: 0, c: 0 }, e: { r: 0, c: totalColumns - 1 } }, // Title
+      { s: { r: 1, c: 0 }, e: { r: 1, c: totalColumns - 1 } }, // Instruction
     ];
 
     // 6. Column Widths
-    worksheet['!cols'] = [
-      { wch: 5 },  // No
-      { wch: 12 }, // Kode Outlet
-      { wch: 25 }, // Nama Outlet
-      { wch: 20 }, // Nama Penjaga Outlet
-      { wch: 18 }, // No. WhatsApp Outlet
-      { wch: 30 }, // Alamat Outlet
-      { wch: 30 }, // Alamat Rumah Penjaga
-      { wch: 25 }, // Link Google Maps
-      { wch: 12 }, // Latitude
-      { wch: 12 }, // Longitude
-      { wch: 15 }, // Jam Masuk
-      { wch: 15 }, // Jam Pulang
-      { wch: 20 }, // Username Akun
-      { wch: 25 }, // Nama Lengkap Akun
-      { wch: 25 }, // Email Akun
-      { wch: 18 }, // No WA Akun
-      { wch: 20 }, // Password Akun
-      { wch: 20 }, // Nama Pemilik 1
-      { wch: 15 }, // WA Pemilik 1
-      { wch: 20 }, // Nama Pemilik 2
-      { wch: 15 }, // WA Pemilik 2
-      { wch: 20 }, // Nama Pemilik 3
-      { wch: 15 }, // WA Pemilik 3
-    ];
+    worksheet['!cols'] = columnWidths;
 
     // Row Heights
     worksheet['!rows'] = [
@@ -381,27 +425,43 @@ export default function OutletCrudPage() {
           continue;
         }
 
-        // Owners mapping
-        const namaPemilikArray = [];
-        const waPemilikArray = [];
+        // Owners mapping - Dynamic untuk support username, email, password
+        const namaPemilikArray: string[] = [];
+        const waPemilikArray: string[] = [];
+        const ownerUsernameArray: string[] = [];
+        const ownerEmailArray: string[] = [];
+        const ownerPasswordArray: string[] = [];
 
-        // Check for unified format (Pemilik 1, 2, 3)
-        if (normalizedRow['namapemilik1']) {
-          namaPemilikArray.push(normalizedRow['namapemilik1']);
-          waPemilikArray.push(normalizedRow['wapemilik1'] || "");
+        // Configuration untuk max owners (sama dengan template)
+        const maxOwners = 3;
+
+        // Check for unified format (Pemilik 1, 2, 3) dengan data lengkap
+        for (let i = 1; i <= maxOwners; i++) {
+          const username = normalizedRow[`usernamepemilik${i}`];
+          const nama = normalizedRow[`namapemilik${i}`];
+          const wa = normalizedRow[`wapemilik${i}`];
+          const email = normalizedRow[`emailpemilik${i}`];
+          const password = normalizedRow[`passwordpemilik${i}`];
+
+          // Jika ada nama atau username, tambahkan ke array
+          if (nama || username) {
+            namaPemilikArray.push(nama || "");
+            waPemilikArray.push(wa || "");
+            ownerUsernameArray.push(username || "");
+            ownerEmailArray.push(email || "");
+            ownerPasswordArray.push(password || "");
+          }
         }
-        if (normalizedRow['namapemilik2']) {
-          namaPemilikArray.push(normalizedRow['namapemilik2']);
-          waPemilikArray.push(normalizedRow['wapemilik2'] || "");
-        }
-        if (normalizedRow['namapemilik3']) {
-          namaPemilikArray.push(normalizedRow['namapemilik3']);
-          waPemilikArray.push(normalizedRow['wapemilik3'] || "");
-        }
-        // Fallback for misc keys if user modified header (legacy support)
-        if (namaPemilikArray.length === 0 && normalizedRow['namapemilik']) {
-          namaPemilikArray.push(normalizedRow['namapemilik']);
-          waPemilikArray.push(normalizedRow['wapemilik'] || "");
+
+        // Fallback untuk format lama jika tidak ada format baru
+        if (namaPemilikArray.length === 0) {
+          if (normalizedRow['namapemilik']) {
+            namaPemilikArray.push(normalizedRow['namapemilik']);
+            waPemilikArray.push(normalizedRow['wapemilik'] || "");
+            ownerUsernameArray.push(normalizedRow['usernamepemilik'] || "");
+            ownerEmailArray.push(normalizedRow['emailpemilik'] || "");
+            ownerPasswordArray.push(normalizedRow['passwordpemilik'] || "");
+          }
         }
 
         // Coordinate parsing from Link or Text
@@ -428,10 +488,13 @@ export default function OutletCrudPage() {
 
           ownerNames: namaPemilikArray,
           ownerWas: waPemilikArray,
+          ownerUsernames: ownerUsernameArray,
+          ownerEmails: ownerEmailArray,
+          ownerPasswords: ownerPasswordArray,
 
           // Keeper Info
           keeperDisplayName: normalizedRow['namapenjagaoutlet'] || normalizedRow['namapenjaga'] || "",
-          keeperWa: normalizedRow['nowhatsappoutlet'] || normalizedRow['whatsapp'] || "", // Defaulting keeper WA same as outlet WA if not specific, but usually outlet wa = keeper wa in simple version
+          keeperWa: normalizedRow['nowhatsappoutlet'] || normalizedRow['whatsapp'] || "",
 
           // Keeper Account Info
           keeperUsername: normalizedRow['usernameakunpenjaga'] || "",
@@ -445,6 +508,57 @@ export default function OutletCrudPage() {
         };
 
         try {
+          // Cek owner yang sudah ada di database untuk menghindari duplikasi
+          const existingOwnersCheck = await Promise.all(
+            ownerUsernameArray.map(async (username, index) => {
+              const ownerName = namaPemilikArray[index];
+              const ownerEmail = ownerEmailArray[index];
+              const ownerWa = waPemilikArray[index];
+              
+              if (!username && !ownerEmail && !ownerName && !ownerWa) return null;
+              
+              try {
+                // Cek berdasarkan username, email, nama, atau WA
+                const params = new URLSearchParams();
+                if (username) params.append('username', username);
+                if (ownerEmail) params.append('email', ownerEmail);
+                if (ownerName) params.append('ownerName', ownerName);
+                if (ownerWa) params.append('waNumber', ownerWa);
+                
+                const checkRes = await fetch(`/api/user/check-existing-crud-outlet-management?${params.toString()}`);
+                if (checkRes.ok) {
+                  const checkData = await checkRes.json();
+                  return {
+                    index,
+                    username,
+                    email: ownerEmail,
+                    ownerName,
+                    waNumber: ownerWa,
+                    action: checkData.action,
+                    exists: checkData.success,
+                    data: checkData.data,
+                    existingData: checkData.existingData,
+                    message: checkData.message
+                  };
+                }
+              } catch (error) {
+                console.warn(`Failed to check existing owner for ${username || ownerName}:`, error);
+              }
+              return null;
+            })
+          );
+
+          // Filter hasil yang tidak null
+          const existingOwnersResults = existingOwnersCheck.filter(result => result !== null);
+          
+          // Log untuk tracking
+          if (existingOwnersResults.length > 0) {
+            console.log(`Found ${existingOwnersResults.length} existing owners for outlet ${namaOutlet}:`);
+            existingOwnersResults.forEach(result => {
+              console.log(`- Owner ${result.index}: ${result.action} - ${result.message?.userCheck || result.message?.outletOwnerCheck}`);
+            });
+          }
+
           // Check if outlet exists by code
           const existingOutlet = outlets.find(o => o.code === payload.code && payload.code);
           const method = existingOutlet ? "PUT" : "POST";
@@ -452,6 +566,9 @@ export default function OutletCrudPage() {
           if (existingOutlet) {
             (payload as any).id = existingOutlet.id;
           }
+
+          // Tambahkan informasi owner yang sudah ada ke payload
+          (payload as any).existingOwners = existingOwnersResults;
 
           const res = await fetch("/api/outlet", {
             method,
@@ -499,6 +616,17 @@ export default function OutletCrudPage() {
             alamatRumahPenjaga: o.mess_adress ?? "",
             namaPemilik: ownerNames.length ? ownerNames : [],
             waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
+            // Owner user account fields
+            ownerUsername: (() => {
+              const usernames = o.owner_usernames && o.owner_usernames.trim() ? o.owner_usernames.split(',').map((u: string) => u.trim()).filter(Boolean) : [];
+              return usernames;
+            })(),
+            ownerEmail: (() => {
+              const emails = o.owner_emails && o.owner_emails.trim() ? o.owner_emails.split(',').map((e: string) => e.trim()).filter(Boolean) : [];
+              return emails;
+            })(),
+            ownerPassword: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
+            ownerPasswordConfirm: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
             akunPenjagaFullName: o.keeper_account_full_name || "",
             akunPenjagaPhone: o.keeper_account_phone || "",
             akunPenjagaUsername: o.keeper_account_username || "",
@@ -545,10 +673,15 @@ export default function OutletCrudPage() {
       return;
     }
 
+    // Configuration for dynamic owner columns (sama dengan template)
+    const maxOwners = 3;
+
     // 1. Prepare Data
     const title = [["DAFTAR AKUN OUTLET"]];
     const instruction = [["Data outlet yang telah terdaftar dalam sistem"]];
-    const headers = [[
+    
+    // Build headers dynamically (sama dengan template)
+    const baseHeaders = [
       "No",
       "Kode Outlet",
       "Nama Outlet",
@@ -565,20 +698,30 @@ export default function OutletCrudPage() {
       "Nama Lengkap Akun Penjaga",
       "Email Akun Penjaga",
       "No. WA Akun Penjaga",
-      "Password Akun Penjaga",
-      "Nama Pemilik 1",
-      "WA Pemilik 1",
-      "Nama Pemilik 2",
-      "WA Pemilik 2",
-      "Nama Pemilik 3",
-      "WA Pemilik 3"
-    ]];
+      "Password Akun Penjaga"
+    ];
+    
+    // Add owner columns dynamically
+    const ownerHeaders = [];
+    for (let i = 1; i <= maxOwners; i++) {
+      ownerHeaders.push(
+        `Username Pemilik ${i}`,
+        `Nama Pemilik ${i}`,
+        `WA Pemilik ${i}`,
+        `Email Pemilik ${i}`,
+        `Password Pemilik ${i}`
+      );
+    }
+    
+    const headers = [baseHeaders.concat(ownerHeaders)];
 
     // Format real data
     const dataRows = dataToExport.map((outlet, index) => {
       // Helper to safely get owner info
-      const getOwner = (i: number) => outlet.namaPemilik[i] || "";
+      const getOwnerName = (i: number) => outlet.namaPemilik[i] || "";
       const getOwnerWa = (i: number) => outlet.waPemilik[i] || "";
+      const getOwnerUsername = (i: number) => outlet.ownerUsername[i] || "";
+      const getOwnerEmail = (i: number) => outlet.ownerEmail[i] || "";
 
       // Generate Maps Link if Lat/Lng exists
       let mapsLink = "";
@@ -586,7 +729,8 @@ export default function OutletCrudPage() {
         mapsLink = `https://www.google.com/maps?q=${outlet.latitude},${outlet.longitude}`;
       }
 
-      return [
+      // Build row data dynamically
+      const baseRow = [
         index + 1,
         outlet.code || "",
         outlet.namaOutlet,
@@ -603,14 +747,22 @@ export default function OutletCrudPage() {
         outlet.akunPenjagaFullName,
         outlet.akunPenjagaEmail,
         outlet.akunPenjagaPhone,
-        "", // Password not exported
-        getOwner(0),
-        getOwnerWa(0),
-        getOwner(1),
-        getOwnerWa(1),
-        getOwner(2),
-        getOwnerWa(2)
+        "" // Password tidak diexport untuk keamanan
       ];
+
+      // Add owner data dynamically
+      const ownerData = [];
+      for (let i = 0; i < maxOwners; i++) {
+        ownerData.push(
+          getOwnerUsername(i),  // Username Pemilik
+          getOwnerName(i),     // Nama Pemilik
+          getOwnerWa(i),       // WA Pemilik
+          getOwnerEmail(i),    // Email Pemilik
+          ""                   // Password kosong untuk keamanan
+        );
+      }
+
+      return baseRow.concat(ownerData);
     });
 
     // Combined Data
@@ -668,6 +820,7 @@ export default function OutletCrudPage() {
 
     // 4. Apply Styles
     const range = XLSX.utils.decode_range(worksheet['!ref'] as string);
+    const totalColumns = baseHeaders.length + (maxOwners * 5);
 
     for (let R = range.s.r; R <= range.e.r; ++R) {
       for (let C = range.s.c; C <= range.e.c; ++C) {
@@ -681,7 +834,7 @@ export default function OutletCrudPage() {
         } else if (R === 2) {
           worksheet[cellAddress].s = headerStyle;
         } else {
-          // Center No and some short columns
+          // Center No column
           if (C === 0) {
             worksheet[cellAddress].s = centerStyle;
           } else {
@@ -691,14 +844,14 @@ export default function OutletCrudPage() {
       }
     }
 
-    // 5. Merge Cells
+    // 5. Merge Cells (dinamis)
     worksheet["!merges"] = [
-      { s: { r: 0, c: 0 }, e: { r: 0, c: 22 } }, // Title
-      { s: { r: 1, c: 0 }, e: { r: 1, c: 22 } }, // Instruction
+      { s: { r: 0, c: 0 }, e: { r: 0, c: totalColumns - 1 } }, // Title
+      { s: { r: 1, c: 0 }, e: { r: 1, c: totalColumns - 1 } }, // Instruction
     ];
 
-    // 5. Column Widths
-    worksheet['!cols'] = [
+    // 6. Column Widths (dinamis - sama dengan template)
+    const baseWidths = [
       { wch: 5 },  // No
       { wch: 12 }, // Kode Outlet
       { wch: 25 }, // Nama Outlet
@@ -716,48 +869,38 @@ export default function OutletCrudPage() {
       { wch: 25 }, // Email Akun
       { wch: 18 }, // No WA Akun
       { wch: 20 }, // Password Akun
-      { wch: 20 }, // Nama Pemilik 1
-      { wch: 15 }, // WA Pemilik 1
-      { wch: 20 }, // Nama Pemilik 2
-      { wch: 15 }, // WA Pemilik 2
-      { wch: 20 }, // Nama Pemilik 3
-      { wch: 15 }, // WA Pemilik 3
     ];
+    
+    // Add owner column widths dynamically
+    const ownerWidths = [];
+    for (let i = 1; i <= maxOwners; i++) {
+      ownerWidths.push(
+        { wch: 18 }, // Username Pemilik
+        { wch: 20 }, // Nama Pemilik
+        { wch: 15 }, // WA Pemilik
+        { wch: 25 }, // Email Pemilik
+        { wch: 20 }  // Password Pemilik
+      );
+    }
+    
+    worksheet['!cols'] = baseWidths.concat(ownerWidths);
 
-    // 6. Footer Credit
+    // 7. Footer Credit
     const footerRow = data.length;
     XLSX.utils.sheet_add_aoa(worksheet, [["Created by leeasy.id"]], { origin: { r: footerRow, c: 0 } });
     if (!worksheet["!merges"]) worksheet["!merges"] = [];
-    worksheet["!merges"].push({ s: { r: footerRow, c: 0 }, e: { r: footerRow, c: 22 } });
-    const footerRef = XLSX.utils.encode_cell({ r: footerRow, c: 0 });
-    if (!worksheet[footerRef]) worksheet[footerRef] = { t: 's', v: "Created by leeasy.id" };
-    worksheet[footerRef].s = {
-      font: { italic: true, sz: 10, color: { rgb: "555555" } },
-      alignment: { horizontal: "center", vertical: "center" }
+    worksheet["!merges"].push({ s: { r: footerRow, c: 0 }, e: { r: footerRow, c: totalColumns - 1 } });
+    worksheet[`A${footerRow + 1}`].s = {
+      font: { italic: true, color: { rgb: "7a8190" }, sz: 10 },
+      alignment: { horizontal: "center" }
     };
 
-    // Update range
-    const rangeRef = XLSX.utils.decode_range(worksheet['!ref'] as string);
-    rangeRef.e.r = footerRow;
-    worksheet['!ref'] = XLSX.utils.encode_range(rangeRef);
-
-    // Row Heights
-    worksheet['!rows'] = [
-      { hpt: 30 }, // Title height
-      { hpt: 40 }, // Instruction height
-      { hpt: 30 }, // Header height
-    ];
-
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Daftar Outlet");
-
-    // Generate file name with timestamp
-    const date = new Date();
-    const fileName = `Daftar_Outlet_${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}.xlsx`;
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Data Outlet");
 
     // Save file
-    XLSX.writeFile(workbook, fileName);
-    showFeedback('success', 'Data berhasil diexport ke Excel');
-    setShowExportModal(false);
+    const date = new Date().toISOString().split('T')[0];
+    XLSX.writeFile(workbook, `Data_Outlet_${date}.xlsx`);
+    showFeedback('success', 'Data berhasil diexport!');
   };
 
   // Export to PDF function
@@ -898,6 +1041,17 @@ export default function OutletCrudPage() {
               alamatRumahPenjaga: o.mess_adress ?? "",
               namaPemilik: ownerNames.length ? ownerNames : [],
               waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
+              // Owner user account fields
+              ownerUsername: (() => {
+                const usernames = o.owner_usernames && o.owner_usernames.trim() ? o.owner_usernames.split(',').map((u: string) => u.trim()).filter(Boolean) : [];
+                return usernames;
+              })(),
+              ownerEmail: (() => {
+                const emails = o.owner_emails && o.owner_emails.trim() ? o.owner_emails.split(',').map((e: string) => e.trim()).filter(Boolean) : [];
+                return emails;
+              })(),
+              ownerPassword: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
+              ownerPasswordConfirm: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
               akunPenjagaFullName: o.keeper_account_full_name || "",
               akunPenjagaPhone: o.keeper_account_phone || "",
               akunPenjagaUsername: o.keeper_account_username || "",
@@ -915,8 +1069,9 @@ export default function OutletCrudPage() {
           });
           setOutlets(mapped);
         }
-      } catch (e) {
-        console.error('Error fetching outlets', e);
+      } catch (e: unknown) {
+        console.error('❌ Error fetching outlets', e);
+        console.error('❌ Error details:', e instanceof Error ? e.message : String(e), e instanceof Error ? e.stack : 'No stack trace');
       } finally {
         setIsLoading(false);
       }
@@ -929,7 +1084,21 @@ export default function OutletCrudPage() {
       ...prev,
       namaPemilik: [...prev.namaPemilik, ""],
       waPemilik: [...prev.waPemilik, ""],
+      ownerUsername: [...prev.ownerUsername, ""],
+      ownerEmail: [...prev.ownerEmail, ""],
+      ownerPassword: [...prev.ownerPassword, ""],
+      ownerPasswordConfirm: [...prev.ownerPasswordConfirm, ""],
     }));
+    
+    // Initialize password visibility for new owner
+    setShowOwnerPasswords(prev => {
+      const updated = [...prev, false];
+      return updated;
+    });
+    setShowOwnerPasswordConfirms(prev => {
+      const updated = [...prev, false];
+      return updated;
+    });
   };
 
   const handleRemovePemilik = (index: number) => {
@@ -942,7 +1111,15 @@ export default function OutletCrudPage() {
       ...prev,
       namaPemilik: prev.namaPemilik.filter((_, i) => i !== index),
       waPemilik: prev.waPemilik.filter((_, i) => i !== index),
+      ownerUsername: prev.ownerUsername.filter((_, i) => i !== index),
+      ownerEmail: prev.ownerEmail.filter((_, i) => i !== index),
+      ownerPassword: prev.ownerPassword.filter((_, i) => i !== index),
+      ownerPasswordConfirm: prev.ownerPasswordConfirm.filter((_, i) => i !== index),
     }));
+    
+    // Remove password visibility for removed owner
+    setShowOwnerPasswords(prev => prev.filter((_, i) => i !== index));
+    setShowOwnerPasswordConfirms(prev => prev.filter((_, i) => i !== index));
   };
 
   const handlePemilikChange = (index: number, value: string) => {
@@ -959,8 +1136,68 @@ export default function OutletCrudPage() {
     }));
   };
 
+  const handleOwnerUsernameChange = (index: number, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      ownerUsername: prev.ownerUsername.map((username, i) => i === index ? value : username)
+    }));
+  };
+
+  const handleOwnerEmailChange = (index: number, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      ownerEmail: prev.ownerEmail.map((email, i) => i === index ? value : email)
+    }));
+  };
+
+  const handleOwnerPasswordChange = (index: number, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      ownerPassword: prev.ownerPassword.map((password, i) => i === index ? value : password)
+    }));
+  };
+
+  const handleOwnerPasswordConfirmChange = (index: number, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      ownerPasswordConfirm: prev.ownerPasswordConfirm.map((password, i) => i === index ? value : password)
+    }));
+  };
+
+  const toggleOwnerPasswordVisibility = (index: number) => {
+    setShowOwnerPasswords(prev => 
+      prev.map((visible, i) => i === index ? !visible : visible)
+    );
+  };
+
+  const toggleOwnerPasswordConfirmVisibility = (index: number) => {
+    setShowOwnerPasswordConfirms(prev => 
+      prev.map((visible, i) => i === index ? !visible : visible)
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate owner passwords
+    for (let i = 0; i < formData.ownerUsername.length; i++) {
+      const username = formData.ownerUsername[i]?.trim();
+      const password = formData.ownerPassword[i];
+      const passwordConfirm = formData.ownerPasswordConfirm[i];
+      
+      if (username && password) {
+        const complexityError = validateKeeperPassword(password);
+        if (complexityError) {
+          setPasswordError(`Password owner ${i + 1}: ${complexityError}`);
+          return;
+        }
+        if (password !== passwordConfirm) {
+          setPasswordError(`Password owner ${i + 1} dan konfirmasi password tidak sama.`);
+          return;
+        }
+      }
+    }
+    
     if (formData.akunPenjagaPassword) {
       const complexityError = validateKeeperPassword(formData.akunPenjagaPassword);
       if (complexityError) {
@@ -989,6 +1226,10 @@ export default function OutletCrudPage() {
           technician_pic_id: undefined,
           ownerNames: formData.namaPemilik,
           ownerWas: formData.waPemilik,
+          // Owner user account data
+          ownerUsernames: formData.ownerUsername,
+          ownerEmails: formData.ownerEmail,
+          ownerPasswords: formData.ownerPassword,
           keeperDisplayName: formData.namaPenjaga,
           keeperWa: formData.nomorWa,
           keeperUsername: formData.akunPenjagaUsername,
@@ -1018,6 +1259,10 @@ export default function OutletCrudPage() {
           technician_pic_id: undefined,
           ownerNames: formData.namaPemilik,
           ownerWas: formData.waPemilik,
+          // Owner user account data
+          ownerUsernames: formData.ownerUsername,
+          ownerEmails: formData.ownerEmail,
+          ownerPasswords: formData.ownerPassword,
           keeperDisplayName: formData.namaPenjaga,
           keeperWa: formData.nomorWa,
           keeperUsername: formData.akunPenjagaUsername,
@@ -1058,6 +1303,17 @@ export default function OutletCrudPage() {
             alamatRumahPenjaga: o.mess_adress ?? "",
             namaPemilik: ownerNames.length ? ownerNames : [],
             waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
+            // Owner user account fields
+            ownerUsername: (() => {
+              const usernames = o.owner_usernames && o.owner_usernames.trim() ? o.owner_usernames.split(',').map((u: string) => u.trim()).filter(Boolean) : [];
+              return usernames;
+            })(),
+            ownerEmail: (() => {
+              const emails = o.owner_emails && o.owner_emails.trim() ? o.owner_emails.split(',').map((e: string) => e.trim()).filter(Boolean) : [];
+              return emails;
+            })(),
+            ownerPassword: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
+            ownerPasswordConfirm: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
             akunPenjagaFullName: o.keeper_account_full_name || "",
             akunPenjagaPhone: o.keeper_account_phone || "",
             akunPenjagaUsername: o.keeper_account_username || "",
@@ -1077,19 +1333,22 @@ export default function OutletCrudPage() {
       }
     } catch (err) {
       console.error(err);
-      alert('Terjadi kesalahan saat menyimpan outlet');
     } finally {
       setIsSubmitting(false);
     }
-
-    setIsModalOpen(false);
-    setEditingOutlet(null);
-    resetForm();
+    handleCloseModal();
+    showFeedback('success', editingOutlet ? 'Outlet berhasil diperbarui!' : 'Outlet berhasil ditambahkan!');
   };
 
   const handleEdit = (outlet: OutletData) => {
     setEditingOutlet(outlet);
     setIsModalOpen(true);
+    
+    // Initialize password visibility arrays based on number of owners
+    const ownerCount = outlet.namaPemilik?.length || 0;
+    setShowOwnerPasswords(new Array(ownerCount).fill(false));
+    setShowOwnerPasswordConfirms(new Array(ownerCount).fill(false));
+    
     setFormData({
       id: outlet.id,
       code: outlet.code ?? "",
@@ -1104,6 +1363,11 @@ export default function OutletCrudPage() {
       alamatRumahPenjaga: outlet.alamatRumahPenjaga,
       namaPemilik: outlet.namaPemilik,
       waPemilik: outlet.waPemilik,
+      // Owner user account fields
+      ownerUsername: outlet.ownerUsername,
+      ownerEmail: outlet.ownerEmail,
+      ownerPassword: outlet.ownerPassword,
+      ownerPasswordConfirm: outlet.ownerPasswordConfirm,
       akunPenjagaFullName: outlet.akunPenjagaFullName,
       akunPenjagaPhone: outlet.akunPenjagaPhone,
       akunPenjagaUsername: outlet.akunPenjagaUsername,
@@ -1255,6 +1519,11 @@ export default function OutletCrudPage() {
       alamatRumahPenjaga: "",
       namaPemilik: [""],
       waPemilik: [""],
+      // Owner user account fields
+      ownerUsername: [""],
+      ownerEmail: [""],
+      ownerPassword: [""],
+      ownerPasswordConfirm: [""],
       akunPenjagaFullName: "",
       akunPenjagaPhone: "",
       akunPenjagaUsername: "",
@@ -1269,6 +1538,9 @@ export default function OutletCrudPage() {
     setPasswordError("");
     setShowKeeperPassword(false);
     setShowKeeperPasswordConfirm(false);
+    // Reset owner password visibility states
+    setShowOwnerPasswords([]);
+    setShowOwnerPasswordConfirms([]);
   };
 
   const handleSetDefaultKeeperPassword = () => {
@@ -1278,6 +1550,66 @@ export default function OutletCrudPage() {
       akunPenjagaPasswordConfirm: "P@ssword!",
     } as any));
     setPasswordError("");
+  };
+
+  const handleSetDefaultOwnerPassword = (ownerIndex: number) => {
+    setFormData(prev => {
+      const next = { ...prev };
+      next.ownerPassword = next.ownerPassword.map((pwd, i) => 
+        i === ownerIndex ? "P@ssword!" : pwd
+      );
+      next.ownerPasswordConfirm = next.ownerPasswordConfirm.map((pwd, i) => 
+        i === ownerIndex ? "P@ssword!" : pwd
+      );
+      return next;
+    });
+  };
+
+  // Fetch existing investors for selection
+  const fetchExistingInvestors = async () => {
+    try {
+      const res = await fetch('/api/outlet-owner?includeUsers=true');
+      const json = await res.json();
+      if (json.success) {
+        setExistingInvestors(json.data || []);
+      }
+    } catch (error) {
+      console.error('Error fetching existing investors:', error);
+    }
+  };
+
+  // Open investor selection modal
+  const openInvestorModal = () => {
+    setShowInvestorModal(true);
+    setShowInvestorList(false);
+    fetchExistingInvestors();
+    setSelectedInvestor(null);
+  };
+
+  // Add new investor (original function)
+  const handleAddNewInvestor = () => {
+    setShowInvestorModal(false);
+    setShowInvestorList(false);
+    handleAddPemilik();
+  };
+
+  // Add existing investor
+  const handleAddExistingInvestor = () => {
+    if (selectedInvestor) {
+      setFormData(prev => ({
+        ...prev,
+        namaPemilik: [...prev.namaPemilik, selectedInvestor.nama],
+        waPemilik: [...prev.waPemilik, selectedInvestor.noWa || ""],
+        ownerUsername: [...prev.ownerUsername, selectedInvestor.username || ""],
+        ownerEmail: [...prev.ownerEmail, selectedInvestor.email || ""],
+        ownerPassword: [...prev.ownerPassword, ""],
+        ownerPasswordConfirm: [...prev.ownerPasswordConfirm, ""],
+      }));
+      setShowOwnerPasswords(prev => [...prev, false]);
+      setShowOwnerPasswordConfirms(prev => [...prev, false]);
+    }
+    setShowInvestorModal(false);
+    setSelectedInvestor(null);
   };
 
   const openAddModal = () => {
@@ -1302,6 +1634,11 @@ export default function OutletCrudPage() {
       alamatRumahPenjaga: "",
       namaPemilik: [""],
       waPemilik: [""],
+      // Owner user account fields
+      ownerUsername: [""],
+      ownerEmail: [""],
+      ownerPassword: [""],
+      ownerPasswordConfirm: [""],
       akunPenjagaFullName: "",
       akunPenjagaPhone: "",
       akunPenjagaUsername: "",
@@ -1462,6 +1799,7 @@ export default function OutletCrudPage() {
             </svg>
             <span>{isImporting ? 'Importing...' : 'Import'}</span>
           </button>
+          
           <input
             ref={fileInputRef}
             type="file"
@@ -1969,53 +2307,170 @@ export default function OutletCrudPage() {
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-[#1d2430] mb-2">
                       <UserIcon className="w-4 h-4 inline mr-2" />
-                      Nama Pemilik Outlet * (Bisa lebih dari 1)
+                      Akun Investor / Pemilik Outlet * (Bisa lebih dari 1)
                     </label>
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                       {formData.namaPemilik.map((pemilik, index) => (
-                        <div key={index} className="flex flex-col md:flex-row gap-2">
-                          <input
-                            type="text"
-                            value={pemilik}
-                            onChange={(e) => handlePemilikChange(index, e.target.value)}
-                            placeholder={`Pemilik ${index + 1}...`}
-                            className="flex-1 px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-                            required={!editingOutlet}
-                          />
-                          <input
-                            type="tel"
-                            value={formData.waPemilik[index] || ""}
-                            onChange={(e) => handlePemilikWaChange(index, formatWa(e.target.value))}
-                            onFocus={() => {
-                              setFormData(prev => {
-                                const next = { ...prev };
-                                const current = next.waPemilik[index] || "";
-                                if (!current) {
-                                  next.waPemilik = next.waPemilik.map((wa, i) =>
-                                    i === index ? "+62" : (wa || "")
-                                  );
-                                }
-                                return next;
-                              });
-                            }}
-                            placeholder="No. WA Pemilik"
-                            className="flex-1 px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-                            required={!editingOutlet}
-                          />
+                        <div key={index} className="border border-[#e6eef7] rounded-lg p-4 bg-gray-50">
+                          <div className="flex flex-row">
+                            <div className="flex-1">
+                              <div className="flex flex-col md:flex-row gap-2 mb-3">
+                                <div className="flex-1">
+                                    <label className="block text-sm font-semibold text-gray-600 mb-1">Nama Investor</label>
+                                    <input
+                                      type="text"
+                                      value={pemilik}
+                                      onChange={(e) => handlePemilikChange(index, e.target.value)}
+                                      placeholder={`Pemilik ${index + 1}...`}
+                                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                                      required={!editingOutlet}
+                                    />  
+                                </div>
+                                <div className="flex-1">
+                                  <label className="block text-sm font-semibold text-gray-600 mb-1">No. Telp</label>
+                                  <input
+                                    type="tel"
+                                    value={formData.waPemilik[index] || ""}
+                                    onChange={(e) => handlePemilikWaChange(index, formatWa(e.target.value))}
+                                    onFocus={() => {
+                                      setFormData(prev => {
+                                        const next = { ...prev };
+                                        const current = next.waPemilik[index] || "";
+                                        if (!current) {
+                                          next.waPemilik = next.waPemilik.map((wa, i) =>
+                                            i === index ? "+62" : (wa || "")
+                                          );
+                                        }
+                                        return next;
+                                      });
+                                    }}
+                                    placeholder="No. WA Pemilik"
+                                    className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                                    required={!editingOutlet}
+                                  />
+                                </div>
+                              </div>
+                              
+                              {/* User Account Fields */}
+                              <div className="border-t border-[#e6eef7] pt-3">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                  <div>
+                                    <label className="block text-sm font-semibold text-gray-600 mb-1">Username</label>
+                                    <input
+                                      type="text"
+                                      value={formData.ownerUsername[index] || ""}
+                                      onChange={(e) => handleOwnerUsernameChange(index, e.target.value)}
+                                      placeholder={`Username owner ${index + 1}`}
+                                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-sm font-semibold text-gray-600 mb-1">Email</label>
+                                    <input
+                                      type="email"
+                                      value={formData.ownerEmail[index] || ""}
+                                      onChange={(e) => handleOwnerEmailChange(index, e.target.value)}
+                                      placeholder={`Email owner ${index + 1}`}
+                                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                                    />
+                                  </div>
+                                  <div>
+                                    <div className="relative">
+                                      <label className="block text-sm font-semibold text-gray-600 mb-1">Password</label>
+                                      <input
+                                        type={showOwnerPasswords[index] ? "text" : "password"}
+                                        value={formData.ownerPassword[index] || ""}
+                                        onChange={(e) => handleOwnerPasswordChange(index, e.target.value)}
+                                        placeholder={`Password owner ${index + 1}`}
+                                        className="w-full px-3 py-2 pr-10 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const newState = !showOwnerPasswords[index];
+                                          setShowOwnerPasswords(prev => 
+                                            prev.map((visible, i) => i === index ? newState : visible)
+                                          );
+                                          // Sinkronkan dengan konfirmasi password menggunakan state yang sama
+                                          setShowOwnerPasswordConfirms(prev => {
+                                            const next = [...prev];
+                                            next[index] = newState;
+                                            return next;
+                                          });
+                                        }}
+                                        className="absolute right-2 top-7 text-gray-500 hover:text-gray-700 hover:bg-gray-100 p-1 z-30 bg-white rounded border border-gray-200 transition-colors cursor-pointer"
+                                      >
+                                        {showOwnerPasswords[index] ? (
+                                          <EyeOff className="w-5 h-5" />
+                                        ) : (
+                                          <Eye className="w-5 h-5" />
+                                        )}
+                                      </button>
+                                    </div>
+                                    <div className="md:col-span-2">
+                                      <p className="mt-1 text-xs text-[#7a8190]">
+                                        Minimal 8 karakter, mengandung huruf kapital, angka, dan simbol.
+                                      </p>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSetDefaultOwnerPassword(index)}
+                                        className="mt-1 text-[11px] font-bold text-[#1283e3] hover:text-[#0f6bb8] underline uppercase tracking-tight relative z-10"
+                                      >
+                                        Gunakan Password Default
+                                      </button>
+                                    </div>
+                                  </div>
+                                  <div className="relative">
+                                    <label className="block text-sm font-semibold text-gray-600 mb-1">Konfirmasi Password</label>
+                                    <input
+                                      type={showOwnerPasswords[index] ? "text" : "password"}
+                                      value={formData.ownerPasswordConfirm[index] || ""}
+                                      onChange={(e) => handleOwnerPasswordConfirmChange(index, e.target.value)}
+                                      placeholder={`Konfirmasi password owner ${index + 1}`}
+                                      className="w-full px-3 py-2 pr-10 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const newState = !showOwnerPasswords[index];
+                                        setShowOwnerPasswords(prev => 
+                                          prev.map((visible, i) => i === index ? newState : visible)
+                                        );
+                                        // Sinkronkan dengan konfirmasi password menggunakan state yang sama
+                                        setShowOwnerPasswordConfirms(prev => {
+                                          const next = [...prev];
+                                          next[index] = newState;
+                                          return next;
+                                        });
+                                      }}
+                                      className="absolute right-2 top-7 text-gray-500 hover:text-gray-700 hover:bg-gray-100 p-1 z-30 bg-white rounded border border-gray-200 transition-colors cursor-pointer"
+                                    >
+                                      {showOwnerPasswords[index] ? (
+                                        <EyeOff className="w-5 h-5" />
+                                      ) : (
+                                        <Eye className="w-5 h-5" />
+                                      )}
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                            
                           {formData.namaPemilik.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemovePemilik(index)}
-                              className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
-                            >
-                              <XIcon className="w-4 h-4" />
-                            </button>
-                          )}
+                              <button
+                                type="button"
+                                onClick={() => handleRemovePemilik(index)}
+                                className="ml-2 p-2 text-red-600 hover:bg-red-100 rounded-lg transition-colors cursor-pointer"
+                              >
+                                <XIcon className="w-4 h-4" />
+                              </button>
+                            )}
+                           </div>
                         </div>
                       ))}
                       <button
                         type="button"
-                        onClick={handleAddPemilik}
+                        onClick={openInvestorModal}
                         className="flex items-center gap-2 text-[#1283e3] hover:text-[#0f6bb8] text-sm"
                       >
                         <PlusIcon className="w-4 h-4" />
@@ -2377,52 +2832,52 @@ export default function OutletCrudPage() {
       {/* Modal Unsaved Changes Confirmation */}
       {showUnsavedModal && (
         <>
-          <div className="fixed inset-0 z-[60] bg-black/30" onClick={() => setShowUnsavedModal(false)} />
-          <div className="fixed z-[60] inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
-            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
-              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between bg-yellow-50">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
-                    <svg className="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                    </svg>
+          <div className="fixed inset-0 z-60 bg-black/30" onClick={() => setShowUnsavedModal(false)} />
+            <div className="fixed z-60 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
+              <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+                <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between bg-yellow-50">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                      <svg className="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                      </svg>
+                    </div>
+                    <h3 className="text-lg font-semibold text-yellow-900">
+                      Perubahan Belum Disimpan
+                    </h3>
                   </div>
-                  <h3 className="text-lg font-semibold text-yellow-900">
-                    Perubahan Belum Disimpan
-                  </h3>
-                </div>
-                <button
-                  onClick={() => setShowUnsavedModal(false)}
-                  className="text-[#7a8190] hover:text-[#1d2430]"
-                >
-                  <XIcon className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="p-6">
-                <p className="text-[#1d2430] mb-4">
-                  Perubahan pada form belum disimpan. Apakah Anda yakin ingin menutup tanpa menyimpan?
-                </p>
-                <p className="text-sm text-[#7a8190]">
-                  Semua perubahan yang Anda buat akan hilang jika Anda menutup form ini.
-                </p>
-
-                <div className="flex gap-3 mt-6">
                   <button
                     onClick={() => setShowUnsavedModal(false)}
-                    className="flex-1 px-6 py-2.5 bg-[#1283e3] text-white rounded-lg hover:bg-[#0f6bb8] transition-colors font-medium"
+                    className="text-[#7a8190] hover:text-[#1d2430]"
                   >
-                    Lanjut Edit
-                  </button>
-                  <button
-                    onClick={confirmCloseModal}
-                    className="flex-1 px-6 py-2.5 text-[#7a8190] border-2 border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors font-medium"
-                  >
-                    Tutup Tanpa Simpan
+                    <XIcon className="w-5 h-5" />
                   </button>
                 </div>
+
+                <div className="p-6">
+                  <p className="text-[#1d2430] mb-4">
+                    Perubahan pada form belum disimpan. Apakah Anda yakin ingin menutup tanpa menyimpan?
+                  </p>
+                  <p className="text-sm text-[#7a8190]">
+                    Semua perubahan yang Anda buat akan hilang jika Anda menutup form ini.
+                  </p>
+
+                  <div className="flex gap-3 mt-6">
+                    <button
+                      onClick={() => setShowUnsavedModal(false)}
+                      className="flex-1 px-6 py-2.5 bg-[#1283e3] text-white rounded-lg hover:bg-[#0f6bb8] transition-colors font-medium"
+                    >
+                      Lanjut Edit
+                    </button>
+                    <button
+                      onClick={confirmCloseModal}
+                      className="flex-1 px-6 py-2.5 text-[#7a8190] border-2 border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors font-medium"
+                    >
+                      Tutup Tanpa Simpan
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
           </div>
         </>
       )}
@@ -2476,6 +2931,129 @@ export default function OutletCrudPage() {
                     className="flex-1 px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {deletingId === 'bulk' ? 'Menghapus...' : 'Ya, Hapus Semua'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Modal Pilihan Investor */}
+      {showInvestorModal && (
+        <>
+          <div className="fixed inset-0 z-60 bg-black/30" onClick={() => {
+            setShowInvestorModal(false);
+            setShowInvestorList(false);
+          }} />
+          <div className="fixed z-60 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-2xl w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-[#1d2430]">
+                  Tambah Investor / Pemilik
+                </h3>
+                <button
+                  onClick={() => {
+                    setShowInvestorModal(false);
+                    setShowInvestorList(false);
+                  }}
+                  className="text-[#7a8190] hover:text-red-500 cursor-pointer"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                  <button
+                    onClick={handleAddNewInvestor}
+                    className="p-6 border-2 border-dashed border-[#e6eef7] rounded-lg hover:border-[#1283e3] hover:bg-[#f8fafc] transition-colors cursor-pointer"
+                  >
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                        <PlusIcon className="w-6 h-6 text-blue-600" />
+                      </div>
+                      <div className="text-center">
+                        <h4 className="font-semibold text-[#1d2430] mb-1">Buat Akun Baru</h4>
+                        <p className="text-sm text-[#7a8190]">Tambah investor baru dengan akun user baru</p>
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      if (existingInvestors.length === 0) {
+                        alert('Tidak ada investor yang tersedia. Silakan buat akun baru.');
+                        return;
+                      }
+                      setShowInvestorList(true);
+                    }}
+                    className="p-6 border-2 border-dashed border-[#e6eef7] rounded-lg hover:border-[#1283e3] hover:bg-[#f8fafc] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                        <UserIcon className="w-6 h-6 text-green-600" />
+                      </div>
+                      <div className="text-center">
+                        <h4 className="font-semibold text-[#1d2430] mb-1">Gunakan Investor Yang Ada</h4>
+                        <p className="text-sm text-[#7a8190]">Pilih dari investor yang sudah terdaftar</p>
+                      </div>
+                    </div>
+                  </button>
+                </div>
+
+                {showInvestorList && existingInvestors.length > 0 && (
+                  <div className="border-t border-[#e6eef7] pt-4">
+                    <h4 className="text-sm font-semibold text-[#1d2430] mb-3">Pilih Investor Yang Ada:</h4>
+                    <div className="max-h-60 overflow-y-auto space-y-2">
+                      {existingInvestors.map((investor) => (
+                        <div
+                          key={investor.id}
+                          onClick={() => setSelectedInvestor(investor)}
+                          className={`p-3 border rounded-lg cursor-pointer transition-colors ${
+                            selectedInvestor?.id === investor.id
+                              ? 'border-[#1283e3] bg-blue-50'
+                              : 'border-[#e6eef7] hover:bg-gray-50'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <div className="font-medium text-[#1d2430]">{investor.nama}</div>
+                              <div className="text-sm text-[#7a8190]">
+                                {investor.username && `@${investor.username}`}
+                                {investor.email && ` • ${investor.email}`}
+                              </div>
+                            </div>
+                            {selectedInvestor?.id === investor.id && (
+                              <div className="w-5 h-5 bg-[#1283e3] rounded-full flex items-center justify-center">
+                                <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                </svg>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-[#e6eef7]">
+                  <button
+                    onClick={() => {
+                      setShowInvestorModal(false);
+                      setShowInvestorList(false);
+                    }}
+                    className="px-4 py-2 text-white bg-red-600 border border-[#e6eef7] rounded-lg hover:bg-red-700 transition-colors cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    onClick={handleAddExistingInvestor}
+                    disabled={!selectedInvestor}
+                    className="px-4 py-2 bg-[#1283e3] text-white rounded-lg hover:bg-[#0f6bb8] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    Tambah Investor
                   </button>
                 </div>
               </div>

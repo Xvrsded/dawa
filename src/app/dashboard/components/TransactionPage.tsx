@@ -220,8 +220,6 @@ export default function TransactionPage() {
     const run = async () => {
       setLoading(true);
       setError(null);
-      
-
 
       try {
         const url = new URL(typeof window !== 'undefined' ? window.location.origin + "/api/transaction" : "http://localhost/api/transaction");

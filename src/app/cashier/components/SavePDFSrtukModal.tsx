@@ -85,14 +85,14 @@ export default function SavePDFSrtukModal({
                 >
                   {isSharing ? 'Membuka WhatsApp...' : 'Kirim via WhatsApp'}
                 </button>
-                {onPreview && (
+                {/* {onPreview && (
                   <button
                     onClick={onPreview}
                     className="w-full bg-gray-100 text-gray-900 text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg hover:bg-gray-200 transition-colors cursor-pointer"
                   >
                     Lihat Struk
                   </button>
-                )}
+                )} */}
                 {onDownload && (
                   <button
                     onClick={onDownload}

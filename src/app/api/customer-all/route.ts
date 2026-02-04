@@ -41,9 +41,9 @@ export async function GET(req: NextRequest) {
     const offset = (page - 1) * limit;
 
     // Query untuk mendapatkan semua customer yang sudah bertransaksi (tanpa filter outlet)
-    // Filter dari relasi transaction.customer_id dimana transaction.status = 'success'
+    // Gunakan DISTINCT ON untuk menghindari duplikasi
     const query = `
-      SELECT DISTINCT 
+      SELECT DISTINCT ON (c.id)
         c.id,
         c.full_name,
         c.wa_number,
@@ -51,11 +51,11 @@ export async function GET(req: NextRequest) {
         c.archived,
         c.updated_at,
         -- Hitung total transaksi customer di semua outlet
-        COUNT(t.id) as total_transactions,
+        COUNT(t.id) OVER (PARTITION BY c.id) as total_transactions,
         -- Hitung total nominal transaksi
-        COALESCE(SUM(t.total_cost), 0) as total_spent,
+        COALESCE(SUM(t.total_cost) OVER (PARTITION BY c.id), 0) as total_spent,
         -- Tanggal transaksi terakhir
-        MAX(t.created_at) as last_transaction_date
+        MAX(t.created_at) OVER (PARTITION BY c.id) as last_transaction_date
       FROM customer c
       INNER JOIN transaction t ON c.id = t.customer_id
       WHERE t.status = 'success'
@@ -64,8 +64,8 @@ export async function GET(req: NextRequest) {
           LOWER(c.full_name) ILIKE LOWER($2) OR
           c.wa_number ILIKE $2
         )
-      GROUP BY c.id, c.full_name, c.wa_number, c.created_at, c.archived, c.updated_at
       ORDER BY 
+        c.id,
         c.full_name ASC,
         last_transaction_date DESC
       LIMIT $1 OFFSET $3
