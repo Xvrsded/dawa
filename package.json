@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@headlessui/react": "^2.2.9",
     "@vercel/blob": "^0.0.2",
     "bcrypt": "^5.1.1",
     "clsx": "^2.1.1",

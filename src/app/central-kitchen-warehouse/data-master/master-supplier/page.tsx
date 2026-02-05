@@ -1,5 +1,6 @@
 "use client";
 
+import { Listbox, ListboxButton, ListboxOptions, ListboxOption, } from "@headlessui/react";
 import { useEffect, useRef, useState } from "react";
 import XLSX from "xlsx-js-style";
 import jsPDF from "jspdf";
@@ -1113,21 +1114,81 @@ export default function KelolaSupplierPage() {
                 placeholder="Cari item..."
                 className="w-full sm:w-64 px-3 py-2 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
-              <select
-                value={itemsSupplierFilter}
-                onChange={(e) => {
-                  setItemsSupplierFilter(e.target.value);
-                  if (e.target.value) {
-                    setItemsSupplierWarning(null);
-                  }
-                }}
-                className="px-3 py-2 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
-              >
-                <option value="">Semua Supplier</option>
-                {suppliers.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
+              <Listbox value={itemsSupplierFilter} onChange={setItemsSupplierFilter}>
+                <div className="relative w-64">
+                  <ListboxButton
+                    className="
+                      relative w-full cursor-pointer
+                      rounded-lg border border-gray-300 bg-white
+                      py-2.5 pl-4 pr-10 text-left text-sm
+                      shadow-sm
+                      focus:outline-none focus:ring-2 focus:ring-blue-500/20
+                    "
+                  >
+                    <span className="block truncate">
+                      {itemsSupplierFilter
+                        ? suppliers.find(s => s.id === itemsSupplierFilter)?.name
+                        : "Semua Supplier"}
+                    </span>
+                    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
+                      <svg
+                        className="h-4 w-4 text-gray-400"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                      >
+                        <path
+                          fillRule="evenodd"
+                          d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                    </span>
+                  </ListboxButton>
+
+                  <ListboxOptions
+                    className="
+                      absolute z-10 mt-1 max-h-60 w-full overflow-auto
+                      rounded-lg bg-white py-1
+                      shadow-lg ring-1 ring-black/5
+                      text-sm
+                    "
+                  >
+                    <ListboxOption value="">
+                      {({ active }) => (
+                        <div className={`px-4 py-2 ${active && "bg-gray-100"}`}>
+                          Semua Supplier
+                        </div>
+                      )}
+                    </ListboxOption>
+
+                    {suppliers.map((s) => (
+                      <ListboxOption key={s.id} value={s.id}>
+                        {({ selected, active }) => (
+                          <div
+                            className={`flex items-center px-4 py-2 cursor-pointer
+                              ${active ? "bg-blue-50" : ""}
+                            `}
+                          >
+                            <span className="flex-1 truncate">{s.name}</span>
+                            {selected && <svg
+                              className="h-4 w-4 text-blue-600"
+                              viewBox="0 0 20 20"
+                              fill="currentColor"
+                            >
+                              <path
+                                fillRule="evenodd"
+                                d="M16.7 5.3a1 1 0 010 1.4l-7.5 7.5a1 1 0 01-1.4 0l-3.5-3.5a1 1 0 011.4-1.4l2.8 2.8 6.8-6.8a1 1 0 011.4 0z"
+                                clipRule="evenodd"
+                              />
+                            </svg>
+                            }
+                          </div>
+                        )}
+                      </ListboxOption>
+                    ))}
+                  </ListboxOptions>
+                </div>
+              </Listbox>
             </div>
             <div className="flex items-center gap-2">
               {itemsSupplierWarning && (
