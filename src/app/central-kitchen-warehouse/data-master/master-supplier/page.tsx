@@ -1242,6 +1242,7 @@ export default function KelolaSupplierPage() {
                 )}
                 {!itemsLoading && !itemsError &&
                   supplierItems
+                    .filter((row) => availableItems.some((it) => it.id === row.itemId))
                     .filter((row) => !itemsSupplierFilter || row.supplierId === itemsSupplierFilter)
                     .filter((row) =>
                       !itemsSearch

@@ -2464,7 +2464,7 @@ export default function MasterBarangPage() {
           </button>
         </div>
       </div>
-      <div className="bg-white border rounded-lg shadow-sm p-4 sm:p-6">
+      <div className="bg-white rounded-lg shadow-sm p-4 sm:p-6">
         <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="w-full sm:w-64 max-w-md">
             <div className="relative flex items-center w-full h-10 rounded-lg focus-within:shadow-lg bg-white overflow-hidden border border-gray-300">
