@@ -353,91 +353,109 @@ export default function MasterSuratJalanPage() {
             </button>
 
             {showOutletFilter && (
-              <div className="absolute right-0 mt-2 w-64 sm:w-72 bg-white border border-gray-200 rounded-lg shadow-xl z-40 p-3 space-y-2">
-                <div className="text-xs font-semibold text-gray-800 mb-1">
-                  Pilih Outlet
+              <div className="absolute right-0 mt-3 w-72 sm:w-80 bg-white border border-gray-100 rounded-2xl shadow-2xl z-50 p-4 animate-in fade-in zoom-in duration-200">
+                {/* Header Section */}
+                <div className="flex items-center justify-between mb-3 px-1">
+                  <h3 className="text-sm font-bold text-gray-900">Pilih Outlet</h3>
+                  <span className="text-[10px] font-medium px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded-full">
+                    {selectedOutletIds.length} Terpilih
+                  </span>
                 </div>
-                <div className="relative">
-                  {/* Checkbox pilih semua di dalam search bar */}
-                  <input
-                    type="checkbox"
-                    className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500 absolute left-2 top-1/2 -translate-y-1/2"
-                    checked={
-                      rows.length > 0 &&
-                      rows.every((r) => selectedOutletIds.includes(r.id))
-                    }
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        setSelectedOutletIds(rows.map((r) => r.id));
-                      } else {
-                        setSelectedOutletIds([]);
-                      }
-                    }}
-                  />
+
+                {/* Search & Select All Group */}
+                <div className="relative group">
+                  <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500 transition-all cursor-pointer"
+                      checked={rows.length > 0 && rows.every((r) => selectedOutletIds.includes(r.id))}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedOutletIds(rows.map((r) => r.id));
+                        } else {
+                          setSelectedOutletIds([]);
+                        }
+                      }}
+                    />
+                    <div className="h-4 w-[1px] bg-gray-200 ml-1"></div>
+                  </div>
                   <input
                     type="text"
                     value={outletSearch}
                     onChange={(e) => setOutletSearch(e.target.value)}
-                    className="w-full pl-8 pr-3 py-1.5 border rounded-md text-xs sm:text-sm text-gray-800"
+                    className="w-full pl-12 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm text-gray-800 placeholder:text-gray-400 focus:ring-2 focus:ring-emerald-500/20 transition-all"
                     placeholder="Cari outlet..."
                   />
                 </div>
 
-                <div className="border rounded-md max-h-64 overflow-auto mt-2">
+                {/* List Section */}
+                <div className="mt-3 max-h-60 overflow-y-auto custom-scrollbar pr-1">
                   {(() => {
                     const q = outletSearch.trim().toLowerCase();
                     const filtered = q
-                      ? rows.filter((r) =>
-                          (r.name || "").toLowerCase().includes(q)
-                        )
+                      ? rows.filter((r) => (r.name || "").toLowerCase().includes(q))
                       : rows;
 
                     if (filtered.length === 0) {
                       return (
-                        <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
-                          Tidak ada outlet yang cocok dengan filter.
+                        <div className="flex flex-col items-center justify-center py-8">
+                          <div className="bg-gray-50 p-2 rounded-full mb-2">
+                            <svg className="w-6 h-6 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="捲21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                          </div>
+                          <p className="text-xs text-gray-500">Outlet tidak ditemukan</p>
                         </div>
                       );
                     }
 
                     return (
-                      <ul className="divide-y divide-gray-100">
+                      <div className="space-y-1 bg-neutral-100 rounded-xl">
                         {filtered.map((row) => {
-                          const checked = selectedOutletIds.includes(row.id);
+                          const isChecked = selectedOutletIds.includes(row.id);
                           return (
-                            <li
+                            <label
                               key={row.id}
-                              className="px-3 py-2 text-[11px] sm:text-xs flex items-center justify-between gap-2 cursor-pointer hover:bg-gray-50"
-                              onClick={() => {
-                                setSelectedOutletIds((prev) =>
-                                  prev.includes(row.id)
-                                    ? prev.filter((v) => v !== row.id)
-                                    : [...prev, row.id]
-                                );
-                              }}
+                              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-200 ${
+                                isChecked 
+                                  ? "bg-emerald-50/50" 
+                                  : "hover:bg-gray-50"
+                              }`}
                             >
-                              <div className="flex items-center gap-2">
-                                <input
-                                  type="checkbox"
-                                  className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
-                                  checked={checked}
-                                  onChange={() => {
-                                    setSelectedOutletIds((prev) =>
-                                      prev.includes(row.id)
-                                        ? prev.filter((v) => v !== row.id)
-                                        : [...prev, row.id]
-                                    );
-                                  }}
-                                />
-                                <span className="text-gray-800">{row.name}</span>
-                              </div>
-                            </li>
+                              <input
+                                type="checkbox"
+                                className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 transition-all"
+                                checked={isChecked}
+                                onChange={() => {
+                                  setSelectedOutletIds((prev) =>
+                                    prev.includes(row.id)
+                                      ? prev.filter((v) => v !== row.id)
+                                      : [...prev, row.id]
+                                  );
+                                }}
+                              />
+                              <span className={`text-sm transition-colors ${isChecked ? "text-emerald-700 font-medium" : "text-gray-700"}`}>
+                                {row.name}
+                              </span>
+                            </label>
                           );
                         })}
-                      </ul>
+                      </div>
                     );
                   })()}
                 </div>
+
+                {/* Footer Action (Optional) */}
+                {selectedOutletIds.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-gray-50 flex justify-end">
+                        <button 
+                            onClick={() => setSelectedOutletIds([])}
+                            className="text-[11px] font-semibold text-gray-400 hover:text-red-500 transition-colors"
+                        >
+                            Reset Pilihan
+                        </button>
+                    </div>
+                )}
               </div>
             )}
           </div>

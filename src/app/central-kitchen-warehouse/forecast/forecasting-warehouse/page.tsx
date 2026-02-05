@@ -11,8 +11,24 @@ import {
   ResponsiveContainer,
   Cell,
 } from "recharts";
+import { Listbox, ListboxButton, ListboxOptions, ListboxOption, } from "@headlessui/react";
+import { ChevronDown } from 'lucide-react';
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
+
+const quickFilterOptions = [
+  { value: null, label: 'Semua' },
+  { value: 'paling_kritis', label: 'Paling Kritis' },
+  { value: 'high_impact', label: 'High Impact' },
+  { value: 'perlu_dipantau', label: 'Perlu Dipantau' },
+]
+
+const exportOptions = [
+  { value: 'current_view', label: 'Tampilan Saat Ini' },
+  { value: 'all_sku', label: 'Semua SKU' },
+  { value: 'critical_only', label: 'SKU Kritis Saja' },
+]
+
 
 // --- TYPE DEFINITIONS ---
 interface SummaryData {
@@ -52,6 +68,7 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
   items: DetailItem[];
   onOpenImpactModal: (bahanBaku: string, outlets: string[]) => void;
 }) {
+
   return (
     <div className="overflow-x-auto">
       <table className="min-w-full divide-y divide-gray-200">
@@ -760,31 +777,108 @@ export default function ForecastingWarehousePage() {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end text-[10px] sm:text-xs">
-                <select
-                  value={quickFilter || ""}
-                  onChange={(e) =>
-                    setQuickFilter(
-                      e.target.value === ""
-                        ? null
-                        : (e.target.value as 'paling_kritis' | 'high_impact' | 'perlu_dipantau')
-                    )
-                  }
-                  className="flex-shrink min-w-0 px-2 py-1 border border-gray-300 rounded-md bg-white text-gray-700 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                >
-                  <option value="">Quick Filter</option>
-                  <option value="paling_kritis">Paling Kritis</option>
-                  <option value="high_impact">High Impact</option>
-                  <option value="perlu_dipantau">Perlu Dipantau</option>
-                </select>
-                <select
-                  value={exportMode}
-                  onChange={(e) => setExportMode(e.target.value as any)}
-                  className="flex-shrink min-w-0 max-w-[120px] sm:max-w-none truncate px-2 py-1 border border-emerald-200 rounded-md bg-white text-emerald-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-[10px] sm:text-xs"
-                >
-                  <option value="current_view">Export Tampilan Saat Ini</option>
-                  <option value="all_sku">Export Semua SKU</option>
-                  <option value="critical_only">Export SKU Kritis Saja</option>
-                </select>
+                <Listbox value={quickFilter} onChange={setQuickFilter}>
+                    <div className="relative">
+                      <ListboxButton
+                        className="
+                          flex items-center gap-2
+                          h-8
+                          rounded-lg
+                          border border-gray-200
+                          bg-white
+                          px-3
+                          text-sm
+                          shadow-sm
+                          hover:bg-gray-50
+                          focus:outline-none focus:ring-2 focus:ring-emerald-500/40
+                        "
+                      >
+                        <span className="text-gray-500 text-xs">Quick Filter</span>
+                        <span className="font-medium text-gray-800">
+                          {quickFilterOptions.find(o => o.value === quickFilter)?.label}
+                        </span>
+                        <ChevronDown className="ml-auto h-4 w-4 text-gray-400" />
+                      </ListboxButton>
+
+                      <ListboxOptions
+                        className="
+                          absolute z-10 mt-2 w-56
+                          rounded-xl
+                          border border-gray-100
+                          bg-white
+                          shadow-lg
+                          focus:outline-none
+                        "
+                      >
+                        {quickFilterOptions.map(option => (
+                          <ListboxOption
+                            value={option.value}
+                            className={({ active, selected }) =>
+                              `
+                                cursor-pointer px-3 py-2 text-sm 
+                                focus:outline-none data-[focus]:bg-emerald-50
+                                ${active ? 'bg-emerald-50' : ''}
+                                ${selected ? 'bg-emerald-100 text-emerald-700 font-medium' : ''}
+                              `
+                            }
+                          >
+                            {option.label}
+                          </ListboxOption>
+                        ))}
+                      </ListboxOptions>
+                    </div>
+                  </Listbox>
+                  <Listbox value={exportMode} onChange={setExportMode}>
+                      <div className="relative">
+                        <ListboxButton
+                          className="
+                            flex items-center gap-2
+                            h-8
+                            rounded-lg
+                            border border-gray-200
+                            bg-white
+                            px-3
+                            text-sm
+                            shadow-sm
+                            hover:bg-gray-50
+                            focus:outline-none focus:ring-2 focus:ring-emerald-500/40
+                          "
+                        >
+                          <span className="text-gray-500 text-xs">Export</span>
+                          <span className="font-medium text-gray-800">
+                            {exportOptions.find(o => o.value === exportMode)?.label}
+                          </span>
+                          <ChevronDown className="ml-auto h-4 w-4 text-gray-400" />
+                        </ListboxButton>
+
+                        <ListboxOptions
+                          className="
+                            absolute right-0 z-10 mt-2 w-56
+                            rounded-xl
+                            bg-white shadow-lg
+                            focus:outline-none
+                            focus:ring-0
+                          "
+                        >
+                          {exportOptions.map(option => (
+                          <ListboxOption
+                            key={option.value}
+                            value={option.value}
+                            className={({ active, selected }) =>
+                              `
+                                cursor-pointer px-3 py-2 text-sm
+                                data-[focus]:bg-emerald-50
+                                ${active ? 'bg-emerald-50' : ''}
+                                ${selected ? 'bg-emerald-100 text-emerald-700 font-medium' : ''}
+                              `
+                            }
+                          >
+                            {option.label}
+                          </ListboxOption>
+                        ))}
+                      </ListboxOptions>
+                    </div>
+                  </Listbox>
                 <button
                   type="button"
                   onClick={handleExportXlsx}
