@@ -237,15 +237,16 @@ export default function KelolaSupplierPage() {
     try {
       setAvailableItemsLoading(true);
       setAvailableItemsError(null);
-      const res = await fetch("/api/items");
+      const res = await fetch("/api/warehouse/warehouse-item");
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
-      const rows: any[] = await res.json().catch(() => []);
+      const json = await res.json().catch(() => null as any);
+      const rows: any[] = Array.isArray(json?.data) ? json.data : [];
       setAvailableItems(
-        (Array.isArray(rows) ? rows : []).map((row) => ({
-          id: row.id,
-          name: row.name,
+        rows.map((row) => ({
+          id: row.item_id,
+          name: row.item_name,
           unitName: row.unit_name || "",
           categoryName: row.category_name || "",
           sku: row.sku ?? null,
