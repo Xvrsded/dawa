@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import dayjs from "dayjs";
 
 interface ForecastDetailItem {
@@ -62,6 +62,50 @@ export default function OrderSupplierListPage() {
   const [viewPo, setViewPo] = useState<PoRow | null>(null);
   const [pendingStatus, setPendingStatus] = useState<"draft" | "approved" | null>(null);
   const [successStatus, setSuccessStatus] = useState<"draft" | "approved" | null>(null);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10); // -1 will mean "All"
+  const sizes = [5, 10, 20, 50, 100];
+  const [open, setOpen] = useState(false);
+  const [pageOpen, setPageOpen] = useState(false);
+  const [openUpRow, setOpenUpRow] = useState(false);
+  const [openUpPage, setOpenUpPage] = useState(false);
+  const rowBtnRef = useRef<HTMLButtonElement | null>(null);
+  const pageBtnRef = useRef<HTMLButtonElement | null>(null);
+  const rowDropdownRef = useRef<HTMLDivElement | null>(null)
+  const pageDropdownRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!open || !rowBtnRef.current) return
+
+    const rect = rowBtnRef.current.getBoundingClientRect()
+    const spaceBelow = window.innerHeight - rect.bottom
+
+    setOpenUpRow(spaceBelow < 200) // 200 = threshold aman
+  }, [open, pageSize, currentPage])
+
+  useEffect(() => {
+    if (!pageOpen || !pageBtnRef.current) return
+
+    const rect = pageBtnRef.current.getBoundingClientRect()
+    const spaceBelow = window.innerHeight - rect.bottom
+
+    setOpenUpPage(spaceBelow < 240)
+  }, [pageOpen, currentPage, pageSize])
+
+  useEffect(() => {
+  if (!pageOpen) return
+
+  const handleResize = () => {
+    if (!pageBtnRef.current) return
+    const rect = pageBtnRef.current.getBoundingClientRect()
+    const spaceBelow = window.innerHeight - rect.bottom
+    setOpenUpPage(spaceBelow < 240)
+  }
+
+  window.addEventListener("resize", handleResize)
+  return () => window.removeEventListener("resize", handleResize)
+}, [pageOpen])
+
 
   const getStatusLabel = (status: string): string => {
     switch (status) {
@@ -79,6 +123,18 @@ export default function OrderSupplierListPage() {
         return status;
     }
   };
+
+  const dropdownBtn =
+  "h-9 min-w-[70px] rounded-full border border-gray-300 bg-white px-4 text-sm text-gray-800 " +
+  "flex items-center justify-between gap-2 hover:border-gray-400 " +
+  "focus:outline-none focus:ring-2 focus:ring-emerald-500/40";
+
+  const dropdownMenu =
+    "absolute z-10 w-full rounded-xl border border-gray-200 bg-white shadow-lg";
+
+  const dropdownItem = (active: boolean) =>
+    `w-full px-4 py-2 text-left text-sm hover:bg-emerald-50
+    ${active ? "bg-emerald-100 text-emerald-700 font-medium" : ""}`;
 
   const loadPoList = async () => {
     try {
@@ -126,6 +182,7 @@ export default function OrderSupplierListPage() {
         };
       });
       setPoList(mapped);
+      setCurrentPage(1);
     } catch (e) {
       console.error("Gagal memuat daftar purchase order", e);
       setPoList([]);
@@ -451,6 +508,46 @@ export default function OrderSupplierListPage() {
     }
   };
 
+  const effectivePageSize = pageSize === -1 ? (poList.length || 1) : pageSize;
+  const totalPages = poList.length > 0 ? Math.ceil(poList.length / effectivePageSize) : 1;
+  const safeCurrentPage = Math.min(Math.max(currentPage, 1), totalPages);
+  const startIndex = (safeCurrentPage - 1) * effectivePageSize;
+  const paginatedPoList = poList.slice(startIndex, startIndex + effectivePageSize);
+
+  const buildPageNumbers = (): (number | string)[] => {
+    const pages: (number | string)[] = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+      return pages;
+    }
+
+    const showLeftDots = safeCurrentPage > 4;
+    const showRightDots = safeCurrentPage < totalPages - 3;
+
+    pages.push(1);
+    if (!showLeftDots) {
+      for (let i = 2; i <= 5; i++) pages.push(i);
+    } else {
+      pages.push("...");
+      pages.push(safeCurrentPage - 1);
+      pages.push(safeCurrentPage);
+      pages.push(safeCurrentPage + 1);
+    }
+
+    if (!showRightDots) {
+      for (let i = totalPages - 4; i <= totalPages; i++) {
+        if (!pages.includes(i)) pages.push(i);
+      }
+    } else {
+      pages.push("...");
+      pages.push(totalPages);
+    }
+
+    return pages;
+  };
+
+  const pageNumbers = buildPageNumbers();
+
   return (
     <div className="min-h-screen w-full bg-gray-100 p-4 sm:p-6 lg:p-8 flex flex-col">
       <div className="flex items-center justify-between mb-4">
@@ -485,167 +582,7 @@ export default function OrderSupplierListPage() {
         </button>
       </div>
 
-      {/* Panel 1: Daftar PO */}
-      <div className="bg-white shadow-sm rounded-lg border border-gray-200 p-4 sm:p-6 mb-4">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-3 py-2 text-left font-semibold text-gray-600 whitespace-nowrap">PO No</th>
-                <th className="px-3 py-2 text-left font-semibold text-gray-600 whitespace-nowrap">Supplier</th>
-                <th className="px-3 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Tanggal Pesanan</th>
-                <th className="px-3 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Total Qty</th>
-                <th className="px-3 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Status</th>
-                <th className="px-3 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Source</th>
-                <th className="px-3 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-100">
-              {poList.map((po) => (
-                <tr key={po.poNumber}>
-                  <td className="px-3 py-2 text-gray-800 whitespace-nowrap">{po.poNumber}</td>
-                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{po.supplier}</td>
-                  <td className="px-3 py-2 text-center text-gray-700 whitespace-nowrap">{po.orderDate}</td>
-                  <td className="px-3 py-2 text-center text-gray-700 whitespace-nowrap">{po.totalQty.toLocaleString("id-ID")}</td>
-                  <td className="px-3 py-2 text-center text-gray-700 whitespace-nowrap">{getStatusLabel(po.status)}</td>
-                  <td className="px-3 py-2 text-center text-gray-700 whitespace-nowrap capitalize">{po.source}</td>
-                  <td className="px-3 py-2 text-center whitespace-nowrap">
-                    {po.status === "draft" && (
-                      <div className="flex items-center justify-center gap-1">
-                        <button
-                          type="button"
-                          className="px-2 py-1 rounded-md border border-emerald-500 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-[10px] sm:text-xs font-semibold"
-                          onClick={() => {
-                            openEditPo(po);
-                          }}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="px-2 py-1 rounded-md border border-red-500 text-red-700 bg-red-50 hover:bg-red-100 text-[10px] sm:text-xs font-semibold"
-                          onClick={() => {
-                            if (window.confirm("Batalkan PO ini?")) {
-                              updatePoStatus(po.id, "cancelled");
-                            }
-                          }}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    )}
-
-      {/* Modal konfirmasi untuk Save Draft / Approve */}
-      {pendingStatus && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-lg shadow-lg max-w-sm w-full mx-4">
-            <div className="px-4 py-3 border-b flex justify-between items-center">
-              <h2 className="text-sm sm:text-base font-semibold text-gray-800">Konfirmasi</h2>
-            </div>
-            <div className="px-4 py-4 text-xs sm:text-sm text-gray-700">
-              {pendingStatus === "draft" && (
-                <p>PO yang dibuat akan masuk ke draft?</p>
-              )}
-              {pendingStatus === "approved" && (
-                <p>PO yang dibuat akan diapprove?</p>
-              )}
-            </div>
-            <div className="px-4 py-3 border-t flex justify-end gap-2">
-              <button
-                type="button"
-                className="px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 text-xs sm:text-sm font-semibold"
-                onClick={() => setPendingStatus(null)}
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                className="px-3 sm:px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
-                onClick={async () => {
-                  const status = pendingStatus;
-                  if (!status) return;
-                  setPendingStatus(null);
-                  try {
-                    await handleOrder(status);
-                    setSuccessStatus(status);
-                  } catch (e) {
-                    // handleOrder sudah menampilkan alert error jika perlu
-                  }
-                }}
-              >
-                Iya
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal sukses setelah Save Draft / Approve */}
-      {successStatus && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-lg shadow-lg max-w-sm w-full mx-4">
-            <div className="px-4 py-3 border-b flex justify-between items-center">
-              <h2 className="text-sm sm:text-base font-semibold text-gray-800">Berhasil</h2>
-            </div>
-            <div className="px-4 py-4 text-xs sm:text-sm text-gray-700">
-              {successStatus === "draft" && <p>PO berhasil masuk ke draft</p>}
-              {successStatus === "approved" && <p>PO berhasil diapprove</p>}
-            </div>
-            <div className="px-4 py-3 border-t flex justify-end">
-              <button
-                type="button"
-                className="px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
-                onClick={() => setSuccessStatus(null)}
-              >
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-                    {po.status === "approved" && (
-                      <div className="flex items-center justify-center gap-1">
-                        <button
-                          type="button"
-                          className="px-2 py-1 rounded-md border border-emerald-500 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-[10px] sm:text-xs font-semibold"
-                          onClick={() => updatePoStatus(po.id, "sent")}
-                        >
-                          Send
-                        </button>
-                        <button
-                          type="button"
-                          className="px-2 py-1 rounded-md border border-red-500 text-red-700 bg-red-50 hover:bg-red-100 text-[10px] sm:text-xs font-semibold"
-                          onClick={() => updatePoStatus(po.id, "cancelled")}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    )}
-                    {(po.status === "sent" || po.status === "partial_received" || po.status === "received") && (
-                      <button
-                        type="button"
-                        className="px-2 py-1 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 text-[10px] sm:text-xs font-semibold"
-                        onClick={() => setViewPo(po)}
-                      >
-                        View
-                      </button>
-                    )}
-                    {po.status !== "draft" &&
-                      po.status !== "approved" &&
-                      po.status !== "sent" &&
-                      po.status !== "partial_received" &&
-                      po.status !== "received" && (
-                        <span className="text-[10px] sm:text-xs text-gray-400">-</span>
-                      )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Panel 2: Buat / Edit PO */}
+      {/* Panel 1: Buat / Edit PO */}
       {showCreatePanel && (
         <div className="bg-white shadow-sm rounded-lg border border-gray-200 p-4 sm:p-6 flex flex-col gap-4">
           <div className="flex flex-col lg:flex-row gap-4">
@@ -815,6 +752,319 @@ export default function OrderSupplierListPage() {
           </div>
         </div>
       )}
+
+      {/* Panel 2: Daftar PO */}
+      <div className="bg-white shadow-sm rounded-lg border border-gray-200 p-4 sm:p-6 mt-4">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-3 py-2 text-left font-semibold text-gray-600 whitespace-nowrap">PO No</th>
+                <th className="px-3 py-2 text-left font-semibold text-gray-600 whitespace-nowrap">Supplier</th>
+                <th className="px-3 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Tanggal Pesanan</th>
+                <th className="px-3 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Total Qty</th>
+                <th className="px-3 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Status</th>
+                <th className="px-3 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Source</th>
+                <th className="px-3 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-100">
+              {paginatedPoList.map((po) => (
+                <tr key={po.poNumber}>
+                  <td className="px-3 py-2 text-gray-800 whitespace-nowrap">{po.poNumber}</td>
+                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{po.supplier}</td>
+                  <td className="px-3 py-2 text-center text-gray-700 whitespace-nowrap">{po.orderDate}</td>
+                  <td className="px-3 py-2 text-center text-gray-700 whitespace-nowrap">{po.totalQty.toLocaleString("id-ID")}</td>
+                  <td className="px-3 py-2 text-center text-gray-700 whitespace-nowrap">{getStatusLabel(po.status)}</td>
+                  <td className="px-3 py-2 text-center text-gray-700 whitespace-nowrap capitalize">{po.source}</td>
+                  <td className="px-3 py-2 text-center whitespace-nowrap">
+                    {po.status === "draft" && (
+                      <div className="flex items-center justify-center gap-1">
+                        <button
+                          type="button"
+                          className="px-2 py-1 rounded-md border border-emerald-500 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-[10px] sm:text-xs font-semibold"
+                          onClick={() => {
+                            openEditPo(po);
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="px-2 py-1 rounded-md border border-red-500 text-red-700 bg-red-50 hover:bg-red-100 text-[10px] sm:text-xs font-semibold"
+                          onClick={() => {
+                            if (window.confirm("Batalkan PO ini?")) {
+                              updatePoStatus(po.id, "cancelled");
+                            }
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Modal konfirmasi untuk Save Draft / Approve */}
+                    {pendingStatus && (
+                      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+                        <div className="bg-white rounded-lg shadow-lg max-w-sm w-full mx-4">
+                          <div className="px-4 py-3 border-b flex justify-between items-center">
+                            <h2 className="text-sm sm:text-base font-semibold text-gray-800">Konfirmasi</h2>
+                          </div>
+                          <div className="px-4 py-4 text-xs sm:text-sm text-gray-700">
+                            {pendingStatus === "draft" && (
+                              <p>PO yang dibuat akan masuk ke draft?</p>
+                            )}
+                            {pendingStatus === "approved" && (
+                              <p>PO yang dibuat akan diapprove?</p>
+                            )}
+                          </div>
+                          <div className="px-4 py-3 border-t flex justify-end gap-2">
+                            <button
+                              type="button"
+                              className="px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 text-xs sm:text-sm font-semibold"
+                              onClick={() => setPendingStatus(null)}
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="button"
+                              className="px-3 sm:px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
+                              onClick={async () => {
+                                const status = pendingStatus;
+                                if (!status) return;
+                                setPendingStatus(null);
+                                try {
+                                  await handleOrder(status);
+                                  setSuccessStatus(status);
+                                } catch (e) {
+                                  // handleOrder sudah menampilkan alert error jika perlu
+                                }
+                              }}
+                            >
+                              Iya
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Modal sukses setelah Save Draft / Approve */}
+                    {successStatus && (
+                      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+                        <div className="bg-white rounded-lg shadow-lg max-w-sm w-full mx-4">
+                          <div className="px-4 py-3 border-b flex justify-between items-center">
+                            <h2 className="text-sm sm:text-base font-semibold text-gray-800">Berhasil</h2>
+                          </div>
+                          <div className="px-4 py-4 text-xs sm:text-sm text-gray-700">
+                            {successStatus === "draft" && <p>PO berhasil masuk ke draft</p>}
+                            {successStatus === "approved" && <p>PO berhasil diapprove</p>}
+                          </div>
+                          <div className="px-4 py-3 border-t flex justify-end">
+                            <button
+                              type="button"
+                              className="px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
+                              onClick={() => setSuccessStatus(null)}
+                            >
+                              Tutup
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    
+                    {po.status === "approved" && (
+                      <div className="flex items-center justify-center gap-1">
+                        <button
+                          type="button"
+                          className="px-2 py-1 rounded-md border border-emerald-500 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-[10px] sm:text-xs font-semibold"
+                          onClick={() => updatePoStatus(po.id, "sent")}
+                        >
+                          Send
+                        </button>
+                        <button
+                          type="button"
+                          className="px-2 py-1 rounded-md border border-red-500 text-red-700 bg-red-50 hover:bg-red-100 text-[10px] sm:text-xs font-semibold"
+                          onClick={() => updatePoStatus(po.id, "cancelled")}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                    {(po.status === "sent" || po.status === "partial_received" || po.status === "received") && (
+                      <button
+                        type="button"
+                        className="px-2 py-1 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 text-[10px] sm:text-xs font-semibold"
+                        onClick={() => setViewPo(po)}
+                      >
+                        View
+                      </button>
+                    )}
+                    {po.status !== "draft" &&
+                      po.status !== "approved" &&
+                      po.status !== "sent" &&
+                      po.status !== "partial_received" &&
+                      po.status !== "received" && (
+                        <span className="text-[10px] sm:text-xs text-gray-400">-</span>
+                      )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        {poList.length > 0 && (
+          <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-1 text-xs sm:text-sm">
+              <button
+                type="button"
+                className="h-8 w-8 flex items-center justify-center rounded-full border border-gray-300 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                onClick={() => setCurrentPage(1)}
+                disabled={safeCurrentPage === 1}
+              >
+                «
+              </button>
+              <button
+                type="button"
+                className="h-8 w-8 flex items-center justify-center rounded-full border border-gray-300 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                onClick={() => setCurrentPage(Math.max(safeCurrentPage - 1, 1))}
+                disabled={safeCurrentPage === 1}
+              >
+                ‹
+              </button>
+              {pageNumbers.map((p, idx) =>
+                typeof p === "number" ? (
+                  <button
+                    key={p}
+                    type="button"
+                    className={`h-8 min-w-[2rem] px-2 flex items-center justify-center rounded-full border text-xs sm:text-sm ${
+                      p === safeCurrentPage
+                        ? "bg-blue-600 text-white border-blue-600"
+                        : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                    }`}
+                    onClick={() => setCurrentPage(p)}
+                  >
+                    {p}
+                  </button>
+                ) : (
+                  <span
+                    key={`dots-${idx}`}
+                    className="h-8 px-2 flex items-center justify-center text-gray-400 text-xs sm:text-sm"
+                  >
+                    ...
+                  </span>
+                )
+              )}
+              <button
+                type="button"
+                className="h-8 w-8 flex items-center justify-center rounded-full border border-gray-300 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                onClick={() => setCurrentPage(Math.min(safeCurrentPage + 1, totalPages))}
+                disabled={safeCurrentPage === totalPages}
+              >
+                ›
+              </button>
+              <button
+                type="button"
+                className="h-8 w-8 flex items-center justify-center rounded-full border border-gray-300 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                onClick={() => setCurrentPage(totalPages)}
+                disabled={safeCurrentPage === totalPages}
+              >
+                »
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-700">
+              <span>Row</span>
+              <div className="relative">
+                <button
+                  ref={rowBtnRef}
+                  onClick={() => {
+                    if (rowBtnRef.current) {
+                      const rect = rowBtnRef.current.getBoundingClientRect()
+                      const spaceBelow = window.innerHeight - rect.bottom
+                      setOpenUpRow(spaceBelow < 200)
+                    }
+                    setOpen((prev) => !prev)
+                  }}
+                  className={dropdownBtn}
+                >
+                  {pageSize === -1 ? "All" : pageSize}
+                  <svg className="h-4 w-4 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+
+                {open && (
+                  <div className={`${dropdownMenu} ${openUpRow ? "bottom-full mb-1" : "top-full mt-1"}`}
+                  >
+                    {sizes.map((size) => (
+                      <button
+                        key={size}
+                        onClick={() => {
+                          setPageSize(size);
+                          setCurrentPage(1);
+                          setOpen(false);
+                        }}
+                        className={dropdownItem(size === pageSize)}
+                      >
+                        {size}
+                      </button>
+                    ))}
+                    <button
+                      key="all"
+                      onClick={() => {
+                        setPageSize(-1);
+                        setCurrentPage(1);
+                        setOpen(false);
+                      }}
+                      className={dropdownItem(pageSize === -1)}
+                    >
+                      All
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <span>Page</span>
+              <div className="relative">
+                <button
+                  ref={pageBtnRef}
+                  onClick={() => setPageOpen(!pageOpen)}
+                  className={dropdownBtn}
+                >
+                  {safeCurrentPage}
+                  <svg className="h-4 w-4 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+
+                {pageOpen && (
+                  <div ref={pageDropdownRef} className={`${dropdownMenu} max-h-56 overflow-auto ${openUpPage ? "bottom-full mb-1" : "top-full mt-1"}`}>
+                    {Array.from({ length: totalPages }).map((_, i) => {
+                      const p = i + 1;
+                      return (
+                        <button
+                          key={p}
+                          onClick={() => {
+                            setCurrentPage(p);
+                            setPageOpen(false);
+                          }}
+                          className={dropdownItem(p === safeCurrentPage)}
+                        >
+                          {p}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              <span>of {totalPages}</span>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Modal View PO */}
       {viewPo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
