@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
          JOIN item i ON i.id = si.item_id
          LEFT JOIN unit u ON u.id = i.unit_id
          LEFT JOIN item_category ic ON ic.id = i.item_category_id AND COALESCE(ic.archived, FALSE) = FALSE
-        WHERE si.supplier_id = $1
+        WHERE si.supplier_id = $1 AND COALESCE(i.archived, FALSE) = FALSE
           ${includeArchived ? "" : "AND COALESCE(si.archived, FALSE) = FALSE"}
         ORDER BY i.name ASC`;
 

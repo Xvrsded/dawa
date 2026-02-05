@@ -676,7 +676,7 @@ export default function OrderSupplierListPage() {
               ) : error ? (
                 <div className="text-xs text-red-600">{error}</div>
               ) : rows.length === 0 ? (
-                <div className="text-xs text-gray-500">Belum ada rekomendasi kirim dari Forecast Warehouse.</div>
+                <div className="text-xs text-gray-500">Belum ada item yang diatur di Master Supplier</div>
               ) : (
                 <table className="min-w-full divide-y divide-gray-200 text-[11px] sm:text-xs">
                   <thead className="bg-gray-50">
