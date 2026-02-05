@@ -99,6 +99,7 @@ export default function TransaksiPage() {
   const [transactionsLoading, setTransactionsLoading] = useState(false);
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
   const [transactions, setTransactions] = useState<WarehouseTransaction[]>([]);
+  const [showPoSuccessModal, setShowPoSuccessModal] = useState(false);
   const [dateRange, setDateRange] = useState<0 | 2 | 7 | 30>(2);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [sortField, setSortField] = useState<
@@ -114,6 +115,15 @@ export default function TransaksiPage() {
   const [showImportModal, setShowImportModal] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [stokEntryMode, setStokEntryMode] = useState<"manual" | "po">("manual");
+  const [poOptions, setPoOptions] = useState<any[]>([]);
+  const [poOptionsLoading, setPoOptionsLoading] = useState(false);
+  const [poOptionsError, setPoOptionsError] = useState<string | null>(null);
+  const [selectedPoId, setSelectedPoId] = useState<string>("");
+  const [poReceiveRows, setPoReceiveRows] = useState<
+    { item_id: string; item_name: string; qty_ordered: number; qty_received: number; purchase_order_item_id: string }[]
+  >([]);
+  const [rowSupplierOptions, setRowSupplierOptions] = useState<any[][]>([]);
 
   const formatDateID = (value?: string | Date | null) => {
     if (!value) return "-";
@@ -424,6 +434,35 @@ export default function TransaksiPage() {
     loadGoodsReceipts();
   }, []);
 
+  useEffect(() => {
+    const loadPoOptions = async () => {
+      if (!isAddItemModalOpen || stokEntryMode !== "po") return;
+
+      try {
+        setPoOptionsLoading(true);
+        setPoOptionsError(null);
+        const params = new URLSearchParams();
+        if (warehouseId) params.set("warehouse_id", warehouseId);
+        params.set("status", "sent,partial_received");
+        const res = await fetch(`/api/warehouse/purchase-orders?${params.toString()}`);
+        const json = await res.json().catch(() => null);
+        if (!res.ok || json?.success === false) {
+          throw new Error(json?.message || `HTTP ${res.status}`);
+        }
+        const data: any[] = Array.isArray(json?.data) ? json.data : [];
+        setPoOptions(data);
+      } catch (e: any) {
+        console.error("Gagal memuat daftar PO untuk stok masuk", e);
+        setPoOptions([]);
+        setPoOptionsError(e?.message || "Gagal memuat daftar PO");
+      } finally {
+        setPoOptionsLoading(false);
+      }
+    };
+
+    loadPoOptions();
+  }, [isAddItemModalOpen, stokEntryMode, warehouseId]);
+
   const handleSort = (
     field: "code" | "item" | "date" | "warehouse" | "total"
   ) => {
@@ -486,7 +525,11 @@ export default function TransaksiPage() {
     ]);
     setRowSearch([""]);
     setRowShowDropdown([false]);
+    setRowSupplierOptions([]);
     setManualNote("");
+    setStokEntryMode("manual");
+    setSelectedPoId("");
+    setPoReceiveRows([]);
     setIsAddItemModalOpen(false);
   };
 
@@ -505,12 +548,14 @@ export default function TransaksiPage() {
     ]);
     setRowSearch((prev) => [...prev, ""]);
     setRowShowDropdown((prev) => [...prev, false]);
+    setRowSupplierOptions((prev) => [...prev, []]);
   };
 
   const handleRemoveRow = (index: number) => {
     setRows((prev) => prev.filter((_, i) => i !== index));
     setRowSearch((prev) => prev.filter((_, i) => i !== index));
     setRowShowDropdown((prev) => prev.filter((_, i) => i !== index));
+    setRowSupplierOptions((prev) => prev.filter((_, i) => i !== index));
   };
 
   const updateRow = (index: number, patch: Partial<StokMasukRow>) => {
@@ -531,6 +576,29 @@ export default function TransaksiPage() {
       };
       return next;
     });
+  };
+
+  const loadSuppliersForItem = async (itemId: string, rowIndex: number) => {
+    try {
+      const res = await fetch(`/api/warehouse/supplier-items?item_id=${encodeURIComponent(itemId)}`);
+      const json = await res.json().catch(() => null as any);
+      if (!res.ok || json?.success === false) {
+        throw new Error(json?.message || `HTTP ${res.status}`);
+      }
+      const data: any[] = Array.isArray(json?.data) ? json.data : [];
+      setRowSupplierOptions((prev) => {
+        const next = [...prev];
+        next[rowIndex] = data.map((row) => ({ id: row.supplier_id, name: row.supplier_name }));
+        return next;
+      });
+    } catch (e) {
+      console.error("Gagal memuat supplier untuk item", itemId, e);
+      setRowSupplierOptions((prev) => {
+        const next = [...prev];
+        next[rowIndex] = [];
+        return next;
+      });
+    }
   };
 
   const saveRows = async (sourceRows: StokMasukRow[]) => {
@@ -612,6 +680,8 @@ export default function TransaksiPage() {
             manualNote && manualNote.trim().length > 0
               ? manualNote.trim()
               : "Stok Masuk Manual dari halaman Stok Masuk",
+          source_type: "MANUAL",
+          purchase_order_id: null,
         };
 
         const grRes = await fetch("/api/warehouse/stok-masuk", {
@@ -684,6 +754,7 @@ export default function TransaksiPage() {
               unit_cost:
                 info.purchase_price > 0 ? info.purchase_price : existingBaseCost,
               batch_number: null,
+              purchase_order_item_id: null,
             }),
           });
         }
@@ -796,6 +867,221 @@ export default function TransaksiPage() {
 
   const handleSaveRows = async () => {
     await saveRows(rows);
+  };
+
+  const handleSaveFromPo = async () => {
+    if (!selectedPoId || poReceiveRows.length === 0) {
+      window.alert("Pilih PO terlebih dahulu dan isi Qty Received.");
+      return;
+    }
+
+    const po = poOptions.find((p) => p.id === selectedPoId);
+    const effectiveSupplierId: string | null = po?.supplier_id ? String(po.supplier_id) : null;
+
+    try {
+      const grBody = {
+        warehouse_id: warehouseId || null,
+        supplier_id: effectiveSupplierId,
+        purchase_order_id: selectedPoId,
+        source_type: "PO",
+        invoice_number: po?.po_number || null,
+        received_at: dayjs().tz("Asia/Jakarta").format("YYYY-MM-DD HH:mm:ss"),
+        status: "received",
+        note:
+          manualNote && manualNote.trim().length > 0
+            ? manualNote.trim()
+            : `Stok Masuk dari PO ${po?.po_number || ""}`.trim(),
+      };
+
+      const grRes = await fetch("/api/warehouse/stok-masuk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(grBody),
+      });
+
+      if (!grRes.ok) {
+        const txt = await grRes.text().catch(() => "");
+        console.error("Gagal membuat goods_receipt dari PO:", txt);
+        window.alert("Gagal membuat header stok masuk dari PO.");
+        return;
+      }
+
+      const grJson = await grRes.json().catch(() => null as any);
+      const goodsReceiptId = grJson?.id as string | undefined;
+      if (!goodsReceiptId) {
+        window.alert("Gagal mendapatkan ID goods_receipt dari server untuk PO.");
+        return;
+      }
+
+      const itemsToSave = poReceiveRows.filter((r) => r.qty_received > 0);
+      for (const row of itemsToSave) {
+        // 1) Simpan detail barang yang diterima ke goods_receipt_item
+        await fetch("/api/goods-receipt-item", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            goods_receipt_id: goodsReceiptId,
+            item_id: row.item_id,
+            qty: row.qty_received,
+            unit_cost: null,
+            batch_number: null,
+            purchase_order_item_id: row.purchase_order_item_id,
+          }),
+        });
+
+        // 2) Update stok gudang (warehouse_item.qty) untuk item ini
+        try {
+          const current = items.find((it) => it.item_id === row.item_id);
+          const currentQty = Number(current?.qty ?? 0) || 0;
+          const newQty = currentQty + Number(row.qty_received || 0);
+
+          await fetch("/api/warehouse/warehouse-item", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: row.item_id,
+              name: (current as any)?.item_name ?? row.item_name,
+              qty: newQty,
+            }),
+          });
+        } catch (e) {
+          console.error("Gagal mengupdate stok gudang untuk item dari PO", row.item_id, e);
+        }
+      }
+
+      // Recompute status purchase order setelah semua item dari PO disimpan
+      try {
+        await fetch("/api/warehouse/order-supplier-list", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ purchase_order_id: selectedPoId }),
+        });
+      } catch (e) {
+        console.error("Gagal memperbarui status purchase order setelah stok masuk dari PO", e);
+      }
+
+      // Tampilkan popup sukses dan tutup panel input dari PO
+      handleCloseAddItemModal();
+      setShowPoSuccessModal(true);
+
+      // 3) Refresh data stok gudang di state items agar tampilan lain ikut ter-update
+      try {
+        const resItems = await fetch("/api/warehouse/warehouse-item");
+        if (resItems.ok) {
+          const data = await resItems.json().catch(() => null as any);
+          if (data && data.success && Array.isArray(data.data)) {
+            setItems(data.data as WarehouseItem[]);
+          }
+        }
+      } catch (e) {
+        console.error("Gagal me-refresh data stok gudang setelah stok masuk dari PO", e);
+      }
+
+      // 4) Reload histori goods_receipt agar tabel Stok Masuk di atas ikut ter-update
+      try {
+        const res = await fetch("/api/goods-receipt");
+        if (res.ok) {
+          const receipts = await res.json();
+          if (Array.isArray(receipts)) {
+            const relevantReceipts = (receipts as any[]).filter((gr) => {
+              const status = (gr as any).status || "";
+              const note = (gr as any).note || "";
+
+              const isImportExcel =
+                status === "import_excel" ||
+                (typeof note === "string" && note.includes("Import Excel Data Barang"));
+
+              const isManualInitialStock =
+                status === "manual" &&
+                typeof note === "string" &&
+                note.includes("Input awal gudang");
+
+              const isManualStokMasuk =
+                status === "manual_stok_masuk" ||
+                status === "received" ||
+                (typeof note === "string" && note.includes("Stok Masuk Manual"));
+
+              return isImportExcel || isManualInitialStock || isManualStokMasuk;
+            });
+
+            const mappedReceipts: WarehouseTransaction[] = [];
+
+            for (const gr of relevantReceipts as any[]) {
+              const itemsRes = await fetch(
+                `/api/goods-receipt-item?goods_receipt_id=${gr.id}`
+              );
+              let items: WarehouseTransactionItem[] = [];
+              let totalQty = 0;
+              let batchNumber = "";
+
+              if (itemsRes.ok) {
+                const rows = await itemsRes.json();
+                if (Array.isArray(rows)) {
+                  items = rows.map((row: any) => {
+                    const qty = Number(row.qty || 0);
+                    totalQty += qty;
+                    if (!batchNumber && row.batch_number) {
+                      batchNumber = String(row.batch_number);
+                    }
+                    return {
+                      item_id: row.item_id ?? null,
+                      item_name: row.item_name ?? null,
+                      qty,
+                      unit_id: null,
+                      unit_name: row.unit_name ?? null,
+                      unit_price:
+                        row.unit_cost !== undefined && row.unit_cost !== null
+                          ? Number(row.unit_cost)
+                          : null,
+                      total_price: null,
+                      warehouse_item_id: null,
+                      transfer_price: null,
+                      sku:
+                        (row.item_sku as string | null) ??
+                        (row.sku as string | null) ??
+                        null,
+                      safety_stock:
+                        row.safety_stock !== undefined &&
+                        row.safety_stock !== null
+                          ? Number(row.safety_stock)
+                          : null,
+                    } as WarehouseTransactionItem & {
+                      sku?: string | null;
+                      safety_stock?: number | null;
+                    };
+                  }) as WarehouseTransactionItem[];
+                }
+              }
+
+              if (!items || items.length === 0) {
+                continue;
+              }
+
+              mappedReceipts.push({
+                id: gr.id,
+                warehouse_id: (gr as any).warehouse_id ?? null,
+                warehouse_name: (gr as any).warehouse_name ?? null,
+                supplier_name: (gr as any).supplier_name ?? null,
+                invoice_number: (gr as any).invoice_number ?? null,
+                created_at: gr.received_at || gr.created_at,
+                total_amount: totalQty,
+                items,
+                type: "masuk",
+                batchCode: batchNumber || "",
+                note: (gr as any).note ?? null,
+              });
+            }
+
+            setTransactions(mappedReceipts);
+          }
+        }
+      } catch (e) {
+        console.error("Gagal me-refresh histori goods_receipt setelah stok masuk dari PO", e);
+      }
+    } catch (e) {
+      console.error("Error menyimpan stok masuk dari PO", e);
+      window.alert("Terjadi kesalahan saat menyimpan stok masuk dari PO.");
+    }
   };
 
   const now = typeof window !== "undefined" ? new Date() : new Date();
@@ -985,6 +1271,29 @@ export default function TransaksiPage() {
                       </span>
                     </>
                   )}
+
+      {/* Modal sukses stok masuk dari PO */}
+      {showPoSuccessModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-lg shadow-lg max-w-sm w-full mx-4">
+            <div className="px-4 py-3 border-b flex justify-between items-center">
+              <h2 className="text-sm sm:text-base font-semibold text-gray-800">Berhasil</h2>
+            </div>
+            <div className="px-4 py-4 text-xs sm:text-sm text-gray-700">
+              <p>Stok masuk dari PO berhasil dicatat.</p>
+            </div>
+            <div className="px-4 py-3 border-t flex justify-end">
+              <button
+                type="button"
+                className="px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
+                onClick={() => setShowPoSuccessModal(false)}
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
                 </div>
               </div>
 
@@ -1450,6 +1759,31 @@ export default function TransaksiPage() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-6">
+            <div className="mb-4 inline-flex rounded-full border border-gray-200 bg-gray-100 p-1 text-xs font-medium text-gray-600">
+              <button
+                type="button"
+                className={`px-3 py-1 rounded-full transition-colors ${
+                  stokEntryMode === "manual"
+                    ? "bg-white text-blue-600 shadow-sm border border-blue-100"
+                    : "text-gray-600"
+                }`}
+                onClick={() => setStokEntryMode("manual")}
+              >
+                Manual
+              </button>
+              <button
+                type="button"
+                className={`px-3 py-1 rounded-full transition-colors ${
+                  stokEntryMode === "po"
+                    ? "bg-white text-blue-600 shadow-sm border border-blue-100"
+                    : "text-gray-600"
+                }`}
+                onClick={() => setStokEntryMode("po")}
+              >
+                Dari PO
+              </button>
+            </div>
+
             {/* Field catatan */}
             <div className="mb-6 bg-white p-4 w-1/2 rounded-xl border border-gray-200 shadow-sm">
               <label className="block mb-2 text-sm font-semibold text-gray-700">Catatan</label>
@@ -1467,23 +1801,25 @@ export default function TransaksiPage() {
               />
             </div>
 
-            {/* Grid Sistem (Bukan Tabel Kaku) */}
-            <div className="space-y-4">
-              {rows.map((row, index) => {
-                const selected = row.item_id && items.length ? items.find((i) => i.item_id === row.item_id) || null : null;
-                const search = rowSearch[index] ?? "";
-                const showDropdown = rowShowDropdown[index] ?? false;
-                const suggestions = search
-                  ? items.filter((it) =>
-                      (it.item_name || "")
-                        .toString()
-                        .toLowerCase()
-                        .includes(search.toLowerCase())
-                    )
-                  : items;
+            {stokEntryMode === "manual" && (
+              <>
+                {/* Grid Sistem (Bukan Tabel Kaku) */}
+                <div className="space-y-4">
+                  {rows.map((row, index) => {
+                    const selected = row.item_id && items.length ? items.find((i) => i.item_id === row.item_id) || null : null;
+                    const search = rowSearch[index] ?? "";
+                    const showDropdown = rowShowDropdown[index] ?? false;
+                    const suggestions = search
+                      ? items.filter((it) =>
+                          (it.item_name || "")
+                            .toString()
+                            .toLowerCase()
+                            .includes(search.toLowerCase())
+                        )
+                      : items;
 
-                return (
-                  <div key={index} className="relative group bg-white rounded-xl border border-gray-200 shadow-sm p-4 hover:border-blue-300 transition-all">
+                    return (
+                      <div key={index} className="relative group bg-white rounded-xl border border-gray-200 shadow-sm p-4 hover:border-blue-300 transition-all">
                     <div className="grid grid-cols-12 gap-3 items-end">
                       {/* Baris Atas: Produk & Supplier */}
                       <div className="col-span-12 lg:col-span-3 relative">
@@ -1534,6 +1870,8 @@ export default function TransaksiPage() {
                                       });
                                       setRowSearch(prev => { const n = [...prev]; n[index] = it.item_name; return n; });
                                       setRowShowDropdown(prev => { const n = [...prev]; n[index] = false; return n; });
+                                      // Muat supplier yang sesuai dengan item ini berdasarkan master supplier
+                                      loadSuppliersForItem(String(it.item_id), index);
                                     }}
                                   >
                                     <div className="font-medium text-gray-800">{it.item_name}</div>
@@ -1554,11 +1892,14 @@ export default function TransaksiPage() {
                         <label className="block text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Supplier</label>
                         <select
                           className="w-full rounded-lg text-black border-gray-200 border px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none appearance-none bg-white"
+                          disabled={!row.item_id}
                           value={row.supplier_id ?? ""}
                           onChange={(e) => updateRow(index, { supplier_id: e.target.value || null })}
                         >
-                          <option value="">Pilih Supplier</option>
-                          {suppliers.map((sup: any) => <option key={sup.id} value={sup.id}>{sup.name}</option>)}
+                          <option value="">{row.item_id ? "Pilih Supplier" : "Pilih item terlebih dahulu"}</option>
+                          {(rowSupplierOptions[index] ?? []).map((sup: any) => (
+                            <option key={sup.id} value={sup.id}>{sup.name}</option>
+                          ))}
                         </select>
                       </div>
 
@@ -1606,18 +1947,120 @@ export default function TransaksiPage() {
                       </div>
                     </div>
                   </div>
-                );
-              })}
-            </div>
+                    );
+                  })}
+                </div>
 
-            <button
-              type="button"
-              className="mt-4 flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800 font-semibold py-2 px-4 rounded-lg hover:bg-blue-50 transition-all"
-              onClick={handleAddRow}
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
-              Tambah Item Baru
-            </button>
+                <button
+                  type="button"
+                  className="mt-4 flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800 font-semibold py-2 px-4 rounded-lg hover:bg-blue-50 transition-all"
+                  onClick={handleAddRow}
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
+                  Tambah Item Baru
+                </button>
+              </>
+            )}
+
+            {stokEntryMode === "po" && (
+              <div className="space-y-4">
+                <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                  <label className="block mb-2 text-sm font-semibold text-gray-700">Pilih PO</label>
+                  <select
+                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    value={selectedPoId}
+                    onChange={(e) => {
+                      const poId = e.target.value;
+                      setSelectedPoId(poId);
+                      const po = poOptions.find((p) => p.id === poId);
+                      if (po && Array.isArray(po.items)) {
+                        const rows = po.items
+                          .map((it: any) => {
+                            const ordered = Number(it.qty_ordered || 0);
+                            const alreadyReceived = Number(it.qty_received || 0);
+                            const remaining = ordered - alreadyReceived;
+
+                            if (remaining <= 0) {
+                              return null; // item sudah sepenuhnya diterima, tidak perlu muncul lagi
+                            }
+
+                            return {
+                              item_id: String(it.item_id),
+                              item_name: String(it.item_name),
+                              // qty_ordered di input adalah sisa qty yang belum diterima
+                              qty_ordered: remaining,
+                              qty_received: 0,
+                              purchase_order_item_id: String(it.id),
+                            };
+                          })
+                          .filter((row: any) => row !== null);
+
+                        setPoReceiveRows(rows as any);
+                      } else {
+                        setPoReceiveRows([]);
+                      }
+                    }}
+                  >
+                    <option value="">Pilih ID PO</option>
+                    {poOptionsLoading && <option value="">Memuat PO...</option>}
+                    {!poOptionsLoading &&
+                      poOptions.map((po) => (
+                        <option key={po.id} value={po.id}>
+                          {po.po_number} - {po.supplier_name || "Tanpa supplier"}
+                        </option>
+                      ))}
+                  </select>
+                  {poOptionsError && (
+                    <p className="mt-1 text-xs text-red-600">{poOptionsError}</p>
+                  )}
+                </div>
+
+                {selectedPoId && poReceiveRows.length > 0 && (
+                  <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-3 py-2 text-left font-semibold text-gray-600">Item</th>
+                            <th className="px-3 py-2 text-right font-semibold text-gray-600">Qty Order</th>
+                            <th className="px-3 py-2 text-right font-semibold text-gray-600">Qty Received</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 bg-white">
+                          {poReceiveRows.map((row, idx) => (
+                            <tr key={row.item_id + idx}>
+                              <td className="px-3 py-2 text-gray-800 whitespace-nowrap">{row.item_name}</td>
+                              <td className="px-3 py-2 text-right text-gray-700 whitespace-nowrap">{row.qty_ordered.toLocaleString("id-ID")}</td>
+                              <td className="px-2 py-2 text-right whitespace-nowrap">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  className="w-20 sm:w-24 px-2 py-1 border border-gray-300 rounded-md text-[11px] sm:text-xs text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                                  placeholder="0"
+                                  value={row.qty_received === 0 ? "" : row.qty_received}
+                                  onChange={(e) => {
+                                    const raw = Number(e.target.value);
+                                    const safe = !isNaN(raw) && raw > 0 ? raw : 0;
+                                    setPoReceiveRows((prev) => {
+                                      const next = [...prev];
+                                      next[idx] = {
+                                        ...next[idx],
+                                        qty_received: safe,
+                                      };
+                                      return next;
+                                    });
+                                  }}
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Footer Drawer */}
@@ -1631,7 +2074,7 @@ export default function TransaksiPage() {
             </button>
             <button
               type="button"
-              onClick={handleSaveRows}
+              onClick={stokEntryMode === "manual" ? handleSaveRows : handleSaveFromPo}
               className="px-8 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 shadow-lg shadow-blue-500/30 transition-all active:scale-95"
             >
               Simpan Transaksi

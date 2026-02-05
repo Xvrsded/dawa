@@ -213,13 +213,27 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
     const effectiveOutletImpact = finalRekomendasi > 0 ? itemData.outletImpact : new Set<string>();
 
     const stokGudang = warehouseInfo ? warehouseInfo.stokGudang : 0;
-    const coverage = finalRekomendasi > 0 ? stokGudang / finalRekomendasi : Infinity;
 
-    let status = 'aman';
-    if (stokGudang < finalRekomendasi) {
-      status = 'defisit';
-    } else if (coverage >= 1.0 && coverage <= 1.2) {
-      status = 'risky';
+    // Coverage mengikuti definisi di UI:
+    // Coverage = (Stok Gudang − Total Rekomendasi Kirim) ÷ Total Penggunaan Mingguan
+    const remainingStock = stokGudang - finalRekomendasi; // stok sisa di gudang setelah semua rekomendasi dikirim
+    const usage = itemData.penggunaan;
+
+    const coverage = usage > 0 ? remainingStock / usage : Infinity;
+
+    // Penentuan status konsisten dengan tooltip di frontend:
+    // Jika Coverage ≤ 0      → Defisit
+    // Jika 0 < Coverage < 1  → Risky
+    // Jika Coverage ≥ 1      → Aman
+    let status: 'aman' | 'risky' | 'defisit' = 'aman';
+    if (Number.isFinite(coverage)) {
+      if (coverage <= 0) {
+        status = 'defisit';
+      } else if (coverage < 1) {
+        status = 'risky';
+      } else {
+        status = 'aman';
+      }
     }
 
     detailedItems.push({

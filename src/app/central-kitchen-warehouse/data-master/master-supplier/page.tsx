@@ -13,6 +13,24 @@ type Supplier = {
   address: string | null;
 };
 
+type SupplierItemRow = {
+  id: string;
+  supplierId: string;
+  itemId: string;
+  itemName: string;
+  categoryName?: string | null;
+  unit: string;
+  purchasePrice: number;
+  status: "aktif" | "nonaktif";
+};
+
+type AvailableItem = {
+  id: string;
+  name: string;
+  unitName: string;
+  categoryName: string;
+  sku?: string | null;
+};
 
 type CountryPhone = {
   code: string;
@@ -72,7 +90,27 @@ export default function KelolaSupplierPage() {
   const [feedbackMessage, setFeedbackMessage] = useState<string>("");
   const [feedbackType, setFeedbackType] = useState<"success" | "error" | "">("");
   const [showExportModal, setShowExportModal] = useState(false);
-  const [activeTab, setActiveTab] = useState<"info" | "items" | "stats">("info");
+  const [activeTab, setActiveTab] = useState<"info" | "items">("info");
+
+  const [supplierItems, setSupplierItems] = useState<SupplierItemRow[]>([]);
+  const [itemsSearch, setItemsSearch] = useState("");
+  const [itemsSupplierFilter, setItemsSupplierFilter] = useState<string>("");
+  const [showAddItemsPanel, setShowAddItemsPanel] = useState(false);
+  const [itemsLoading, setItemsLoading] = useState(false);
+  const [itemsError, setItemsError] = useState<string | null>(null);
+
+  const [availableItems, setAvailableItems] = useState<AvailableItem[]>([]);
+  const [availableItemsLoading, setAvailableItemsLoading] = useState(false);
+  const [availableItemsError, setAvailableItemsError] = useState<string | null>(null);
+  // Map ID item -> apakah dipilih untuk supplier ini (tanpa input harga beli di modal)
+  const [selectedItemMap, setSelectedItemMap] = useState<Record<string, { checked: boolean }>>({});
+
+  const [itemsSupplierWarning, setItemsSupplierWarning] = useState<string | null>(null);
+
+  const [availableSearch, setAvailableSearch] = useState("");
+
+  const [showSaveItemsConfirm, setShowSaveItemsConfirm] = useState(false);
+  const [statusConfirmRow, setStatusConfirmRow] = useState<SupplierItemRow | null>(null);
 
   const allSelected = suppliers.length > 0 && selectedIds.length === suppliers.length;
   const someSelected = selectedIds.length > 0 && selectedIds.length < suppliers.length;
@@ -142,6 +180,87 @@ export default function KelolaSupplierPage() {
 
   useEffect(() => {
     fetchSuppliers();
+  }, []);
+
+  const fetchSupplierItems = async (supplierId: string) => {
+    try {
+      setItemsLoading(true);
+      setItemsError(null);
+      const res = await fetch(
+        `/api/warehouse/supplier-items?supplier_id=${encodeURIComponent(
+          supplierId
+        )}&include_archived=1`
+      );
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const json = await res.json().catch(() => null);
+      const rows: any[] = Array.isArray(json?.data) ? json.data : [];
+      setSupplierItems(
+        rows.map((row) => ({
+          id: row.id,
+          supplierId: row.supplier_id,
+          itemId: row.item_id,
+          itemName: row.item_name,
+          categoryName: row.category_name ?? null,
+          unit: row.unit,
+          purchasePrice: row.unit_cost != null ? Number(row.unit_cost) : 0,
+          status:
+            row.archived === true
+              ? "nonaktif"
+              : "aktif",
+        }))
+      );
+    } catch (err) {
+      console.error("Gagal memuat item supplier", err);
+      setItemsError("Gagal memuat item supplier");
+      setSupplierItems([]);
+    } finally {
+      setItemsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!itemsSupplierFilter) {
+      // jika tidak ada supplier terpilih, kosongkan tabel items
+      setSupplierItems([]);
+      setItemsError(null);
+      return;
+    }
+
+    fetchSupplierItems(itemsSupplierFilter);
+  }, [itemsSupplierFilter]);
+
+  const fetchAvailableItems = async () => {
+    try {
+      setAvailableItemsLoading(true);
+      setAvailableItemsError(null);
+      const res = await fetch("/api/items");
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const rows: any[] = await res.json().catch(() => []);
+      setAvailableItems(
+        (Array.isArray(rows) ? rows : []).map((row) => ({
+          id: row.id,
+          name: row.name,
+          unitName: row.unit_name || "",
+          categoryName: row.category_name || "",
+          sku: row.sku ?? null,
+        }))
+      );
+    } catch (err) {
+      console.error("Gagal memuat daftar item", err);
+      setAvailableItemsError("Gagal memuat daftar item");
+      setAvailableItems([]);
+    } finally {
+      setAvailableItemsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAvailableItems();
   }, []);
 
   const handleEdit = (supplier: Supplier) => {
@@ -668,6 +787,77 @@ export default function KelolaSupplierPage() {
     setShowExportModal(false);
   };
 
+  const handleConfirmToggleStatus = async () => {
+    if (!statusConfirmRow) return;
+    const targetId = statusConfirmRow.id;
+    const willArchive = statusConfirmRow.status === "aktif";
+
+    try {
+      const res = await fetch("/api/warehouse/supplier-items", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: targetId, archived: willArchive }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.success === false) {
+        throw new Error(json?.message || `Gagal mengubah status item supplier (HTTP ${res.status})`);
+      }
+
+      setSupplierItems((prev) =>
+        prev.map((it) =>
+          it.id === targetId
+            ? {
+                ...it,
+                status: willArchive ? "nonaktif" : "aktif",
+              }
+            : it
+        )
+      );
+    } catch (e) {
+      console.error("Gagal mengubah status item supplier:", e);
+      window.alert((e as any)?.message || "Gagal mengubah status item supplier. Coba lagi.");
+    } finally {
+      setStatusConfirmRow(null);
+    }
+  };
+
+  const handlePersistSelectedItems = async () => {
+    if (!itemsSupplierFilter) {
+      setShowSaveItemsConfirm(false);
+      setShowAddItemsPanel(false);
+      return;
+    }
+
+    const entries = Object.entries(selectedItemMap).filter(([, v]) => v.checked);
+
+    if (entries.length === 0) {
+      setShowSaveItemsConfirm(false);
+      setShowAddItemsPanel(false);
+      return;
+    }
+
+    try {
+      for (const [itemId, v] of entries) {
+        await fetch("/api/warehouse/supplier-items", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            supplier_id: itemsSupplierFilter,
+            item_id: itemId,
+            unit_cost: null,
+          }),
+        });
+      }
+
+      await fetchSupplierItems(itemsSupplierFilter);
+    } catch (err) {
+      console.error("Gagal menyimpan item supplier", err);
+    } finally {
+      setShowSaveItemsConfirm(false);
+      setShowAddItemsPanel(false);
+    }
+  };
+
   return (
     <div className="p-4 sm:p-6 lg:p-8">
       {/* Hidden file input for import */}
@@ -708,216 +898,530 @@ export default function KelolaSupplierPage() {
                 : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
             }`}
           >
-            Items & Rules
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("stats")}
-            className={`px-3 py-2 text-xs sm:text-sm font-medium border-b-2 -mb-px transition-colors ${
-              activeTab === "stats"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            Stats
+            Items
           </button>
         </nav>
       </div>
 
-      <div className="px-4 py-3 border-gray-200 flex items-center justify-between">
-        <h1 className="text-base sm:text-lg font-semibold text-gray-800"></h1>
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Download Template Button */}
-          <button
-            type="button"
-            onClick={handleDownloadTemplate}
-            className="inline-flex items-center px-3 py-1.5 rounded-md bg-green-600 hover:bg-green-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
-          >
-            <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            Download Template
-          </button>
+      {activeTab === "info" && (
+        <>
+          <div className="px-4 py-3 border-gray-200 flex items-center justify-between">
+            <h1 className="text-base sm:text-lg font-semibold text-gray-800"></h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* Download Template Button */}
+              <button
+                type="button"
+                onClick={handleDownloadTemplate}
+                className="inline-flex items-center px-3 py-1.5 rounded-md bg-green-600 hover:bg-green-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
+              >
+                <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                Download Template
+              </button>
 
-          {/* Import Button */}
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isImporting}
-            className="inline-flex items-center px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50"
-          >
-            <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-            </svg>
-            {isImporting ? "Importing..." : "Import"}
-          </button>
+              {/* Import Button */}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isImporting}
+                className="inline-flex items-center px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50"
+              >
+                <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+                {isImporting ? "Importing..." : "Import"}
+              </button>
 
-          {/* Export Button */}
-          <button
-            type="button"
-            onClick={() => setShowExportModal(true)}
-            className="inline-flex items-center px-3 py-1.5 rounded-md bg-orange-600 hover:bg-orange-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
-          >
-            <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            Export
-          </button>
+              {/* Export Button */}
+              <button
+                type="button"
+                onClick={() => setShowExportModal(true)}
+                className="inline-flex items-center px-3 py-1.5 rounded-md bg-orange-600 hover:bg-orange-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
+              >
+                <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                Export
+              </button>
 
-          <button
-            type="button"
-            className="inline-flex items-center px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
-            onClick={() => {
-              resetForm();
-              setShowForm(true);
-            }}
-          >
-            + Supplier
-          </button>
+              <button
+                type="button"
+                className="inline-flex items-center px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
+                onClick={() => {
+                  resetForm();
+                  setShowForm(true);
+                }}
+              >
+                + Supplier
+              </button>
 
-          <button
-            type="button"
-            onClick={handleBulkButtonClick}
-            disabled={selectedIds.length === 0}
-            className={`inline-flex items-center px-3 py-1.5 rounded-md border text-xs sm:text-sm font-semibold transition-colors
-              ${selectedIds.length === 0
-                ? "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
-                : "bg-red-50 text-red-600 border-red-200 hover:bg-red-100 cursor-pointer"
-              }
-            `}
-          >
-            {bulkButtonLabel}
-          </button>
-        </div>
-      </div>
-
-      <div className="max-w-full mx-auto bg-white rounded-lg shadow border border-gray-200">
-        <div className="p-3 sm:p-4">
-          {error && (
-            <div className="mb-3 text-sm text-red-600 bg-red-50 p-2 rounded">
-              {error}
+              <button
+                type="button"
+                onClick={handleBulkButtonClick}
+                disabled={selectedIds.length === 0}
+                className={`inline-flex items-center px-3 py-1.5 rounded-md border text-xs sm:text-sm font-semibold transition-colors
+                  ${selectedIds.length === 0
+                    ? "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
+                    : "bg-red-50 text-red-600 border-red-200 hover:bg-red-100 cursor-pointer"
+                  }
+                `}
+              >
+                {bulkButtonLabel}
+              </button>
             </div>
-          )}
+          </div>
+
+          <div className="max-w-full mx-auto bg-white rounded-lg shadow border border-gray-200">
+            <div className="p-3 sm:p-4">
+              {error && (
+                <div className="mb-3 text-sm text-red-600 bg-red-50 p-2 rounded">
+                  {error}
+                </div>
+              )}
+
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-3 py-3 text-center font-semibold text-gray-700 uppercase tracking-wider">
+                        <input
+                          ref={selectAllRef}
+                          type="checkbox"
+                          className="h-4 w-4 text-blue-600 border-gray-300 rounded cursor-pointer"
+                          checked={allSelected}
+                          onChange={(e) => handleToggleSelectAll(e.target.checked)}
+                        />
+                      </th>
+                      <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Nama</th>
+                      <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">No. Telp</th>
+                      <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Email</th>
+                      <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Alamat</th>
+                      <th className="px-3 py-3 text-center font-semibold text-gray-700 uppercase tracking-wider">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {loading && (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-3 py-4 text-center text-gray-500 text-sm"
+                        >
+                          Memuat data supplier...
+                        </td>
+                      </tr>
+                    )}
+                    {!loading &&
+                      suppliers.map((supplier) => (
+                        <tr key={supplier.id} className="hover:bg-gray-50">
+                          <td className="px-3 py-2 align-top text-center">
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 text-blue-600 border-gray-300 rounded cursor-pointer"
+                              checked={selectedIds.includes(supplier.id)}
+                              onChange={(e) => handleToggleSelect(supplier.id, e.target.checked)}
+                            />
+                          </td>
+                          <td className="px-3 py-2 align-top text-black">
+                            {supplier.name}
+                          </td>
+                          <td className="px-3 py-2 align-top text-black whitespace-nowrap">
+                            {formatPhoneForDisplay(supplier.phone) || "-"}
+                          </td>
+                          <td className="px-3 py-2 align-top text-black">
+                            {supplier.email || "-"}
+                          </td>
+                          <td className="px-3 py-2 align-top text-black">
+                            {supplier.address || "-"}
+                          </td>
+                          <td className="px-3 py-2 align-top text-center whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded  text-blue-600 hover:bg-blue-50 mr-2"
+                                onClick={() => handleEdit(supplier)}
+                              >
+                                <svg aria-hidden="true"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="28"
+                                  height="28"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="#000000"
+                                  stroke-width="1"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                >
+                                  <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                                  <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+                                  <path d="M16 5l3 3" />
+                                </svg>
+                              </button>
+                              <button
+                                type="button"
+                                className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded text-red-600 hover:bg-red-50"
+                                onClick={() => handleRowDeleteClick(supplier.id)}
+                              >
+                                <svg aria-hidden="true"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="28"
+                                  height="28"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="#000000"
+                                  stroke-width="1"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                >
+                                  <path d="M4 7l16 0" />
+                                  <path d="M10 11l0 6" />
+                                  <path d="M14 11l0 6" />
+                                  <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                                  <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+                                </svg>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    {!loading && suppliers.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-3 py-6 text-center text-gray-500 text-sm"
+                        >
+                          Belum ada data supplier.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {activeTab === "items" && (
+        <div className="max-w-full mx-auto bg-white rounded-lg shadow border border-gray-200 p-3 sm:p-4">
+          <div className="flex flex-col sm:flex-row gap-3 mb-4 items-center justify-between">
+            <div className="flex-1 flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={itemsSearch}
+                onChange={(e) => setItemsSearch(e.target.value)}
+                placeholder="Cari item..."
+                className="w-full sm:w-64 px-3 py-2 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
+              <select
+                value={itemsSupplierFilter}
+                onChange={(e) => {
+                  setItemsSupplierFilter(e.target.value);
+                  if (e.target.value) {
+                    setItemsSupplierWarning(null);
+                  }
+                }}
+                className="px-3 py-2 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+              >
+                <option value="">Semua Supplier</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              {itemsSupplierWarning && (
+                <span className="text-[11px] sm:text-xs text-red-600 font-medium whitespace-nowrap">
+                  {itemsSupplierWarning}
+                </span>
+              )}
+              <button
+                type="button"
+                className="px-3 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
+                onClick={() => {
+                  if (!itemsSupplierFilter) {
+                    setItemsSupplierWarning("Pilih supplier terlebih dahulu");
+                    return;
+                  }
+                  setItemsSupplierWarning(null);
+                  setShowAddItemsPanel(true);
+                }}
+              >
+                + Item
+              </button>
+            </div>
+          </div>
 
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-3 py-3 text-center font-semibold text-gray-700 uppercase tracking-wider">
-                    <input
-                      ref={selectAllRef}
-                      type="checkbox"
-                      className="h-4 w-4 text-blue-600 border-gray-300 rounded cursor-pointer"
-                      checked={allSelected}
-                      onChange={(e) => handleToggleSelectAll(e.target.checked)}
-                    />
-                  </th>
-                  <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Nama</th>
-                  <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">No. Telp</th>
-                  <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Email</th>
-                  <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider">Alamat</th>
-                  <th className="px-3 py-3 text-center font-semibold text-gray-700 uppercase tracking-wider">Aksi</th>
+                  <th className="px-3 py-2 text-left font-semibold text-gray-600 whitespace-nowrap">Item</th>
+                  <th className="px-3 py-2 text-left font-semibold text-gray-600 whitespace-nowrap">Kategori</th>
+                  <th className="px-3 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Satuan</th>
+                  <th className="px-3 py-2 text-right font-semibold text-gray-600 whitespace-nowrap">Harga Beli</th>
+                  <th className="px-3 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Status</th>
+                  <th className="px-3 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {loading && (
+                {itemsLoading && (
                   <tr>
-                    <td
-                      colSpan={6}
-                      className="px-3 py-4 text-center text-gray-500 text-sm"
-                    >
-                      Memuat data supplier...
+                    <td colSpan={6} className="px-3 py-4 text-center text-gray-500 text-sm">
+                      Memuat item supplier...
                     </td>
                   </tr>
                 )}
-                {!loading &&
-                  suppliers.map((supplier) => (
-                    <tr key={supplier.id} className="hover:bg-gray-50">
-                      <td className="px-3 py-2 align-top text-center">
-                        <input
-                          type="checkbox"
-                          className="h-4 w-4 text-blue-600 border-gray-300 rounded cursor-pointer"
-                          checked={selectedIds.includes(supplier.id)}
-                          onChange={(e) => handleToggleSelect(supplier.id, e.target.checked)}
-                        />
-                      </td>
-                      <td className="px-3 py-2 align-top text-black">
-                        {supplier.name}
-                      </td>
-                      <td className="px-3 py-2 align-top text-black whitespace-nowrap">
-                        {formatPhoneForDisplay(supplier.phone) || "-"}
-                      </td>
-                      <td className="px-3 py-2 align-top text-black">
-                        {supplier.email || "-"}
-                      </td>
-                      <td className="px-3 py-2 align-top text-black">
-                        {supplier.address || "-"}
-                      </td>
-                      <td className="px-3 py-2 align-top text-center whitespace-nowrap">
-                        <div className="inline-flex items-center gap-2">
+                {!itemsLoading && itemsError && (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-4 text-center text-red-600 text-sm">
+                      {itemsError}
+                    </td>
+                  </tr>
+                )}
+                {!itemsLoading && !itemsError &&
+                  supplierItems
+                    .filter((row) => !itemsSupplierFilter || row.supplierId === itemsSupplierFilter)
+                    .filter((row) =>
+                      !itemsSearch
+                        ? true
+                        : row.itemName.toLowerCase().includes(itemsSearch.toLowerCase())
+                    )
+                    .map((row) => (
+                      <tr key={row.id}>
+                        <td className="px-3 py-2 text-gray-800 whitespace-nowrap">{row.itemName}</td>
+                        <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{row.categoryName || "-"}</td>
+                        <td className="px-3 py-2 text-center text-gray-700 whitespace-nowrap">{row.unit}</td>
+                        <td className="px-3 py-2 text-right text-gray-800 whitespace-nowrap">
+                          Rp {row.purchasePrice.toLocaleString("id-ID")}
+                        </td>
+                        <td className="px-3 py-2 text-center whitespace-nowrap">
+                          <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            row.status === "aktif"
+                              ? "bg-green-100 text-green-700"
+                              : "bg-gray-200 text-gray-700"
+                          }`}>
+                            {row.status === "aktif" ? "Aktif" : "Nonaktif"}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-center whitespace-nowrap">
                           <button
                             type="button"
-                            className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded  text-blue-600 hover:bg-blue-50 mr-2"
-                            onClick={() => handleEdit(supplier)}
+                            className="px-2 py-1 rounded-md border border-blue-500 text-blue-600 bg-blue-50 hover:bg-blue-100 text-[10px] sm:text-xs font-semibold"
+                            onClick={() => setStatusConfirmRow(row)}
                           >
-                            <svg aria-hidden="true"
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="28"
-                              height="28"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="#000000"
-                              stroke-width="1"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                            >
-                              <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
-                              <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
-                              <path d="M16 5l3 3" />
-                            </svg>
+                            Edit
                           </button>
-                          <button
-                            type="button"
-                            className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded text-red-600 hover:bg-red-50"
-                            onClick={() => handleRowDeleteClick(supplier.id)}
-                          >
-                            <svg aria-hidden="true"
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="28"
-                              height="28"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="#000000"
-                              stroke-width="1"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                            >
-                              <path d="M4 7l16 0" />
-                              <path d="M10 11l0 6" />
-                              <path d="M14 11l0 6" />
-                              <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
-                              <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
-                            </svg>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                {!loading && suppliers.length === 0 && (
+                        </td>
+                      </tr>
+                    ))}
+                {!itemsLoading && !itemsError && supplierItems.length === 0 && itemsSupplierFilter && (
                   <tr>
                     <td
                       colSpan={6}
                       className="px-3 py-6 text-center text-gray-500 text-sm"
                     >
-                      Belum ada data supplier.
+                      Belum ada item untuk supplier ini.
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
+
+          {showAddItemsPanel && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+              <div className="bg-white rounded-lg shadow-lg w-full max-w-xl mx-4 flex flex-col max-h-[60vh]">
+                <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
+                  <h2 className="text-sm sm:text-base font-semibold text-gray-800">
+                    Tambah Item ke Supplier
+                  </h2>
+                  <button
+                    type="button"
+                    className="text-gray-500 hover:text-gray-700 text-lg leading-none"
+                    onClick={() => setShowAddItemsPanel(false)}
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div className="px-4 py-3 flex-1 overflow-hidden flex flex-col">
+                  <div className="mb-2 text-xs text-gray-500">
+                    Pilih item untuk supplier yang dipilih.
+                  </div>
+
+                  {/* Search + pilih semua */}
+                  <div className="mb-2">
+                    <div className="flex items-center gap-2 bg-white border border-gray-300 rounded-md px-2 py-1.5">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 text-blue-600 border-gray-300 rounded"
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setSelectedItemMap((prev) => {
+                            const next = { ...prev };
+                            const filtered = availableItems.filter((it) => {
+                              if (!availableSearch.trim()) return true;
+                              const q = availableSearch.toLowerCase();
+                              return (
+                                it.name.toLowerCase().includes(q) ||
+                                (it.sku ? it.sku.toLowerCase().includes(q) : false)
+                              );
+                            });
+                            for (const it of filtered) {
+                              next[it.id] = { checked };
+                            }
+                            return next;
+                          });
+                        }}
+                      />
+                      <input
+                        type="text"
+                        className="flex-1 border-0 outline-none focus:outline-none focus:ring-0 text-[11px] sm:text-xs text-gray-800 placeholder-gray-400"
+                        placeholder="Cari nama barang atau SKU..."
+                        value={availableSearch}
+                        onChange={(e) => setAvailableSearch(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex-1 overflow-auto border border-gray-200 rounded-lg bg-white">
+                    {availableItemsLoading && (
+                      <div className="px-3 py-3 text-center text-gray-500 text-xs">
+                        Memuat daftar item...
+                      </div>
+                    )}
+                    {!availableItemsLoading && availableItemsError && (
+                      <div className="px-3 py-3 text-center text-red-600 text-xs">
+                        {availableItemsError}
+                      </div>
+                    )}
+                    {!availableItemsLoading && !availableItemsError && (
+                      <ul className="divide-y divide-gray-100">
+                        {availableItems
+                          .filter((item) => {
+                            if (!availableSearch.trim()) return true;
+                            const q = availableSearch.toLowerCase();
+                            return (
+                              item.name.toLowerCase().includes(q) ||
+                              (item.sku ? item.sku.toLowerCase().includes(q) : false)
+                            );
+                          })
+                          .map((item) => {
+                            const state = selectedItemMap[item.id] || { checked: false };
+
+                            return (
+                              <li key={item.id} className="px-3 py-2 flex items-start gap-2">
+                                <input
+                                  type="checkbox"
+                                  className="mt-1 h-4 w-4 text-blue-600 border-gray-300 rounded"
+                                  checked={state.checked}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked;
+                                    setSelectedItemMap((prev) => ({
+                                      ...prev,
+                                      [item.id]: {
+                                        checked,
+                                      },
+                                    }));
+                                  }}
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <div className="text-[11px] sm:text-xs font-medium text-gray-800 truncate">
+                                    {item.name}
+                                  </div>
+                                  <div className="text-[10px] text-gray-500 truncate">
+                                    SKU: {item.sku || "-"}
+                                  </div>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        {availableItems.length === 0 && (
+                          <li className="px-3 py-3 text-center text-gray-500 text-xs">
+                            Belum ada data item.
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+
+                <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between">
+                  <button
+                    type="button"
+                    className="px-3 py-1.5 rounded-md border border-gray-300 text-xs sm:text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                    onClick={() => setShowAddItemsPanel(false)}
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    className="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold"
+                    onClick={() => {
+                      setShowSaveItemsConfirm(true);
+                    }}
+                  >
+                    Simpan
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
-      </div>
+      )}
+      {showSaveItemsConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-lg shadow-lg w-full max-w-sm mx-4 p-5">
+            <h2 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 text-center">
+              Yakin simpan item untuk supplier ini?
+            </h2>
+            <div className="flex justify-between gap-3 mt-2">
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-md border border-gray-300 text-xs sm:text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                onClick={() => setShowSaveItemsConfirm(false)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold"
+                onClick={handlePersistSelectedItems}
+              >
+                Simpan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {statusConfirmRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-lg shadow-lg w-full max-w-sm mx-4 p-5">
+            <h2 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 text-center">
+              {statusConfirmRow.status === "aktif"
+                ? "Tindakan ini akan mengubah status menjadi nonaktif."
+                : "Tindakan ini akan mengubah status menjadi aktif."}
+            </h2>
+            <div className="flex justify-between gap-3 mt-2">
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-md border border-gray-300 text-xs sm:text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                onClick={() => setStatusConfirmRow(null)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold"
+                onClick={handleConfirmToggleStatus}
+              >
+                Ubah
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {showBulkConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-lg shadow-lg w-full max-w-sm mx-4 p-5">

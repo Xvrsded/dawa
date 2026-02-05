@@ -50,14 +50,55 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: Request) {
   try {
-    const { goods_receipt_id, item_id, qty, unit_cost, batch_number } = await request.json();
+    const { goods_receipt_id, item_id, qty, unit_cost, batch_number, purchase_order_item_id } = await request.json();
+
+    const numericQty = qty != null ? Number(qty) : null;
+
+    // Tentukan unit_cost efektif:
+    // 1) Jika ada mapping di master supplier_item untuk (supplier_id dari goods_receipt, item_id), pakai itu
+    // 2) Jika tidak ada, pakai unit_cost yang dikirim dari body (jika ada)
+    let effectiveUnitCost: number | null = null;
+
+    if (goods_receipt_id && item_id) {
+      try {
+        const priceRows: any[] = await query(
+          `SELECT si.unit_cost
+             FROM goods_receipt gr
+             JOIN supplier_item si
+               ON si.supplier_id = gr.supplier_id
+              AND si.item_id = $2
+              AND COALESCE(si.archived, FALSE) = FALSE
+            WHERE gr.id = $1
+            LIMIT 1`,
+          [goods_receipt_id, item_id]
+        );
+
+        if (Array.isArray(priceRows) && priceRows.length > 0) {
+          const rawCost = (priceRows[0] as any).unit_cost;
+          if (rawCost !== null && rawCost !== undefined && !isNaN(Number(rawCost))) {
+            effectiveUnitCost = Number(rawCost);
+          }
+        }
+      } catch (e) {
+        console.error('[goods-receipt-item][POST] Failed to load supplier_item price:', e);
+      }
+    }
+
+    if (effectiveUnitCost === null && unit_cost !== null && unit_cost !== undefined && unit_cost !== "") {
+      const asNumber = Number(unit_cost);
+      effectiveUnitCost = isNaN(asNumber) ? null : asNumber;
+    }
+
     const rows = await query(
-      `INSERT INTO goods_receipt_item (goods_receipt_id, item_id, qty, unit_cost, batch_number, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,NOW(),NOW())
-       RETURNING id, goods_receipt_id, item_id, qty, unit_cost, batch_number, created_at, updated_at`,
-      [goods_receipt_id || null, item_id || null, qty || null, unit_cost || null, batch_number || null]
+      `INSERT INTO goods_receipt_item (goods_receipt_id, item_id, purchase_order_item_id, qty, unit_cost, batch_number, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,NOW(),NOW())
+       RETURNING id, goods_receipt_id, item_id, purchase_order_item_id, qty, unit_cost, batch_number, created_at, updated_at`,
+      [goods_receipt_id || null, item_id || null, purchase_order_item_id || null, numericQty || null, effectiveUnitCost, batch_number || null]
     );
-    return NextResponse.json(rows[0], { status: 201 });
+
+    const created = rows[0] as any;
+
+    return NextResponse.json(created, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: 'Failed to create goods receipt item' }, { status: 500 });
   }
@@ -65,13 +106,13 @@ export async function POST(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    const { id, goods_receipt_id, item_id, qty, unit_cost, batch_number } = await request.json();
+    const { id, goods_receipt_id, item_id, qty, unit_cost, batch_number, purchase_order_item_id } = await request.json();
     if (!id) return NextResponse.json({ error: 'ID is required' }, { status: 400 });
     const rows = await query(
-      `UPDATE goods_receipt_item SET goods_receipt_id=$1, item_id=$2, qty=$3, unit_cost=$4, batch_number=$5, updated_at=NOW()
-       WHERE id=$6
-       RETURNING id, goods_receipt_id, item_id, qty, unit_cost, batch_number, created_at, updated_at`,
-      [goods_receipt_id || null, item_id || null, qty || null, unit_cost || null, batch_number || null, id]
+      `UPDATE goods_receipt_item SET goods_receipt_id=$1, item_id=$2, purchase_order_item_id=$3, qty=$4, unit_cost=$5, batch_number=$6, updated_at=NOW()
+       WHERE id=$7
+       RETURNING id, goods_receipt_id, item_id, purchase_order_item_id, qty, unit_cost, batch_number, created_at, updated_at`,
+      [goods_receipt_id || null, item_id || null, purchase_order_item_id || null, qty || null, unit_cost || null, batch_number || null, id]
     );
     if (rows.length === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json(rows[0]);
@@ -91,4 +132,3 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: 'Failed to delete goods receipt item' }, { status: 500 });
   }
 }
-
