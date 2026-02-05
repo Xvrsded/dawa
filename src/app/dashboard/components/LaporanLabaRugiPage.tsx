@@ -39,11 +39,20 @@ interface WarehouseAdmin {
   wa_number?: string;
 }
 
-export default function LaporanLabaRugiPage() {
+type LaporanLabaRugiPageProps = {
+  mode?: "both" | "management" | "warehouse";
+};
+
+export default function LaporanLabaRugiPage({ mode = "both" }: LaporanLabaRugiPageProps) {
   const [selectedOutlet, setSelectedOutlet] = useState("");
   const [selectedWarehouse, setSelectedWarehouse] = useState("");
-  const [reportType, setReportType] = useState<"management" | "warehouse">("management");
+  const [reportType, setReportType] = useState<"management" | "warehouse">(
+    mode === "warehouse" ? "warehouse" : "management"
+  );
   const [selectedAdmin, setSelectedAdmin] = useState("");
+  const [selectedStartDate, setSelectedStartDate] = useState("");
+  const [selectedEndDate, setSelectedEndDate] = useState("");
+  const [dataWarningMessage, setDataWarningMessage] = useState("");
   const [showDataCheck, setShowDataCheck] = useState(false);
   const [dataComplete, setDataComplete] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -77,6 +86,27 @@ export default function LaporanLabaRugiPage() {
     persediaanBaru: "",
     peralatan: ""
   });
+
+  useEffect(() => {
+    if (mode === "warehouse" && reportType !== "warehouse") {
+      setReportType("warehouse");
+      setSelectedOutlet("");
+      setSelectedWarehouse("");
+      setSelectedAdmin("");
+      setShowDataCheck(false);
+      setDataComplete(false);
+      setShowForm(false);
+    }
+    if (mode === "management" && reportType !== "management") {
+      setReportType("management");
+      setSelectedOutlet("");
+      setSelectedWarehouse("");
+      setSelectedAdmin("");
+      setShowDataCheck(false);
+      setDataComplete(false);
+      setShowForm(false);
+    }
+  }, [mode, reportType]);
 
   // Load admins from API
   useEffect(() => {
@@ -117,7 +147,8 @@ export default function LaporanLabaRugiPage() {
   useEffect(() => {
     const fetchOutlets = async () => {
       try {
-        const response = await fetch('/api/outlet');
+        // Fetch all outlets with a large limit to ensure we get all of them
+        const response = await fetch('/api/outlet?limit=1000');
         const data = await response.json();
         if (data.success) {
           setOutlets(data.data);
@@ -133,9 +164,14 @@ export default function LaporanLabaRugiPage() {
   useEffect(() => {
     const fetchWarehouses = async () => {
       try {
-        const response = await fetch('/api/warehouse');
+        // Fetch all warehouses with a large limit to ensure we get all of them
+        const response = await fetch('/api/warehouse?limit=1000');
         const data = await response.json();
-        const rows = Array.isArray(data) ? data : data?.data || [];
+        const rows = Array.isArray(data?.data)
+          ? data.data
+          : Array.isArray(data)
+            ? data
+            : [];
         setWarehouses(rows);
       } catch (error) {
         console.error('Error fetching warehouses:', error);
@@ -148,32 +184,81 @@ export default function LaporanLabaRugiPage() {
   const handleOutletSelect = (outletId: string) => {
     if (!outletId) {
       setSelectedOutlet("");
+      setSelectedStartDate("");
+      setSelectedEndDate("");
+      setDataWarningMessage("");
       setShowDataCheck(false);
       setDataComplete(false);
       setShowForm(false);
       setSelectedAdmin("");
+      setFormData(prev => ({
+        ...prev,
+        penjualan: "",
+        stokAwal: "",
+        pembelianBahanBaku: "",
+        stokAkhir: "",
+      }));
       return;
     }
 
     setSelectedOutlet(outletId);
+    setSelectedStartDate("");
+    setSelectedEndDate("");
+    setDataWarningMessage("");
     setShowDataCheck(false);
     setDataComplete(false);
     setShowForm(false);
     setSelectedAdmin("");
+    setFormData(prev => ({
+      ...prev,
+      penjualan: "",
+      stokAwal: "",
+      pembelianBahanBaku: "",
+      stokAkhir: "",
+    }));
 
-    checkDataKelengkapan(outletId);
+    const now = new Date();
+    const endDate = formatDate(now);
+    const startDateObj = new Date(now);
+    startDateObj.setDate(now.getDate() - 6);
+    const startDate = formatDate(startDateObj);
+
+    setSelectedStartDate(startDate);
+    setSelectedEndDate(endDate);
+
+    checkDataKelengkapan(outletId, startDate, endDate);
   };
 
   const handleWarehouseSelect = (warehouseId: string) => {
     setSelectedWarehouse(warehouseId);
+    setSelectedStartDate("");
+    setSelectedEndDate("");
+    setDataWarningMessage("");
     setShowDataCheck(false);
     setDataComplete(false);
     setShowForm(false);
     setSelectedAdmin("");
+    setFormData(prev => ({
+      ...prev,
+      penjualan: "",
+      stokAwal: "",
+      pembelianBahanBaku: "",
+      stokAkhir: "",
+    }));
 
     if (!warehouseId) {
       return;
     }
+
+    const now = new Date();
+    const endDate = formatDate(now);
+    const startDateObj = new Date(now);
+    startDateObj.setDate(now.getDate() - 6);
+    const startDate = formatDate(startDateObj);
+    setSelectedStartDate(startDate);
+    setSelectedEndDate(endDate);
+
+    checkDataKelengkapanWarehouse(warehouseId, startDate, endDate);
 
     // Untuk mode warehouse, untuk sementara tidak ada pengecekan kelengkapan data otomatis.
     // Form tetap bisa diisi manual.
@@ -188,9 +273,30 @@ export default function LaporanLabaRugiPage() {
       // Saat form akan ditampilkan, ambil otomatis nilai penjualan bulan berjalan
       // Hanya untuk laporan management (berbasis outlet)
       if (reportType === 'management' && selectedOutlet) {
-        fetchPenjualanBulanIni(selectedOutlet);
-        fetchPembelianBahanBakuBulanIni(selectedOutlet);
+        const now = new Date();
+        const fallbackEnd = formatDate(now);
+        const fallbackStartObj = new Date(now);
+        fallbackStartObj.setDate(now.getDate() - 6);
+        const fallbackStart = formatDate(fallbackStartObj);
+        const start = selectedStartDate || fallbackStart;
+        const end = selectedEndDate || fallbackEnd;
+
+        fetchPenjualanBulanIni(selectedOutlet, start, end);
+        fetchPembelianBahanBakuBulanIni(selectedOutlet, start, end);
         fetchStokAwalDariStockOpnameBulanLalu(selectedOutlet);
+      }
+
+      if (reportType === 'warehouse' && selectedWarehouse) {
+        const now = new Date();
+        const fallbackEnd = formatDate(now);
+        const fallbackStartObj = new Date(now);
+        fallbackStartObj.setDate(now.getDate() - 6);
+        const fallbackStart = formatDate(fallbackStartObj);
+        const start = selectedStartDate || fallbackStart;
+        const end = selectedEndDate || fallbackEnd;
+
+        fetchPenjualanWarehouse(selectedWarehouse, start, end);
+        fetchPembelianWarehouse(selectedWarehouse, start, end);
       }
     }
   };
@@ -203,10 +309,112 @@ export default function LaporanLabaRugiPage() {
     return `${year}-${month}-${day}`;
   };
 
-  const checkDataKelengkapan = async (outletId: string) => {
+  const handleDateRangeChange = (nextStart: string, nextEnd: string) => {
+    if (!nextStart || !nextEnd) return;
+
+    if (reportType === 'management') {
+      if (!selectedOutlet) return;
+      checkDataKelengkapan(selectedOutlet, nextStart, nextEnd);
+
+      if (selectedAdmin) {
+        fetchPenjualanBulanIni(selectedOutlet, nextStart, nextEnd);
+        fetchPembelianBahanBakuBulanIni(selectedOutlet, nextStart, nextEnd);
+      }
+      return;
+    }
+
+    if (reportType === 'warehouse') {
+      if (!selectedWarehouse) return;
+      checkDataKelengkapanWarehouse(selectedWarehouse, nextStart, nextEnd);
+
+      if (selectedAdmin) {
+        fetchPenjualanWarehouse(selectedWarehouse, nextStart, nextEnd);
+        fetchPembelianWarehouse(selectedWarehouse, nextStart, nextEnd);
+      }
+      return;
+    }
+  };
+
+  useEffect(() => {
+    if (reportType !== 'warehouse') return;
+    if (!selectedWarehouse) return;
+    if (!selectedAdmin) return;
+    if (!selectedStartDate || !selectedEndDate) return;
+
+    fetchPenjualanWarehouse(selectedWarehouse, selectedStartDate, selectedEndDate);
+    fetchPembelianWarehouse(selectedWarehouse, selectedStartDate, selectedEndDate);
+  }, [reportType, selectedWarehouse, selectedAdmin, selectedStartDate, selectedEndDate]);
+
+  const checkDataKelengkapanWarehouse = async (warehouseId: string, startDate: string, endDate: string) => {
     setIsCheckingData(true);
     setShowDataCheck(false);
     setDataComplete(false);
+    setDataWarningMessage("");
+
+    try {
+      const paramsPenjualan = new URLSearchParams({
+        warehouse_id: warehouseId,
+        start_date: startDate,
+        end_date: endDate,
+        page: '1',
+        limit: '5000',
+      });
+
+      const paramsPembelian = new URLSearchParams({
+        warehouse_id: warehouseId,
+        start_date: startDate,
+        end_date: endDate,
+        page: '1',
+        limit: '5000',
+      });
+
+      const [penjualanRes, pembelianRes] = await Promise.all([
+        fetch(`/api/laporan-penjualan-wh?${paramsPenjualan.toString()}`),
+        fetch(`/api/laporan-pembelian-wh?${paramsPembelian.toString()}`),
+      ]);
+
+      let hasSales = false;
+      if (penjualanRes.ok) {
+        const json = await penjualanRes.json().catch(() => null);
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        const totalAmount = rows.reduce((sum: number, row: any) => sum + Number(row.total_amount || 0), 0);
+        hasSales = totalAmount > 0;
+      }
+
+      let hasPurchases = false;
+      if (pembelianRes.ok) {
+        const json = await pembelianRes.json().catch(() => null);
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        const totalAmount = rows.reduce((sum: number, row: any) => sum + Number(row.total_amount || 0), 0);
+        hasPurchases = totalAmount > 0;
+      }
+
+      const missing: string[] = [];
+      if (!hasSales) missing.push('penjualan');
+      if (!hasPurchases) missing.push('pembelian');
+      if (missing.length > 0) {
+        if (missing.length === 2) {
+          setDataWarningMessage('Tidak ada transaksi pada rentang tanggal yang dipilih.');
+        } else {
+          setDataWarningMessage(`Tidak ada data ${missing.join(', ')} pada rentang tanggal yang dipilih.`);
+        }
+      }
+
+      setDataComplete(true);
+    } catch (e) {
+      console.error('Error checking warehouse profit & loss data:', e);
+      setDataComplete(true);
+    } finally {
+      setIsCheckingData(false);
+      setShowDataCheck(true);
+    }
+  };
+
+  const checkDataKelengkapan = async (outletId: string, startDate: string, endDate: string) => {
+    setIsCheckingData(true);
+    setShowDataCheck(false);
+    setDataComplete(false);
+    setDataWarningMessage("");
 
     // Outlet demo khusus: jika kode outlet DEMO-001 maka selalu dianggap lengkap
     const outletDemo = outlets.find((o) => o.id === outletId);
@@ -218,13 +426,6 @@ export default function LaporanLabaRugiPage() {
     }
 
     try {
-      const now = new Date();
-      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-      const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-
-      const startDate = formatDate(firstDay);
-      const endDate = formatDate(lastDay);
-
       const paramsPenjualan = new URLSearchParams({
         outlet_id: outletId,
         start_date: startDate,
@@ -242,7 +443,7 @@ export default function LaporanLabaRugiPage() {
       const [penjualanRes, pembelianRes, opnameRes] = await Promise.all([
         fetch(`/api/laporan-penjualan?${paramsPenjualan.toString()}`),
         fetch(`/api/warehouse-sale-summary?${paramsPembelian.toString()}`),
-        fetch('/api/stock-opname'),
+        fetch(`/api/stock-opname?outlet_id=${encodeURIComponent(outletId)}`),
       ]);
 
       let hasSales = false;
@@ -264,24 +465,32 @@ export default function LaporanLabaRugiPage() {
       if (opnameRes.ok) {
         const opnameData = await opnameRes.json();
         const rows = Array.isArray(opnameData.data) ? opnameData.data : [];
-        const thisMonth = now.getMonth();
-        const thisYear = now.getFullYear();
-
+        const startD = new Date(startDate);
+        const endD = new Date(endDate);
         hasStockOpname = rows.some((row: any) => {
           if (!row.opname_date) return false;
           const d = new Date(row.opname_date);
-          return (
-            row.outlet_id === outletId &&
-            d.getMonth() === thisMonth &&
-            d.getFullYear() === thisYear
-          );
+          return d >= startD && d <= endD;
         });
       }
 
-      setDataComplete(hasSales && hasPurchases && hasStockOpname);
+      const missing: string[] = [];
+      if (!hasSales) missing.push('penjualan');
+      if (!hasPurchases) missing.push('pembelian bahan baku');
+      if (!hasStockOpname) missing.push('stock opname');
+
+      if (missing.length > 0) {
+        if (missing.length === 3) {
+          setDataWarningMessage('Tidak ada transaksi pada rentang tanggal yang dipilih.');
+        } else {
+          setDataWarningMessage(`Tidak ada data ${missing.join(', ')} pada rentang tanggal yang dipilih.`);
+        }
+      }
+
+      setDataComplete(true);
     } catch (e) {
       console.error('Error checking profit & loss data completeness:', e);
-      setDataComplete(false);
+      setDataComplete(true);
     } finally {
       setIsCheckingData(false);
       setShowDataCheck(true);
@@ -339,15 +548,15 @@ export default function LaporanLabaRugiPage() {
   };
 
   // Ambil total penjualan bulan berjalan dari API laporan-penjualan
-  const fetchPenjualanBulanIni = async (outletId: string) => {
+  const fetchPenjualanBulanIni = async (outletId: string, startDateOverride?: string, endDateOverride?: string) => {
     try {
       setIsLoadingPenjualan(true);
       const now = new Date();
       const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
       const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
-      const startDate = formatDate(firstDay);
-      const endDate = formatDate(lastDay);
+      const startDate = startDateOverride || formatDate(firstDay);
+      const endDate = endDateOverride || formatDate(lastDay);
 
       const params = new URLSearchParams({
         outlet_id: outletId,
@@ -378,16 +587,55 @@ export default function LaporanLabaRugiPage() {
     }
   };
 
+  const fetchPenjualanWarehouse = async (warehouseId: string, startDateOverride?: string, endDateOverride?: string) => {
+    try {
+      setIsLoadingPenjualan(true);
+      const now = new Date();
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+      const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+      const startDate = startDateOverride || formatDate(firstDay);
+      const endDate = endDateOverride || formatDate(lastDay);
+
+      const params = new URLSearchParams({
+        warehouse_id: warehouseId,
+        start_date: startDate,
+        end_date: endDate,
+        page: '1',
+        limit: '5000',
+      });
+
+      const res = await fetch(`/api/laporan-penjualan-wh?${params.toString()}`);
+      if (!res.ok) {
+        console.error('Gagal mengambil data penjualan warehouse untuk laporan L/R, status:', res.status);
+        return;
+      }
+
+      const data = await res.json().catch(() => null);
+      const rows = Array.isArray(data?.data) ? data.data : [];
+      const totalPenjualan = rows.reduce((sum: number, row: any) => sum + Number(row.total_amount || 0), 0);
+
+      setFormData(prev => ({
+        ...prev,
+        penjualan: totalPenjualan.toString(),
+      }));
+    } catch (e) {
+      console.error('Error fetching warehouse sales for profit & loss:', e);
+    } finally {
+      setIsLoadingPenjualan(false);
+    }
+  };
+
   // Ambil total pembelian bahan baku bulan berjalan dari warehouse_sale
-  const fetchPembelianBahanBakuBulanIni = async (outletId: string) => {
+  const fetchPembelianBahanBakuBulanIni = async (outletId: string, startDateOverride?: string, endDateOverride?: string) => {
     try {
       setIsLoadingPembelian(true);
       const now = new Date();
       const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
       const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
-      const startDate = formatDate(firstDay);
-      const endDate = formatDate(lastDay);
+      const startDate = startDateOverride || formatDate(firstDay);
+      const endDate = endDateOverride || formatDate(lastDay);
 
       const params = new URLSearchParams({
         outlet_id: outletId,
@@ -410,6 +658,45 @@ export default function LaporanLabaRugiPage() {
       }));
     } catch (e) {
       console.error('Error fetching monthly raw material purchase for profit & loss:', e);
+    } finally {
+      setIsLoadingPembelian(false);
+    }
+  };
+
+  const fetchPembelianWarehouse = async (warehouseId: string, startDateOverride?: string, endDateOverride?: string) => {
+    try {
+      setIsLoadingPembelian(true);
+      const now = new Date();
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+      const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+      const startDate = startDateOverride || formatDate(firstDay);
+      const endDate = endDateOverride || formatDate(lastDay);
+
+      const params = new URLSearchParams({
+        warehouse_id: warehouseId,
+        start_date: startDate,
+        end_date: endDate,
+        page: '1',
+        limit: '5000',
+      });
+
+      const res = await fetch(`/api/laporan-pembelian-wh?${params.toString()}`);
+      if (!res.ok) {
+        console.error('Gagal mengambil pembelian warehouse untuk laporan L/R, status:', res.status);
+        return;
+      }
+
+      const data = await res.json().catch(() => null);
+      const rows = Array.isArray(data?.data) ? data.data : [];
+      const totalAmount = rows.reduce((sum: number, row: any) => sum + Number(row.total_amount || 0), 0);
+
+      setFormData(prev => ({
+        ...prev,
+        pembelianBahanBaku: totalAmount.toString(),
+      }));
+    } catch (e) {
+      console.error('Error fetching warehouse purchases for profit & loss:', e);
     } finally {
       setIsLoadingPembelian(false);
     }
@@ -460,11 +747,17 @@ export default function LaporanLabaRugiPage() {
       ];
 
       // Create profit loss report
+      const periodDate = (() => {
+        if (!selectedEndDate) return new Date();
+        const d = new Date(selectedEndDate);
+        return isNaN(d.getTime()) ? new Date() : d;
+      })();
+
       const reportData = {
         outlet_id: reportType === 'management' ? selectedOutlet : null,
         warehouse_id: reportType === 'warehouse' ? selectedWarehouse : null,
-        report_month: new Date().getMonth() + 1,
-        report_year: new Date().getFullYear(),
+        report_month: periodDate.getMonth() + 1,
+        report_year: periodDate.getFullYear(),
         total_revenue: penjualan,
         total_expense: totalPengeluaran,
         gross_profit: labaKotor,
@@ -485,7 +778,7 @@ export default function LaporanLabaRugiPage() {
 
       if (result.success) {
         // Load template and fill in values
-        const periodText = new Date().toLocaleString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase();
+        const periodText = periodDate.toLocaleString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase();
         const templateUrl = reportType === 'warehouse'
           ? '/images/templates/Template Laba Rugi Warehouse.xlsx'
           : '/images/templates/Template Laba Rugi.xlsx';
@@ -694,81 +987,84 @@ export default function LaporanLabaRugiPage() {
       {/* Create New Report */}
       <div className="bg-white rounded-lg border border-[#e6eef7] p-6">
         <h3 className="text-lg font-semibold text-[#1d2430] mb-6">Buat Laporan Laba Rugi Baru</h3>
-        {/* Step 0: Pilih Jenis Laporan */}
-        <div className="mb-6">
-          <label className="block text-sm font-medium text-[#1d2430] mb-2">
-            Pilih Jenis Laporan
-          </label>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setReportType("management");
-                setSelectedWarehouse("");
-                setSelectedOutlet("");
-                setSelectedAdmin("");
-                setShowDataCheck(false);
-                setDataComplete(false);
-                setShowForm(false);
-                setFormData({
-                  penjualan: "",
-                  stokAwal: "",
-                  pembelianBahanBaku: "",
-                  stokAkhir: "",
-                  bebanPerlengkapanDapur: "",
-                  bebanPerlengkapanKasir: "",
-                  biayaSewa: "",
-                  bebanGaji: "",
-                  bebanLainLain: "",
-                  biayaUtilitas: "",
-                  kasAwal: "",
-                  persediaanBaru: "",
-                  peralatan: "",
-                });
-              }}
-              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${reportType === "management"
-                  ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
-                  : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
-                }`}
-            >
-              Laporan Laba Rugi Management
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setReportType("warehouse");
-                setSelectedWarehouse("");
-                setSelectedOutlet("");
-                setSelectedAdmin("");
-                setShowDataCheck(false);
-                setDataComplete(false);
-                setShowForm(false);
-                setFormData({
-                  penjualan: "",
-                  stokAwal: "",
-                  pembelianBahanBaku: "",
-                  stokAkhir: "",
-                  bebanPerlengkapanDapur: "",
-                  bebanPerlengkapanKasir: "",
-                  biayaSewa: "",
-                  bebanGaji: "",
-                  bebanLainLain: "",
-                  biayaUtilitas: "",
-                  kasAwal: "",
-                  persediaanBaru: "",
-                  peralatan: "",
-                });
-              }}
-              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${reportType === "warehouse"
-                  ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
-                  : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
-                }`}
-            >
-              Laporan Laba Rugi Warehouse
-            </button>
-          </div>
-        </div>
-
+        {mode === "both" && (
+          <>
+            {/* Step 0: Pilih Jenis Laporan */}
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                Pilih Jenis Laporan
+              </label>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportType("management");
+                    setSelectedWarehouse("");
+                    setSelectedOutlet("");
+                    setSelectedAdmin("");
+                    setShowDataCheck(false);
+                    setDataComplete(false);
+                    setShowForm(false);
+                    setFormData({
+                      penjualan: "",
+                      stokAwal: "",
+                      pembelianBahanBaku: "",
+                      stokAkhir: "",
+                      bebanPerlengkapanDapur: "",
+                      bebanPerlengkapanKasir: "",
+                      biayaSewa: "",
+                      bebanGaji: "",
+                      bebanLainLain: "",
+                      biayaUtilitas: "",
+                      kasAwal: "",
+                      persediaanBaru: "",
+                      peralatan: "",
+                    });
+                  }}
+                  className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${reportType === "management"
+                      ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
+                      : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
+                    }`}
+                >
+                  Laporan Laba Rugi Management
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportType("warehouse");
+                    setSelectedWarehouse("");
+                    setSelectedOutlet("");
+                    setSelectedAdmin("");
+                    setShowDataCheck(false);
+                    setDataComplete(false);
+                    setShowForm(false);
+                    setFormData({
+                      penjualan: "",
+                      stokAwal: "",
+                      pembelianBahanBaku: "",
+                      stokAkhir: "",
+                      bebanPerlengkapanDapur: "",
+                      bebanPerlengkapanKasir: "",
+                      biayaSewa: "",
+                      bebanGaji: "",
+                      bebanLainLain: "",
+                      biayaUtilitas: "",
+                      kasAwal: "",
+                      persediaanBaru: "",
+                      peralatan: "",
+                    });
+                  }}
+                  className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${reportType === "warehouse"
+                      ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
+                      : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
+                    }`}
+                >
+                  Laporan Laba Rugi Warehouse
+                </button>
+              </div>
+            </div>
+          </>
+        )}
         {/* Step 1: Select Outlet / Warehouse */}
         <div className="mb-6">
           <label className="block text-sm font-medium text-[#1d2430] mb-2">
@@ -779,7 +1075,11 @@ export default function LaporanLabaRugiPage() {
               <select
                 value={selectedOutlet}
                 onChange={(e) => handleOutletSelect(e.target.value)}
-                className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none bg-white"
+                className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none bg-white max-h-60 overflow-y-auto"
+                style={{
+                  maxHeight: '240px',
+                  overflowY: 'auto'
+                }}
               >
                 <option value="">Pilih Outlet...</option>
                 {outlets.map((outlet) => (
@@ -792,7 +1092,11 @@ export default function LaporanLabaRugiPage() {
               <select
                 value={selectedWarehouse}
                 onChange={(e) => handleWarehouseSelect(e.target.value)}
-                className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none bg-white"
+                className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none bg-white max-h-60 overflow-y-auto"
+                style={{
+                  maxHeight: '240px',
+                  overflowY: 'auto'
+                }}
               >
                 <option value="">Pilih Warehouse...</option>
                 {warehouses.map((wh) => (
@@ -805,6 +1109,109 @@ export default function LaporanLabaRugiPage() {
             <BuildingIcon className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#7a8190] pointer-events-none" />
           </div>
         </div>
+
+        {((reportType === 'management' && selectedOutlet) || (reportType === 'warehouse' && selectedWarehouse)) && (
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-[#1d2430] mb-2">
+              Rentang Waktu
+            </label>
+
+            <div className="flex flex-wrap gap-2 mb-3">
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  const end = formatDate(now);
+                  const start = end;
+                  setSelectedStartDate(start);
+                  setSelectedEndDate(end);
+                  handleDateRangeChange(start, end);
+                }}
+                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
+              >
+                1 Hari
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  const end = formatDate(now);
+                  const startObj = new Date(now);
+                  startObj.setDate(now.getDate() - 6);
+                  const start = formatDate(startObj);
+                  setSelectedStartDate(start);
+                  setSelectedEndDate(end);
+                  handleDateRangeChange(start, end);
+                }}
+                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
+              >
+                1 Minggu
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  const end = formatDate(now);
+                  const startObj = new Date(now);
+                  startObj.setMonth(now.getMonth() - 1);
+                  const start = formatDate(startObj);
+                  setSelectedStartDate(start);
+                  setSelectedEndDate(end);
+                  handleDateRangeChange(start, end);
+                }}
+                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
+              >
+                1 Bulan
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  const end = formatDate(now);
+                  const startObj = new Date(now);
+                  startObj.setFullYear(now.getFullYear() - 1);
+                  const start = formatDate(startObj);
+                  setSelectedStartDate(start);
+                  setSelectedEndDate(end);
+                  handleDateRangeChange(start, end);
+                }}
+                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
+              >
+                1 Tahun
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-[#1d2430] mb-1">Tanggal Mulai</label>
+                <input
+                  type="date"
+                  value={selectedStartDate}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setSelectedStartDate(next);
+                    handleDateRangeChange(next, selectedEndDate);
+                  }}
+                  className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-[#1d2430] mb-1">Tanggal Selesai</label>
+                <input
+                  type="date"
+                  value={selectedEndDate}
+                  min={selectedStartDate || undefined}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setSelectedEndDate(next);
+                    handleDateRangeChange(selectedStartDate, next);
+                  }}
+                  className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Data Check */}
         {reportType === 'management' && isCheckingData && (
@@ -819,15 +1226,7 @@ export default function LaporanLabaRugiPage() {
         {showDataCheck && (
           <div className="mb-6">
             {dataComplete ? (
-              <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-                <div className="flex items-center gap-3">
-                  <CheckIcon className="w-5 h-5 text-green-600" />
-                  <div>
-                    <p className="font-medium text-green-800">Data Lengkap</p>
-                    <p className="text-sm text-green-600">Semua data transaksi tersedia untuk periode ini</p>
-                  </div>
-                </div>
-              </div>
+              <></>
             ) : (
               <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
                 <div className="flex items-center gap-3">
@@ -839,6 +1238,18 @@ export default function LaporanLabaRugiPage() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {showDataCheck && dataWarningMessage && (
+          <div className="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+            <div className="flex items-center gap-3">
+              <AlertCircleIcon className="w-5 h-5 text-yellow-600" />
+              <div>
+                <p className="font-medium text-yellow-800">Pemberitahuan</p>
+                <p className="text-sm text-yellow-600">{dataWarningMessage}</p>
+              </div>
+            </div>
           </div>
         )}
 
@@ -857,8 +1268,8 @@ export default function LaporanLabaRugiPage() {
                   key={reportType === 'management' ? admin.id : admin.warehouse_admin_id}
                   onClick={() => handleAdminSelect(admin.full_name)}
                   className={`p-3 rounded-lg border text-left transition-colors ${selectedAdmin === admin.full_name
-                      ? 'border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]'
-                      : 'border-[#e6eef7] hover:border-[#1283e3] hover:bg-[#f8fafc]'
+                    ? 'border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]'
+                    : 'border-[#e6eef7] hover:border-[#1283e3] hover:bg-[#f8fafc]'
                     }`}
                 >
                   <div className="flex items-center gap-3">
@@ -935,7 +1346,7 @@ export default function LaporanLabaRugiPage() {
               <h4 className="text-md font-semibold text-[#1d2430] mb-4">Data Pengeluaran</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-[#1d2430] mb-1">Beban Perlengkapan Dapur</label>
+                  <label className="block text-sm font-medium text-[#1d2430] mb-1"> Beban Perlengkapan Dapur</label>
                   <input
                     type="number"
                     value={formData.bebanPerlengkapanDapur}

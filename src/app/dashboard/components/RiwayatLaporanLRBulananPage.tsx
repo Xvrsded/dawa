@@ -2,14 +2,15 @@
 
 import { useState, useEffect, useMemo } from "react";
 import * as XLSX from 'xlsx';
-import { 
-  SearchIcon, 
-  FilterIcon, 
-  DownloadIcon, 
+import {
+  SearchIcon,
+  FilterIcon,
+  DownloadIcon,
   CalendarIcon,
   BuildingIcon,
   TrendingUpIcon,
-  BarChartIcon
+  BarChartIcon,
+  TrashIcon
 } from "../../components/Icons";
 
 interface MonthlyLRReport {
@@ -79,7 +80,8 @@ export default function RiwayatLaporanLRBulananPage() {
   useEffect(() => {
     const fetchOutlets = async () => {
       try {
-        const response = await fetch('/api/outlet');
+        // Fetch all outlets with a large limit to ensure we get all of them
+        const response = await fetch('/api/outlet?limit=1000');
         const data = await response.json();
         if (data.success) {
           setOutlets(data.data);
@@ -104,7 +106,7 @@ export default function RiwayatLaporanLRBulananPage() {
 
         const response = await fetch(`/api/laporan-lr-bulanan?${params}`);
         const data = await response.json();
-        
+
         if (data.success) {
           setMonthlyReports(data.data);
           setSummary(data.summary);
@@ -169,7 +171,7 @@ export default function RiwayatLaporanLRBulananPage() {
           const outletRes = await fetch('/api/outlet');
           const outletJson = await outletRes.json();
           if (outletJson.success) setOutlets(outletJson.data);
-        } catch {}
+        } catch { }
         try {
           const params = new URLSearchParams();
           if (selectedOutlet) params.append('outlet_id', selectedOutlet);
@@ -182,7 +184,7 @@ export default function RiwayatLaporanLRBulananPage() {
             setMonthlyReports(data.data);
             setSummary(data.summary);
           }
-        } catch {}
+        } catch { }
         alert('Sample data berhasil dimasukkan!');
       } else {
         alert('Gagal memasukkan sample data: ' + json.error);
@@ -195,9 +197,41 @@ export default function RiwayatLaporanLRBulananPage() {
     }
   };
 
+  const handleDelete = async (report: MonthlyLRReport) => {
+    if (!confirm('Apakah Anda yakin ingin menghapus laporan ini? Data akan dipindahkan ke Recycle Bin.')) return;
+
+    try {
+      const response = await fetch(`/api/laporan-lr-bulanan?id=${report.id}`, {
+        method: 'DELETE',
+      });
+      const result = await response.json();
+
+      if (result.success) {
+        alert("Laporan berhasil dipindahkan ke Recycle Bin");
+        // Refresh data
+        const params = new URLSearchParams();
+        if (selectedOutlet) params.append('outlet_id', selectedOutlet);
+        if (selectedYear) params.append('year', selectedYear);
+        params.append('page', '1');
+        params.append('limit', '50');
+        const resp = await fetch(`/api/laporan-lr-bulanan?${params}`);
+        const data = await resp.json();
+        if (data.success) {
+          setMonthlyReports(data.data);
+          setSummary(data.summary);
+        }
+      } else {
+        alert("Gagal menghapus laporan: " + result.error);
+      }
+    } catch (error) {
+      console.error("Error deleting report:", error);
+      alert("Terjadi kesalahan saat menghapus laporan");
+    }
+  };
+
   const handleDownloadExcel = () => {
     setIsDownloading(true);
-    
+
     // Create Excel data from real data
     const headers = ["Bulan", "Outlet", "Total Revenue", "Total Expense", "Gross Profit", "Net Profit", "Tanggal Dibuat"];
     const data = [
@@ -216,7 +250,7 @@ export default function RiwayatLaporanLRBulananPage() {
     // Create workbook and worksheet
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet(data);
-    
+
     // Set column widths
     ws['!cols'] = [
       { wch: 15 }, // Bulan
@@ -233,12 +267,12 @@ export default function RiwayatLaporanLRBulananPage() {
 
     // Generate Excel file and download
     XLSX.writeFile(wb, `riwayat_laporan_lr_bulanan_${new Date().toISOString().split('T')[0]}.xlsx`);
-    
+
     setIsDownloading(false);
   };
 
   const handleDownloadCSV = () => {
-    const headers = ["Bulan","Outlet","Total Revenue","Total Expense","Gross Profit","Net Profit","Tanggal Dibuat"];
+    const headers = ["Bulan", "Outlet", "Total Revenue", "Total Expense", "Gross Profit", "Net Profit", "Tanggal Dibuat"];
     const rows = filteredReports.map(r => [
       r.month_name,
       r.outlet_name,
@@ -248,7 +282,7 @@ export default function RiwayatLaporanLRBulananPage() {
       r.net_profit,
       new Date(r.created_at).toLocaleDateString('id-ID')
     ]);
-    const csv = [headers, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    const csv = [headers, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const blob = new Blob(["\ufeff" + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -360,7 +394,7 @@ export default function RiwayatLaporanLRBulananPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <button 
+          <button
             onClick={handleDownloadExcel}
             disabled={isDownloading}
             className="flex items-center gap-2 bg-[#1283e3] text-white px-4 py-2 rounded-lg hover:bg-[#0f6bb8] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -403,7 +437,11 @@ export default function RiwayatLaporanLRBulananPage() {
             <select
               value={selectedOutlet}
               onChange={(e) => setSelectedOutlet(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none"
+              className="w-full pl-10 pr-4 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none max-h-60 overflow-y-auto"
+              style={{
+                maxHeight: '240px',
+                overflowY: 'auto'
+              }}
             >
               <option value="">Semua Outlet</option>
               {outlets.map((outlet) => (
@@ -547,9 +585,8 @@ export default function RiwayatLaporanLRBulananPage() {
                       Rp {formatNumberId(report.gross_profit)}
                     </td>
                     <td className="px-4 py-3 text-sm text-[#1d2430]">
-                      <span className={`font-medium ${
-                        Number(report.net_profit) >= 0 ? 'text-green-600' : 'text-red-600'
-                      }`}>
+                      <span className={`font-medium ${Number(report.net_profit) >= 0 ? 'text-green-600' : 'text-red-600'
+                        }`}>
                         Rp {formatNumberId(report.net_profit)}
                       </span>
                     </td>
@@ -567,11 +604,18 @@ export default function RiwayatLaporanLRBulananPage() {
                         >
                           Detail
                         </button>
-                        <button 
+                        <button
                           onClick={() => handleDownloadSingleReport(report)}
                           className="text-[#1283e3] hover:text-[#0f6bb8] text-sm"
                         >
                           Export
+                        </button>
+                        <button
+                          onClick={() => handleDelete(report)}
+                          className="text-red-500 hover:text-red-700 text-sm ml-2"
+                          title="Hapus Laporan"
+                        >
+                          <TrashIcon className="w-4 h-4" />
                         </button>
                       </div>
                     </td>
