@@ -299,11 +299,11 @@ export default function RiwayatPage() {
 
   return (
     <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl md:text-xl font-semibold text-gray-800">
           Riwayat Stok Opname
         </h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end">
           <button
             type="button"
             onClick={handleExportExcel}

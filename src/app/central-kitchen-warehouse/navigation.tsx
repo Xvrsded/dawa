@@ -396,9 +396,9 @@ export default function Navigation() {
       {/* Top Navigation Bar - selalu tampil untuk tombol hamburger; elemen lain */}
       <div className="sticky top-0 bg-[#1283e3] text-white shadow-lg z-40">
         <div className="px-2 sm:px-4 lg:px-8">
-          <div className="flex items-center justify-between h-12 sm:h-16">
+          <div className="flex flex-wrap items-center gap-y-1 sm:flex-nowrap sm:justify-between min-h-12 sm:min-h-16">
             {/* Left Side */}
-            <div className="flex items-center space-x-2 sm:space-x-4">
+            <div className="flex items-center space-x-2 sm:space-x-4 min-w-0">
               <button
                 onClick={() => setSidebarOpen(!sidebarOpen)}
                 className="p-2 hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
@@ -431,7 +431,7 @@ export default function Navigation() {
             <div className="flex space-x-1" />
 
             {/* Right Side */}
-            <div className="flex items-center space-x-2 sm:space-x-3">
+            <div className="flex items-center gap-2 ml-auto flex-wrap sm:flex-nowrap">
               <PinSignal showLatency={true} className="mr-1" />
 
               {/* Draft POS Button */}

@@ -3,6 +3,8 @@
 import { useEffect, useState, useRef } from "react";
 import dayjs from "dayjs";
 
+type PoAction = "save_draft" | "approve";
+
 interface ForecastDetailItem {
   id: string;
   bahanBaku: string;
@@ -49,8 +51,6 @@ export default function OrderSupplierListPage() {
   const [leadTimeDate, setLeadTimeDate] = useState<string>("");
   const [poNote, setPoNote] = useState<string>("");
   const [orderSource, setOrderSource] = useState<"manual" | "forecast">("forecast");
-  const [approved, setApproved] = useState<boolean>(false); // hanya untuk UI; handleOrder pakai status eksplisit
-
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
   const [allowedItemIds, setAllowedItemIds] = useState<Set<string>>(new Set());
   const [supplierItems, setSupplierItems] = useState<{ id: string; name: string }[]>([]);
@@ -60,8 +60,10 @@ export default function OrderSupplierListPage() {
   const [activeWarehouseId, setActiveWarehouseId] = useState<string | null>(null);
   const [editingPoId, setEditingPoId] = useState<string | null>(null);
   const [viewPo, setViewPo] = useState<PoRow | null>(null);
-  const [pendingStatus, setPendingStatus] = useState<"draft" | "approved" | null>(null);
-  const [successStatus, setSuccessStatus] = useState<"draft" | "approved" | null>(null);
+  const [pendingAction, setPendingAction] = useState<PoAction | null>(null);
+  const [successStatus, setSuccessStatus] = useState<PoAction | null>(null);
+  const [supplierError, setSupplierError] = useState<string | null>(null);
+  const [warningSupplier, setWarningSupplier] = useState<boolean>(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10); // -1 will mean "All"
   const sizes = [5, 10, 20, 50, 100];
@@ -189,6 +191,12 @@ export default function OrderSupplierListPage() {
     }
   };
 
+  const actionToStatus: Record<PoAction, "draft" | "approved"> = {
+    save_draft: "draft",
+    approve: "approved",
+  };
+
+
   const openEditPo = (po: PoRow) => {
     setEditingPoId(po.id);
     // Prefill header
@@ -197,7 +205,6 @@ export default function OrderSupplierListPage() {
     }
     setOrderSource(po.source);
     setPoNote(po.note || "");
-    setApproved(false);
 
     // Prefill daftar item & Qty Order berdasarkan PO yang dipilih
     setRows(
@@ -491,7 +498,6 @@ export default function OrderSupplierListPage() {
 
       // Reset dan tutup panel Buat PO
       setShowCreatePanel(false);
-      setApproved(false);
       setHeaderSupplier("");
       setPoNote("");
       setOrderSource("forecast");
@@ -562,10 +568,12 @@ export default function OrderSupplierListPage() {
               const next = !prev;
               if (next) {
                 // Buka panel Buat PO dalam keadaan kosong
-                setApproved(false);
                 setHeaderSupplier("");
+                setSupplierError(null);
                 setPoNote("");
                 setOrderSource("manual");
+                setSuccessStatus(null);
+                setPendingAction(null);
                 setEditingPoId(null);
                 setRows((prevRows) =>
                   prevRows.map((r) => ({
@@ -591,9 +599,18 @@ export default function OrderSupplierListPage() {
               <div>
                 <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Supplier</label>
                 <select
-                  className="w-full px-2 py-2 border border-gray-300 rounded-md bg-white text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className={`w-full px-2 py-2 border rounded-md bg-white text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 ${
+                    supplierError ? "border-red-400" : "border-gray-300"
+                  }`}
                   value={headerSupplier}
-                  onChange={(e) => setHeaderSupplier(e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setHeaderSupplier(value);
+                    if (value) {
+                      setSupplierError(null);
+                      setWarningSupplier(false);
+                    }
+                  }}
                 >
                   <option value="">Pilih Supplier</option>
                   {suppliers.map((s) => (
@@ -602,6 +619,18 @@ export default function OrderSupplierListPage() {
                     </option>
                   ))}
                 </select>
+                {supplierError && (
+                  <p
+                    className="mt-1 text-[11px] sm:text-xs text-red-500 inline-block"
+                    style={
+                      warningSupplier
+                        ? { animation: "shake 0.3s ease-in-out" }
+                        : undefined
+                    }
+                  >
+                    {supplierError}
+                  </p>
+                )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -737,7 +766,18 @@ export default function OrderSupplierListPage() {
               <button
                 type="button"
                 className="px-3 sm:px-4 py-2 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 text-xs sm:text-sm font-semibold"
-                onClick={() => setPendingStatus("draft")}
+                onClick={() => {
+                  if (!headerSupplier) {
+                    setSupplierError("Pilih supplier terlebih dahulu");
+                    setWarningSupplier(false);
+                    // trigger ulang animasi
+                    requestAnimationFrame(() => {
+                      setWarningSupplier(true);
+                    });
+                    return;
+                  }
+                  setPendingAction("save_draft");
+                }}
               >
                 Save Draft
               </button>
@@ -745,7 +785,17 @@ export default function OrderSupplierListPage() {
             <button
               type="button"
               className="px-3 sm:px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
-              onClick={() => setPendingStatus("approved")}
+              onClick={() => {
+                if (!headerSupplier) {
+                  setSupplierError("Pilih supplier terlebih dahulu");
+                  setWarningSupplier(false);
+                  requestAnimationFrame(() => {
+                    setWarningSupplier(true);
+                  });
+                  return;
+                }
+                setPendingAction("approve");
+              }}
             >
               Approve
             </button>
@@ -803,74 +853,7 @@ export default function OrderSupplierListPage() {
                       </div>
                     )}
 
-                    {/* Modal konfirmasi untuk Save Draft / Approve */}
-                    {pendingStatus && (
-                      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-                        <div className="bg-white rounded-lg shadow-lg max-w-sm w-full mx-4">
-                          <div className="px-4 py-3 border-b flex justify-between items-center">
-                            <h2 className="text-sm sm:text-base font-semibold text-gray-800">Konfirmasi</h2>
-                          </div>
-                          <div className="px-4 py-4 text-xs sm:text-sm text-gray-700">
-                            {pendingStatus === "draft" && (
-                              <p>PO yang dibuat akan masuk ke draft?</p>
-                            )}
-                            {pendingStatus === "approved" && (
-                              <p>PO yang dibuat akan diapprove?</p>
-                            )}
-                          </div>
-                          <div className="px-4 py-3 border-t flex justify-end gap-2">
-                            <button
-                              type="button"
-                              className="px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 text-xs sm:text-sm font-semibold"
-                              onClick={() => setPendingStatus(null)}
-                            >
-                              Batal
-                            </button>
-                            <button
-                              type="button"
-                              className="px-3 sm:px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
-                              onClick={async () => {
-                                const status = pendingStatus;
-                                if (!status) return;
-                                setPendingStatus(null);
-                                try {
-                                  await handleOrder(status);
-                                  setSuccessStatus(status);
-                                } catch (e) {
-                                  // handleOrder sudah menampilkan alert error jika perlu
-                                }
-                              }}
-                            >
-                              Iya
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Modal sukses setelah Save Draft / Approve */}
-                    {successStatus && (
-                      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-                        <div className="bg-white rounded-lg shadow-lg max-w-sm w-full mx-4">
-                          <div className="px-4 py-3 border-b flex justify-between items-center">
-                            <h2 className="text-sm sm:text-base font-semibold text-gray-800">Berhasil</h2>
-                          </div>
-                          <div className="px-4 py-4 text-xs sm:text-sm text-gray-700">
-                            {successStatus === "draft" && <p>PO berhasil masuk ke draft</p>}
-                            {successStatus === "approved" && <p>PO berhasil diapprove</p>}
-                          </div>
-                          <div className="px-4 py-3 border-t flex justify-end">
-                            <button
-                              type="button"
-                              className="px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
-                              onClick={() => setSuccessStatus(null)}
-                            >
-                              Tutup
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
+                    
                     
                     {po.status === "approved" && (
                       <div className="flex items-center justify-center gap-1">
@@ -975,7 +958,7 @@ export default function OrderSupplierListPage() {
             </div>
 
             <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-700">
-              <span>Row</span>
+              <span>Row :</span>
               <div className="relative">
                 <button
                   ref={rowBtnRef}
@@ -1026,7 +1009,7 @@ export default function OrderSupplierListPage() {
                 )}
               </div>
 
-              <span>Page</span>
+              <span>Page :</span>
               <div className="relative">
                 <button
                   ref={pageBtnRef}
@@ -1067,7 +1050,7 @@ export default function OrderSupplierListPage() {
 
       {/* Modal View PO */}
       {viewPo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20">
           <div className="bg-white rounded-lg shadow-lg max-w-lg w-full mx-4">
             <div className="px-4 py-3 border-b flex justify-between items-center">
               <h2 className="text-sm sm:text-base font-semibold text-gray-800">Detail Purchase Order</h2>
@@ -1169,6 +1152,73 @@ export default function OrderSupplierListPage() {
                 type="button"
                 className="px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
                 onClick={() => setViewPo(null)}
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal konfirmasi untuk Save Draft / Approve */}
+      {pendingAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-lg shadow-lg max-w-sm w-full mx-4">
+            <div className="px-4 py-3 border-none flex justify-between items-center">
+            </div>
+            <div className="px-4 py-4 text-sm text-center sm:text-lg text-gray-700">
+              {pendingAction === "save_draft" && (
+                <p>PO yang dibuat akan masuk ke draft?</p>
+              )}
+              {pendingAction === "approve" && (
+                <p>PO yang dibuat akan diapprove?</p>
+              )}
+            </div>
+            <div className="px-4 py-3 border-none flex justify-end gap-2">
+              <button
+                type="button"
+                className="px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 text-xs sm:text-sm font-semibold"
+                onClick={() => setPendingAction(null)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="px-3 sm:px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
+                onClick={async () => {
+                  const action = pendingAction!;
+                  const status = actionToStatus[action];
+                  try {
+                    setPendingAction(null);
+                    await handleOrder(status);
+                    setSuccessStatus(action);
+                  } catch (e) {
+                    // handleOrder sudah menampilkan alert error jika perlu
+                  }
+                }}
+            >
+              Iya
+            </button>
+          </div>
+        </div>
+      </div>
+      )}
+
+      {/* Modal sukses setelah Save Draft / Approve */}
+      {successStatus && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-lg shadow-lg max-w-sm w-full mx-4">
+            <div className="px-4 py-3 border-none flex justify-between items-center">
+            </div>
+            <div className="px-4 py-4 text-xs border-none text-center sm:text-sm text-gray-700">
+              {successStatus === "save_draft" && <p>PO berhasil masuk ke draft</p>}
+              {successStatus === "approve" && <p>PO berhasil diapprove</p>}
+            </div>
+            <div className="px-4 py-3 border-none flex justify-end">
+              <button
+                type="button"
+                className="px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
+                onClick={() => setSuccessStatus(null)}
               >
                 Tutup
               </button>
