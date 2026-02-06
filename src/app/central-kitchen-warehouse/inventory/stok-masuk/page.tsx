@@ -767,10 +767,14 @@ export default function TransaksiPage() {
                 typeof note === "string" &&
                 note.includes("Input awal gudang");
 
+              const isPoStokMasuk =
+                typeof note === "string" && note.includes("Stok Masuk dari PO");
+
               const isManualStokMasuk =
                 status === "manual_stok_masuk" ||
                 status === "received" ||
-                (typeof note === "string" && note.includes("Stok Masuk Manual"));
+                (typeof note === "string" && note.includes("Stok Masuk Manual")) ||
+                isPoStokMasuk;
 
               return isImportExcel || isManualInitialStock || isManualStokMasuk;
             });
