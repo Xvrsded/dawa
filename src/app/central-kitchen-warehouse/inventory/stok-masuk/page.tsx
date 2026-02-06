@@ -1161,14 +1161,14 @@ export default function TransaksiPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-4">
       {/* Header utama */}
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex flex-col gap-2 min-[360px]:flex-row min-[360px]:flex-wrap w-full lg:w-auto">
+        <div className="flex items-center gap-2 sm:gap-3 w-full lg:w-auto min-w-0">
           <div className="flex text-xl font-semibold flex-col text-black gap-1">
             Stok Masuk
           </div>
           <input
             type="text"
-            className="h-8 w-40 sm:w-56 px-2 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="h-8 w-full sm:w-56 px-2 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             placeholder="Cari invoice / supplier"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -1272,28 +1272,28 @@ export default function TransaksiPage() {
                     </>
                   )}
 
-      {/* Modal sukses stok masuk dari PO */}
-      {showPoSuccessModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-lg shadow-lg max-w-sm w-full mx-4">
-            <div className="px-4 py-3 border-b flex justify-between items-center">
-              <h2 className="text-sm sm:text-base font-semibold text-gray-800">Berhasil</h2>
-            </div>
-            <div className="px-4 py-4 text-xs sm:text-sm text-gray-700">
-              <p>Stok masuk dari PO berhasil dicatat.</p>
-            </div>
-            <div className="px-4 py-3 border-t flex justify-end">
-              <button
-                type="button"
-                className="px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
-                onClick={() => setShowPoSuccessModal(false)}
-              >
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                  {/* Modal sukses stok masuk dari PO */}
+                  {showPoSuccessModal && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+                      <div className="bg-white rounded-lg shadow-lg max-w-sm w-full mx-4">
+                        <div className="px-4 py-3 border-b flex justify-between items-center">
+                          <h2 className="text-sm sm:text-base font-semibold text-gray-800">Berhasil</h2>
+                        </div>
+                        <div className="px-4 py-4 text-xs sm:text-sm text-gray-700">
+                          <p>Stok masuk dari PO berhasil dicatat.</p>
+                        </div>
+                        <div className="px-4 py-3 border-t flex justify-end">
+                          <button
+                            type="button"
+                            className="px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
+                            onClick={() => setShowPoSuccessModal(false)}
+                          >
+                            Tutup
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1522,24 +1522,24 @@ export default function TransaksiPage() {
           </div>
         </div>
       )}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex flex-wrap gap-2 sm:gap-3 w-full lg:w-auto justify-start lg:justify-end">
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowImportModal(true)}
-              className="h-9 px-3 rounded-lg border border-blue-600 text-blue-600 text-xs sm:text-sm font-semibold bg-white hover:bg-blue-50"
+              className="h-9 px-3 w-full min-[360px]:w-auto rounded-lg border border-blue-600 text-blue-600 text-xs sm:text-sm font-semibold bg-white hover:bg-blue-50"
             >
               Import
             </button>
             <button
               type="button"
               onClick={handleOpenAddItemModal}
-              className="h-9 px-3 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-semibold hover:bg-blue-700"
+              className="h-9 px-3 w-full min-[360px]:w-auto rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-semibold hover:bg-blue-700"
             >
               + Stok
             </button>
           </div>
           <select
-            className="h-9 px-2 sm:px-3 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="h-9 px-2 w-full min-[360px]:w-auto sm:px-3 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             value={dateRange}
             onChange={(e) => setDateRange(Number(e.target.value) as 0 | 2 | 7 | 30)}
           >
@@ -1553,9 +1553,9 @@ export default function TransaksiPage() {
 
       {/* Konten utama: daftar stok masuk dari goods_receipt */}
       <div className="bg-white rounded-lg border shadow-sm overflow-hidden">
-
+        <div className="relative overflow-x-auto xl:overflow-x-visible">
           {/* Header tabel: Invoice, Supplier, Tanggal, Detail */}
-          <div className="grid grid-cols-4 gap-4 px-4 py-2 bg-white text-xs font-semibold text-black border-b border-gray-200 text-center">
+          <div className="grid grid-cols-4 gap-4 px-4 py-2 min-w-[800px] text-xs font-semibold text-black border-none text-center">
             <div>Invoice</div>
             <div>Supplier</div>
             <div>Tanggal</div>
@@ -1595,7 +1595,7 @@ export default function TransaksiPage() {
                 return (
                   <div
                     key={tx.id}
-                    className="grid grid-cols-4 gap-4 px-4 py-3 border-b border-gray-100 text-xs md:text-sm text-gray-800 text-center"
+                    className="grid grid-cols-4 gap-4 px-4 py-3 min-w-[800px] text-xs md:text-sm text-gray-800 border-none text-center"
                   >
                     {/* Invoice */}
                     <div className="flex items-center justify-center break-all">
@@ -1628,6 +1628,7 @@ export default function TransaksiPage() {
             </div>
           )}
         </div>
+      </div>
 
       {/* Modal detail batch import */}
       {detailTransaction && (

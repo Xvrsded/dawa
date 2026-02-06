@@ -107,6 +107,7 @@ export default function KelolaSupplierPage() {
   const [selectedItemMap, setSelectedItemMap] = useState<Record<string, { checked: boolean }>>({});
 
   const [itemsSupplierWarning, setItemsSupplierWarning] = useState<string | null>(null);
+  const [itemsSupplierShake, setItemsSupplierShake] = useState<boolean>(false);
 
   const [availableSearch, setAvailableSearch] = useState("");
 
@@ -227,6 +228,8 @@ export default function KelolaSupplierPage() {
       // jika tidak ada supplier terpilih, kosongkan tabel items
       setSupplierItems([]);
       setItemsError(null);
+      setItemsSupplierWarning(null);
+      setItemsSupplierShake(false);
       return;
     }
 
@@ -1193,7 +1196,14 @@ export default function KelolaSupplierPage() {
             </div>
             <div className="flex items-center gap-2">
               {itemsSupplierWarning && (
-                <span className="text-[11px] sm:text-xs text-red-600 font-medium whitespace-nowrap">
+                <span
+                  className="text-[11px] sm:text-xs text-red-600 font-medium whitespace-nowrap inline-block"
+                  style={
+                    itemsSupplierShake
+                      ? { animation: "shake 0.3s ease-in-out" }
+                      : undefined
+                  }
+                >
                   {itemsSupplierWarning}
                 </span>
               )}
@@ -1203,9 +1213,14 @@ export default function KelolaSupplierPage() {
                 onClick={() => {
                   if (!itemsSupplierFilter) {
                     setItemsSupplierWarning("Pilih supplier terlebih dahulu");
+                    setItemsSupplierShake(false);
+                    requestAnimationFrame(() => {
+                      setItemsSupplierShake(true);
+                    });
                     return;
                   }
                   setItemsSupplierWarning(null);
+                  setItemsSupplierShake(false);
                   setShowAddItemsPanel(true);
                 }}
               >

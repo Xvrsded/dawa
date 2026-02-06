@@ -465,8 +465,8 @@ export default function MasterSuratJalanPage() {
       {/* Card */}
       <div className="max-w-full mx-auto bg-white rounded-lg shadow border border-gray-200">
         <div className="p-3 sm:p-4 flex flex-col gap-4">
-          <div className="overflow-visible relative">
-            <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
+          <div className="relative overflow-x-auto 3xl:overflow-x-visible">
+            <table className="min-w-[1100px] w-full divide-y divide-gray-200 text-xs sm:text-sm">
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-3 py-3 text-left font-semibold text-gray-700 uppercase tracking-wider w-12">
