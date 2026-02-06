@@ -68,14 +68,12 @@ export async function POST(req: NextRequest) {
 
     let newStatus: string | null = null;
     if (totalOrdered > 0) {
-      // Jika ada item yang lebih dan ada item yang kurang dari yang dipesan,
-      // status harus partial_received terlepas dari total keseluruhan.
-      if (hasOver && hasUnder) {
+      // Jika masih ada item yang qty_received < qty_ordered, anggap partial selama sudah ada yang diterima.
+      if (hasUnder && totalReceived > 0) {
         newStatus = "partial_received";
-      } else if (totalReceived >= totalOrdered) {
+      } else if (!hasUnder && (totalReceived >= totalOrdered || hasOver)) {
+        // Tidak ada item yang kurang; semua sudah terpenuhi (beberapa bisa over) -> received
         newStatus = "received";
-      } else if (totalReceived > 0 && totalReceived < totalOrdered) {
-        newStatus = "partial_received";
       }
     }
 
