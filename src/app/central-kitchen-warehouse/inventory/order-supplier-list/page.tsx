@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import dayjs from "dayjs";
+import { useCashierState } from "../../StateContext";
 
 type PoAction = "save_draft" | "approve";
 
@@ -42,6 +43,7 @@ interface SupplierOption {
 }
 
 export default function OrderSupplierListPage() {
+  const { activeWarehouseId } = useCashierState();
   const [rows, setRows] = useState<OrderRow[]>([]);
   const [forecastRows, setForecastRows] = useState<OrderRow[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -57,7 +59,6 @@ export default function OrderSupplierListPage() {
   const [warehouseItems, setWarehouseItems] = useState<{ item_id: string; qty: number }[]>([]);
   const [poList, setPoList] = useState<PoRow[]>([]);
   const [actionMenuPoId, setActionMenuPoId] = useState<string | null>(null);
-  const [activeWarehouseId, setActiveWarehouseId] = useState<string | null>(null);
   const [editingPoId, setEditingPoId] = useState<string | null>(null);
   const [viewPo, setViewPo] = useState<PoRow | null>(null);
   const [pendingAction, setPendingAction] = useState<PoAction | null>(null);
@@ -277,24 +278,8 @@ export default function OrderSupplierListPage() {
       }
     };
 
-    const loadActiveWarehouse = async () => {
-      try {
-        const res = await fetch("/api/warehouse/profile");
-        const json = await res.json().catch(() => null as any);
-        if (!res.ok || !json?.success || !json.data) return;
-
-        const wid = (json.data.warehouse_id as string) || null;
-        if (wid) {
-          setActiveWarehouseId(wid);
-        }
-      } catch {
-        // abaikan error, biarkan backend fallback
-      }
-    };
-
     loadSuppliers();
     loadPoList();
-    loadActiveWarehouse();
     loadWarehouseItems();
 
     const loadRecommendations = async () => {
@@ -556,8 +541,8 @@ export default function OrderSupplierListPage() {
 
   return (
     <div className="min-h-screen w-full bg-gray-100 p-4 sm:p-6 lg:p-8 flex flex-col">
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-lg sm:text-xl font-semibold text-gray-900">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+        <h1 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">
           Order Supplier List
         </h1>
         <button
@@ -898,8 +883,8 @@ export default function OrderSupplierListPage() {
 
         {/* Pagination */}
         {poList.length > 0 && (
-          <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex items-center gap-1 text-xs sm:text-sm">
+          <div className="mt-4 flex flex-col sm:flex-row sm:flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1 text-xs sm:text-sm">
               <button
                 type="button"
                 className="h-8 w-8 flex items-center justify-center rounded-full border border-gray-300 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -933,7 +918,7 @@ export default function OrderSupplierListPage() {
                 ) : (
                   <span
                     key={`dots-${idx}`}
-                    className="h-8 px-2 flex items-center justify-center text-gray-400 text-xs sm:text-sm"
+                    className="h-8 px-2 flex items-center justify-center text-gray-400 text-xs sm:text-sm sm:hidden"
                   >
                     ...
                   </span>
@@ -957,7 +942,7 @@ export default function OrderSupplierListPage() {
               </button>
             </div>
 
-            <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-700">
+            <div className="flex flex-wrap items-center gap-2 justify-center sm:justify-end text-xs sm:text-sm text-gray-700">
               <span>Row :</span>
               <div className="relative">
                 <button
