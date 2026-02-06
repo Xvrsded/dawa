@@ -81,6 +81,12 @@ type CashierStateContextValue = {
   // Time ticker for schedule comparisons
   currentTime: CurrentTimeParts;
 
+  // Active warehouse (global untuk semua halaman gudang)
+  activeWarehouseId: string | null;
+  setActiveWarehouseId: (id: string | null) => void;
+  activeWarehouseName: string | null;
+  setActiveWarehouseName: (name: string | null) => void;
+
   // Loading states
   isPageLoading: boolean;
   setIsPageLoading: (loading: boolean) => void;
@@ -124,6 +130,10 @@ export function CashierStateProvider({
     { bahan: false, alat: false, besar: false }
   );
 
+  // Global active warehouse state
+  const [activeWarehouseId, setActiveWarehouseId] = useState<string | null>(null);
+  const [activeWarehouseName, setActiveWarehouseName] = useState<string | null>(null);
+
   // State for database schedule keys (untuk penanda jadwal terakhir, bukan tanggal real)
   const [tanggalOptions, setTanggalOptions] = useState<string[]>([]);
 
@@ -156,6 +166,26 @@ export function CashierStateProvider({
       }
     };
     fetchTanggal();
+  }, []);
+
+  // Inisialisasi warehouse aktif dari /api/warehouse/profile
+  useEffect(() => {
+    const loadWarehouseProfile = async () => {
+      try {
+        const res = await fetch("/api/warehouse/profile", { cache: "no-store" });
+        const json = await res.json().catch(() => null as any);
+        if (!res.ok || !json?.success || !json.data) return;
+
+        const wid = (json.data.warehouse_id as string) || null;
+        const wname = (json.data.warehouse_name as string) || null;
+        if (wid) setActiveWarehouseId(wid);
+        if (wname) setActiveWarehouseName(wname);
+      } catch {
+        // jika gagal, biarkan null; halaman bisa fallback
+      }
+    };
+
+    loadWarehouseProfile();
   }, []);
   const [fromWhatsAppAck, setFromWhatsAppAck] = useState<AckMap>(() => {
     try {
@@ -499,6 +529,12 @@ export function CashierStateProvider({
     showMergeModal,
     setShowMergeModal,
     currentTime,
+
+    // Active warehouse
+    activeWarehouseId,
+    setActiveWarehouseId,
+    activeWarehouseName,
+    setActiveWarehouseName,
 
     // Loading states
     isPageLoading,

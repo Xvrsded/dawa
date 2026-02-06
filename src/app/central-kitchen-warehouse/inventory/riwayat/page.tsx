@@ -299,16 +299,17 @@ export default function RiwayatPage() {
 
   return (
     <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl md:text-xl font-semibold text-gray-800">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-xl font-semibold truncate text-gray-800">
           Riwayat Stok Opname
         </h1>
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end">
+
+        <div className="flex flex-col gap-2 w-full sm:flex-row sm:w-auto sm:items-center">
           <button
             type="button"
             onClick={handleExportExcel}
             disabled={filteredData.length === 0 || isExporting}
-            className={`rounded-md px-3 py-1 text-xs md:text-sm font-semibold border transition-colors ${
+            className={`w-full sm:w-auto rounded-md px-3 py-1 text-xs sm:text-sm font-semibold border transition-colors ${
               filteredData.length === 0 || isExporting
                 ? "bg-gray-200 text-gray-500 border-gray-200 cursor-not-allowed"
                 : "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700"
@@ -316,12 +317,13 @@ export default function RiwayatPage() {
           >
             {isExporting ? "Exporting..." : "Export Excel"}
           </button>
+
           <select
             value={dateFilter}
             onChange={(e) =>
               setDateFilter(e.target.value as "all" | "2" | "7" | "30")
             }
-            className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs md:text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="w-full sm:w-auto rounded-md border border-gray-300 bg-white px-2 py-1 text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           >
             <option value="all">Semua</option>
             <option value="2">2 hari</option>
@@ -330,6 +332,7 @@ export default function RiwayatPage() {
           </select>
         </div>
       </div>
+
 
       {isDetailOpen && (
         <div

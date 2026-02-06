@@ -6,6 +6,7 @@ import * as XLSX from "xlsx";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
+import { useCashierState } from "../../StateContext";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -71,11 +72,11 @@ type WarehouseTransaction = {
 };
 
 export default function TransaksiPage() {
+  const { activeWarehouseId } = useCashierState();
   const router = useRouter();
   const [isTransferMode, setIsTransferMode] = useState(false);
   const [originWarehouse, setOriginWarehouse] = useState("");
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [activeWarehouseId, setActiveWarehouseId] = useState<string | null>(null);
   const [destinationWarehouseId, setDestinationWarehouseId] = useState("");
   const [items, setItems] = useState<WarehouseItem[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
@@ -254,32 +255,18 @@ export default function TransaksiPage() {
     loadWarehouseForUser();
   }, []);
 
-  // Tentukan warehouse aktif berdasarkan profile user (warehouse_admin)
+  // Sinkronkan nama gudang origin dari activeWarehouseId (jika sudah pernah disimpan)
   useEffect(() => {
-    const loadActiveWarehouse = async () => {
-      try {
-        const res = await fetch("/api/warehouse/profile");
-        const json = await res.json().catch(() => null as any);
-        if (!res.ok || !json?.success || !json.data) return;
-
-        const wid = (json.data.warehouse_id as string) || null;
-        const wname = (json.data.warehouse_name as string) || "";
-        if (wid) {
-          setActiveWarehouseId(wid);
+    if (!activeWarehouseId) return;
+    try {
+      if (typeof window !== "undefined") {
+        const savedName = localStorage.getItem("warehouseName");
+        if (savedName) {
+          setOriginWarehouse(savedName);
         }
-        if (wname) {
-          setOriginWarehouse(wname);
-          try {
-            if (typeof window !== "undefined") {
-              localStorage.setItem("warehouseName", wname);
-            }
-          } catch {}
-        }
-      } catch {}
-    };
-
-    loadActiveWarehouse();
-  }, []);
+      }
+    } catch {}
+  }, [activeWarehouseId]);
 
   useEffect(() => {
     const loadItems = async () => {
@@ -442,7 +429,8 @@ export default function TransaksiPage() {
         setPoOptionsLoading(true);
         setPoOptionsError(null);
         const params = new URLSearchParams();
-        if (warehouseId) params.set("warehouse_id", warehouseId);
+        const wid = activeWarehouseId || warehouseId;
+        if (wid) params.set("warehouse_id", wid);
         params.set("status", "sent,partial_received");
         const res = await fetch(`/api/warehouse/purchase-orders?${params.toString()}`);
         const json = await res.json().catch(() => null);
@@ -1161,9 +1149,9 @@ export default function TransaksiPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-4">
       {/* Header utama */}
-      <div className="flex flex-col gap-2 min-[360px]:flex-row min-[360px]:flex-wrap w-full lg:w-auto">
-        <div className="flex items-center gap-2 sm:gap-3 w-full lg:w-auto min-w-0">
-          <div className="flex text-xl font-semibold flex-col text-black gap-1">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between w-full">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 w-full sm:w-auto min-w-0">
+          <div className="text-lg sm:text-xl font-semibold text-black truncate max-w-full">
             Stok Masuk
           </div>
           <input
@@ -1522,24 +1510,24 @@ export default function TransaksiPage() {
           </div>
         </div>
       )}
-        <div className="flex flex-wrap gap-2 sm:gap-3 w-full lg:w-auto justify-start lg:justify-end">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 w-full sm:w-auto">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <button
               onClick={() => setShowImportModal(true)}
-              className="h-9 px-3 w-full min-[360px]:w-auto rounded-lg border border-blue-600 text-blue-600 text-xs sm:text-sm font-semibold bg-white hover:bg-blue-50"
+              className="h-9 px-3 w-full sm:w-auto rounded-lg border border-blue-600 text-blue-600 text-xs sm:text-sm"
             >
               Import
             </button>
             <button
               type="button"
               onClick={handleOpenAddItemModal}
-              className="h-9 px-3 w-full min-[360px]:w-auto rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-semibold hover:bg-blue-700"
+              className="h-9 px-3 w-full sm:w-auto rounded-lg bg-blue-600 text-white text-xs sm:text-sm"
             >
               + Stok
             </button>
           </div>
           <select
-            className="h-9 px-2 w-full min-[360px]:w-auto sm:px-3 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="h-9 px-2 w-full sm:w-auto rounded-lg border text-xs sm:text-sm"
             value={dateRange}
             onChange={(e) => setDateRange(Number(e.target.value) as 0 | 2 | 7 | 30)}
           >
