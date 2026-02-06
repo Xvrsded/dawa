@@ -23,6 +23,24 @@ export async function POST(req: NextRequest) {
     }
 
     const pool = getPool();
+    
+    // Sinkronkan qty_received di purchase_order_item berdasarkan data goods_receipt_item
+    // untuk purchase_order ini sebelum menghitung status.
+    await pool.query(
+      `UPDATE purchase_order_item poi
+         SET qty_received = sub.total_received,
+             updated_at = NOW()
+       FROM (
+         SELECT gri.purchase_order_item_id AS id,
+                COALESCE(SUM(gri.qty), 0) AS total_received
+           FROM goods_receipt_item gri
+          WHERE gri.purchase_order_item_id IS NOT NULL
+          GROUP BY gri.purchase_order_item_id
+       ) AS sub
+       WHERE poi.id = sub.id
+         AND poi.purchase_order_id = $1`,
+      [purchase_order_id]
+    );
 
     const summaryRes = await pool.query(
       `SELECT
