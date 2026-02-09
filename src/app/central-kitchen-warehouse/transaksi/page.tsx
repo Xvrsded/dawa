@@ -744,6 +744,11 @@ export default function POSPage() {
   const [selectedBankAccount, setSelectedBankAccount] = useState<any | null>(null);
   const [paymentInfoText, setPaymentInfoText] = useState<string>("");
 
+  const [transactionDestinationType, setTransactionDestinationType] =
+    useState<"outlet" | "umum">("outlet");
+
+  const [showDestinationModal, setShowDestinationModal] = useState(false);
+
   const handleShippingCostChange = (rawValue: string) => {
     const digitsOnly = rawValue.replace(/[^0-9]/g, "");
 
@@ -3428,9 +3433,9 @@ export default function POSPage() {
                       </button>
                       <button
                         onClick={() => {
-                          // Tutup modal keranjang terlebih dahulu, lalu buka modal outlet
+                          // Tutup modal keranjang terlebih dahulu, lalu buka pilihan tujuan transaksi
                           setShowCartPage(false);
-                          setShowOutletModal(true);
+                          setShowDestinationModal(true);
                         }}
                         className="flex-1 bg-[#1283e3] text-white py-2 px-4 font-semibold rounded-lg hover:bg-[#0f6bb8] transition-colors cursor-pointer"
                       >
@@ -3444,7 +3449,107 @@ export default function POSPage() {
           </div>
         )}
 
-      {/* 2.1 Outlet & Note Modal (Gudang -> Outlet) */}
+      {/* 2.0 Tujuan Transaksi Modal */}
+      {showDestinationModal && (
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 transition-opacity duration-200"
+          onClick={() => setShowDestinationModal(false)}
+        >
+          <div
+            className="bg-white rounded-lg max-w-sm w-full modal-enter"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 space-y-4">
+              <div className="flex items-center justify-between mb-1">
+                <h3 className="text-base sm:text-lg font-semibold text-gray-900">
+                  Tujuan Transaksi
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowDestinationModal(false)}
+                  className="text-gray-400 hover:text-red-600"
+                >
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M6 18L18 6M6 6l12 12"
+                    />
+                  </svg>
+                </button>
+              </div>
+
+              <p className="text-xs sm:text-sm text-gray-600">
+                Pilih tujuan transaksi sebelum melanjutkan proses pengiriman dan pembayaran.
+              </p>
+
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setTransactionDestinationType("outlet")}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold transition-colors ${
+                    transactionDestinationType === "outlet"
+                      ? "border-emerald-500 bg-emerald-50 text-emerald-700"
+                      : "border-gray-300 bg-white text-gray-800 hover:border-gray-400"
+                  }`}
+                >
+                  <span>Outlet</span>
+                  {transactionDestinationType === "outlet" && (
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500 text-white">
+                      Dipilih
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTransactionDestinationType("umum")}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold transition-colors ${
+                    transactionDestinationType === "umum"
+                      ? "border-emerald-500 bg-emerald-50 text-emerald-700"
+                      : "border-gray-300 bg-white text-gray-800 hover:border-gray-400"
+                  }`}
+                >
+                  <span>Umum</span>
+                  {transactionDestinationType === "umum" && (
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500 text-white">
+                      Dipilih
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              <div className="flex space-x-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDestinationModal(false)}
+                  className="flex-1 bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDestinationModal(false);
+                    setShowOutletModal(true);
+                  }}
+                  className="flex-1 bg-[#1283e3] text-white font-semibold py-2 px-4 rounded-lg hover:bg-[#0f6bb8] transition-colors cursor-pointer"
+                >
+                  Lanjut
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2.1 Outlet & Note Modal (Gudang -> Outlet / Umum) */}
       {showOutletModal && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 transition-opacity duration-200"
@@ -3460,9 +3565,9 @@ export default function POSPage() {
                   Informasi Pengiriman
                 </h3>
                 <button
+                  type="button"
                   onClick={() => setShowOutletModal(false)}
                   className="text-gray-400 hover:text-red-600"
-                  type="button"
                 >
                   <svg
                     className="w-6 h-6"
@@ -3483,25 +3588,37 @@ export default function POSPage() {
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Outlet Tujuan
+                    {transactionDestinationType === "outlet"
+                      ? "Outlet Tujuan"
+                      : "Nama Pembeli"}
                   </label>
-                  <select
-                    value={selectedOutletId}
-                    onChange={(e) => setSelectedOutletId(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 text-black rounded-lg text-sm focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
-                    disabled={outletsLoading}
-                  >
-                    <option value="">
-                      {outletsLoading
-                        ? "Memuat daftar outlet..."
-                        : "Pilih outlet tujuan"}
-                    </option>
-                    {outlets.map((o: any) => (
-                      <option key={o.id} value={o.id}>
-                        {o.name}
+                  {transactionDestinationType === "outlet" ? (
+                    <select
+                      value={selectedOutletId}
+                      onChange={(e) => setSelectedOutletId(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 text-black rounded-lg text-sm focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
+                      disabled={outletsLoading}
+                    >
+                      <option value="">
+                        {outletsLoading
+                          ? "Memuat daftar outlet..."
+                          : "Pilih outlet tujuan"}
                       </option>
-                    ))}
-                  </select>
+                      {outlets.map((o: any) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={payerName}
+                      onChange={(e) => setPayerName(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 text-black rounded-lg text-sm focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
+                      placeholder="Nama pembeli"
+                    />
+                  )}
                 </div>
 
                 <div>
@@ -3602,13 +3719,24 @@ export default function POSPage() {
                 <button
                   type="button"
                   onClick={async () => {
-                    if (!selectedOutletId) {
-                      await notifyWithVibration(
-                        "error",
-                        "Pilih outlet tujuan terlebih dahulu"
-                      );
-                      return;
+                    if (transactionDestinationType === "outlet") {
+                      if (!selectedOutletId) {
+                        await notifyWithVibration(
+                          "error",
+                          "Pilih outlet tujuan terlebih dahulu"
+                        );
+                        return;
+                      }
+                    } else {
+                      if (!(payerName || "").trim()) {
+                        await notifyWithVibration(
+                          "error",
+                          "Nama pembeli wajib diisi"
+                        );
+                        return;
+                      }
                     }
+
                     setShowOutletModal(false);
                     openPaymentModal();
                   }}

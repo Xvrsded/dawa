@@ -105,10 +105,14 @@ export default function CashierSidebar() {
       } else if (
         pathname.includes("/master-barang") ||
         pathname.includes("/master-supplier") ||
+        pathname.includes("/master-surat-jalan") ||
         pathname.includes("/data-master/")
       ) {
+        // Semua halaman master (supplier, barang, surat jalan, dll) dianggap bagian dari Data Master
         setActiveMenu("Data Master");
         setDataMasterOpen(true);
+        setDisplayedSection("Data Master");
+        setCurrentSection("Data Master");
       } else if (pathname.includes("/info-bantuan")) {
         setActiveMenu("Info & Bantuan");
       }
@@ -1315,119 +1319,88 @@ export default function CashierSidebar() {
                           )}
                         </button>
 
+                        {/* Estimate Stok BB */}
                         <button
                           type="button"
-                          // Estimate Stok BB dikunci: tombol tidak melakukan navigasi.
-                          onClick={(e) => {
-                            e.preventDefault();
+                          onClick={() => {
+                            try {
+                              setActiveMenu("Monitoring Outlet");
+                              setDisplayedSection("Monitoring Outlet");
+                              setCurrentSection("Monitoring Outlet");
+                              if (typeof window !== "undefined") {
+                                localStorage.setItem(
+                                  "currentSection",
+                                  "Monitoring Outlet"
+                                );
+                                localStorage.setItem(
+                                  "activeMenu",
+                                  "Monitoring Outlet"
+                                );
+                                localStorage.setItem(
+                                  "displayedSection",
+                                  "Monitoring Outlet"
+                                );
+                              }
+                              router.push(
+                                "/central-kitchen-warehouse/monitoring-outlet/monitoring-stok-outlet"
+                              );
+                            } catch {}
                           }}
                           className={`w-full ${
                             sidebarOpen ? "text-left px-5" : "text-center"
-                          } py-2 rounded-lg text-sm text-gray-400 bg-gray-50/60 cursor-not-allowed`}
-                          title={
-                            !sidebarOpen ? "Estimate Stok BB (terkunci)" : "Estimate Stok BB (terkunci)"
-                          }
+                          } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                          title={!sidebarOpen ? "Estimate Stok BB" : undefined}
                         >
-                          <div className="relative w-full h-10">
-                            <div
-                              className={`
-                                absolute inset-0 flex items-center
-                                transform-gpu will-change-transform will-change-opacity
-                                transition-all duration-200 ease-in-out
-                                ${sidebarOpen
-                                  ? "opacity-100"
-                                  : "opacity-0 pointer-events-none"}
-                              `}
-                            >
-                              <div className="flex items-center w-full px-1">
-                                <div className="flex items-center space-x-2">
-                                  <span className="w-8 h-8 flex items-center justify-center shrink-0">
-                                    <svg
-                                      aria-hidden="true"
-                                      xmlns="http://www.w3.org/2000/svg"
-                                      width="28"
-                                      height="28"
-                                      viewBox="0 0 24 24"
-                                      fill="none"
-                                      stroke="#000000"
-                                      strokeWidth="1"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                    >
-                                      <path d="M8 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h5.697" />
-                                      <path d="M18 14v4h4" />
-                                      <path d="M18 11v-4a2 2 0 0 0 -2 -2h-2" />
-                                      <path d="M8 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z" />
-                                      <path d="M18 18m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
-                                      <path d="M8 11h4" />
-                                      <path d="M8 15h3" />
-                                    </svg>
-                                  </span>
-                                  <span className="text-sm lg:text-[15px] font-semibold">
-                                    Estimate Stok BB
-                                  </span>
-                                </div>
-                                <span className="ml-auto text-gray-400">
-                                  <svg aria-hidden="true"
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="20"
-                                    height="20"
-                                    viewBox="0 0 24 24"
-                                    fill="currentColor"
-                                  >
-                                    <path d="M12 2a5 5 0 0 1 5 5v3a3 3 0 0 1 3 3v6a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-6a3 3 0 0 1 3 -3v-3a5 5 0 0 1 5 -5m0 12a2 2 0 0 0 -1.995 1.85l-.005 .15a2 2 0 1 0 2 -2m0 -10a3 3 0 0 0 -3 3v3h6v-3a3 3 0 0 0 -3 -3" />
-                                  </svg>
-                                </span>
-                              </div>
+                          {sidebarOpen ? (
+                            <div className="flex items-center space-x-2">
+                              <span className="w-8 h-8 flex items-center justify-center shrink-0">
+                                <svg
+                                  aria-hidden="true"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  width="28"
+                                  height="28"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="#000000"
+                                  strokeWidth="1"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <path d="M8 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h5.697" />
+                                  <path d="M18 14v4h4" />
+                                  <path d="M18 11v-4a2 2 0 0 0 -2 -2h-2" />
+                                  <path d="M8 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z" />
+                                  <path d="M18 18m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                                  <path d="M8 11h4" />
+                                  <path d="M8 15h3" />
+                                </svg>
+                              </span>
+                              <span className="text-sm lg:text-[15px] font-semibold">
+                                Estimate Stok BB
+                              </span>
                             </div>
-
-                            <div
-                              className={`
-                                absolute inset-0 flex justify-center items-center
-                                transform-gpu will-change-transform will-change-opacity
-                                transition-all duration-200 ease-in-out
-                                ${sidebarOpen
-                                  ? "opacity-0 pointer-events-none"
-                                  : "opacity-100"}
-                              `}
+                          ) : (
+                            <svg
+                              aria-hidden="true"
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="32"
+                              height="32"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="#000000"
+                              strokeWidth="1"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
                             >
-                              <div className="relative">
-                                <span className="w-8 h-8 flex items-center justify-center shrink-0">
-                                  <svg
-                                    aria-hidden="true"
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="32"
-                                    height="32"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="#000000"
-                                    strokeWidth="1"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                  >
-                                    <path d="M8 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h5.697" />
-                                    <path d="M18 14v4h4" />
-                                    <path d="M18 11v-4a2 2 0 0 0 -2 -2h-2" />
-                                    <path d="M8 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z" />
-                                    <path d="M18 18m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
-                                    <path d="M8 11h4" />
-                                    <path d="M8 15h3" />
-                                  </svg>
-                                </span>
-                                <span className="absolute -top-1 -right-1 text-gray-400">
-                                  <svg aria-hidden="true"
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="14"
-                                    height="14"
-                                    viewBox="0 0 24 24"
-                                    fill="currentColor"
-                                  >
-                                    <path d="M12 2a5 5 0 0 1 5 5v3a3 3 0 0 1 3 3v6a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-6a3 3 0 0 1 3 -3v-3a5 5 0 0 1 5 -5m0 12a2 2 0 0 0 -1.995 1.85l-.005 .15a2 2 0 1 0 2 -2m0 -10a3 3 0 0 0 -3 3v3h6v-3a3 3 0 0 0 -3 -3" />
-                                  </svg>
-                                </span>
-                              </div>
-                            </div>
-                          </div>
+                              <path d="M8 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h5.697" />
+                              <path d="M18 14v4h4" />
+                              <path d="M18 11v-4a2 2 0 0 0 -2 -2h-2" />
+                              <path d="M8 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z" />
+                              <path d="M18 18m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                              <path d="M8 11h4" />
+                              <path d="M8 15h3" />
+                            </svg>
+                          )}
                         </button>
 
                         <button

@@ -33,7 +33,6 @@ export default function MasterSettingSOPage() {
   const [leftKategoriFilter, setLeftKategoriFilter] = useState<
     "" | "Bahan Baku" | "Peralatan" | "Besar Rutin" | "Besar Khusus"
   >("");
-  // Tipe jadwal yang sedang DIPILIH di header Waktu
   const [leftScheduleType, setLeftScheduleType] =
     useState<"harian" | "tanggal" | "akhir_bulan">("harian");
 
@@ -77,13 +76,11 @@ export default function MasterSettingSOPage() {
   };
 
   const toggleScheduleActive = async (row: any) => {
-    // 1. Optimistic Update
     const newValue = !row.isActive;
     setSoSchedules((prev) =>
       prev.map((r) => (r.id === row.id ? { ...r, isActive: newValue } : r))
     );
 
-    // 2. Auto Save to Backend
     setSaving(true);
     try {
       await fetch("/api/warehouse/so-date", {
@@ -96,9 +93,7 @@ export default function MasterSettingSOPage() {
       });
     } catch (e) {
       console.error("Auto-save jadwal gagal:", e);
-      // Revert on error if strict, but ignoring for now
     } finally {
-        // Beri sedikit delay agar spinner terlihat (UX)
         setTimeout(() => setSaving(false), 500);
     }
   };
@@ -236,7 +231,6 @@ export default function MasterSettingSOPage() {
     };
   }, [showLeftKategoriMenu]);
 
-  // Load master_stock_opname_category once for mapping label -> id
   useEffect(() => {
     const loadCategories = async () => {
       try {
@@ -265,7 +259,6 @@ export default function MasterSettingSOPage() {
     loadCategories();
   }, []);
 
-  // Load jadwal SO awal dari tabel stock_opname_date lewat API /api/warehouse/so-date
   useEffect(() => {
     const loadInitialSchedules = async () => {
       try {
@@ -278,18 +271,15 @@ export default function MasterSettingSOPage() {
         const month = now.getMonth() + 1; // 1-12
 
         const buildTanggalDisplay = (row: any): string => {
-          // Untuk jadwal harian, cukup tampilkan nama hari (Senin, Selasa, ...)
           if (row.schedule_type === "harian" && row.day_of_week) {
             return String(row.day_of_week);
           }
 
-          // Untuk jadwal bertipe tanggal, tampilkan hanya angka tanggal (mis. 2, 15)
           if (row.schedule_type === "tanggal" && row.day_of_month) {
             const d = Number(row.day_of_month);
             return Number.isNaN(d) ? String(row.day_of_month) : String(d);
           }
 
-          // Untuk jadwal akhir bulan, tampilkan angka end_of_month_day (28/29/30/31) jika ada
           if (row.schedule_type === "akhir_bulan") {
             if (row.end_of_month_day) {
               const d = Number(row.end_of_month_day);
@@ -303,7 +293,6 @@ export default function MasterSettingSOPage() {
 
         const mapped = (json.data as any[])
           .map((row) => {
-            // Gunakan so_category_code dari API untuk menentukan label kategori jadwal
             const code = String(row.so_category_code || row.so_category || "").toLowerCase();
             const kategori = (() => {
               if (code === "bahan_baku_harian" || code === "bahan_baku_mingguan") {
@@ -345,7 +334,6 @@ export default function MasterSettingSOPage() {
           soCategoryCode: string;
         }[];
 
-        // Terapkan default jadwal aktif per kategori hanya jika kategori tsb belum punya jadwal aktif
         let changed = false;
         const next = mapped.map((row) => ({ ...row }));
 
@@ -373,7 +361,6 @@ export default function MasterSettingSOPage() {
           });
         };
 
-        // Bahan Baku & Peralatan: default harian = Jumat, Sabtu, Minggu
         const defaultHari = new Set(["Jumat", "Sabtu", "Minggu"]);
         applyDefaultForKategori("Bahan Baku", "harian", (r) =>
           defaultHari.has((r.tanggalDisplay || "").trim())
@@ -382,7 +369,6 @@ export default function MasterSettingSOPage() {
           defaultHari.has((r.tanggalDisplay || "").trim())
         );
 
-        // Besar Rutin: default tanggal = 28, 29, 30, 31, dan 1
         const defaultTanggalRutin = new Set(["28", "29", "30", "31", "1"]);
         applyDefaultForKategori(
           "Besar Rutin",
@@ -391,7 +377,6 @@ export default function MasterSettingSOPage() {
           false
         );
 
-        // Besar Khusus: default tanggal = 1 - 31
         applyDefaultForKategori("Besar Khusus", "tanggal", (r) => {
           const val = (r.tanggalDisplay || "").trim();
           const n = Number(val);
@@ -401,7 +386,6 @@ export default function MasterSettingSOPage() {
         setSoSchedules(next);
 
         if (changed) {
-          // Auto-save ke backend supaya default jadwal langsung tersimpan.
           try {
             const uuidRegex = /^[0-9a-fA-F-]{36}$/;
             const payloads = next
@@ -437,12 +421,9 @@ export default function MasterSettingSOPage() {
   }, []);
 
   useEffect(() => {
-    // Hanya jalan saat user memilih header 'Tanggal'
     if (leftScheduleType !== "tanggal") return;
 
     setSoSchedules((prev) => {
-      // Cari semua jadwal harian aktif hanya untuk kategori yang memang butuh turunan ke tanggal
-      // yaitu: bahan_baku_mingguan dan peralatan. Jangan sentuh bahan_baku_harian.
       const activeHarianByKategori: Record<string, string[]> = {};
 
       prev.forEach((row) => {
@@ -467,7 +448,6 @@ export default function MasterSettingSOPage() {
         return prev;
       }
 
-      // Untuk setiap kategori, hitung semua tanggal di bulan ini yang cocok dengan hari-hari yang dipilih
       const allowedDatesByKategori: Record<string, Set<string>> = {};
 
       Object.entries(activeHarianByKategori).forEach(([kategori, dayNames]) => {
@@ -496,8 +476,6 @@ export default function MasterSettingSOPage() {
       let changed = false;
 
       const next = prev.map((row) => {
-        // Hanya pengaruhi jadwal bertipe 'tanggal' untuk kategori yang punya harian aktif
-        // dan hanya untuk soCategoryCode yang memang menggunakan rule turunan tanggal dari harian.
         if (
           row.scheduleType !== "tanggal" ||
           !(row.kategori in allowedDatesByKategori) ||
@@ -520,7 +498,6 @@ export default function MasterSettingSOPage() {
       });
 
       if (changed) {
-        // Pastikan tombol Simpan tahu ada perubahan
         setLeftScheduleDirty(true);
         return next;
       }
@@ -563,11 +540,6 @@ export default function MasterSettingSOPage() {
     kategoriMain === "Peralatan" ||
     (kategoriMain === "Besar" && !!kategoriSub);
 
-  // Helper untuk mendapatkan key kategori saat ini
-  // (Fungsi getCurrentKategoriKey sudah didefinisikan diatas untuk renderTableRows,
-  // tapi agar konsisten dengan scope useEffect, kita bisa memakainya di useEffect juga)
-
-  // Mapping label kategori UI -> so_category code
   const getScheduleSoCategoryCode = (): string | null => {
     if (!selectedKategoriOption) return null;
     const label = selectedKategoriOption;
@@ -579,29 +551,19 @@ export default function MasterSettingSOPage() {
     return null;
   };
 
-  // Bersihkan warning Atur Barang begitu kategori sudah dipilih.
   useEffect(() => {
     if (hasKategoriSelected && aturBarangWarning) {
       setAturBarangWarning("");
     }
   }, [hasKategoriSelected, aturBarangWarning]);
 
-  // Default:
-  // Default filter & tipe jadwal kiri per kombinasi kategori:
-  // - Bahan Baku Harian   -> Tanggal
-  // - Bahan Baku Mingguan -> Harian
-  // - Peralatan           -> Akhir Bulan
-  // - Besar Rutin         -> Akhir Bulan
-  // - Besar Khusus        -> Tanggal
   useEffect(() => {
     if (kategoriMain === "Bahan Baku") {
       setLeftKategoriFilter("Bahan Baku");
 
-      // Bedakan antara sub-kategori Bahan Baku Harian vs Mingguan berdasarkan label kategori yang dipilih
       if (selectedKategoriOption === "Bahan Baku Mingguan") {
         setLeftScheduleType("harian");
       } else {
-        // Default untuk Bahan Baku Harian (atau jika belum jelas): tanggal
         setLeftScheduleType("tanggal");
       }
       return;
@@ -626,14 +588,12 @@ export default function MasterSettingSOPage() {
     }
   }, [kategoriMain, kategoriSub, selectedKategoriOption]);
 
-  // Load item wajib SO setiap kali kategori terpilih berubah (Auto Fetch)
   useEffect(() => {
     const key = getCurrentKategoriKey();
     if (!key || !selectedKategoriOption) return;
 
     const loadRequiredItems = async () => {
       try {
-        // Helper kecil untuk fetch by so_category
         const fetchByCategory = async (soCategory: string) => {
           const res = await fetch(
             `/api/warehouse/item-required-so?so_category=${encodeURIComponent(soCategory)}`
@@ -645,7 +605,6 @@ export default function MasterSettingSOPage() {
 
         let merged: any[] = [];
 
-        // Tentukan so_category berdasar kategori yang dipilih langsung
         if (key === "BAHAN_BAKU") {
           const label = selectedKategoriOption;
           const code = label === "Bahan Baku Mingguan" ? "bahan_baku_mingguan" : "bahan_baku_harian";
@@ -668,7 +627,7 @@ export default function MasterSettingSOPage() {
     };
 
     loadRequiredItems();
-  }, [selectedKategoriOption, kategoriMain, kategoriSub, activeResultTab]); // Reload saat kategori berubah
+  }, [selectedKategoriOption, kategoriMain, kategoriSub, activeResultTab]); 
 
   const getDatesForDayNameThisMonth = (dayName: string): string => {
     const map: Record<string, number> = {
@@ -686,7 +645,7 @@ export default function MasterSettingSOPage() {
 
     const now = new Date();
     const year = now.getFullYear();
-    const monthIndex = now.getMonth(); // 0-11
+    const monthIndex = now.getMonth();
 
     const lastDate = new Date(year, monthIndex + 1, 0).getDate();
     const dates: number[] = [];
@@ -704,30 +663,27 @@ export default function MasterSettingSOPage() {
   return (
     <div className="min-h-screen w-full bg-gray-100 p-4 sm:p-6 lg:p-8 flex flex-col">
       <div className="flex items-center justify-between mb-2">
-        <h1 className="text-lg sm:text-xl font-semibold text-gray-900">
+        <h1 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">
           Master Setting SO
         </h1>
       </div>
       <div className="mb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Kiri: Kategori & Waktu */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Tombol Kategori */}
-            <div className="relative" ref={kategoriWrapperRef}>
+          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+            <div className="relative flex-1 min-w-0" ref={kategoriWrapperRef}>
               <button
                 type="button"
                 disabled={isRightPanelLocked}
                 onClick={() => setShowKategoriMenu((p) => !p)}
-                className={`px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-colors shadow-sm flex items-center gap-2 ${
+                className={`w-full truncate px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-colors shadow-sm flex items-center gap-2 ${
                   hasKategoriSelected
                     ? "bg-emerald-100 text-emerald-800 border border-emerald-200 hover:bg-emerald-200"
                     : "bg-stone-200 hover:bg-stone-300 text-black"
                 }`}
               >
-                {selectedKategoriOption || "Pilih Kategori"}
+                <span className="truncate">{selectedKategoriOption || "Pilih Kategori"}</span>
                 <span className="text-[10px] opacity-60">▼</span>
-              </button>
-
+              </button>          
               {!isRightPanelLocked && showKategoriMenu && (
                 <div className="absolute z-40 mt-2 bg-white border-none rounded-md shadow">
                   {[
@@ -796,7 +752,7 @@ export default function MasterSettingSOPage() {
             </div>
 
             {/* Tombol Waktu */}
-            <div className="relative" ref={aturModeWrapperRef}>
+            <div className="relative flex-1 min-w-0" ref={aturModeWrapperRef}>
               <button
                 type="button"
                 disabled={!hasKategoriSelected || isRightPanelLocked}
@@ -806,7 +762,7 @@ export default function MasterSettingSOPage() {
                   }
                   setShowAturModeMenu((p) => !p);
                 }}
-                className="px-4 py-2 rounded-md bg-stone-200 hover:bg-stone-300 text-xs sm:text-sm font-semibold text-black disabled:opacity-60 disabled:cursor-not-allowed"
+                className="w-full truncate px-4 py-2 rounded-md bg-stone-200 hover:bg-stone-300 text-xs sm:text-sm font-semibold text-black disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {leftScheduleType === "harian"
                   ? "Mingguan"
@@ -866,7 +822,7 @@ export default function MasterSettingSOPage() {
           </div>
 
             {/* Kanan: + Atur Item, Panduan */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 overflow-x-auto py-1">
               <button
                 type="button"
                 disabled={!hasKategoriSelected || isRightPanelLocked}
@@ -888,7 +844,7 @@ export default function MasterSettingSOPage() {
                   setAturMode("barang");
                   setShowAturModal(true);
                 }}
-                className="px-4 py-2 rounded-md bg-blue-200 hover:bg-blue-300 text-xs sm:text-sm font-semibold text-black disabled:opacity-60 disabled:cursor-not-allowed"
+                className="flex-shrink-0 px-4 py-2 rounded-md bg-blue-200 hover:bg-blue-300 text-xs sm:text-sm font-semibold text-black disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 + Atur Item
               </button>
@@ -896,7 +852,7 @@ export default function MasterSettingSOPage() {
               <button
                 type="button"
                 onClick={() => setShowGuide(true)}
-                className="px-4 py-2 rounded-md bg-stone-100 hover:bg-stone-200 text-xs sm:text-sm font-semibold text-gray-700 flex items-center gap-1"
+                className="flex-shrink-0 px-4 py-2 rounded-md bg-stone-100 hover:bg-stone-200 text-xs sm:text-sm font-semibold text-gray-700 flex items-center gap-1"
                 title="Panduan"
               >
                 <span className="w-5 h-5 flex items-center justify-center rounded-full bg-stone-300 text-stone-700 font-bold text-[10px]">?</span>
@@ -1435,8 +1391,6 @@ export default function MasterSettingSOPage() {
                       return;
                     }
 
-                    // Jika sedang mode rename (ikon edit), hanya ganti nama di state,
-                    // tanpa mengubah jadwal atau kirim ke backend.
                     if (editingNamaSoKategori) {
                       setSoSchedules((prev) =>
                         prev.map((row) =>
@@ -1450,12 +1404,10 @@ export default function MasterSettingSOPage() {
                       return;
                     }
 
-                    // Mode normal: buat / update jadwal sekaligus kirim ke backend
-                    // Buat ringkasan tanggal dari periode yang dipilih
                     let tanggalDisplay = "";
                     if (aturPeriodeDay && aturPeriodeMonth) {
                       if (aturPeriodeDates.length > 0) {
-                        // Jika terlalu banyak tanggal, tampilkan ringkasan pendek
+
                         if (aturPeriodeDates.length > 5) {
                           tanggalDisplay = `${aturPeriodeDay} (${aturPeriodeDates.length} tanggal di bulan ini)`;
                         } else {
@@ -1471,7 +1423,6 @@ export default function MasterSettingSOPage() {
                         (row) => row.kategori === kategori
                       );
 
-                      // Jika sudah ada jadwal untuk kategori ini, update barisnya
                       if (existingIndex !== -1) {
                         return prev.map((row, idx) => {
                           if (idx !== existingIndex) return row;
@@ -1484,9 +1435,6 @@ export default function MasterSettingSOPage() {
                         });
                       }
 
-                      // Jika belum ada, tambahkan baris baru.
-                      // soCategoryCode tidak diketahui untuk baris yang baru dibuat manual di modal ini,
-                      // sehingga diisi string kosong agar tidak mengganggu logika yang memakai soCategoryCode.
                       const newRow = {
                         id:
                           prev.length > 0
@@ -1502,7 +1450,6 @@ export default function MasterSettingSOPage() {
                       return [...prev, newRow];
                     });
 
-                    // Simpan juga pengaturan jadwal SO ke backend (tabel stock_opname_date)
                     try {
                       const categoryKey = (() => {
                         if (kategori === "Bahan Baku") return "bahan_baku";
@@ -1513,16 +1460,13 @@ export default function MasterSettingSOPage() {
                       })();
 
                       if (categoryKey) {
-                        // Tentukan pola jadwal berdasarkan tipe (harian/tanggal)
                         let dayOfWeek: string | null = null;
                         let dayOfMonth: number | null = null;
 
                         if (leftScheduleType === "harian") {
-                          // Pakai hari yang dipilih di dropdown Periode
                           dayOfWeek = aturPeriodeDay || null;
                           dayOfMonth = null;
                         } else if (leftScheduleType === "tanggal") {
-                          // Pakai tanggal (1-31) dari input date Periode
                           if (aturPeriodeMonth) {
                             const dt = new Date(aturPeriodeMonth);
                             const d = dt.getDate();

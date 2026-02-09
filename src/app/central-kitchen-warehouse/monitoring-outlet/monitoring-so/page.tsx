@@ -177,28 +177,21 @@ export default function MonitoringSOOutletPage() {
           Monitoring SO 
         </h1>
 
-        <div className="flex flex-row items-center gap-2">
+        <div className="flex flex-wrap gap-2 items-center w-full">
           <Listbox value={currentJenisSO} onChange={handleChangeJenisSO}>
-            <div className="relative">
+            <div className="relative">  
               <ListboxButton
                 className="
-                  inline-flex items-center justify-between
-                  min-w-[190px]
-                  px-3 sm:px-4 py-1.5
-                  rounded-lg
-                  border border-gray-300
-                  bg-white
-                  text-[11px] sm:text-sm
-                  font-semibold
-                  text-gray-800
-                  shadow-sm
-                  hover:border-gray-400
-                  focus:outline-none
-                  focus:ring-2
-                  focus:ring-blue-500
+                  flex-1 min-w-0 truncate px-3 py-1.5
+                  rounded-lg border border-gray-300
+                  bg-white text-[11px] sm:text-sm
+                  font-semibold text-gray-800
+                  flex items-center justify-between
+                  shadow-sm hover:border-gray-400
+                  focus:outline-none focus:ring-2 focus:ring-blue-500
                 "
               >
-                <span>
+                <span className="truncate">
                   {
                     JENIS_SO_OPTIONS.find(
                       (o) => o.value === currentJenisSO
@@ -220,15 +213,7 @@ export default function MonitoringSOOutletPage() {
               </ListboxButton>
 
               <ListboxOptions
-                className="
-                  absolute z-50 mt-2 w-full
-                  rounded-xl
-                  bg-white
-                  border border-gray-200
-                  shadow-lg
-                  overflow-hidden
-                "
-              >
+                className="absolute z-50 mt-2 w-full rounded-xl bg-white border border-gray-200 shadow-lg overflow-hidden">
                 {JENIS_SO_OPTIONS.map((opt) => (
                   <ListboxOption
                     key={opt.value}
@@ -262,7 +247,7 @@ export default function MonitoringSOOutletPage() {
               setOutletSearch("");
               setShowOutletFilter(true);
             }}
-            className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-[11px] sm:text-sm font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 whitespace-nowrap"
+            className="flex-1 min-w-0 truncate px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-[11px] sm:text-sm font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 whitespace-nowrap"
           >
             {selectedOutletIds.length === 0
               ? "Filter Outlet"

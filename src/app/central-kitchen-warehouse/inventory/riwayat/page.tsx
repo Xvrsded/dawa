@@ -309,7 +309,7 @@ export default function RiwayatPage() {
             type="button"
             onClick={handleExportExcel}
             disabled={filteredData.length === 0 || isExporting}
-            className={`w-full sm:w-auto rounded-md px-3 py-1 text-xs sm:text-sm font-semibold border transition-colors ${
+            className={`w-full sm:w-auto rounded-md px-3 py-1 text-xs sm:text-sm font-semibold border transition-colors truncate ${
               filteredData.length === 0 || isExporting
                 ? "bg-gray-200 text-gray-500 border-gray-200 cursor-not-allowed"
                 : "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700"

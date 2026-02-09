@@ -922,12 +922,12 @@ export default function KelolaSupplierPage() {
         <>
           <div className="px-4 py-3 border-gray-200 flex items-center justify-between">
             <h1 className="text-base sm:text-lg font-semibold text-gray-800"></h1>
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap justify-start [@media(max-width:515px)]:hidden">
               {/* Download Template Button */}
               <button
                 type="button"
                 onClick={handleDownloadTemplate}
-                className="inline-flex items-center px-3 py-1.5 rounded-md bg-green-600 hover:bg-green-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
+                className="inline-flex items-center truncate px-3 py-1.5 rounded-md bg-green-600 hover:bg-green-700 text-white text-xs sm:text-sm font-semibold shadow-sm min-w-0 flex-1 sm:flex-none max-w-full"
               >
                 <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -940,7 +940,7 @@ export default function KelolaSupplierPage() {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isImporting}
-                className="inline-flex items-center px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50"
+                className="flex-1 min-w-0 truncate inline-flex items-center px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50"
               >
                 <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
@@ -952,7 +952,7 @@ export default function KelolaSupplierPage() {
               <button
                 type="button"
                 onClick={() => setShowExportModal(true)}
-                className="inline-flex items-center px-3 py-1.5 rounded-md bg-orange-600 hover:bg-orange-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
+                className="flex-1 min-w-0 truncate inline-flex items-center px-3 py-1.5 rounded-md bg-orange-600 hover:bg-orange-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
               >
                 <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -962,7 +962,7 @@ export default function KelolaSupplierPage() {
 
               <button
                 type="button"
-                className="inline-flex items-center px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
+                className="flex-1 min-w-0 truncate inline-flex items-center px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
                 onClick={() => {
                   resetForm();
                   setShowForm(true);
@@ -975,7 +975,7 @@ export default function KelolaSupplierPage() {
                 type="button"
                 onClick={handleBulkButtonClick}
                 disabled={selectedIds.length === 0}
-                className={`inline-flex items-center px-3 py-1.5 rounded-md border text-xs sm:text-sm font-semibold transition-colors
+                className={`flex-1 min-w-0 truncate inline-flex items-center px-3 py-1.5 rounded-md border text-xs sm:text-sm font-semibold transition-colors
                   ${selectedIds.length === 0
                     ? "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
                     : "bg-red-50 text-red-600 border-red-200 hover:bg-red-100 cursor-pointer"

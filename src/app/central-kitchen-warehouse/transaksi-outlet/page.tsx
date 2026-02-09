@@ -786,9 +786,9 @@ export default function RiwayatOutletPage() {
                           <button
                             type="button"
                             onClick={() => setDetailTx(tx)}
-                            className="inline-flex items-center px-3 py-1.5 rounded-lg border border-blue-500 text-[11px] sm:text-xs font-semibold text-blue-600 hover:bg-blue-50"
+                            className="inline-flex items-center px-2 py-1 rounded-lg border border-gray-300 text-[11px] sm:text-xs font-semibold text-neutral-700 hover:bg-gray-100"
                           >
-                            Detail
+                            View
                           </button>
                         ) : (
                           <span className="text-[11px] sm:text-xs text-gray-400">-</span>
@@ -930,9 +930,9 @@ export default function RiwayatOutletPage() {
                         <button
                           type="button"
                           onClick={() => setDetailComplaint(ws)}
-                          className="px-2 py-1 rounded-lg border border-blue-500 text-[11px] md:text-xs font-semibold text-blue-600 hover:bg-blue-50"
+                          className="px-2 py-1 rounded-lg border border-gray-300 text-[11px] md:text-xs font-semibold text-neutral-700 hover:bg-gray-100"
                         >
-                          Detail
+                          View
                         </button>
                       ) : (
                         <span className="text-gray-400 text-[11px] md:text-xs">-</span>
