@@ -324,7 +324,7 @@ export default function MasterSuratJalanPage() {
     <div className="p-4 sm:p-6 lg:p-8">
       {/* Header + Filter (samakan pola layout dengan forecasting: kiri judul, kanan filter) */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
-        <h1 className="text-base sm:text-lg font-semibold text-gray-800">
+        <h1 className="text-base sm:text-lg font-semibold text-gray-800 truncate">
           Master Surat Jalan
         </h1>
         {/* Filter Outlet + Search */}
@@ -338,7 +338,7 @@ export default function MasterSuratJalanPage() {
               className="w-48 md:w-64 px-2 py-1.5 border border-gray-300 rounded-md text-[11px] sm:text-xs text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
             />
           </div>
-          <div className="relative" ref={outletFilterRef}>
+          <div className="relative [@media(max-width:440px)]:hidden" ref={outletFilterRef}>
             <button
               type="button"
               onClick={() => setShowOutletFilter((prev) => !prev)}

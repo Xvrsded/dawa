@@ -398,8 +398,8 @@ export default function MasterBarangOutletPage() {
 
   return (
     <div className="p-4 md:p-6 lg:p-8">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <div className="flex-1 max-w-xs ml-4">
+      <div className="mb-2 flex flex-wrap items-start md:items-center gap-3">
+        <div className="w-full md:flex-1 min-w-0 ml-0 md:ml-4">
           <input
             type="text"
             value={itemSearch}
@@ -409,13 +409,13 @@ export default function MasterBarangOutletPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2 mr-4 relative" ref={outletFilterRef}>
+        <div className="flex w-full md:w-auto flex-col md:flex-row items-stretch md:items-center gap-2 mr-0 sm:mr-4 relative" ref={outletFilterRef}>
           <Listbox
             value={selectedCategoryObj}
             onChange={(opt) => setSelectedCategory(opt.value)}
           >
-            <div className="relative">
-              <ListboxButton className="relative w-48 cursor-pointer rounded-md border border-gray-300 bg-white py-1.5 pl-3 pr-9 text-left text-xs sm:text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500">
+            <div className="relative w-full sm:w-auto">
+              <ListboxButton className="relative w-full md:w-48 cursor-pointer rounded-md border border-gray-300 bg-white py-1.5 pl-3 pr-9 text-left text-xs sm:text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500">
                 <span className="block truncate text-gray-800">
                   {selectedCategoryObj.label}
                 </span>
@@ -474,15 +474,15 @@ export default function MasterBarangOutletPage() {
               setTempSelectedOutletIds(selectedOutletIds);
               setShowOutletFilter((prev) => !prev);
             }}
-            className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-[11px] sm:text-sm font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 whitespace-nowrap"
+            className="w-full md:w-auto inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-[11px] sm:text-sm font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 whitespace-nowrap"
           >
-            <span className="mr-1">Filter Outlet</span>
+            <span className="mr-1 truncate">Filter Outlet</span>
             {selectedOutletIds.length === 0 ? (
-              <span className="text-gray-500" />
+              <span className="text-gray-500 truncate" />
             ) : selectedOutletIds.length === outletList.length ? (
-              <span className="text-gray-700">(Semua outlet)</span>
+              <span className="text-gray-700 truncate">(Semua outlet)</span>
             ) : selectedOutletIds.length === 1 ? (
-              <span className="text-gray-700">
+              <span className="text-gray-700 truncate">
                 ({(() => {
                   const found = outletList.find(
                     (o: any) => String(o.id) === String(selectedOutletIds[0])
@@ -491,12 +491,12 @@ export default function MasterBarangOutletPage() {
                 })()})
               </span>
             ) : (
-              <span className="text-gray-700">({selectedOutletIds.length} outlet)</span>
+              <span className="text-gray-700 truncate">({selectedOutletIds.length} outlet)</span>
             )}
           </button>
 
           {showOutletFilter && (
-            <div className="absolute right-0 top-10 w-72 sm:w-80 bg-white border border-gray-200 rounded-lg shadow-xl z-40 p-3 space-y-2">
+            <div className="absolute right-0 md:right-0 left-0 md:left-auto top-10 w-full md:w-80 bg-white border border-gray-200 rounded-lg shadow-xl z-40 p-3 space-y-2">
               <div className="text-xs font-semibold text-gray-800 mb-1">Pilih Outlet</div>
               <div className="relative">
                 <input
@@ -709,11 +709,11 @@ export default function MasterBarangOutletPage() {
                   className="bg-white rounded-lg shadow border border-neutral-200"
                 >
                   <div className="px-4 py-3 border-neutral-200 flex items-center justify-between text-xs sm:text-sm">
-                    <div>
+                    <div className="truncate max-w-[200px] sm:max-w-full">
                       <span className="font-semibold text-neutral-900">Outlet:</span>{" "}
                       <span className="font-semibold text-neutral-900">{outletName}</span>
                     </div>
-                    <div className="text-[11px] sm:text-xs text-neutral-900 text-right">
+                    <div className="text-[11px] sm:text-xs text-neutral-900 text-right truncate">
                       {outletLoading
                         ? "Memuat data barang outlet..."
                         : latestSO && latestSO.opname_date
@@ -723,7 +723,7 @@ export default function MasterBarangOutletPage() {
                   </div>
 
                   <div className="relative overflow-x-auto bg-white shadow-xs rounded-md border border-neutral-200 mt-1">
-                    <table className="w-full text-xs sm:text-sm text-left">
+                    <table className="w-full text-xs sm:text-sm text-left min-w-[500px]">
                       <thead className="text-xs sm:text-sm text-neutral-600 bg-stone-200 border-b border-neutral-300">
                         <tr>
                           <th className="px-3 py-2 text-center w-12">No</th>
@@ -800,7 +800,7 @@ export default function MasterBarangOutletPage() {
                               <td className="px-3 py-2 text-neutral-800 whitespace-nowrap">
                                 {item.kode || "-"}
                               </td>
-                              <td className="px-3 py-2 text-neutral-800">
+                              <td className="px-3 py-2 text-neutral-800 truncate max-w-[120px]">
                                 {item.namaBarang}
                               </td>
                               <td className="px-3 py-2 text-neutral-800 whitespace-nowrap">
