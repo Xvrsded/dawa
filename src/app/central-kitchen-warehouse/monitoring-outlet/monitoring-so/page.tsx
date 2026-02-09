@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headlessui/react";
 
 // Kode kategori SO sesuai master_stock_opname_category.code
 type JenisSOOption =
@@ -47,6 +48,17 @@ export default function MonitoringSOOutletPage() {
   const [error, setError] = useState<string | null>(null);
   const [latestSOMap, setLatestSOMap] = useState<Record<string, LatestSOResponse | null>>({});
   const [outletFilter, setOutletFilter] = useState<string[]>([]);
+
+  const JENIS_SO_OPTIONS: {
+    value: JenisSOOption;
+    label: string;
+  }[] = [
+    { value: "bahan_baku_harian", label: "Bahan Baku Harian" },
+    { value: "bahan_baku_mingguan", label: "Bahan Baku Mingguan" },
+    { value: "peralatan_bulanan", label: "Peralatan Bulanan" },
+    { value: "besar_rutin", label: "Besar Rutin" },
+    { value: "besar_khusus", label: "Besar Khusus" },
+  ];
 
   const toggleTempOutletSelection = (idStr: string) => {
     setTempSelectedOutletIds((prev) =>
@@ -165,20 +177,83 @@ export default function MonitoringSOOutletPage() {
           Monitoring SO 
         </h1>
 
-        {/* Panel pilihan di pojok kanan */}
         <div className="flex flex-row items-center gap-2">
-          {/* Pilihan jenis SO sebagai dropdown */}
-            <select
-              value={currentJenisSO}
-              onChange={(e) => handleChangeJenisSO(e.target.value as JenisSOOption)}
-              className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-[11px] sm:text-sm font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 whitespace-nowrap"
-            >
-              <option value="bahan_baku_harian">Bahan Baku Harian</option>
-              <option value="bahan_baku_mingguan">Bahan Baku Mingguan</option>
-              <option value="peralatan_bulanan">Peralatan Bulanan</option>
-              <option value="besar_rutin">Besar Rutin</option>
-              <option value="besar_khusus">Besar Khusus</option>
-            </select>
+          <Listbox value={currentJenisSO} onChange={handleChangeJenisSO}>
+            <div className="relative">
+              <ListboxButton
+                className="
+                  inline-flex items-center justify-between
+                  min-w-[190px]
+                  px-3 sm:px-4 py-1.5
+                  rounded-lg
+                  border border-gray-300
+                  bg-white
+                  text-[11px] sm:text-sm
+                  font-semibold
+                  text-gray-800
+                  shadow-sm
+                  hover:border-gray-400
+                  focus:outline-none
+                  focus:ring-2
+                  focus:ring-blue-500
+                "
+              >
+                <span>
+                  {
+                    JENIS_SO_OPTIONS.find(
+                      (o) => o.value === currentJenisSO
+                    )?.label
+                  }
+                </span>
+
+                <svg
+                  className="ml-2 h-4 w-4 text-gray-400"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+              </ListboxButton>
+
+              <ListboxOptions
+                className="
+                  absolute z-50 mt-2 w-full
+                  rounded-xl
+                  bg-white
+                  border border-gray-200
+                  shadow-lg
+                  overflow-hidden
+                "
+              >
+                {JENIS_SO_OPTIONS.map((opt) => (
+                  <ListboxOption
+                    key={opt.value}
+                    value={opt.value}
+                    className={({ active, selected }) =>
+                      `
+                      cursor-pointer px-4 py-2
+                      text-xs sm:text-sm
+                      ${
+                        active
+                          ? "bg-blue-50 text-blue-700"
+                          : "text-gray-700"
+                      }
+                      ${
+                        selected ? "font-semibold" : "font-normal"
+                      }
+                      `
+                    }
+                  >
+                    {opt.label}
+                  </ListboxOption>
+                ))}
+              </ListboxOptions>
+            </div>
+          </Listbox>
 
           <button
             type="button"
@@ -251,7 +326,7 @@ export default function MonitoringSOOutletPage() {
               </div>
             </div>
 
-            <div className="border rounded-md max-h-64 overflow-auto mb-3">
+            <div className="border border-gray-300 rounded-md max-h-64 overflow-auto mb-3">
               {outletList.length === 0 ? (
                 <div className="px-3 py-4 text-center text-xs sm:text-sm text-gray-500">
                   Tidak ada data outlet.
@@ -339,9 +414,9 @@ export default function MonitoringSOOutletPage() {
                   </div>
                 </div>
 
-                <div className="relative overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-xl border border-neutral-200 mt-2">
+                <div className="relative overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-xl ">
                   <table className="w-full text-xs sm:text-sm text-left text-body">
-                    <thead className="text-xs sm:text-sm text-neutral-600 bg-stone-200 border-b border-default">
+                    <thead className="text-xs sm:text-sm text-neutral-600 border-b border-gray-300 border-default">
                       <tr>
                         <th className="px-3 py-2 text-center">No</th>
                         <th className="px-3 py-2">Nama Barang</th>
@@ -418,9 +493,9 @@ export default function MonitoringSOOutletPage() {
                 </div>
 
                 {/* Tabel item SO terakhir per outlet */}
-                <div className="relative overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-xl border border-neutral-200 mt-2">
+                <div className="relative overflow-x-auto bg-neutral-primary-soft shadow-xsmt-2">
                   <table className="w-full text-xs sm:text-sm text-left text-body">
-                    <thead className="text-xs sm:text-sm text-neutral-600 bg-stone-200 border-b border-default">
+                    <thead className="text-xs sm:text-sm text-neutral-600 border-b border-gray-300">
                       <tr>
                         <th className="px-3 py-2 text-center">No</th>
                         <th className="px-3 py-2">Nama Barang</th>

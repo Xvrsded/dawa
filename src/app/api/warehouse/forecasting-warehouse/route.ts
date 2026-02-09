@@ -51,7 +51,7 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
   }, {} as Record<string, { sku: string; name: string; stokGudang: number; unitCode: string | null }>);
 
   // 3. Aggregate usage and stock opname from all outlets
-  const itemAggregates: Record<string, { penggunaan: number; sisaStok: number; outletImpact: Set<string>; unitBasic: string | null; sku: string | null }> = {};
+  const itemAggregates: Record<string, { penggunaan: number; sisaStok: number; unitBasic: string | null; sku: string | null }> = {};
 
   for (const outlet of outlets) {
     // Get usage for this outlet in the date range
@@ -114,7 +114,6 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
         itemAggregates[itemId] = {
           penggunaan: 0,
           sisaStok: 0,
-          outletImpact: new Set(),
           unitBasic,
           sku,
         };
@@ -128,9 +127,6 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
       if (!itemAggregates[itemId].unitBasic && unitBasic) {
         itemAggregates[itemId].unitBasic = unitBasic;
       }
-      if (usage > (opnameStockMap[itemId] || 0)) {
-        itemAggregates[itemId].outletImpact.add(outlet.name);
-      }
     }
 
     // Tambahkan item yang hanya punya stok opname (sisa stok > 0) tapi tidak ada usage di minggu ini.
@@ -141,13 +137,11 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
         itemAggregates[itemId] = {
           penggunaan: 0,
           sisaStok: 0,
-          outletImpact: new Set(),
           unitBasic: null,
           sku: null,
         };
       }
       itemAggregates[itemId].sisaStok += stok;
-      // outletImpact tidak ditandai karena belum ada kebutuhan kirim (usage = 0).
     }
   }
 
@@ -184,8 +178,6 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
   const detailedItems: any[] = [];
   let totalKebutuhanMingguan = 0;
   let totalRekomendasiKirim = 0;
-  let skuDefisit = 0;
-  const allAffectedOutlets = new Set<string>();
 
   for (const itemId in itemAggregates) {
     const itemData = itemAggregates[itemId];
@@ -209,32 +201,7 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
     const rekomendasiKirim = itemData.penggunaan * multiplier - itemData.sisaStok;
     const finalRekomendasi = Math.max(0, rekomendasiKirim);
 
-    // Outlet impact hanya relevan jika memang ada rekomendasi kirim (> 0).
-    const effectiveOutletImpact = finalRekomendasi > 0 ? itemData.outletImpact : new Set<string>();
-
     const stokGudang = warehouseInfo ? warehouseInfo.stokGudang : 0;
-
-    // Coverage mengikuti definisi di UI:
-    // Coverage = (Stok Gudang − Total Rekomendasi Kirim) ÷ Total Penggunaan Mingguan
-    const remainingStock = stokGudang - finalRekomendasi; // stok sisa di gudang setelah semua rekomendasi dikirim
-    const usage = itemData.penggunaan;
-
-    const coverage = usage > 0 ? remainingStock / usage : Infinity;
-
-    // Penentuan status konsisten dengan tooltip di frontend:
-    // Jika Coverage ≤ 0      → Defisit
-    // Jika 0 < Coverage < 1  → Risky
-    // Jika Coverage ≥ 1      → Aman
-    let status: 'aman' | 'risky' | 'defisit' = 'aman';
-    if (Number.isFinite(coverage)) {
-      if (coverage <= 0) {
-        status = 'defisit';
-      } else if (coverage < 1) {
-        status = 'risky';
-      } else {
-        status = 'aman';
-      }
-    }
 
     detailedItems.push({
       id: itemId,
@@ -243,28 +210,19 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
       sisaStokOpname: itemData.sisaStok,
       rekomendasiKirim: finalRekomendasi,
       stokGudang,
-      coverage,
-      outletImpact: Array.from(effectiveOutletImpact).join(', '),
       unitCode: warehouseInfo?.unitCode || masterInfo.unitCode,
       unitBasic: itemData.unitBasic,
-      status,
     });
 
     // Update summary metrics
     totalKebutuhanMingguan += itemData.penggunaan;
     totalRekomendasiKirim += finalRekomendasi;
-    if (status === 'defisit') {
-      skuDefisit++;
-    }
-    effectiveOutletImpact.forEach(name => allAffectedOutlets.add(name));
   }
 
   return {
     summary: {
       totalKebutuhanMingguan,
       totalRekomendasiKirim,
-      itemDefisit: skuDefisit,
-      outletTerpengaruh: allAffectedOutlets.size,
     },
     detailedItems,
   };
@@ -301,34 +259,17 @@ export async function GET(req: Request) {
     const currentWeekData = await calculateWarehouseForecast(startOfWeek, endOfWeek, primaryWarehouseId, multiplier);
     const lastWeekData = await calculateWarehouseForecast(startOfLastWeek, endOfLastWeek, primaryWarehouseId, multiplier);
 
-    const perubahanVsMingguLalu = (
-        (currentWeekData.summary.totalKebutuhanMingguan - lastWeekData.summary.totalKebutuhanMingguan) /
-        (lastWeekData.summary.totalKebutuhanMingguan || 1)
-    ) * 100;
-
-    // Combine summary with comparison
-    const finalSummary = {
-      ...currentWeekData.summary,
-      perubahanVsMingguLalu,
-    };
-    
-    // For week-toggle functionality, we can send both summaries
-    const lastWeekSummary = {
-        ...lastWeekData.summary,
-        perubahanVsMingguLalu: 0, // Or calculate its own change if needed
-    };
-
     return NextResponse.json({
       success: true,
       data: {
         current: {
-          summary: finalSummary,
+          summary: currentWeekData.summary,
           details: currentWeekData.detailedItems,
         },
         last: {
-          summary: lastWeekSummary, // Sending last week's summary for the toggle
-          details: lastWeekData.detailedItems, // and details
-        }
+          summary: lastWeekData.summary,
+          details: lastWeekData.detailedItems,
+        },
       },
     });
 

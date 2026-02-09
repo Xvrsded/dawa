@@ -87,6 +87,14 @@ type CashierStateContextValue = {
   activeWarehouseName: string | null;
   setActiveWarehouseName: (name: string | null) => void;
 
+  // Global PO warning flags (dipakai di ticker & sidebar Inventori)
+  hasNotSentPoWarning: boolean;
+  setHasNotSentPoWarning: (v: boolean) => void;
+  hasUnreceivedPoWarning: boolean;
+  setHasUnreceivedPoWarning: (v: boolean) => void;
+  hasPartialReceivedPoWarning: boolean;
+  setHasPartialReceivedPoWarning: (v: boolean) => void;
+
   // Loading states
   isPageLoading: boolean;
   setIsPageLoading: (loading: boolean) => void;
@@ -133,6 +141,12 @@ export function CashierStateProvider({
   // Global active warehouse state
   const [activeWarehouseId, setActiveWarehouseId] = useState<string | null>(null);
   const [activeWarehouseName, setActiveWarehouseName] = useState<string | null>(null);
+
+  // Global PO warning flags (sent/approved/partial_received)
+  const [hasNotSentPoWarning, setHasNotSentPoWarning] = useState(false);
+  const [hasUnreceivedPoWarning, setHasUnreceivedPoWarning] = useState(false);
+  const [hasPartialReceivedPoWarning, setHasPartialReceivedPoWarning] =
+    useState(false);
 
   // State for database schedule keys (untuk penanda jadwal terakhir, bukan tanggal real)
   const [tanggalOptions, setTanggalOptions] = useState<string[]>([]);
@@ -535,6 +549,14 @@ export function CashierStateProvider({
     setActiveWarehouseId,
     activeWarehouseName,
     setActiveWarehouseName,
+
+    // PO warning flags
+    hasNotSentPoWarning,
+    setHasNotSentPoWarning,
+    hasUnreceivedPoWarning,
+    setHasUnreceivedPoWarning,
+    hasPartialReceivedPoWarning,
+    setHasPartialReceivedPoWarning,
 
     // Loading states
     isPageLoading,

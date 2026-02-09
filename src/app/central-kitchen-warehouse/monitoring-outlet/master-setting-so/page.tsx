@@ -729,7 +729,7 @@ export default function MasterSettingSOPage() {
               </button>
 
               {!isRightPanelLocked && showKategoriMenu && (
-                <div className="absolute z-40 mt-2 bg-white border rounded-md shadow">
+                <div className="absolute z-40 mt-2 bg-white border-none rounded-md shadow">
                   {[
                     "Bahan Baku Harian",
                     "Bahan Baku Mingguan",
@@ -817,7 +817,7 @@ export default function MasterSettingSOPage() {
               </button>
 
               {!isRightPanelLocked && showAturModeMenu && (
-                <div className="absolute z-40 mt-2 bg-white border rounded-md shadow w-40 py-1">
+                <div className="absolute z-40 mt-2 bg-white border-none rounded-md shadow w-40 py-1">
                   {(() => {
                     // Jika kategori = Bahan Baku Harian atau Besar Khusus, hanya izinkan opsi 'tanggal'.
                     const options: ("harian" | "tanggal" | "akhir_bulan")[] =
@@ -920,9 +920,9 @@ export default function MasterSettingSOPage() {
 
 
       <div className="flex-1 flex flex-col gap-4">
-        <div className="flex-1 bg-white rounded-lg border shadow-sm flex flex-col overflow-hidden">
+        <div className="flex-1 bg-white rounded-lg border-none shadow-sm flex flex-col overflow-hidden">
           {/* 1. HEADER PANEL */}
-          <div className="px-5 py-4 border-b flex items-center justify-between bg-gray-50/50">
+          <div className="px-5 py-4 border-none flex items-center justify-between bg-gray-50/50">
             <div>
               <span className="text-md sm:text-md font-semibold text-gray-800">
                 {currentMonthYearLabel}
@@ -1272,12 +1272,12 @@ export default function MasterSettingSOPage() {
                           type="text"
                           value={barangSearch}
                           onChange={(e) => setBarangSearch(e.target.value)}
-                          className="w-full pl-8 pr-3 py-2 border rounded-md text-sm text-gray-800"
+                          className="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-md text-sm text-gray-800"
                           placeholder="Cari nama barang atau SKU..."
                         />
                       </div>
 
-                      <div className="border rounded-md max-h-72 overflow-auto mt-3">
+                      <div className="border border-gray-300 rounded-md max-h-72 overflow-auto mt-3">
                         {barangLoading ? (
                           <div className="px-3 py-4 text-xs text-gray-500 text-center">
                             Memuat daftar barang...

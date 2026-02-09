@@ -881,29 +881,39 @@ export default function KelolaSupplierPage() {
         </div>
       )}
 
-      <div className="mb-3 border-b border-gray-200">
-        <nav className="flex space-x-4" aria-label="Tabs">
+      <div className="mb-3 border-gray-200">
+        <nav className="flex space-x-4 " aria-label="Tabs">
           <button
             type="button"
             onClick={() => setActiveTab("info")}
-            className={`px-3 py-2 text-xs sm:text-sm font-medium border-b-2 -mb-px transition-colors ${
-              activeTab === "info"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+            className={`relative group px-1 pb-3 text-xs sm:text-sm font-semibold text-gray-500 transition-colors hover:text-gray-700 ${
+              activeTab === "info" && "text-blue-600"
             }`}
           >
             Info
+            <span className={`pointer-events-none absolute left-1/2 -bottom-[1px] h-0.5 w-full -translate-x-1/2 transform rounded-full bg-blue-600 transition-transform duration-200 ${
+                  activeTab === "info"
+                    ? "scale-x-100"
+                    : "scale-x-0 group-hover:scale-x-100"
+                }
+              `}
+            />
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("items")}
-            className={`px-3 py-2 text-xs sm:text-sm font-medium border-b-2 -mb-px transition-colors ${
-              activeTab === "items"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+            className={`relative group px-1 pb-3 text-xs sm:text-sm font-semibold text-gray-500 transition-colors hover:text-gray-700 ${
+              activeTab === "items" && "text-blue-600"
             }`}
           >
             Items
+            <span className={`pointer-events-none absolute left-1/2 -bottom-[1px] h-0.5 w-full -translate-x-1/2 transform rounded-full bg-blue-600 transition-transform duration-200 ${
+                  activeTab === "items"
+                    ? "scale-x-100"
+                    : "scale-x-0 group-hover:scale-x-100"
+                }
+              `}
+            />
           </button>
         </nav>
       </div>

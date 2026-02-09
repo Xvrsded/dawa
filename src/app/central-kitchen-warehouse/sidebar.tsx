@@ -43,6 +43,9 @@ export default function CashierSidebar() {
     setIsPageLoading,
     setShowLogoutConfirm,
     setIsLogoutOpening,
+    hasNotSentPoWarning,
+    hasUnreceivedPoWarning,
+    hasPartialReceivedPoWarning,
   } = useCashierState();
 
   // Local dropdown state untuk menu Forecast
@@ -63,7 +66,7 @@ export default function CashierSidebar() {
   // Dropdown lokal untuk menu Laporan & Pembukuan
   const [laporanPembukuanOpen, setLaporanPembukuanOpen] = useState(false);
 
-  // Update active menu based on current route
+  // Update active menu and section based on current route
   useEffect(() => {
     if (pathname) {
       if (
@@ -72,15 +75,29 @@ export default function CashierSidebar() {
       ) {
         setActiveMenu("Forecast");
         setForecastOpen(true);
-      }
-      if (pathname.includes("/transaksi")) setActiveMenu("Transaksi");
-      // Stok Masuk & Transfer Stok sekarang dianggap bagian dari Inventori
-      if (
+        setDisplayedSection("Forecast");
+        setCurrentSection("Forecast");
+      } else if (pathname.includes("/transaksi-outlet")) {
+        // Riwayat Transaksi ke Outlet
+        setForecastOpen(false);
+        setActiveMenu("Riwayat Transaksi ke Outlet");
+        setDisplayedSection("Riwayat Transaksi ke Outlet");
+        setCurrentSection("Riwayat Transaksi ke Outlet");
+      } else if (pathname.includes("/transaksi")) {
+        // Halaman Transaksi utama
+        setForecastOpen(false);
+        setActiveMenu("Transaksi");
+        setDisplayedSection("Transaksi");
+        setCurrentSection("Transaksi");
+      } else if (
         pathname.includes("/stok-masuk") ||
         //pathname.includes("/transfer-stok") ||
         pathname.includes("/inventory")
       ) {
+        // Stok Masuk & halaman inventori lain dianggap bagian dari Inventori
         setActiveMenu("Inventori");
+        setDisplayedSection("Inventori");
+        setCurrentSection("Inventori");
       } else if (pathname.includes("/monitoring-outlet")) {
         // Semua halaman di bawah monitoring-outlet (termasuk master-barang-outlet baru)
         // dianggap bagian dari menu "Monitoring Outlet" di sidebar.
@@ -98,6 +115,8 @@ export default function CashierSidebar() {
       else if (pathname.includes("/central-kitchen-warehouse/laporan")) {
         setActiveMenu("Laporan & Pembukuan");
         setLaporanPembukuanOpen(true);
+        setDisplayedSection("Laporan & Pembukuan");
+        setCurrentSection("Laporan & Pembukuan");
       }
       // else if (pathname.includes("/ganti-operator"))
       //   setActiveMenu("Ganti Operator");
@@ -567,19 +586,29 @@ export default function CashierSidebar() {
         <div className="flex-1 bg-white overflow-hidden flex flex-col min-h-0">
           <div className="flex-1 p-2 lg:p-4 space-y-1 overflow-y-auto overflow-x-hidden scrollbar-hide scroll-smooth">
             {menuItems.map((item) => (
-              <div key={item.name}>
+              <div key={item.name} className="relative">
                 <button
                   onClick={() => {
                     if (item.name === "Forecast") {
-                      // Toggle dropdown Forecast
+                      // Toggle dropdown Forecast dan tutup dropdown lain
                       setActiveMenu("Forecast");
                       const willOpen = !forecastOpen;
+                      if (willOpen) {
+                        setInventoryOpen(false);
+                        setMonitoringOutletOpen(false);
+                        setDataMasterOpen(false);
+                        setLaporanPembukuanOpen(false);
+                      }
                       setForecastOpen(willOpen);
                     } else if (item.name === "Inventori") {
                       setActiveMenu("Inventori");
                       const willOpen = !inventoryOpen;
                       if (willOpen) {
+                        // Tutup dropdown lain saat Inventori dibuka
+                        setForecastOpen(false);
                         setDataMasterOpen(false);
+                        setMonitoringOutletOpen(false);
+                        setLaporanPembukuanOpen(false);
                       }
                       // Saat membuka Inventori, pastikan dropdown Monitoring Outlet tertutup
                       setMonitoringOutletOpen(false);
@@ -587,20 +616,26 @@ export default function CashierSidebar() {
                     } else if (item.name === "Monitoring Outlet") {
                       setActiveMenu("Monitoring Outlet");
                       const willOpen = !monitoringOutletOpen;
-                      // Saat membuka Monitoring Outlet, pastikan submenu Inventori tertutup
+                      // Saat membuka Monitoring Outlet, pastikan dropdown lain tertutup
+                      setForecastOpen(false);
                       setInventoryOpen(false);
+                      setDataMasterOpen(false);
+                      setLaporanPembukuanOpen(false);
                       setMonitoringOutletOpen(willOpen);
                     } else if (item.name === "Data Master") {
                       setActiveMenu("Data Master");
                       const willOpen = !dataMasterOpen;
                       // Tutup dropdown lain saat Data Master dibuka
+                      setForecastOpen(false);
                       setInventoryOpen(false);
                       setMonitoringOutletOpen(false);
+                      setLaporanPembukuanOpen(false);
                       setDataMasterOpen(willOpen);
                     } else if (item.name === "Laporan & Pembukuan") {
                       setActiveMenu("Laporan & Pembukuan");
                       const willOpen = !laporanPembukuanOpen;
                       // Tutup dropdown lain saat Laporan dibuka
+                      setForecastOpen(false);
                       setInventoryOpen(false);
                       setMonitoringOutletOpen(false);
                       setDataMasterOpen(false);
@@ -783,6 +818,21 @@ export default function CashierSidebar() {
                   {/* Data Master dropdown removed for warehouse sidebar */}
                 </button>
 
+                {/* Ping PO warning di pojok kanan atas sidebar Inventori */}
+                {item.name === "Inventori" && !inventoryOpen && (
+                  <div className="pointer-events-none absolute -top-0.5 right-1 flex gap-1">
+                    {hasNotSentPoWarning && (
+                      <span className="h-2.5 w-2.5 rounded-full bg-green-400 shadow-sm animate-pulse" />
+                    )}
+                    {hasUnreceivedPoWarning && (
+                      <span className="h-2.5 w-2.5 rounded-full bg-red-500 shadow-sm animate-pulse" />
+                    )}
+                    {hasPartialReceivedPoWarning && (
+                      <span className="h-2.5 w-2.5 rounded-full bg-yellow-400 shadow-sm animate-pulse" />
+                    )}
+                  </div>
+                )}
+
                 {item.name === "Forecast" && activeMenu === "Forecast" && (
                   <div
                     className={`$
@@ -840,7 +890,7 @@ export default function CashierSidebar() {
                           );
                         } catch {}
                       }}
-                      className={`w-full flex items-center ${
+                      className={`relative w-full flex items-center ${
                         sidebarOpen
                           ? "justify-between px-3"
                           : "justify-center px-0"
@@ -877,6 +927,21 @@ export default function CashierSidebar() {
                           Order Supplier List
                         </span>
                       </div>
+
+                      {/* Ping PO warning pindah ke submenu Order Supplier List saat Inventori dibuka */}
+                      {inventoryOpen && (
+                        <div className="pointer-events-none absolute -top-0.5 right-1 flex gap-1">
+                          {hasNotSentPoWarning && (
+                            <span className="h-2.5 w-2.5 rounded-full bg-green-400 shadow-sm animate-pulse" />
+                          )}
+                          {hasUnreceivedPoWarning && (
+                            <span className="h-2.5 w-2.5 rounded-full bg-red-500 shadow-sm animate-pulse" />
+                          )}
+                          {hasPartialReceivedPoWarning && (
+                            <span className="h-2.5 w-2.5 rounded-full bg-yellow-400 shadow-sm animate-pulse" />
+                          )}
+                        </div>
+                      )}
                     </button>
 
                     {/* Stock Opname - Laporan SO */}
