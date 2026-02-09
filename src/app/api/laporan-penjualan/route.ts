@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
         t.total_amount,
         t.total_cost,
         t.discount_amount,
-        t.payment_method,
+        t.payment_method_id,
         t.note,
         t.created_at,
         o.name as outlet_name,
@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
       LEFT JOIN transaction_item ti ON t.id = ti.transaction_id
       ${whereClause}
       GROUP BY t.id, t.order_number, t.total_amount, t.total_cost, t.discount_amount, 
-               t.payment_method, t.note, t.created_at, o.name, o.code, c.full_name, c.wa_number
+               t.payment_method_id, t.note, t.created_at, o.name, o.code, c.full_name, c.wa_number
       ORDER BY t.created_at DESC
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `;
