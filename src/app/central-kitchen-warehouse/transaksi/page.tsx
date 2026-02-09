@@ -2821,15 +2821,14 @@ export default function POSPage() {
           {/* POS Content */}
           {activeTab === "produk" && (
             <>
-              {/* Search and Filter Bar */}
-              <div className="border-b border-gray-200 translate-x-1.5 sm:translate-x-0">
-                <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
-                  <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 -translate-x-1.5 sm:-translate-x-0">
+              <div className="border-b border-gray-200">
+                <div className="px-4 py-3 space-y-2">
+                  <div className="flex items-center gap-2">
                     {/* Search Input */}
                     <div className="flex-1 relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                         <svg
-                          className="h-4 w-4 sm:h-5 sm:w-5 text-gray-400"
+                          className="h-4 w-4 text-gray-400"
                           fill="currentColor"
                           viewBox="0 0 20 20"
                         >
@@ -2845,17 +2844,17 @@ export default function POSPage() {
                         placeholder="Cari produk..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="block w-full pl-9 sm:pl-10 pr-3 py-2.5 sm:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-sm sm:text-base text-gray-900 placeholder-gray-500 bg-white"
+                        className="w-full pl-9 sm:pl-10 pr-3 py-2.5 sm:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-sm sm:text-base text-gray-900 placeholder-gray-500 bg-white"
                       />
                     </div>
 
                     {/* Category Filter */}
                     <div className="flex gap-2">
-                      <div className="relative">
+                      <div className="relative hidden sm:block">
                         <select
                           value={selectedCategory}
                           onChange={(e) => setSelectedCategory(e.target.value)}
-                          className="appearance-none bg-white border border-gray-300 rounded-lg px-3 sm:px-4 py-2.5 sm:py-3 pr-7 sm:pr-8 focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-sm sm:text-base text-gray-700"
+                          className="w-full min-w-0 flex-shrink text-sm sm:text-base appearance-none bg-white border border-gray-300 rounded-lg px-3 sm:px-4 py-2.5 sm:py-3 pr-7 sm:pr-8 focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-gray-700"
                         >
                           <option value="all">Semua Kategori</option>
                           {categories.map((category) => (
@@ -2882,7 +2881,7 @@ export default function POSPage() {
                       </div>
 
                       {/* Sort + View Filter */}
-                      <div className="flex gap-2">
+                      <div className="hidden sm:flex gap-2">
                         {/* Urutkan */}
                         <div className="relative">
                           <select
@@ -2890,7 +2889,7 @@ export default function POSPage() {
                             onChange={(e) =>
                               setSortOption(e.target.value as any)
                             }
-                            className="appearance-none bg-white border border-gray-300 rounded-lg px-3 sm:px-4 py-2.5 sm:py-3 pr-7 sm:pr-8 focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-sm sm:text-base text-gray-700"
+                            className="w-full appearance-none bg-white border border-gray-300 rounded-lg px-3 sm:px-4 py-2.5 sm:py-3 pr-7 sm:pr-8 focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-sm sm:text-base text-gray-700"
                           >
                             <option value="none">Urutkan</option>
                             <option value="price_desc">Harga Tertinggi</option>
@@ -3020,16 +3019,16 @@ export default function POSPage() {
                             }}
                           />
                         </div>
-                        <div className="flex items-start justify-between gap-2 mb-1">
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1 sm:gap-2 mb-1">
                           <h3 className="text-xs sm:text-sm font-medium text-gray-900 line-clamp-2">
                             {product.name}
                           </h3>
-                          <span className="text-[10px] sm:text-xs text-gray-500 whitespace-nowrap ml-2">
+                          <span className="text-[10px] sm:text-xs text-gray-500">
                             Stok: {product.stock ?? 0}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-xs sm:text-sm font-bold text-[#1283e3]">
+                        <div className="flex flex-col gap-0.5">
+                          <p className="text-xs sm:text-sm font-bold text-[#1283e3] tabular-nums break-all">
                             Rp{formatRupiah(product.price)}
                           </p>
                           <p className="text-[10px] sm:text-xs text-gray-500">

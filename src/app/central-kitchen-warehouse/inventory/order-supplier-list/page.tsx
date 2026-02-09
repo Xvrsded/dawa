@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import dayjs from "dayjs";
 import { useCashierState } from "../../StateContext";
 
 type PoAction = "save_draft" | "approve";
@@ -141,7 +140,11 @@ export default function OrderSupplierListPage() {
 
   const loadPoList = async () => {
     try {
-      const res = await fetch("/api/warehouse/purchase-orders");
+      const url = activeWarehouseId
+        ? `/api/warehouse/purchase-orders?warehouse_id=${encodeURIComponent(activeWarehouseId)}`
+        : "/api/warehouse/purchase-orders";
+
+      const res = await fetch(url);
       const json = await res.json().catch(() => null);
       if (!res.ok || json?.success === false) {
         throw new Error(json?.message || `HTTP ${res.status}`);
@@ -149,10 +152,18 @@ export default function OrderSupplierListPage() {
       const data: any[] = Array.isArray(json?.data) ? json.data : [];
       const mapped: PoRow[] = data.map((po) => {
         const orderDateFormatted = po.order_date
-          ? dayjs(po.order_date).format("D MMM YYYY")
+          ? new Date(po.order_date).toLocaleDateString("id-ID", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })
           : "-";
         const receivedAtFormatted = po.latest_received_at
-          ? dayjs(po.latest_received_at).format("D MMM YYYY")
+          ? new Date(po.latest_received_at).toLocaleDateString("id-ID", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })
           : "-";
         const combinedDate = `${orderDateFormatted} - ${receivedAtFormatted}`;
 
@@ -227,8 +238,11 @@ export default function OrderSupplierListPage() {
   };
 
   const loadWarehouseItems = async () => {
+    if (!activeWarehouseId) return;
     try {
-      const res = await fetch("/api/warehouse/warehouse-item");
+      const res = await fetch(
+        `/api/warehouse/warehouse-item?warehouse_id=${encodeURIComponent(activeWarehouseId)}`
+      );
       if (!res.ok) return;
       const json = await res.json().catch(() => null as any);
       const data: any[] = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
@@ -318,7 +332,7 @@ export default function OrderSupplierListPage() {
     };
 
     loadRecommendations();
-  }, []);
+  }, [activeWarehouseId]);
 
   useEffect(() => {
     const loadSupplierItems = async () => {

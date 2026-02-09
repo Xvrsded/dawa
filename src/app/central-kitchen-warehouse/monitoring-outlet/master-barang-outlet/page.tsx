@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headlessui/react";
 
 interface OutletItem {
   id: string;
@@ -10,6 +11,12 @@ interface OutletItem {
   limitStok: number;
   kategori?: string;
 }
+
+const categoryOptions = [
+    { id: "all", label: "Semua Kategori", value: "" },
+    { id: "bb", label: "Bahan Baku", value: "Bahan Baku" },
+    { id: "prt", label: "Peralatan", value: "Peralatan" },
+  ];
 
 export default function MasterBarangOutletPage() {
   const [itemsByOutlet, setItemsByOutlet] = useState<Record<string, OutletItem[]>>({});
@@ -26,6 +33,10 @@ export default function MasterBarangOutletPage() {
   const [itemSearch, setItemSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const outletFilterRef = useRef<HTMLDivElement | null>(null);
+
+  const selectedCategoryObj =
+    categoryOptions.find((c) => c.value === selectedCategory) ||
+    categoryOptions[0];
 
   const [latestSOMap, setLatestSOMap] = useState<
     Record<string, { opname_date: string | null } | null>
@@ -215,12 +226,6 @@ export default function MasterBarangOutletPage() {
     };
   }, [showOutletFilter]);
 
-  // Daftar kategori yang digunakan untuk filter.
-  // Saat ini hanya "Bahan Baku" dan "Peralatan" sesuai kebutuhan bisnis.
-  const categoryOptions = useMemo(() => {
-    const base = ["Bahan Baku", "Peralatan"];
-    return base;
-  }, []);
 
   const toggleSort = (outletId: string, field: SortField) => {
     setSortStateByOutlet((prev) => {
@@ -405,18 +410,63 @@ export default function MasterBarangOutletPage() {
         </div>
 
         <div className="flex items-center gap-2 mr-4 relative" ref={outletFilterRef}>
-          <select
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="px-2 py-1.5 border border-gray-300 rounded-md text-[11px] sm:text-sm text-gray-800 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+          <Listbox
+            value={selectedCategoryObj}
+            onChange={(opt) => setSelectedCategory(opt.value)}
           >
-            <option value="">Semua Kategori</option>
-            {categoryOptions.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+            <div className="relative">
+              <ListboxButton className="relative w-48 cursor-pointer rounded-md border border-gray-300 bg-white py-1.5 pl-3 pr-9 text-left text-xs sm:text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500">
+                <span className="block truncate text-gray-800">
+                  {selectedCategoryObj.label}
+                </span>
+                <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M6 9l6 6l6 -6"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                    />
+                  </svg>
+                </span>
+              </ListboxButton>
+
+              <ListboxOptions className="absolute right-0 z-40 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-gray-200 bg-white py-1 text-xs sm:text-sm shadow-lg focus:outline-none">
+                {categoryOptions.map((opt) => (
+                  <ListboxOption
+                    key={opt.id}
+                    value={opt}
+                    className={({ active }) =>
+                      `cursor-pointer select-none px-3 py-2 ${
+                        active ? "bg-blue-50 text-blue-700" : "text-gray-800"
+                      }`
+                    }
+                  >
+                    {({ selected }) => (
+                      <div className="flex items-center justify-between">
+                        <span className={selected ? "font-semibold" : "font-normal"}>
+                          {opt.label}
+                        </span>
+                        {selected && (
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                          >
+                            <path
+                              d="M5 12l5 5l9 -9"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                            />
+                          </svg>
+                        )}
+                      </div>
+                    )}
+                  </ListboxOption>
+                ))}
+              </ListboxOptions>
+            </div>
+          </Listbox>
 
           <button
             type="button"

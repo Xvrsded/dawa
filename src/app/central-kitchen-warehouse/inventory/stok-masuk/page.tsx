@@ -3,13 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import * as XLSX from "xlsx";
-import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
-import timezone from "dayjs/plugin/timezone";
 import { useCashierState } from "../../StateContext";
-
-dayjs.extend(utc);
-dayjs.extend(timezone);
 
 type Warehouse = {
   id: string;
@@ -269,9 +263,12 @@ export default function TransaksiPage() {
   }, [activeWarehouseId]);
 
   useEffect(() => {
+    if (!activeWarehouseId) return;
     const loadItems = async () => {
       try {
-        const res = await fetch("/api/warehouse/warehouse-item");
+        const res = await fetch(
+          `/api/warehouse/warehouse-item?warehouse_id=${encodeURIComponent(activeWarehouseId)}`
+        );
         if (!res.ok) return;
         const data = await res.json();
         if (data && data.success && Array.isArray(data.data)) {
@@ -281,7 +278,7 @@ export default function TransaksiPage() {
     };
 
     loadItems();
-  }, []);
+  }, [activeWarehouseId]);
 
   // Muat daftar supplier untuk dipilih di drawer + Barang
   useEffect(() => {
@@ -317,6 +314,9 @@ export default function TransaksiPage() {
         // - input manual gudang dari halaman Data Barang (+ Barang)
         // - stok masuk manual dari halaman ini (status 'received' dengan note apapun)
         const relevantReceipts = (receipts as any[]).filter((gr) => {
+          if (activeWarehouseId && (gr as any).warehouse_id !== activeWarehouseId) {
+            return false;
+          }
           const status = (gr as any).status || "";
           const note = (gr as any).note || "";
 
@@ -419,7 +419,7 @@ export default function TransaksiPage() {
     };
 
     loadGoodsReceipts();
-  }, []);
+  }, [activeWarehouseId]);
 
   useEffect(() => {
     const loadPoOptions = async () => {
@@ -659,10 +659,10 @@ export default function TransaksiPage() {
         }
 
         const grBody = {
-          warehouse_id: warehouseId || null,
+          warehouse_id: activeWarehouseId || warehouseId || null,
           supplier_id: supplierId,
           invoice_number: invoiceNumber,
-          received_at: dayjs().tz("Asia/Jakarta").format("YYYY-MM-DD HH:mm:ss"),
+          received_at: new Date().toISOString(),
           status: "received",
           note:
             manualNote && manualNote.trim().length > 0
@@ -716,6 +716,7 @@ export default function TransaksiPage() {
             name: info.item_name,
             // Set stok baru = stok lama + stok tambahan dari drawer
             qty: newQty,
+            warehouse_id: activeWarehouseId || warehouseId || null,
           };
 
           // Hanya set base_cost jika barang belum punya harga beli sebelumnya
@@ -755,6 +756,9 @@ export default function TransaksiPage() {
           const receipts = await res.json();
           if (Array.isArray(receipts)) {
             const relevantReceipts = (receipts as any[]).filter((gr) => {
+              if (activeWarehouseId && (gr as any).warehouse_id !== activeWarehouseId) {
+                return false;
+              }
               const status = (gr as any).status || "";
               const note = (gr as any).note || "";
 
@@ -872,12 +876,12 @@ export default function TransaksiPage() {
 
     try {
       const grBody = {
-        warehouse_id: warehouseId || null,
+        warehouse_id: activeWarehouseId || warehouseId || null,
         supplier_id: effectiveSupplierId,
         purchase_order_id: selectedPoId,
         source_type: "PO",
         invoice_number: po?.po_number || null,
-        received_at: dayjs().tz("Asia/Jakarta").format("YYYY-MM-DD HH:mm:ss"),
+        received_at: new Date().toISOString(),
         status: "received",
         note:
           manualNote && manualNote.trim().length > 0
@@ -934,6 +938,7 @@ export default function TransaksiPage() {
               id: row.item_id,
               name: (current as any)?.item_name ?? row.item_name,
               qty: newQty,
+              warehouse_id: activeWarehouseId || warehouseId || null,
             }),
           });
         } catch (e) {
@@ -958,7 +963,13 @@ export default function TransaksiPage() {
 
       // 3) Refresh data stok gudang di state items agar tampilan lain ikut ter-update
       try {
-        const resItems = await fetch("/api/warehouse/warehouse-item");
+        const resItems = activeWarehouseId
+          ? await fetch(
+              `/api/warehouse/warehouse-item?warehouse_id=${encodeURIComponent(
+                activeWarehouseId
+              )}`
+            )
+          : await fetch("/api/warehouse/warehouse-item");
         if (resItems.ok) {
           const data = await resItems.json().catch(() => null as any);
           if (data && data.success && Array.isArray(data.data)) {
@@ -1544,7 +1555,7 @@ export default function TransaksiPage() {
       </div>
 
       {/* Konten utama: daftar stok masuk dari goods_receipt */}
-      <div className="bg-white rounded-lg border shadow-sm overflow-hidden">
+      <div className="bg-white rounded-lg border-none shadow-sm overflow-hidden">
         <div className="relative overflow-x-auto xl:overflow-x-visible">
           {/* Header tabel: Invoice, Supplier, Tanggal, Detail */}
           <div className="grid grid-cols-4 gap-4 px-4 py-2 min-w-[800px] text-xs font-semibold text-black border-none text-center">

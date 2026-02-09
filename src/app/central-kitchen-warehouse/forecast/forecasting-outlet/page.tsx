@@ -1060,6 +1060,11 @@ export default function ForecastPage() {
   return (
     <div className="min-h-screen bg-gray-50 overflow-x-hidden">
       <div className="max-w-full mx-auto px-4 py-6 space-y-4">
+        {/* Judul halaman */}
+        <div className="flex items-center justify-between mb-2">
+          <h1 className="text-xl font-semibold text-gray-900">Forecast Outlet</h1>
+        </div>
+
         {/* Panel ringkasan */}
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {/* Total Outlet Aktif */}
@@ -1435,51 +1440,55 @@ export default function ForecastPage() {
           </div>
 
           {/* Panel Multiplier Factor & Total Beban Gudang (KANAN, hanya lg+) */}
-          <div className="hidden lg:flex w-full lg:w-80 flex-col gap-4">
-            <div className="bg-emerald-100 border border-emerald-200 h-30 rounded-xl px-4 py-4 flex flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-emerald-900">
-                  Multiplier Factor
-                </span>
-                <span className="text-lg font-bold text-emerald-700">
-                  {multiplier.toFixed(1)}x
-                </span>
-              </div>
+          <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
+            <div className="max-w-full mx-auto space-y-6">
+              <div className="hidden lg:flex w-full lg:w-80 flex-col gap-4">
+                <div className="bg-emerald-100 border border-emerald-200 h-30 rounded-xl px-4 py-4 flex flex-col gap-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-emerald-900">
+                      Multiplier Factor
+                    </span>
+                    <span className="text-lg font-bold text-emerald-700">
+                      {multiplier.toFixed(1)}x
+                    </span>
+                  </div>
 
-              <input
-                type="range"
-                min={1}
-                max={3}
-                step={0.1}
-                value={multiplier}
-                onChange={(e) => setMultiplier(parseFloat(e.target.value))}
-                className="w-full h-2 bg-emerald-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
-              />
+                  <input
+                    type="range"
+                    min={1}
+                    max={3}
+                    step={0.1}
+                    value={multiplier}
+                    onChange={(e) => setMultiplier(parseFloat(e.target.value))}
+                    className="w-full h-2 bg-emerald-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
+                  />
 
-              <div className="flex justify-between text-xs text-emerald-700">
-                <span>Konservatif (1.0x)</span>
-                <span>Agresif (3.0x)</span>
-              </div>
-            </div>
+                  <div className="flex justify-between text-xs text-emerald-700">
+                    <span>Konservatif (1.0x)</span>
+                    <span>Agresif (3.0x)</span>
+                  </div>
+                </div>  
 
-            {/* Panel Total Beban Gudang */}
-            <div className={clsx("bg-white border border-gray-200 rounded-xl shadow-sm p-4 flex flex-col gap-3 transition-all", hasBebanGudang ? "min-h-[260px]" : "min-h-[120px]")}>
-              <div className="bg-white border border-gray-200 rounded-xlshadow-sm p-4 flex flex-col gap-3">
-                <h3 className="text-sm font-semibold text-gray-900">
-                  Total Beban Gudang
-                </h3>
+                {/* Panel Total Beban Gudang */}
+                <div className={clsx("bg-white border border-gray-200 rounded-xl shadow-sm p-4 flex flex-col gap-3 transition-all", hasBebanGudang ? "min-h-[260px]" : "min-h-[120px]")}>
+                  <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4 flex flex-col gap-3">
+                    <h3 className="text-sm font-semibold text-gray-900">
+                      Total Beban Gudang
+                    </h3>
 
-                {/* Chart beban gudang berbasis total rekomendasi kirim semua outlet */}
-                <div className="flex items-center justify-center text-gray-400 text-xs rounded-lg">
-                <TotalBebanGudangChart data={totalBebanGudangData} />
+                    {/* Chart beban gudang berbasis total rekomendasi kirim semua outlet */}
+                    <div className="flex items-center justify-center text-gray-400 text-xs rounded-lg">
+                    <TotalBebanGudangChart data={totalBebanGudangData} />
+                    </div>
+
+                  </div>
                 </div>
+              </div>        
 
-              </div>
             </div>
-          </div>        
-
-        </div>
-      </div>
+          </div>
+        </div> 
+      </div>  
       {confirmAllOutletExport && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-lg shadow-lg p-4 sm:p-5 max-w-sm w-full mx-4">

@@ -59,10 +59,14 @@ export async function GET(req: NextRequest) {
 
     const pool = getPool();
 
-    // Tentukan warehouse utama untuk user ini lewat warehouse_admin
-    const primaryWarehouseId = await getPrimaryWarehouseIdForUser(user.id);
+    const searchParams = req.nextUrl.searchParams;
+    const requestedWarehouseId = searchParams.get("warehouse_id");
 
-    if (!primaryWarehouseId) {
+    // Jika warehouse_id tidak dikirim, fallback ke warehouse utama user
+    const effectiveWarehouseId =
+      requestedWarehouseId || (await getPrimaryWarehouseIdForUser(user.id));
+
+    if (!effectiveWarehouseId) {
       return NextResponse.json(
         {
           success: false,
@@ -112,7 +116,7 @@ export async function GET(req: NextRequest) {
       WHERE COALESCE(i.archived, FALSE) = FALSE
       ORDER BY ic.name NULLS LAST, i.name
     `,
-      [primaryWarehouseId]
+      [effectiveWarehouseId]
     );
 
     return NextResponse.json({
@@ -157,6 +161,7 @@ export async function PUT(req: Request) {
       transfer_price,
       item_category_id,
       unit_id,
+      warehouse_id,
     }: {
       id?: number;
       sku?: string;
@@ -168,6 +173,7 @@ export async function PUT(req: Request) {
       transfer_price?: string | number;
       item_category_id?: string | null;
       unit_id?: string | null;
+      warehouse_id?: string | null;
     } = body || {};
 
     if (!id) {
@@ -189,8 +195,11 @@ export async function PUT(req: Request) {
 
     const pool = getPool();
 
-    const primaryWarehouseId = await getPrimaryWarehouseIdForUser(user.id);
-    if (!primaryWarehouseId) {
+    const effectiveWarehouseId =
+      (warehouse_id && String(warehouse_id)) ||
+      (await getPrimaryWarehouseIdForUser(user.id));
+
+    if (!effectiveWarehouseId) {
       return NextResponse.json(
         {
           success: false,
@@ -251,7 +260,7 @@ export async function PUT(req: Request) {
         ON CONFLICT (item_id, warehouse_id)
         DO UPDATE SET safety_stock = EXCLUDED.safety_stock, updated_at = NOW()
       `,
-        [id, primaryWarehouseId, newSafetyStock]
+        [id, effectiveWarehouseId, newSafetyStock]
       );
     }
 
@@ -262,14 +271,14 @@ export async function PUT(req: Request) {
 
       const wiRes = await poolPricing.query(
         `SELECT id FROM warehouse_item WHERE item_id = $1 AND warehouse_id = $2 LIMIT 1`,
-        [id, primaryWarehouseId]
+        [id, effectiveWarehouseId]
       );
 
       if (wiRes.rowCount === 0) {
         await poolPricing.query(
           `INSERT INTO warehouse_item (warehouse_id, item_id, base_cost, created_at, updated_at)
            VALUES ($1, $2, $3, NOW(), NOW())`,
-          [primaryWarehouseId, id, newBaseCost]
+          [effectiveWarehouseId, id, newBaseCost]
         );
       } else {
         await poolPricing.query(
@@ -286,14 +295,14 @@ export async function PUT(req: Request) {
 
       const wiRes = await poolPricing.query(
         `SELECT id FROM warehouse_item WHERE item_id = $1 AND warehouse_id = $2 LIMIT 1`,
-        [id, primaryWarehouseId]
+        [id, effectiveWarehouseId]
       );
 
       if (wiRes.rowCount === 0) {
         await poolPricing.query(
           `INSERT INTO warehouse_item (warehouse_id, item_id, transfer_price, created_at, updated_at)
            VALUES ($1, $2, $3, NOW(), NOW())`,
-          [primaryWarehouseId, id, newTransferPrice]
+          [effectiveWarehouseId, id, newTransferPrice]
         );
       } else {
         await poolPricing.query(
@@ -309,14 +318,14 @@ export async function PUT(req: Request) {
 
       const stockRes = await pool.query(
         `SELECT id FROM warehouse_stock WHERE item_id = $1 AND warehouse_id = $2 LIMIT 1`,
-        [id, primaryWarehouseId]
+        [id, effectiveWarehouseId]
       );
 
       if (stockRes.rowCount === 0) {
         await pool.query(
           `INSERT INTO warehouse_stock (warehouse_id, item_id, qty, created_at, updated_at)
            VALUES ($1, $2, $3, NOW(), NOW())`,
-          [primaryWarehouseId, id, newQty]
+          [effectiveWarehouseId, id, newQty]
         );
       } else {
         await pool.query(
@@ -439,6 +448,7 @@ export async function POST(req: Request) {
       transfer_price,
       item_category_id,
       unit_id,
+      warehouse_id,
     }: {
       sku?: string;
       name?: string;
@@ -450,6 +460,7 @@ export async function POST(req: Request) {
       transfer_price?: string | number;
       item_category_id?: string | null;
       unit_id?: string | null;
+      warehouse_id?: string | null;
     } = body || {};
 
     if (!name || typeof name !== "string") {
@@ -464,8 +475,11 @@ export async function POST(req: Request) {
 
     const pool = getPool();
 
-    const primaryWarehouseId = await getPrimaryWarehouseIdForUser(user.id);
-    if (!primaryWarehouseId) {
+    const effectiveWarehouseId =
+      (warehouse_id && String(warehouse_id)) ||
+      (await getPrimaryWarehouseIdForUser(user.id));
+
+    if (!effectiveWarehouseId) {
       return NextResponse.json(
         {
           success: false,
@@ -533,7 +547,7 @@ export async function POST(req: Request) {
         ON CONFLICT (item_id, warehouse_id)
         DO UPDATE SET safety_stock = EXCLUDED.safety_stock, updated_at = NOW()
       `,
-        [createdItem.id, primaryWarehouseId, newSafetyStock]
+        [createdItem.id, effectiveWarehouseId, newSafetyStock]
       );
     }
 
@@ -549,7 +563,7 @@ export async function POST(req: Request) {
       await pool.query(
         `INSERT INTO warehouse_item (warehouse_id, item_id, base_cost, transfer_price, created_at, updated_at)
          VALUES ($1, $2, $3, $4, NOW(), NOW())`,
-        [primaryWarehouseId, createdItem.id, newBaseCost, newTransferPrice]
+        [effectiveWarehouseId, createdItem.id, newBaseCost, newTransferPrice]
       );
     }
 
@@ -560,14 +574,14 @@ export async function POST(req: Request) {
     {
       const stockRes = await pool.query(
         `SELECT id, qty FROM warehouse_stock WHERE item_id = $1 AND warehouse_id = $2 LIMIT 1`,
-        [createdItem.id, primaryWarehouseId]
+        [createdItem.id, effectiveWarehouseId]
       );
 
       if (stockRes.rowCount === 0) {
         await pool.query(
           `INSERT INTO warehouse_stock (warehouse_id, item_id, qty, created_at, updated_at)
            VALUES ($1, $2, $3, NOW(), NOW())`,
-          [primaryWarehouseId, createdItem.id, initialQty]
+          [effectiveWarehouseId, createdItem.id, initialQty]
         );
       } else {
         // Untuk create item baru, kasus normalnya tidak ada row sebelumnya.

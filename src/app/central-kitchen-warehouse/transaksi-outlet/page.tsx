@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
+import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from "@headlessui/react";
 
 interface OutletSaleRow {
   id: string;
@@ -33,10 +34,31 @@ interface ComplaintRow {
   warehouseName: string;
 }
 
+type DatePreset = "all" | "2" | "7" | "30";
+
+const DATE_PRESET_OPTIONS: { value: DatePreset; label: string }[] = [
+  { value: "all", label: "Semua" },
+  { value: "2", label: "2 hari" },
+  { value: "7", label: "7 hari" },
+  { value: "30", label: "30 hari" },
+];
+
 export default function RiwayatOutletPage() {
   const [warehouseSales, setWarehouseSales] = useState<OutletSaleRow[]>([]);
   const [warehouseSalesLoading, setWarehouseSalesLoading] = useState(false);
   const [detailTx, setDetailTx] = useState<OutletSaleRow | null>(null);
+
+  const [fromDate, setFromDate] = useState<string>("");
+  const [toDate, setToDate] = useState<string>("");
+  const [datePreset, setDatePreset] = useState<DatePreset>("all");
+
+  const selectedPreset = useMemo(
+    () =>
+      DATE_PRESET_OPTIONS.find((opt) => opt.value === datePreset) ||
+      DATE_PRESET_OPTIONS[0],
+    [datePreset]
+  );
+
   const formatDateTimeID = (value?: string | Date | null) => {
     if (!value) return "-";
 
@@ -62,7 +84,6 @@ export default function RiwayatOutletPage() {
 
   const formatTransactionNumber = (tx: OutletSaleRow) => {
     const raw = tx.raw || {};
-
     const orderNumber = (raw.order_number || "").toString().trim();
     return orderNumber || "-";
   };
@@ -189,12 +210,6 @@ export default function RiwayatOutletPage() {
   const [pendingResolveComplaint, setPendingResolveComplaint] =
     useState<ComplaintRow | null>(null);
 
-  // Filter waktu (berlaku untuk kedua tab)
-  const [fromDate, setFromDate] = useState<string>("");
-  const [toDate, setToDate] = useState<string>("");
-  const [datePreset, setDatePreset] = useState<"all" | "2" | "7" | "30">(
-    "all"
-  );
   // Filter outlet (berlaku untuk kedua tab) - multi select seperti forecasting
   const [selectedOutletNames, setSelectedOutletNames] = useState<string[]>([]);
   const [showOutletFilter, setShowOutletFilter] = useState(false);
@@ -403,7 +418,7 @@ export default function RiwayatOutletPage() {
   };
 
   // Helper untuk apply preset ke from/to date
-  const applyDatePreset = (preset: "all" | "2" | "7" | "30") => {
+  const applyDatePreset = (preset: DatePreset) => {
     setDatePreset(preset);
 
     if (preset === "all") {
@@ -502,30 +517,36 @@ export default function RiwayatOutletPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="relative inline-flex rounded-full bg-gray-100 p-1 text-xs xs:text-xs">
+          <span
+            className={`absolute inset-y-1 left-1 w-1/2 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out ${
+              activeTab === "komplain" ? "translate-x-full" : "translate-x-0"
+            }`}
+          />
           <button
             type="button"
             onClick={() => setActiveTab("transaksi")}
-            className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border ${
+            className={`relative z-10 flex-1 px-4 py-1.5 text-center font-semibold transition-colors ${
               activeTab === "transaksi"
-                ? "bg-blue-600 text-white border-blue-600"
-                : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                ? "text-emerald-600"
+                : "text-gray-500 hover:text-gray-700"
             }`}
           >
-            Transaksi ke Outlet
+            Riwayat Transaksi
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("komplain")}
-            className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border ${
+            className={`relative z-10 flex-1 px-4 py-1.5 text-center font-semibold transition-colors ${
               activeTab === "komplain"
-                ? "bg-blue-600 text-white border-blue-600"
-                : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                ? "text-emerald-600"
+                : "text-gray-500 hover:text-gray-700"
             }`}
           >
             Komplain
           </button>
         </div>
+
         <div className="flex items-center gap-2 text-[11px] sm:text-xs md:text-sm text-gray-700">
           {/* Filter Outlet: tombol + popover seperti forecasting */}
           <div className="relative" ref={outletFilterRef}>
@@ -570,12 +591,12 @@ export default function RiwayatOutletPage() {
                     type="text"
                     value={outletSearch}
                     onChange={(e) => setOutletSearch(e.target.value)}
-                    className="w-full pl-8 pr-3 py-1.5 border rounded-md text-xs sm:text-sm text-gray-800"
+                    className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800"
                     placeholder="Cari outlet..."
                   />
                 </div>
 
-                <div className="border rounded-md max-h-64 overflow-auto mt-2">
+                <div className="border border-gray-300 rounded-md max-h-64 overflow-auto mt-2">
                   {(() => {
                     const q = outletSearch.trim().toLowerCase();
                     const filtered = q
@@ -634,18 +655,71 @@ export default function RiwayatOutletPage() {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <select
-              value={datePreset}
-              onChange={(e) =>
-                applyDatePreset(e.target.value as "all" | "2" | "7" | "30")
-              }
-              className="border border-gray-300 rounded-md px-2 py-1 text-[11px] sm:text-xs md:text-sm bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+            <Listbox
+              value={selectedPreset}
+              onChange={(opt) => applyDatePreset(opt.value)}
             >
-              <option value="all">Semua</option>
-              <option value="2">2 hari</option>
-              <option value="7">7 hari</option>
-              <option value="30">30 hari</option>
-            </select>
+              <div className="relative">
+                <ListboxButton
+                  className="
+                    flex items-center justify-between
+                    w-24
+                    rounded-md border border-gray-300
+                    bg-white px-3 py-1.5
+                    text-[11px] sm:text-xs md:text-sm
+                    font-medium text-gray-700
+                    shadow-sm
+                    hover:border-gray-400
+                    focus:outline-none focus:ring-2 focus:ring-blue-500/40
+                  "
+                >
+                  <span>{selectedPreset.label}</span>
+                  <span>
+                    <svg aria-hidden="true"
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="16"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    >
+                      <path d="M18 9c.852 0 1.297 .986 .783 1.623l-.076 .084l-6 6a1 1 0 0 1 -1.32 .083l-.094 -.083l-6 -6l-.083 -.094l-.054 -.077l-.054 -.096l-.017 -.036l-.027 -.067l-.032 -.108l-.01 -.053l-.01 -.06l-.004 -.057v-.118l.005 -.058l.009 -.06l.01 -.052l.032 -.108l.027 -.067l.07 -.132l.065 -.09l.073 -.081l.094 -.083l.077 -.054l.096 -.054l.036 -.017l.067 -.027l.108 -.032l.053 -.01l.06 -.01l.057 -.004l12.059 -.002z" />
+                    </svg>
+                  </span>
+                </ListboxButton>
+
+                <ListboxOptions
+                  className="
+                    absolute right-0 mt-1 w-28
+                    rounded-lg
+                    border border-gray-200
+                    bg-white
+                    shadow-lg
+                    z-50
+                    overflow-hidden
+                  "
+                >
+                  {DATE_PRESET_OPTIONS.map((opt) => (
+                    <ListboxOption
+                      key={opt.value}
+                      value={opt}
+                      className={({ active }) =>
+                        `
+                        cursor-pointer select-none
+                        px-3 py-2 text-[11px] sm:text-xs
+                        ${active ? "bg-blue-50 text-blue-700" : "text-gray-700"}
+                        `
+                      }
+                    >
+                      {({ selected }) => (
+                        <span className={selected ? "font-semibold text-blue-700" : ""}>
+                          {opt.label}
+                        </span>
+                      )}
+                    </ListboxOption>
+                  ))}
+                </ListboxOptions>
+              </div>
+            </Listbox>
           </div>
         </div>
       </div>
