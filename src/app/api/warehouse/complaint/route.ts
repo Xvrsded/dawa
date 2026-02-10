@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
          c.id AS complaint_id,
          c.complaint_number,
          c.warehouse_sale_id,
-         c.outlet_id,
+         c.buyer_id,
          c.sale_date,
          c.outlet_keeper_id,
          c.status,
@@ -50,6 +50,11 @@ export async function GET(req: NextRequest) {
          c.updated_at,
          ws.verification_status,
          w.name AS warehouse_name,
+
+         b.buyer_type,
+         b.name AS buyer_name,
+         b.phone AS buyer_phone,
+         o.id AS outlet_id,
          o.name AS outlet_name,
          o.code AS outlet_code,
          COALESCE(ok.full_name, u_keeper.full_name, '') AS outlet_keeper_name,
@@ -67,7 +72,8 @@ export async function GET(req: NextRequest) {
        FROM warehouse_sale_complaint c
        LEFT JOIN warehouse_sale ws ON ws.id = c.warehouse_sale_id
        LEFT JOIN warehouse w ON w.id = ws.warehouse_id
-       LEFT JOIN outlet o ON o.id = c.outlet_id
+       LEFT JOIN warehouse_buyer b ON b.id = c.buyer_id
+       LEFT JOIN outlet o ON o.id = b.outlet_id
        LEFT JOIN outlet_keeper ok ON ok.id = c.outlet_keeper_id
        LEFT JOIN "user" u_keeper ON u_keeper.id = ok.user_id
        LEFT JOIN warehouse_sale_complaint_item ci ON ci.complaint_id = c.id AND COALESCE(ci.archived, FALSE) = FALSE
@@ -89,6 +95,10 @@ export async function GET(req: NextRequest) {
           complaint_number: row.complaint_number,
           warehouse_sale_id: row.warehouse_sale_id,
           outlet_id: row.outlet_id,
+          buyer_id: row.buyer_id,
+          buyer_type: row.buyer_type,
+          buyer_name: row.buyer_name,
+          buyer_phone: row.buyer_phone,
           sale_date: row.sale_date,
           outlet_keeper_id: row.outlet_keeper_id,
           outlet_keeper_name: row.outlet_keeper_name,
@@ -166,7 +176,7 @@ export async function PUT(req: NextRequest) {
            SET status = $1,
                updated_at = NOW()
          WHERE id = $2 AND COALESCE(archived, FALSE) = FALSE
-         RETURNING id, warehouse_sale_id, outlet_id, sale_date, outlet_keeper_id, status, created_at, updated_at`,
+         RETURNING id, warehouse_sale_id, buyer_id, sale_date, outlet_keeper_id, status, created_at, updated_at`,
         [body.status, body.id]
       );
 

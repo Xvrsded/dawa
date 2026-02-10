@@ -145,12 +145,20 @@ const generateSuratJalanPdf = async (opts: {
     doc.setFontSize(12);
     doc.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
 
-    doc.setFontSize(11);
-    doc.text(outletName || "OUTLET", pageWidth / 2, 43, { align: "center" });
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.text(tanggal, pageWidth / 2, 48, { align: "center" });
+    // Tampilkan nama outlet hanya untuk transaksi ke outlet.
+    // Untuk transaksi Umum (tanpa outletName), baris ini dikosongkan.
+    if (outletName) {
+      doc.setFontSize(11);
+      doc.text(outletName, pageWidth / 2, 43, { align: "center" });
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.text(tanggal, pageWidth / 2, 48, { align: "center" });
+    } else {
+      // Jika tidak ada outletName, tanggal digeser sedikit naik agar proporsional
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.text(tanggal, pageWidth / 2, 45, { align: "center" });
+    }
   };
 
   const rowsPerPage = 20;
@@ -312,12 +320,19 @@ const generateSuratJalanPdf = async (opts: {
     doc.setFontSize(12);
     doc.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
 
-    doc.setFontSize(11);
-    doc.text(outletName || "OUTLET", pageWidth / 2, 43, { align: "center" });
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.text(tanggal, pageWidth / 2, 48, { align: "center" });
+    // Nama outlet hanya ditampilkan untuk transaksi ke outlet.
+    // Untuk transaksi Umum (tanpa outletName), baris ini di-skip.
+    if (outletName) {
+      doc.setFontSize(11);
+      doc.text(outletName, pageWidth / 2, 43, { align: "center" });
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.text(tanggal, pageWidth / 2, 48, { align: "center" });
+    } else {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.text(tanggal, pageWidth / 2, 45, { align: "center" });
+    }
   };
 
   const totalInvoicePages = Math.max(1, Math.ceil(totalLogicalRows / rowsPerPage));
@@ -719,6 +734,7 @@ export default function POSPage() {
   const [cancelNoteError, setCancelNoteError] = useState("");
   const [payerNameError, setPayerNameError] = useState("");
   const [payerWhatsappError, setPayerWhatsappError] = useState("");
+  const [outletError, setOutletError] = useState("");
   const [cancelNote, setCancelNote] = useState("");
   const [productNotes, setProductNotes] = useState("");
   const [showCancelModal, setShowCancelModal] = useState(false);
@@ -736,13 +752,14 @@ export default function POSPage() {
   const [orderNotes, setOrderNotes] = useState("");
   const [shippingVia, setShippingVia] = useState("");
   const [shippingCost, setShippingCost] = useState("");
-  // Info pembayaran (opsional)
+  // Info pembayaran
   const [showPaymentInfoModal, setShowPaymentInfoModal] = useState(false);
   const [bankAccounts, setBankAccounts] = useState<any[]>([]);
   const [bankAccountsLoading, setBankAccountsLoading] = useState(false);
   const [selectedBankAccountId, setSelectedBankAccountId] = useState<string>("");
   const [selectedBankAccount, setSelectedBankAccount] = useState<any | null>(null);
   const [paymentInfoText, setPaymentInfoText] = useState<string>("");
+  const [paymentInfoError, setPaymentInfoError] = useState<string>("");
 
   const [transactionDestinationType, setTransactionDestinationType] =
     useState<"outlet" | "umum">("outlet");
@@ -1104,7 +1121,9 @@ export default function POSPage() {
     const existingDrafts = JSON.parse(
       localStorage.getItem("posDrafts") || "[]"
     );
-    const updatedDrafts = existingDrafts.filter((d: any) => d.id !== draftId);
+    const updatedDrafts = existingDrafts.filter(
+      (d: any) => d.id !== draftId
+    );
     localStorage.setItem("posDrafts", JSON.stringify(updatedDrafts));
     // Update drafts state to show only visible drafts
     const visibleDrafts = updatedDrafts.filter(
@@ -1603,16 +1622,7 @@ export default function POSPage() {
             localStorage.getItem("posDrafts") || "[]"
           );
 
-          // Determine current payment step
-          let currentStep = "items";
-          if (stateSnapshot.showCashPayment) currentStep = "cash-payment";
-          else if (stateSnapshot.showPaymentModal)
-            currentStep = "payment-method";
-          else if (stateSnapshot.showPrePaymentForm)
-            currentStep = "pre-payment";
-          else if (stateSnapshot.showCartPage) currentStep = "cart";
-
-          // Use activeDraftId if exists, otherwise create new
+          // Determine draft ID - use existing or create new
           const draftId = stateSnapshot.activeDraftId || Date.now().toString();
           const draftData = {
             id: draftId,
@@ -1626,14 +1636,14 @@ export default function POSPage() {
             payerName: stateSnapshot.payerName,
             payerWhatsapp: stateSnapshot.payerWhatsapp,
             orderNotes: stateSnapshot.orderNotes,
-            paymentStep: currentStep,
+            paymentStep: getCurrentPaymentStep(),
           };
 
           const existingDraftIndex = existingDrafts.findIndex(
             (d: any) => d.id === draftId
           );
           if (existingDraftIndex >= 0) {
-            // Update existing draft and make it visible
+            // Update existing draft (same payment process)
             existingDrafts[existingDraftIndex] = draftData;
           } else {
             // Create new draft
@@ -2095,8 +2105,8 @@ export default function POSPage() {
   };
 
   const openPaymentModal = async () => {
-    // Pastikan outlet tujuan sudah dipilih untuk mode gudang -> outlet
-    if (!selectedOutletId) {
+    // Pastikan outlet tujuan sudah dipilih hanya untuk mode gudang -> outlet
+    if (transactionDestinationType === "outlet" && !selectedOutletId) {
       await notifyWithVibration(
         "error",
         "Pilih outlet tujuan terlebih dahulu sebelum melakukan transaksi"
@@ -2232,8 +2242,11 @@ export default function POSPage() {
 
   const processPayment = async (method: string) => {
     try {
-      // Validasi outlet untuk transaksi gudang -> outlet
-      if (!selectedOutletId) {
+      // Validasi outlet hanya untuk transaksi gudang -> outlet
+      if (
+        transactionDestinationType === "outlet" &&
+        !selectedOutletId
+      ) {
         await notifyWithVibration(
           "error",
           "Pilih outlet tujuan terlebih dahulu sebelum melakukan transaksi"
@@ -2276,233 +2289,255 @@ export default function POSPage() {
         keterangan: orderNotes || "-",
       };
 
-    // Simpan transaksi ke backend gudang
-    setShowSaveTxModal(true);
-    setSaveTxStatus("loading");
-    setSaveTxError(undefined);
+      // Payload ke API transaksi gudang (OUTLET / GENERAL)
+      const payload = {
+        outlet_id: selectedOutletId,
+        buyer_type:
+          transactionDestinationType === "umum" ? "GENERAL" : "OUTLET",
+        buyer_name:
+          transactionDestinationType === "umum"
+            ? (payerName || "").trim() || undefined
+            : undefined,
+        buyer_phone:
+          transactionDestinationType === "umum"
+            ? normalizeToPlus62(payerWhatsapp || whatsappReceipt || "")
+            : undefined,
+        note: orderNotes || undefined,
+        items: cartItems.map((item) => ({
+          item_id: item.id,
+          qty: item.quantity,
+          unit_price: item.price,
+          unit_id: (item as any).unit_id ?? null,
+          warehouse_item_id: (item as any).warehouse_item_id ?? null,
+        })),
+        warehouse_sale_bank_accounts_id: selectedBankAccountId || undefined,
+      };
 
-    const payload = {
-      outlet_id: selectedOutletId,
-      note: orderNotes || undefined,
-      items: cartItems.map((item) => ({
-        item_id: item.id,
-        qty: item.quantity,
-        unit_price: item.price,
-        unit_id: (item as any).unit_id ?? null,
-        warehouse_item_id: (item as any).warehouse_item_id ?? null,
-      })),
-      warehouse_sale_bank_accounts_id: selectedBankAccountId,
-    };
+      setShowSaveTxModal(true);
+      setSaveTxStatus("loading");
+      setSaveTxError(undefined);
 
-    const saveRes = await fetch("/api/warehouse-transaction", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+      const saveRes = await fetch("/api/warehouse-transaction", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
 
-    let saveJson: any = {};
-    try {
-      saveJson = await saveRes.json();
-    } catch {}
+      let saveJson: any = {};
+      try {
+        saveJson = await saveRes.json();
+      } catch {}
 
-    if (!saveRes.ok || !saveJson.success) {
-      const errorCode = (saveJson as any)?.errorCode as
-        | "STOCK_ZERO"
-        | "STOCK_INSUFFICIENT"
-        | undefined;
+      if (!saveRes.ok || !saveJson.success) {
+        const errorCode = (saveJson as any)?.errorCode as
+          | "STOCK_ZERO"
+          | "STOCK_INSUFFICIENT"
+          | undefined;
 
-      // Tangani khusus error stok untuk menampilkan popup navigasi stok
-      if (errorCode === "STOCK_ZERO" || errorCode === "STOCK_INSUFFICIENT") {
-        setShowSaveTxModal(false);
+        // Tangani khusus error stok untuk menampilkan popup navigasi stok
+        if (errorCode === "STOCK_ZERO" || errorCode === "STOCK_INSUFFICIENT") {
+          setShowSaveTxModal(false);
+          setSaveTxStatus("error");
+          setSaveTxError(undefined);
+          setStockErrorType(errorCode);
+          const rawItems = (saveJson as any)?.items;
+          setStockErrorItems(Array.isArray(rawItems) ? rawItems : []);
+          setShowStockErrorModal(true);
+          // Pastikan draft tetap terlihat agar user bisa lanjutkan nanti
+          makeDraftVisible();
+          return;
+        }
+
+        const errMsg =
+          saveJson.message || saveJson.error || "Gagal menyimpan transaksi";
         setSaveTxStatus("error");
-        setSaveTxError(undefined);
-        setStockErrorType(errorCode);
-        const rawItems = (saveJson as any)?.items;
-        setStockErrorItems(Array.isArray(rawItems) ? rawItems : []);
-        setShowStockErrorModal(true);
-        // Pastikan draft tetap terlihat agar user bisa lanjutkan nanti
-        makeDraftVisible();
-        return;
+        setSaveTxError(String(errMsg));
+        throw new Error(errMsg);
       }
 
-      const errMsg =
-        saveJson.message || saveJson.error || "Gagal menyimpan transaksi";
-      setSaveTxStatus("error");
-      setSaveTxError(String(errMsg));
-      throw new Error(errMsg);
-    }
+      // Transaksi berhasil disimpan di backend
+      setShowSaveTxModal(false);
+      setSaveTxStatus("success");
+      setStockErrorItems([]);
+      setStockErrorType(null);
 
-    // Transaksi berhasil disimpan di backend
-    setShowSaveTxModal(false);
-    setSaveTxStatus("success");
-    setStockErrorItems([]);
-    setStockErrorType(null);
+      await notifyWithVibration("success", "Pembayaran berhasil diproses!");
+      // Tampilkan popup "Transaksi berhasil"
+      setShowPaymentSuccess(true);
+      setSuccessTransaction(transaction);
+      // ID & No Transaksi (order_number) hasil penyimpanan transaksi
+      const warehouseSaleId: string | undefined = saveJson?.data?.id;
+      const orderNumberFromBackend: string | undefined =
+        (saveJson?.data?.order_number || "") as string;
+      const invoiceNumberFromBackend: string | undefined =
+        (saveJson?.data?.invoice_number || "") as string;
 
-    await notifyWithVibration("success", "Pembayaran berhasil diproses!");
-    // Tampilkan popup "Transaksi berhasil"
-    setShowPaymentSuccess(true);
-    setSuccessTransaction(transaction);
-    // ID & No Transaksi (order_number) hasil penyimpanan transaksi
-    const warehouseSaleId: string | undefined = saveJson?.data?.id;
-    const orderNumberFromBackend: string | undefined =
-      (saveJson?.data?.order_number || "") as string;
-    const invoiceNumberFromBackend: string | undefined =
-      (saveJson?.data?.invoice_number || "") as string;
+      if (warehouseSaleId) {
+        (async () => {
+          let suratJalanStatus: "idle" | "success" | "error" = "idle";
 
-    if (warehouseSaleId) {
-      (async () => {
-        let suratJalanStatus: "idle" | "success" | "error" = "idle";
-
-        // 1) Generate Surat Jalan + Invoice
-        try {
-          const outletDataForSuratJalan =
-            outlets.find((o: any) => o.id === selectedOutletId) || ({} as any);
-          const outletNameForSuratJalan =
-            outletDataForSuratJalan.name || "Outlet";
-
-          // Ambil setting surat jalan untuk outlet ini (background & text color)
-          let headerBgColorHex: string | undefined;
-          let headerTextColorHex: string | undefined;
+          // 1) Generate Surat Jalan + Invoice
           try {
-            const resSetting = await fetch("/api/warehouse/surat-jalan", {
-              method: "GET",
-            });
-            if (resSetting.ok) {
-              const jsonSetting = await resSetting.json().catch(() => null);
-              if (jsonSetting && jsonSetting.success && Array.isArray(jsonSetting.data)) {
-                const found = jsonSetting.data.find((r: any) => r.id === selectedOutletId);
-                if (found) {
-                  headerBgColorHex = found.header_background_color;
-                  headerTextColorHex = found.header_text_color;
+            const outletDataForSuratJalan =
+              outlets.find((o: any) => o.id === selectedOutletId) || ({} as any);
+
+            // Nama yang muncul di header Surat Jalan & Invoice:
+            // - Transaksi ke outlet  -> nama outlet
+            // - Transaksi Umum       -> teks literal "UMUM"
+            const outletNameForSuratJalan =
+              transactionDestinationType === "umum"
+                ? "UMUM"
+                : outletDataForSuratJalan.name || "Outlet";
+
+            // Ambil setting surat jalan untuk outlet ini (background & text color)
+            let headerBgColorHex: string | undefined;
+            let headerTextColorHex: string | undefined;
+            try {
+              const resSetting = await fetch("/api/warehouse/surat-jalan", {
+                method: "GET",
+              });
+              if (resSetting.ok) {
+                const jsonSetting = await resSetting.json().catch(() => null);
+                if (
+                  jsonSetting &&
+                  jsonSetting.success &&
+                  Array.isArray(jsonSetting.data)
+                ) {
+                  const found = jsonSetting.data.find(
+                    (r: any) => r.id === selectedOutletId
+                  );
+                  if (found) {
+                    headerBgColorHex = found.header_background_color;
+                    headerTextColorHex = found.header_text_color;
+                  }
                 }
               }
+            } catch (err) {
+              console.error("Gagal mengambil setting Surat Jalan:", err);
             }
-          } catch (err) {
-            console.error("Gagal mengambil setting Surat Jalan:", err);
+
+            await generateSuratJalanPdf({
+              warehouseSaleId,
+              outletName: outletNameForSuratJalan,
+
+              items: cartItems.map((item) => ({
+                sku: (item as any).sku || (item as any).code || String(item.id),
+                code: String(item.id),
+                name: item.name,
+                unit: (item as any).unit || (item as any).unit_name || "",
+                qty: item.quantity,
+                price: item.price,
+              })),
+              saleDate: new Date().toISOString(),
+              // Untuk Surat Jalan, pakai order_number dari backend (TICKET ID WH)
+              // lalu di dalam helper akan dipaksa prefix 'S'
+              transactionNumber: orderNumberFromBackend,
+              headerBgColorHex,
+              headerTextColorHex,
+              shippingVia: shippingVia || undefined,
+              shippingCost:
+                shippingCost && shippingCost.toString().trim() !== ""
+                  ? Number(shippingCost.toString().replace(/[^0-9]/g, "")) || 0
+                  : 0,
+              invoiceNumber: invoiceNumberFromBackend,
+              paymentBankName: selectedBankAccount?.bank_name,
+              paymentAccountNumber: selectedBankAccount?.account_number,
+              paymentAccountName: selectedBankAccount?.account_name,
+            });
+
+            suratJalanStatus = "success";
+          } catch (e) {
+            console.error("Gagal generate Surat Jalan:", e);
+            suratJalanStatus = "error";
           }
 
-          await generateSuratJalanPdf({
-            warehouseSaleId,
-            outletName: outletNameForSuratJalan,
-
-            items: cartItems.map((item) => ({
-              sku: (item as any).sku || (item as any).code || String(item.id),
-              code: String(item.id),
-              name: item.name,
-              unit: (item as any).unit || (item as any).unit_name || "",
-              qty: item.quantity,
-              price: item.price,
-            })),
-            saleDate: new Date().toISOString(),
-            // Untuk Surat Jalan, pakai order_number dari backend (TICKET ID WH)
-            // lalu di dalam helper akan dipaksa prefix 'S'
-            transactionNumber: orderNumberFromBackend,
-            headerBgColorHex,
-            headerTextColorHex,
-            shippingVia: shippingVia || undefined,
-            shippingCost:
-              shippingCost && shippingCost.toString().trim() !== ""
-                ? Number(shippingCost.toString().replace(/[^0-9]/g, "")) || 0
-                : 0,
-            invoiceNumber: invoiceNumberFromBackend,
-            paymentBankName: selectedBankAccount?.bank_name,
-            paymentAccountNumber: selectedBankAccount?.account_number,
-            paymentAccountName: selectedBankAccount?.account_name,
-          });
-
-          suratJalanStatus = "success";
-        } catch (e) {
-          console.error("Gagal generate Surat Jalan:", e);
-          suratJalanStatus = "error";
-        }
-
-        // 2) Ambil daftar warehouse_sale_item untuk mapping per-item
-        let saleItems: any[] = [];
-        try {
-          const itemsRes = await fetch(
-            `/api/warehouse-sale-item?warehouse_sale_id=${encodeURIComponent(
-              warehouseSaleId
-            )}`
-          );
-          if (itemsRes.ok) {
-            saleItems = await itemsRes.json();
+          // 2) Ambil daftar warehouse_sale_item untuk mapping per-item
+          let saleItems: any[] = [];
+          try {
+            const itemsRes = await fetch(
+              `/api/warehouse-sale-item?warehouse_sale_id=${encodeURIComponent(
+                warehouseSaleId
+              )}`
+            );
+            if (itemsRes.ok) {
+              saleItems = await itemsRes.json();
+            }
+          } catch (e) {
+            console.error(
+              "Gagal mengambil warehouse_sale_item untuk attachment:",
+              e
+            );
           }
-        } catch (e) {
-          console.error(
-            "Gagal mengambil warehouse_sale_item untuk attachment:",
-            e
-          );
-        }
 
-        // 3) Simpan attachment gambar + catatan per item (jika ada)
-        try {
-          const itemsWithAttachment = cartItems.filter(
-            (item) => item.imageProof instanceof File
-          );
-
-          for (const cartItem of itemsWithAttachment) {
-            const file: File = cartItem.imageProof as File;
-
-            const matchedSaleItem = saleItems.find(
-              (si) => String(si.item_id) === String(cartItem.id)
+          // 3) Simpan attachment gambar + catatan per item (jika ada)
+          try {
+            const itemsWithAttachment = cartItems.filter(
+              (item) => item.imageProof instanceof File
             );
 
-            try {
-              const dataUrl = await fileToDataUrl(file);
+            for (const cartItem of itemsWithAttachment) {
+              const file: File = cartItem.imageProof as File;
 
-              await fetch("/api/warehouse/sale-attachment", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  warehouse_sale_id: warehouseSaleId,
-                  warehouse_sale_item_id: matchedSaleItem?.id || null,
-                  file_url: dataUrl,
-                  file_name: file.name,
-                  note: cartItem.note || undefined,
-                }),
-              });
-            } catch (attachErr) {
-              console.error(
-                "Gagal menyimpan attachment untuk item",
-                cartItem,
-                attachErr
+              const matchedSaleItem = saleItems.find(
+                (si) => String(si.item_id) === String(cartItem.id)
               );
-              await notifyWithVibration(
-                "error",
-                `Gagal menyimpan gambar untuk item "${cartItem.name}"`
-              );
+
+              try {
+                const dataUrl = await fileToDataUrl(file);
+
+                await fetch("/api/warehouse/sale-attachment", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    warehouse_sale_id: warehouseSaleId,
+                    warehouse_sale_item_id: matchedSaleItem?.id || null,
+                    file_url: dataUrl,
+                    file_name: file.name,
+                    note: cartItem.note || undefined,
+                  }),
+                });
+              } catch (attachErr) {
+                console.error(
+                  "Gagal menyimpan attachment untuk item",
+                  cartItem,
+                  attachErr
+                );
+                await notifyWithVibration(
+                  "error",
+                  `Gagal menyimpan gambar untuk item "${cartItem.name}"`
+                );
+              }
             }
+          } catch (outerAttachErr) {
+            console.error(
+              "Kesalahan umum saat memproses attachment gambar:",
+              outerAttachErr
+            );
+            await notifyWithVibration(
+              "error",
+              "Beberapa gambar gagal disimpan, tetapi transaksi berhasil"
+            );
           }
-        } catch (outerAttachErr) {
-          console.error(
-            "Kesalahan umum saat memproses attachment gambar:",
-            outerAttachErr
-          );
-          await notifyWithVibration(
-            "error",
-            "Beberapa gambar gagal disimpan, tetapi transaksi berhasil"
-          );
-        }
 
-        // Notifikasi tambahan status pembuatan Surat Jalan
-        if (suratJalanStatus === "success") {
-          await notifyWithVibration("success", "Surat Jalan berhasil dibuat");
-        } else if (suratJalanStatus === "error") {
-          await notifyWithVibration("error", "Surat Jalan gagal dibuat");
-        }
-      })().catch((err) => {
-        console.error(
-          "Error background task Surat Jalan / attachment transaksi gudang:",
-          err
-        );
-      });
+          // Notifikasi tambahan status pembuatan Surat Jalan
+          if (suratJalanStatus === "success") {
+            await notifyWithVibration("success", "Surat Jalan berhasil dibuat");
+          } else if (suratJalanStatus === "error") {
+            await notifyWithVibration("error", "Surat Jalan gagal dibuat");
+          }
+        })().catch((err) => {
+          console.error(
+            "Error background task Surat Jalan / attachment transaksi gudang:",
+            err
+          );
+        });
+      }
+    } catch (error) {
+      console.error("Error processing payment:", error);
+      setShowSaveTxModal(false);
+      makeDraftVisible();
+      await notifyWithVibration("error", "Gagal memproses pembayaran");
     }
-  } catch (error) {
-    console.error("Error processing payment:", error);
-    setShowSaveTxModal(false);
-    makeDraftVisible();
-    await notifyWithVibration("error", "Gagal memproses pembayaran");
-  }
   };
 
   const handleNumberInput = (number: string) => {
@@ -3052,7 +3087,7 @@ export default function POSPage() {
                         className="bg-white border border-gray-200 rounded-lg p-3 sm:p-4 cursor-pointer group transform transition-transform transition-shadow duration-200 ease-out hover:scale-105 hover:shadow-lg active:scale-95"
                       >  
                         <div className="flex items-start justify-between gap-2 mb-1">
-                          <h3 className="text-[14px] sm:text-sm font-medium text-gray-900 line-clamp-2">
+                          <h3 className="text-[14px] sm:text-sm font-medium text-gray-900">
                             {product.name}
                           </h3>
                           <span className="text-[10px] sm:text-xs text-gray-500 whitespace-nowrap ml-2">
@@ -3085,6 +3120,7 @@ export default function POSPage() {
       >
         <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex items-center space-x-3">
+            {/* Cart Icon */}
             <div className="relative">
               <svg
                 className="w-10 h-10 sm:w-11 sm:h-11"
@@ -3469,19 +3505,7 @@ export default function POSPage() {
                   onClick={() => setShowDestinationModal(false)}
                   className="text-gray-400 hover:text-red-600"
                 >
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </svg>
+                  {/* icon X sama seperti modal lain */}
                 </button>
               </div>
 
@@ -3569,19 +3593,7 @@ export default function POSPage() {
                   onClick={() => setShowOutletModal(false)}
                   className="text-gray-400 hover:text-red-600"
                 >
-                  <svg
-                    className="w-6 h-6"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </svg>
+                  {/* icon X */}
                 </button>
               </div>
 
@@ -3593,33 +3605,70 @@ export default function POSPage() {
                       : "Nama Pembeli"}
                   </label>
                   {transactionDestinationType === "outlet" ? (
-                    <select
-                      value={selectedOutletId}
-                      onChange={(e) => setSelectedOutletId(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 text-black rounded-lg text-sm focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
-                      disabled={outletsLoading}
-                    >
-                      <option value="">
-                        {outletsLoading
-                          ? "Memuat daftar outlet..."
-                          : "Pilih outlet tujuan"}
-                      </option>
-                      {outlets.map((o: any) => (
-                        <option key={o.id} value={o.id}>
-                          {o.name}
+                    <>
+                      <select
+                        value={selectedOutletId}
+                        onChange={(e) => {
+                          setSelectedOutletId(e.target.value);
+                          setOutletError("");
+                        }}
+                        className="w-full px-3 py-2 border border-gray-300 text-black rounded-lg text-sm focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
+                        disabled={outletsLoading}
+                      >
+                        <option value="">
+                          {outletsLoading
+                            ? "Memuat daftar outlet..."
+                            : "Pilih outlet tujuan"}
                         </option>
-                      ))}
-                    </select>
+                        {outlets.map((o: any) => (
+                          <option key={o.id} value={o.id}>
+                            {o.name}
+                          </option>
+                        ))}
+                      </select>
+                      {outletError && (
+                        <p className="mt-1 text-xs text-red-600 animate-pulse">
+                          {outletError}
+                        </p>
+                      )}
+                    </>
                   ) : (
                     <input
                       type="text"
                       value={payerName}
-                      onChange={(e) => setPayerName(e.target.value)}
+                      onChange={(e) => {
+                        setPayerName(e.target.value);
+                        setPayerNameError("");
+                      }}
                       className="w-full px-3 py-2 border border-gray-300 text-black rounded-lg text-sm focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
                       placeholder="Nama pembeli"
                     />
                   )}
+                  {payerNameError && transactionDestinationType === "umum" && (
+                    <p className="mt-1 text-xs text-red-600 animate-pulse">
+                      {payerNameError}
+                    </p>
+                  )}
                 </div>
+
+                {transactionDestinationType === "umum" && (
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">
+                      No. Telp
+                    </label>
+                    <input
+                      type="tel"
+                      value={payerWhatsapp}
+                      onChange={(e) => {
+                        // Hanya izinkan angka
+                        const digitsOnly = e.target.value.replace(/[^0-9]/g, "");
+                        setPayerWhatsapp(digitsOnly);
+                      }}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
+                      placeholder="Contoh: 0812..., 62812..."
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -3649,34 +3698,49 @@ export default function POSPage() {
 
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
-                    Info Pembayaran (Opsional)
+                    Info Pembayaran
                   </label>
                   {paymentInfoText ? (
-                    <div className="flex items-center justify-between px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-sm text-gray-800">
-                      <span className="truncate mr-3">{paymentInfoText}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPaymentInfoText("");
-                          setSelectedBankAccountId("");
-                          setSelectedBankAccount(null);
-                        }}
-                        className="text-red-600 hover:text-red-800 text-xs font-semibold"
-                      >
-                        Hapus
-                      </button>
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-sm text-gray-800">
+                        <span className="truncate mr-3">{paymentInfoText}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaymentInfoText("");
+                            setSelectedBankAccountId("");
+                            setSelectedBankAccount(null);
+                            setPaymentInfoError("");
+                          }}
+                          className="text-red-600 hover:text-red-800 text-xs font-semibold"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                      {paymentInfoError && (
+                        <p className="text-xs text-red-600 animate-pulse">
+                          {paymentInfoError}
+                        </p>
+                      )}
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await ensureBankAccountsLoaded();
-                        setShowPaymentInfoModal(true);
-                      }}
-                      className="inline-flex items-center px-3 py-2 border border-dashed border-[#1283e3] text-[#1283e3] rounded-lg text-sm font-semibold hover:bg-[#1283e3]/5 transition-colors cursor-pointer"
-                    >
-                      Tambahkan
-                    </button>
+                    <div className="flex flex-col gap-1">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await ensureBankAccountsLoaded();
+                          setShowPaymentInfoModal(true);
+                        }}
+                        className="inline-flex items-center px-3 py-2 border border-dashed border-[#1283e3] text-[#1283e3] rounded-lg text-sm font-semibold hover:bg-[#1283e3]/5 transition-colors cursor-pointer"
+                      >
+                        Tambahkan
+                      </button>
+                      {paymentInfoError && (
+                        <p className="text-xs text-red-600 animate-pulse">
+                          {paymentInfoError}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
 
@@ -3711,6 +3775,7 @@ export default function POSPage() {
                     setPaymentInfoText("");
                     setSelectedBankAccountId("");
                     setSelectedBankAccount(null);
+                    setPaymentInfoError("");
                   }}
                   className="flex-1 bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer"
                 >
@@ -3721,22 +3786,45 @@ export default function POSPage() {
                   onClick={async () => {
                     if (transactionDestinationType === "outlet") {
                       if (!selectedOutletId) {
+                        setOutletError("Pilih outlet terlebih dahulu");
                         await notifyWithVibration(
                           "error",
                           "Pilih outlet tujuan terlebih dahulu"
                         );
                         return;
                       }
+
+                      if (!selectedBankAccountId || !paymentInfoText) {
+                        setPaymentInfoError(
+                          "Rekening pembayaran wajib dipilih"
+                        );
+                        await notifyWithVibration(
+                          "error",
+                          "Rekening pembayaran wajib dipilih"
+                        );
+                        return;
+                      }
                     } else {
                       if (!(payerName || "").trim()) {
+                        setPayerNameError("Nama pembeli wajib diisi");
                         await notifyWithVibration(
                           "error",
                           "Nama pembeli wajib diisi"
                         );
                         return;
                       }
+
+                      if (!selectedBankAccountId || !paymentInfoText) {
+                        setPaymentInfoError("Info pembayaran wajib dipilih");
+                        await notifyWithVibration(
+                          "error",
+                          "Info pembayaran wajib dipilih"
+                        );
+                        return;
+                      }
                     }
 
+                    setPaymentInfoError("");
                     setShowOutletModal(false);
                     openPaymentModal();
                   }}
@@ -3781,7 +3869,13 @@ export default function POSPage() {
                 <div className="flex items-center gap-2">
                   <select
                     value={selectedBankAccountId}
-                    onChange={(e) => setSelectedBankAccountId(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSelectedBankAccountId(val);
+                      // Reset detail & error; detail baru akan diisi saat tombol "Pilih" ditekan
+                      setSelectedBankAccount(null);
+                      setPaymentInfoError("");
+                    }}
                     className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm text-black focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
                     disabled={bankAccountsLoading}
                   >
@@ -3803,7 +3897,10 @@ export default function POSPage() {
                       const found = bankAccounts.find(
                         (acc: any) => acc.id === selectedBankAccountId
                       );
-                      if (found) setSelectedBankAccount(found);
+                      if (found) {
+                        setSelectedBankAccount(found);
+                        setPaymentInfoError("");
+                      }
                     }}
                     className="px-3 py-2 bg-[#1283e3] text-white text-sm font-semibold rounded-lg hover:bg-[#0f6bb8]"
                   >

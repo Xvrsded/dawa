@@ -12,6 +12,9 @@ interface WarehouseTransactionItemPayload {
 
 interface WarehouseTransactionPayload {
   outlet_id: string;
+  buyer_type?: "OUTLET" | "GENERAL";
+  buyer_name?: string | null;
+  buyer_phone?: string | null;
   note?: string;
   items: WarehouseTransactionItemPayload[];
   warehouse_sale_bank_accounts_id?: string | null;
@@ -35,11 +38,45 @@ export async function POST(req: Request) {
     }
 
     const body = (await req.json()) as WarehouseTransactionPayload;
-    const { outlet_id, note, items, warehouse_sale_bank_accounts_id } = body;
+    const {
+      outlet_id,
+      buyer_type: rawBuyerType,
+      buyer_name,
+      buyer_phone,
+      note,
+      items,
+      warehouse_sale_bank_accounts_id,
+    } = body;
 
-    if (!outlet_id) {
+    // Default: transaksi ke outlet (legacy behaviour)
+    const buyerType: "OUTLET" | "GENERAL" =
+      rawBuyerType === "GENERAL" ? "GENERAL" : "OUTLET";
+
+    // Normalisasi outlet_id: treat string kosong sebagai null
+    const normalizedOutletId: string | null =
+      outlet_id && String(outlet_id).trim() !== "" ? outlet_id : null;
+
+    // outlet_id hanya wajib untuk transaksi buyer_type OUTLET.
+    // Untuk GENERAL, izinkan outlet_id kosong/null.
+    if (buyerType === "OUTLET" && !normalizedOutletId) {
       return NextResponse.json(
-        { success: false, message: "outlet_id wajib diisi" },
+        {
+          success: false,
+          message: "outlet_id wajib diisi untuk transaksi OUTLET",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Karena kolom warehouse_sale.warehouse_sale_bank_accounts_id bertipe NOT NULL,
+    // kita wajib memastikan nilai ini ada sebelum insert transaksi.
+    if (!warehouse_sale_bank_accounts_id) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Rekening pembayaran wajib dipilih sebelum menyimpan transaksi gudang",
+        },
         { status: 400 }
       );
     }
@@ -103,11 +140,108 @@ export async function POST(req: Request) {
       verificationStatus = "diverifikasi";
     }
 
-    // Insert ke warehouse_sale (sumber utama tampilan transaksi ke outlet)
+    // Tentukan / buat buyer di warehouse_buyer
+    let buyerId: string | undefined;
+
+    if (buyerType === "OUTLET") {
+      // Cari buyer berdasarkan outlet_id
+      const existingBuyerRes = await client.query(
+        `SELECT id
+           FROM warehouse_buyer
+          WHERE buyer_type = 'OUTLET'
+            AND outlet_id = $1
+          LIMIT 1`,
+        [outlet_id]
+      );
+
+      const existingBuyerCount = existingBuyerRes.rowCount ?? 0;
+
+      if (existingBuyerCount > 0) {
+        buyerId = existingBuyerRes.rows[0].id as string;
+      } else {
+        // Ambil nama outlet untuk disimpan sebagai nama buyer
+        const outletResForBuyer = await client.query(
+          `SELECT name FROM outlet WHERE id = $1`,
+          [outlet_id]
+        );
+        const outletNameForBuyer: string =
+          (outletResForBuyer.rows[0]?.name || "").toString().trim();
+
+        const insertBuyerRes = await client.query(
+          `INSERT INTO warehouse_buyer (
+             buyer_type,
+             outlet_id,
+             name,
+             phone
+           ) VALUES ($1, $2, $3, $4)
+           RETURNING id`,
+          [
+            "OUTLET",
+            outlet_id,
+            outletNameForBuyer || null,
+            null,
+          ]
+        );
+        buyerId = insertBuyerRes.rows[0]?.id as string | undefined;
+      }
+    } else {
+      // GENERAL: cari berdasarkan nama + phone jika tersedia, kalau tidak ada buat baru
+      const normalizedName = (buyer_name || "").toString().trim() || null;
+      const normalizedPhone = (buyer_phone || "").toString().trim() || null;
+
+      if (!normalizedName) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Nama pembeli wajib diisi untuk transaksi GENERAL",
+          },
+          { status: 400 }
+        );
+      }
+
+      const existingGeneralBuyerRes = await client.query(
+        `SELECT id
+           FROM warehouse_buyer
+          WHERE buyer_type = 'GENERAL'
+            AND name = $1
+            AND (phone IS NOT DISTINCT FROM $2)
+          LIMIT 1`,
+        [normalizedName, normalizedPhone]
+      );
+
+      const existingGeneralBuyerCount = existingGeneralBuyerRes.rowCount ?? 0;
+
+      if (existingGeneralBuyerCount > 0) {
+        buyerId = existingGeneralBuyerRes.rows[0].id as string;
+      } else {
+        const insertGeneralBuyerRes = await client.query(
+          `INSERT INTO warehouse_buyer (
+             buyer_type,
+             outlet_id,
+             name,
+             phone
+           ) VALUES ('GENERAL', NULL, $1, $2)
+           RETURNING id`,
+          [normalizedName, normalizedPhone]
+        );
+        buyerId = insertGeneralBuyerRes.rows[0]?.id as string | undefined;
+      }
+    }
+
+    if (!buyerId) {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        { success: false, message: "Gagal menentukan buyer untuk transaksi" },
+        { status: 500 }
+      );
+    }
+
+    // Insert ke warehouse_sale (sumber utama tampilan transaksi)
     const saleInsert = await client.query(
       `INSERT INTO warehouse_sale (
         warehouse_id,
-        outlet_id,
+        buyer_id,
         total_amount,
         note,
         verification_status,
@@ -116,11 +250,11 @@ export async function POST(req: Request) {
       RETURNING id`,
       [
         warehouseId,
-        outlet_id,
+        buyerId,
         totalAmount,
         note || null,
         verificationStatus,
-        warehouse_sale_bank_accounts_id || null,
+        warehouse_sale_bank_accounts_id,
       ]
     );
 
@@ -137,11 +271,17 @@ export async function POST(req: Request) {
     // Generate dan set order_number untuk warehouse_sale yang baru dibuat
     // Format awal mengikuti TICKET ID WH: A-WH-CC-DDMMYY-XXXXX
     // Di sini status awal kita set sebagai Draft (D); bisa diubah ke S/C saat proses verifikasi nanti.
-    const outletRes = await client.query(
-      `SELECT code FROM outlet WHERE id = $1`,
-      [outlet_id]
-    );
-    const outletCode: string = (outletRes.rows[0]?.code || "").toString().trim();
+    // Untuk buyer GENERAL, tidak ada outlet; gunakan kode default 'GEN'
+    let outletCode = "";
+    if (buyerType === "OUTLET" && normalizedOutletId) {
+      const outletRes = await client.query(
+        `SELECT code FROM outlet WHERE id = $1`,
+        [normalizedOutletId]
+      );
+      outletCode = (outletRes.rows[0]?.code || "").toString().trim();
+    } else {
+      outletCode = "GEN";
+    }
 
     const now = new Date();
     const day = String(now.getDate()).padStart(2, "0");
@@ -154,49 +294,69 @@ export async function POST(req: Request) {
     const statusCode = verificationStatus === "diverifikasi" ? "S" : "D";
 
     // =============================
-    // Generate sequence untuk order_number per outlet per hari
-    // Menggunakan tabel warehouse_order_sequence sebagai sumber urutan
+    // Generate sequence untuk order_number per outlet + buyer_type per hari
+    // OUTLET: pakai warehouse_order_sequence (ber-FK ke outlet)
+    // GENERAL: hitung dari jumlah transaksi GENERAL pada hari tsb (tanpa akses sequence table)
     // =============================
 
     const orderDate = now.toISOString().slice(0, 10); // YYYY-MM-DD
 
-    const orderSeqRes = await client.query(
-      `SELECT last_number
-         FROM warehouse_order_sequence
-        WHERE outlet_id = $1
-          AND order_date = $2
-        FOR UPDATE`,
-      [outlet_id, orderDate]
-    );
+    let sequenceNumberForOrder = 1;
 
-    let nextSeqNumber = 1;
-    if (orderSeqRes.rowCount === 0) {
-      // Belum ada sequence untuk outlet + tanggal ini
-      await client.query(
-        `INSERT INTO warehouse_order_sequence (
-           outlet_id,
-           order_date,
-           last_number,
-           created_at,
-           updated_at,
-           archived
-         ) VALUES ($1, $2, $3, NOW(), NOW(), FALSE)`,
-        [outlet_id, orderDate, nextSeqNumber]
+    if (buyerType === "OUTLET") {
+      const orderSeqRes = await client.query(
+        `SELECT last_number
+           FROM warehouse_order_sequence
+          WHERE outlet_id = $1
+            AND buyer_type = $2
+            AND order_date = $3
+          FOR UPDATE`,
+        [normalizedOutletId, buyerType, orderDate]
       );
+
+      if (orderSeqRes.rowCount === 0) {
+        await client.query(
+          `INSERT INTO warehouse_order_sequence (
+             outlet_id,
+             buyer_type,
+             order_date,
+             last_number,
+             created_at,
+             updated_at,
+             archived
+           ) VALUES ($1, $2, $3, $4, NOW(), NOW(), FALSE)`,
+          [normalizedOutletId, buyerType, orderDate, 1]
+        );
+        sequenceNumberForOrder = 1;
+      } else {
+        const current = Number(orderSeqRes.rows[0].last_number || 0);
+        sequenceNumberForOrder = current + 1;
+        await client.query(
+          `UPDATE warehouse_order_sequence
+             SET last_number = $4,
+                 updated_at = NOW()
+           WHERE outlet_id = $1
+             AND buyer_type = $2
+             AND order_date = $3`,
+          [normalizedOutletId, buyerType, orderDate, sequenceNumberForOrder]
+        );
+      }
     } else {
-      const current = Number(orderSeqRes.rows[0].last_number || 0);
-      nextSeqNumber = current + 1;
-      await client.query(
-        `UPDATE warehouse_order_sequence
-           SET last_number = $3,
-               updated_at = NOW()
-         WHERE outlet_id = $1
-           AND order_date = $2`,
-        [outlet_id, orderDate, nextSeqNumber]
+      // GENERAL: hitung jumlah transaksi GENERAL di warehouse & tanggal ini, lalu +1
+      const countRes = await client.query(
+        `SELECT COUNT(*) AS cnt
+           FROM warehouse_sale ws
+           JOIN warehouse_buyer wb ON wb.id = ws.buyer_id
+          WHERE ws.warehouse_id = $1
+            AND wb.buyer_type = 'GENERAL'
+            AND DATE(ws.created_at) = $2`,
+        [warehouseId, orderDate]
       );
+      const current = Number(countRes.rows[0]?.cnt || 0);
+      sequenceNumberForOrder = current + 1;
     }
 
-    const sequence = String(nextSeqNumber).padStart(5, "0");
+    const sequence = String(sequenceNumberForOrder).padStart(5, "0");
 
     const orderNumber = `${statusCode}-WH-${outletCode}-${datePart}-${sequence}`;
 
@@ -209,50 +369,70 @@ export async function POST(req: Request) {
     );
 
     // =============================
-    // Generate invoice_number per outlet per hari
+    // Generate invoice_number per outlet + buyer_type per hari
     // Format: INV/<outlet_code>/<DDMMYY>/<XXXX>
     // Menggunakan tabel warehouse_invoice_sequence sebagai sumber urutan
     // =============================
 
     const invoiceDate = now.toISOString().slice(0, 10); // YYYY-MM-DD
 
-    const invSeqRes = await client.query(
-      `SELECT last_number
-         FROM warehouse_invoice_sequence
-        WHERE outlet_id = $1
-          AND invoice_date = $2
-        FOR UPDATE`,
-      [outlet_id, invoiceDate]
-    );
+    let sequenceNumberForInvoice = 1;
 
-    let nextInvoiceNumber = 1;
-    if (invSeqRes.rowCount === 0) {
-      // Belum ada sequence untuk outlet + tanggal ini
-      await client.query(
-        `INSERT INTO warehouse_invoice_sequence (
-           outlet_id,
-           invoice_date,
-           last_number,
-           created_at,
-           updated_at,
-           archived
-         ) VALUES ($1, $2, $3, NOW(), NOW(), FALSE)`,
-        [outlet_id, invoiceDate, nextInvoiceNumber]
+    if (buyerType === "OUTLET") {
+      const invSeqRes = await client.query(
+        `SELECT last_number
+           FROM warehouse_invoice_sequence
+          WHERE outlet_id = $1
+            AND buyer_type = $2
+            AND invoice_date = $3
+          FOR UPDATE`,
+        [normalizedOutletId, buyerType, invoiceDate]
       );
+
+      if (invSeqRes.rowCount === 0) {
+        await client.query(
+          `INSERT INTO warehouse_invoice_sequence (
+             outlet_id,
+             buyer_type,
+             invoice_date,
+             last_number,
+             created_at,
+             updated_at,
+             archived
+           ) VALUES ($1, $2, $3, $4, NOW(), NOW(), FALSE)`,
+          [normalizedOutletId, buyerType, invoiceDate, 1]
+        );
+        sequenceNumberForInvoice = 1;
+      } else {
+        const current = Number(invSeqRes.rows[0].last_number || 0);
+        sequenceNumberForInvoice = current + 1;
+        await client.query(
+          `UPDATE warehouse_invoice_sequence
+             SET last_number = $4,
+                 updated_at = NOW()
+           WHERE outlet_id = $1
+             AND buyer_type = $2
+             AND invoice_date = $3`,
+          [normalizedOutletId, buyerType, invoiceDate, sequenceNumberForInvoice]
+        );
+      }
     } else {
-      const current = Number(invSeqRes.rows[0].last_number || 0);
-      nextInvoiceNumber = current + 1;
-      await client.query(
-        `UPDATE warehouse_invoice_sequence
-           SET last_number = $3,
-               updated_at = NOW()
-         WHERE outlet_id = $1
-           AND invoice_date = $2`,
-        [outlet_id, invoiceDate, nextInvoiceNumber]
+      // GENERAL: hitung jumlah invoice GENERAL di warehouse & tanggal ini, lalu +1
+      const invCountRes = await client.query(
+        `SELECT COUNT(*) AS cnt
+           FROM warehouse_sale ws
+           JOIN warehouse_buyer wb ON wb.id = ws.buyer_id
+          WHERE ws.warehouse_id = $1
+            AND wb.buyer_type = 'GENERAL'
+            AND DATE(ws.created_at) = $2
+            AND ws.delivery_note_number IS NOT NULL`,
+        [warehouseId, invoiceDate]
       );
+      const current = Number(invCountRes.rows[0]?.cnt || 0);
+      sequenceNumberForInvoice = current + 1;
     }
 
-    const invoiceSeqStr = String(nextInvoiceNumber).padStart(4, "0");
+    const invoiceSeqStr = String(sequenceNumberForInvoice).padStart(4, "0");
     const invoiceNumber = `INV/${outletCode}/${datePart}/${invoiceSeqStr}`;
 
     // Simpan nomor invoice ke warehouse_sale.delivery_note_number
@@ -275,7 +455,7 @@ export async function POST(req: Request) {
          issued_at
        ) VALUES ($1, $2, $3, $4, NOW())
        RETURNING id`,
-      [warehouseId, outlet_id, "issued", note || null]
+      [warehouseId, normalizedOutletId, "issued", note || null]
     );
 
     const goodsIssueId: string | undefined = giInsert.rows[0]?.id;
