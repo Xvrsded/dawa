@@ -61,8 +61,9 @@ export async function GET(req: Request) {
       FROM warehouse_sale_complaint_item c
       JOIN warehouse_sale_complaint wsc ON c.complaint_id = wsc.id
       JOIN warehouse_sale ws ON wsc.warehouse_sale_id = ws.id
+      JOIN warehouse_buyer wb ON wb.id = ws.buyer_id
       WHERE ws.id = $1
-        AND ws.outlet_id = $2
+        AND wb.outlet_id = $2
         AND COALESCE(wsc.archived, false) = false
         AND COALESCE(c.archived, false) = false
       ORDER BY c.created_at ASC;
@@ -149,9 +150,12 @@ export async function POST(req: Request) {
         }
 
         const updateComplaintRes = await client.query(
-          `UPDATE warehouse_sale_complaint
+          `UPDATE warehouse_sale_complaint c
              SET status = 'resolved', updated_at = NOW()
-           WHERE id = $1 AND outlet_id = $2`,
+           FROM warehouse_buyer wb
+           WHERE c.id = $1
+             AND c.buyer_id = wb.id
+             AND wb.outlet_id = $2`,
           [complaintId, outletId]
         );
 
@@ -180,9 +184,10 @@ export async function POST(req: Request) {
                  END,
                  updated_at = NOW()
             FROM warehouse_sale_complaint c
+            JOIN warehouse_buyer wb ON wb.id = ws.buyer_id
            WHERE c.id = $1
              AND c.warehouse_sale_id = ws.id
-             AND ws.outlet_id = $2`,
+             AND wb.outlet_id = $2`,
           [complaintId, outletId]
         );
 
@@ -201,9 +206,12 @@ export async function POST(req: Request) {
         }
 
         const updateComplaintRes = await client.query(
-          `UPDATE warehouse_sale_complaint
+          `UPDATE warehouse_sale_complaint c
              SET status = 'rejected', updated_at = NOW()
-           WHERE id = $1 AND outlet_id = $2`,
+           FROM warehouse_buyer wb
+           WHERE c.id = $1
+             AND c.buyer_id = wb.id
+             AND wb.outlet_id = $2`,
           [complaintId, outletId]
         );
 
@@ -263,9 +271,13 @@ export async function POST(req: Request) {
         );
       }
 
-      // Ambil sale_date dari warehouse_sale untuk disimpan di complaint
+      // Ambil sale_date dan buyer_id dari warehouse_sale untuk disimpan di complaint
       const saleRes = await client.query(
-        `SELECT sale_date FROM warehouse_sale WHERE id = $1 AND outlet_id = $2`,
+        `SELECT ws.sale_date, ws.buyer_id
+           FROM warehouse_sale ws
+           JOIN warehouse_buyer wb ON wb.id = ws.buyer_id
+          WHERE ws.id = $1
+            AND wb.outlet_id = $2`,
         [warehouse_sale_id, outletId]
       );
 
@@ -278,14 +290,15 @@ export async function POST(req: Request) {
       }
 
       const saleDate = saleRes.rows[0].sale_date as Date;
+      const buyerId = saleRes.rows[0].buyer_id as string;
 
       // Insert header complaint dengan status 'open'
       const complaintId = uuidv4();
       await client.query(
         `INSERT INTO warehouse_sale_complaint (
-           id, warehouse_sale_id, outlet_id, sale_date, outlet_keeper_id, status, complaint_number, created_at, updated_at, archived
+           id, warehouse_sale_id, buyer_id, sale_date, outlet_keeper_id, status, complaint_number, created_at, updated_at, archived
          ) VALUES ($1,$2,$3,$4,$5,'open',$6,NOW(),NOW(),false)`,
-        [complaintId, warehouse_sale_id, outletId, saleDate, outletKeeperId, complaint_number]
+        [complaintId, warehouse_sale_id, buyerId, saleDate, outletKeeperId, complaint_number]
       );
 
       for (const it of items) {
@@ -367,14 +380,17 @@ export async function POST(req: Request) {
 
       // Update sale status -> complain dan ubah prefix No Transaksi menjadi 'C'
       const { rowCount } = await client.query(
-        `UPDATE warehouse_sale
+        `UPDATE warehouse_sale ws
            SET verification_status = 'complain',
                order_number = CASE
                  WHEN order_number IS NULL OR order_number = '' THEN order_number
                  ELSE 'C' || SUBSTRING(order_number FROM 2)
                END,
                updated_at = NOW()
-         WHERE id = $1 AND outlet_id = $2`,
+          FROM warehouse_buyer wb
+         WHERE ws.id = $1
+           AND ws.buyer_id = wb.id
+           AND wb.outlet_id = $2`,
         [warehouse_sale_id, outletId]
       );
 

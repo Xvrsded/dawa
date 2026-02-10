@@ -89,6 +89,26 @@ export async function POST(request: Request) {
       effectiveUnitCost = isNaN(asNumber) ? null : asNumber;
     }
 
+    if (goods_receipt_id && item_id && effectiveUnitCost !== null) {
+      try {
+        await query(
+          `UPDATE supplier_item si
+              SET unit_cost = $3,
+                  updated_at = NOW()
+            FROM goods_receipt gr
+           WHERE gr.id = $1
+             AND si.supplier_id = gr.supplier_id
+             AND si.item_id = $2`,
+          [goods_receipt_id, item_id, effectiveUnitCost]
+        );
+      } catch (e) {
+        console.error(
+          "[goods-receipt-item][POST] Failed to update supplier_item.unit_cost:",
+          e
+        );
+      }
+    }
+
     const rows = await query(
       `INSERT INTO goods_receipt_item (goods_receipt_id, item_id, purchase_order_item_id, qty, unit_cost, batch_number, created_at, updated_at)
        VALUES ($1,$2,$3,$4,$5,$6,NOW(),NOW())

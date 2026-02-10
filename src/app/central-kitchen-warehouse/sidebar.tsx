@@ -877,7 +877,7 @@ export default function CashierSidebar() {
 
                 {item.name === "Inventori" && activeMenu === "Inventori" && (
                   <div
-                    className={`$
+                    className={`${
                       sidebarOpen ? "pl-4 pr-2" : "pl-0 pr-0"
                     } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${
                       inventoryOpen ? "max-h-[500px]" : "max-h-0"
@@ -1086,6 +1086,68 @@ export default function CashierSidebar() {
                           }`}
                         >
                           Transfer Stok
+                        </span>
+                      </div>
+                      {sidebarOpen && (
+                        <span className="ml-2 text-gray-400">
+                          <svg
+                            aria-hidden="true"
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                          >
+                            <path d="M12 2a5 5 0 0 1 5 5v3a3 3 0 0 1 3 3v6a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-6a3 3 0 0 1 3 -3v-3a5 5 0 0 1 5 -5m0 12a2 2 0 0 0 -1.995 1.85l-.005 .15a2 2 0 1 0 2 -2m0 -10a3 3 0 0 0 -3 3v3h6v-3a3 3 0 0 0 -3 -3" />
+                          </svg>
+                        </span>
+                      )}
+                    </button>
+
+                    {/* Produk Rusak - submenu Inventori (LOCKED / disabled) */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // locked: sementara tidak bisa diakses
+                        return;
+                      }}
+                      className={`w-full flex items-center ${
+                        sidebarOpen
+                          ? "justify-between px-3"
+                          : "justify-center px-0"
+                      } py-2 mt-1 rounded-lg text-gray-400 bg-gray-100/60 cursor-not-allowed`}
+                      title="Produk Rusak (terkunci)"
+                    >
+                      <div
+                        className={`flex items-center ${
+                          sidebarOpen ? "space-x-2" : ""
+                        }`}
+                      >
+                        <svg
+                          aria-hidden="true"
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="28"
+                          height="28"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="#000000"
+                          strokeWidth="1"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M4 4h16v12H4z" />
+                          <path d="M4 10h16" />
+                          <path d="M8 16v4" />
+                          <path d="M16 16v4" />
+                          <path d="M9 7h2" />
+                          <path d="M13 7h2" />
+                        </svg>
+                        <span
+                          className={`ml-2 text-sm lg:text-[15px] font-semibold ${
+                            sidebarOpen ? "block" : "hidden"
+                          }`}
+                        >
+                          Produk Rusak
                         </span>
                       </div>
                       {sidebarOpen && (
