@@ -27,14 +27,23 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
   // 2. Get current stock & details for all items in the main warehouse
   //    Hanya ambil kategori bahan baku (exclude Peralatan dan kategori lain yang tidak relevan).
   const warehouseStockRes = await pool.query(
-    `SELECT i.id, i.sku, i.name, ws.qty, u.code AS unit_code, ic.name AS category_name
-     FROM warehouse_stock ws
-     JOIN item i ON i.id = ws.item_id
-     LEFT JOIN item_category ic ON ic.id = i.item_category_id AND COALESCE(ic.archived, FALSE) = FALSE
-     LEFT JOIN unit u ON u.id = i.unit_id AND COALESCE(u.archived, FALSE) = FALSE
-     WHERE ws.warehouse_id = $1
-       AND ws.archived = FALSE
-       AND (ic.name IS NULL OR LOWER(ic.name) <> 'peralatan')`,
+    `SELECT i.id,
+            i.sku,
+            i.name,
+            ws.qty,
+            u.code AS unit_code,
+            ic.name AS category_name,
+            wi.base_cost
+       FROM warehouse_stock ws
+       JOIN item i ON i.id = ws.item_id
+       LEFT JOIN warehouse_item wi
+         ON wi.item_id = ws.item_id
+        AND wi.warehouse_id = ws.warehouse_id
+       LEFT JOIN item_category ic ON ic.id = i.item_category_id AND COALESCE(ic.archived, FALSE) = FALSE
+       LEFT JOIN unit u ON u.id = i.unit_id AND COALESCE(u.archived, FALSE) = FALSE
+      WHERE ws.warehouse_id = $1
+        AND ws.archived = FALSE
+        AND (ic.name IS NULL OR LOWER(ic.name) <> 'peralatan')`,
     [primaryWarehouseId]
   );
 
@@ -46,9 +55,12 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
       name: row.name as string,
       stokGudang: Number(row.qty) || 0,
       unitCode: row.unit_code as string | null,
+      baseCost: row.base_cost !== null && row.base_cost !== undefined
+        ? Number(row.base_cost)
+        : 0,
     };
     return acc;
-  }, {} as Record<string, { sku: string; name: string; stokGudang: number; unitCode: string | null }>);
+  }, {} as Record<string, { sku: string; name: string; stokGudang: number; unitCode: string | null; baseCost: number }>);
 
   // 3. Aggregate usage and stock opname from all outlets
   const itemAggregates: Record<string, { penggunaan: number; sisaStok: number; unitBasic: string | null; sku: string | null }> = {};
@@ -176,8 +188,8 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
 
   // 4. Calculate detailed items and summary metrics
   const detailedItems: any[] = [];
-  let totalKebutuhanMingguan = 0;
-  let totalRekomendasiKirim = 0;
+  let totalKebutuhanMingguan = 0; // now represents total NOMINAL kebutuhan mingguan (Rp)
+  let totalRekomendasiKirim = 0; // now represents total NOMINAL rekomendasi kirim (Rp)
 
   for (const itemId in itemAggregates) {
     const itemData = itemAggregates[itemId];
@@ -215,8 +227,17 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
     });
 
     // Update summary metrics
-    totalKebutuhanMingguan += itemData.penggunaan;
-    totalRekomendasiKirim += finalRekomendasi;
+    // totalKebutuhanMingguan: total nominal kebutuhan mingguan = base_cost * total penggunaan
+    // totalRekomendasiKirim: total nominal rekomendasi kirim = base_cost * qty rekomendasi kirim
+    const baseCost = warehouseInfo ? warehouseInfo.baseCost : 0;
+    if (baseCost > 0) {
+      if (itemData.penggunaan > 0) {
+        totalKebutuhanMingguan += baseCost * itemData.penggunaan;
+      }
+      if (finalRekomendasi > 0) {
+        totalRekomendasiKirim += baseCost * finalRekomendasi;
+      }
+    }
   }
 
   return {

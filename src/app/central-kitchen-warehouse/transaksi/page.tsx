@@ -63,6 +63,7 @@ const generateSuratJalanPdf = async (opts: {
   paymentBankName?: string;
   paymentAccountNumber?: string;
   paymentAccountName?: string;
+  buyerPhone?: string;
 }) => {
   const {
     warehouseSaleId,
@@ -78,6 +79,7 @@ const generateSuratJalanPdf = async (opts: {
     paymentBankName,
     paymentAccountNumber,
     paymentAccountName,
+    buyerPhone,
   } = opts;
 
   const doc = new jsPDF("p", "mm", "a4");
@@ -145,14 +147,29 @@ const generateSuratJalanPdf = async (opts: {
     doc.setFontSize(12);
     doc.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
 
-    // Tampilkan nama outlet hanya untuk transaksi ke outlet.
-    // Untuk transaksi Umum (tanpa outletName), baris ini dikosongkan.
+    // Header baris bawah:
+    // - Jika ada outletName & buyerPhone ->
+    //     baris 1: outletName (mis. "Pembeli: BUDI")
+    //     baris 2: No. Telp
+    //     baris 3: tanggal
+    // - Jika hanya outletName -> nama + tanggal
+    // - Jika tidak ada outletName -> hanya tanggal sedikit dinaikkan
     if (outletName) {
       doc.setFontSize(11);
-      doc.text(outletName, pageWidth / 2, 43, { align: "center" });
+      doc.text(outletName, pageWidth / 2, 42, { align: "center" });
+
+      let currentY = 47;
       doc.setFont("helvetica", "normal");
+      doc.setFontSize(9.5);
+
+      if (buyerPhone) {
+        const phoneLine = `No. Telp: ${buyerPhone}`;
+        doc.text(phoneLine, pageWidth / 2, currentY, { align: "center" });
+        currentY += 5;
+      }
+
       doc.setFontSize(10);
-      doc.text(tanggal, pageWidth / 2, 48, { align: "center" });
+      doc.text(tanggal, pageWidth / 2, currentY, { align: "center" });
     } else {
       // Jika tidak ada outletName, tanggal digeser sedikit naik agar proporsional
       doc.setFont("helvetica", "normal");
@@ -320,14 +337,23 @@ const generateSuratJalanPdf = async (opts: {
     doc.setFontSize(12);
     doc.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
 
-    // Nama outlet hanya ditampilkan untuk transaksi ke outlet.
-    // Untuk transaksi Umum (tanpa outletName), baris ini di-skip.
+    // Pola sama seperti Surat Jalan: outletName + optional No. Telp + tanggal
     if (outletName) {
       doc.setFontSize(11);
-      doc.text(outletName, pageWidth / 2, 43, { align: "center" });
+      doc.text(outletName, pageWidth / 2, 42, { align: "center" });
+
+      let currentY = 47;
       doc.setFont("helvetica", "normal");
+      doc.setFontSize(9.5);
+
+      if (buyerPhone) {
+        const phoneLine = `No. Telp: ${buyerPhone}`;
+        doc.text(phoneLine, pageWidth / 2, currentY, { align: "center" });
+        currentY += 5;
+      }
+
       doc.setFontSize(10);
-      doc.text(tanggal, pageWidth / 2, 48, { align: "center" });
+      doc.text(tanggal, pageWidth / 2, currentY, { align: "center" });
     } else {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
@@ -2383,11 +2409,18 @@ export default function POSPage() {
 
             // Nama yang muncul di header Surat Jalan & Invoice:
             // - Transaksi ke outlet  -> nama outlet
-            // - Transaksi Umum       -> teks literal "UMUM"
-            const outletNameForSuratJalan =
-              transactionDestinationType === "umum"
-                ? "UMUM"
-                : outletDataForSuratJalan.name || "Outlet";
+            // - Transaksi Umum       -> "Pembeli: {NAMA_PEMBELI}" (uppercase)
+            let outletNameForSuratJalan: string;
+            if (transactionDestinationType === "umum") {
+              const buyerNameUpper = (payerName || "UMUM")
+                .toString()
+                .trim()
+                .toUpperCase();
+              outletNameForSuratJalan = `Pembeli: ${buyerNameUpper}`;
+            } else {
+              outletNameForSuratJalan =
+                (outletDataForSuratJalan.name as string) || "Outlet";
+            }
 
             // Ambil setting surat jalan untuk outlet ini (background & text color)
             let headerBgColorHex: string | undefined;
@@ -2419,6 +2452,10 @@ export default function POSPage() {
             await generateSuratJalanPdf({
               warehouseSaleId,
               outletName: outletNameForSuratJalan,
+              buyerPhone:
+                transactionDestinationType === "umum"
+                  ? normalizeToPlus62(payerWhatsapp || whatsappReceipt || "")
+                  : undefined,
 
               items: cartItems.map((item) => ({
                 sku: (item as any).sku || (item as any).code || String(item.id),

@@ -159,6 +159,7 @@ export default function ForecastingWarehousePage() {
 
     const base = displayedData.details.slice();
 
+    // Always apply text search first
     let rows = base.filter((item) => {
       const term = searchTerm.trim().toLowerCase();
       if (term) {
@@ -169,8 +170,15 @@ export default function ForecastingWarehousePage() {
       return true;
     });
 
+    // Then apply exportMode as an additional filter so dropdown also works as table filter
+    if (exportMode === 'critical_only') {
+      rows = rows.filter((item) => item.rekomendasiKirim > 0);
+    }
+    // 'current_view' and 'all_sku' do not add extra filter here;
+    // 'all_sku' behavior is handled explicitly in export so table still respects search.
+
     return rows;
-  }, [displayedData, searchTerm]);
+  }, [displayedData, searchTerm, exportMode]);
 
   const resetFilters = () => {
     setSearchTerm("");
@@ -188,19 +196,13 @@ export default function ForecastingWarehousePage() {
     let sourceRows: DetailItem[] = [];
     const currentBlock = data[view];
 
-    if (exportMode === 'current_view') {
-      // Export tampilan saat ini (mengikuti filter & search aktif)
+    if (exportMode === 'current_view' || exportMode === 'critical_only') {
+      // Export tampilan saat ini (mengikuti filter & search aktif, termasuk filter kritis jika dipilih)
       if (!filteredDetails.length) return;
       sourceRows = filteredDetails;
     } else if (exportMode === 'all_sku') {
-      // Export semua SKU di blok minggu ini / minggu lalu (tanpa filter)
+      // Export semua SKU di blok minggu ini / minggu lalu (tanpa filter search / kritis)
       sourceRows = currentBlock?.details || [];
-      if (!sourceRows.length) return;
-    } else if (exportMode === 'critical_only') {
-      // Export hanya SKU kritis: Defisit + Risky, dari blok aktif
-      sourceRows = (currentBlock?.details || []).filter(
-        (item) => item.rekomendasiKirim > 0
-      );
       if (!sourceRows.length) return;
     }
 
