@@ -85,7 +85,7 @@ const SearchableSelect = ({ options, value, onChange, placeholder = "Pilih..." }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               autoFocus
-              onClick={(e) => e.stopPropagation()} 
+              onClick={(e) => e.stopPropagation()}
             />
           </div>
           <div className="py-1">
@@ -154,6 +154,7 @@ export default function TransactionPage() {
       const filterOutletStr = selectedOutlet === 'all' ? 'Semua' : outlets.find((o) => o.id === selectedOutlet)?.name || '-';
       const filterStatusStr = selectedStatus === 'all' ? 'Semua' : selectedStatus;
 
+      // --- Sheet 1: Data Transaksi (Existing) ---
       const headers = ["No", "No. Order", "Waktu", "Outlet", "Pelanggan", "Status", "Metode Bayar", "Total Nominal", "Keterangan"];
       const rows = filteredData.map((item, index) => [
         index + 1,
@@ -167,7 +168,7 @@ export default function TransactionPage() {
         item.note || "-",
       ]);
 
-      const aoa: any[][] = [
+      const aoaTransactions: any[][] = [
         ["LAPORAN TRANSAKSI"],
         [`Tanggal Cetak: ${dateStr}`],
         [`Filter Status: ${filterStatusStr}`],
@@ -177,9 +178,103 @@ export default function TransactionPage() {
         ...rows,
       ];
 
-      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      const wsTransactions = XLSX.utils.aoa_to_sheet(aoaTransactions);
+
+      // --- Sheet 2: Ringkasan (New) ---
+
+      // 1. Calculate Sumber Pemasukan (Payment Method Summary)
+      const paymentSummaryMap: Record<string, number> = {};
+
+      // Only process VALID (Success) transactions for revenue summary? 
+      // Usually summaries reflect the 'filteredData' but typically revenue matches 'validData'.
+      // The user prompt implies "Sumber Pemasukan", so I should probably use validData (success transactions).
+      // If the filter includes 'failed', we shouldn't count it as Pemasukan.
+      // Let's use validData for Income, or check current filter?
+      // Given context of "Pemasukan", I will use `validData` which is already filtered by status=success if 'all' is selected, 
+      // or just the filtered list if specific status selected. 
+      // Safest is to filter by status='success' explicitly for "Pemasukan".
+
+      const successTransactions = filteredData.filter(t => t.status === 'success');
+
+      successTransactions.forEach(t => {
+        const method = t.payment_method_name || "Lainnya";
+        paymentSummaryMap[method] = (paymentSummaryMap[method] || 0) + Number(t.total_amount || 0);
+      });
+
+      const paymentRows = Object.entries(paymentSummaryMap).map(([method, total], idx) => [
+        idx + 1,
+        method,
+        `Rp ${total.toLocaleString("id-ID")}`
+      ]);
+
+      // 2. Calculate Ringkasan Menu Terjual (Menu Item Summary)
+      const menuSummaryMap: Record<string, number> = {};
+
+      successTransactions.forEach(t => {
+        if (t.items && Array.isArray(t.items)) {
+          t.items.forEach(item => {
+            const name = item.menu_name || "Unknown Item";
+            menuSummaryMap[name] = (menuSummaryMap[name] || 0) + Number(item.qty || 0);
+          });
+        }
+      });
+
+      // Sort by qty desc
+      const menuRows = Object.entries(menuSummaryMap)
+        .sort((a, b) => b[1] - a[1])
+        .map(([name, qty], idx) => [
+          idx + 1,
+          name,
+          qty,
+          "pcs"
+        ]);
+
+      // Construct Sheet 2 Data
+      // Helper for date formatting
+      const formatDate = (d: string) => d ? new Date(d).toLocaleDateString("id-ID", { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+
+      let periodStr = "Semua Waktu";
+      if (startDate && endDate) {
+        periodStr = `${formatDate(startDate)} s/d ${formatDate(endDate)}`;
+      } else if (startDate) {
+        periodStr = `Dari ${formatDate(startDate)}`;
+      } else if (endDate) {
+        periodStr = `Sampai ${formatDate(endDate)}`;
+      }
+
+      // Section 1: Sumber Pemasukan
+      const summaryData: any[][] = [
+        ["RINGKASAN LAPORAN"],
+        [`Tanggal Cetak: ${dateStr}`],
+        [`Periode: ${periodStr}`],
+        [`Filter Status: ${filterStatusStr}`],
+        [`Filter Outlet: ${filterOutletStr}`],
+        [],
+        ["SUMBER PEMASUKAN"],
+        ["No", "Sumber Pemasukan", "Jumlah"], // Headers
+        ...paymentRows,
+        [], // Empty Row
+        [], // Empty Row
+        ["RINGKASAN MENU TERJUAL"],
+        ["No", "Ringkasan menu terjual", "Qnty", "Satuan"], // Headers
+        ...menuRows
+      ];
+
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+
+      // Styling for Summary Sheet (Optional but good for "Premium" feel)
+      // We can apply simple column widths
+      wsSummary['!cols'] = [
+        { wch: 5 },  // No
+        { wch: 30 }, // Name columns
+        { wch: 15 }, // Amount/Qty
+        { wch: 10 }  // Satuan
+      ];
+
+      // Create Workbook and append sheets
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Data Transaksi');
+      XLSX.utils.book_append_sheet(wb, wsTransactions, 'Data Transaksi');
+      XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan');
 
       const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
       const fileName = `Laporan_Transaksi_${dateStr.replace(/ /g, "_")}.xlsx`;
@@ -342,13 +437,16 @@ export default function TransactionPage() {
   );
 
   const chartData = useMemo(() => {
-    const counts: Record<string, number> = {};
+    const stats: Record<string, { count: number; total: number }> = {};
     filteredData.forEach((t) => {
       const method = t.payment_method_name || "Tidak Diketahui";
-      counts[method] = (counts[method] || 0) + 1;
+      if (!stats[method]) stats[method] = { count: 0, total: 0 };
+      stats[method].count += 1;
+      // Only add to total if it's a valid amount? User wants 'Nominal', assuming total_amount.
+      stats[method].total += Number(t.total_amount || 0);
     });
-    return Object.entries(counts)
-      .map(([name, value]) => ({ name, value }))
+    return Object.entries(stats)
+      .map(([name, data]) => ({ name, value: data.count, total: data.total }))
       .sort((a, b) => b.value - a.value);
   }, [filteredData]);
 
@@ -405,6 +503,19 @@ export default function TransactionPage() {
         .recharts-wrapper path { outline: none !important; }
         .recharts-surface:focus { outline: none !important; }
         .recharts-layer:focus { outline: none !important; }
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background-color: #e2e8f0;
+          border-radius: 20px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+          background-color: #cbd5e1;
+        }
       `}</style>
       <div className="text-xl font-semibold text-[#1d2430] mb-2">Transaksi</div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
@@ -440,11 +551,27 @@ export default function TransactionPage() {
 
           <div className="flex flex-col sm:flex-row items-center gap-4 h-full">
             {/* Chart Area */}
-            <div className="relative w-[180px] h-[180px] flex-shrink-0">
+            <div className="relative w-[200px] h-[200px] flex-shrink-0">
               {/* Center Text */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10">
-                <span className="text-[10px] text-gray-400 font-medium uppercase tracking-wide">Total</span>
-                <span className="text-xl font-bold text-gray-800">{totalTransaksi}</span>
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10 transition-all duration-300">
+                <span className="text-[10px] text-gray-500 font-medium uppercase tracking-wide mb-1 px-2 text-center truncate w-full">
+                  {pieIndex !== undefined && chartData[pieIndex] ? chartData[pieIndex].name : "Total"}
+                </span>
+
+                {/* Count */}
+                <div className="flex items-baseline gap-1">
+                  <span className="text-2xl font-bold text-gray-900 transition-all duration-300 leading-none">
+                    {pieIndex !== undefined && chartData[pieIndex] ? chartData[pieIndex].value : totalTransaksi}
+                  </span>
+                  <span className="text-xs text-gray-400 font-medium">Trx</span>
+                </div>
+
+                {/* Nominal */}
+                <span className="text-xs font-semibold text-gray-500 mt-1 transition-all duration-300">
+                  {pieIndex !== undefined && chartData[pieIndex]
+                    ? formatRp(chartData[pieIndex].total)
+                    : formatRp(totalNominal)}
+                </span>
               </div>
 
               {chartData.length > 0 ? (
@@ -454,9 +581,9 @@ export default function TransactionPage() {
                       data={chartData}
                       cx="50%"
                       cy="50%"
-                      innerRadius={60}
-                      outerRadius={80}
-                      paddingAngle={3}
+                      innerRadius={65}
+                      outerRadius={85}
+                      paddingAngle={4}
                       dataKey="value"
                       onMouseEnter={(_, index) => setPieIndex(index)}
                       onMouseLeave={() => setPieIndex(undefined)}
@@ -472,17 +599,14 @@ export default function TransactionPage() {
                           style={{
                             outline: 'none',
                             filter: pieIndex === index ? 'drop-shadow(0px 4px 6px rgba(0,0,0,0.15))' : 'none',
-                            opacity: pieIndex !== undefined && pieIndex !== index ? 0.6 : 1,
+                            opacity: pieIndex !== undefined && pieIndex !== index ? 0.4 : 1,
                             transition: 'all 0.3s ease'
                           }}
                           className="transition-all duration-300"
                         />
                       ))}
                     </Pie>
-                    <Tooltip
-                      cursor={false}
-                      contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                    />
+                    {/* Tooltip removed to avoid clutter as per user request */}
                   </PieChart>
                 </ResponsiveContainer>
               ) : (
@@ -493,29 +617,31 @@ export default function TransactionPage() {
             </div>
 
             {/* Custom Legend */}
-            <div className="flex-1 w-full flex flex-col justify-center gap-2 overflow-y-auto max-h-[200px] pr-1">
+            <div className="flex-1 w-full flex flex-col gap-2 overflow-y-auto max-h-[220px] pr-2 custom-scrollbar">
               {chartData.map((entry, index) => (
                 <div
                   key={index}
-                  className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all ${pieIndex === index ? 'bg-gray-50 ring-1 ring-gray-200' : 'hover:bg-gray-50'
+                  className={`flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition-all border border-transparent ${pieIndex === index
+                    ? 'bg-blue-50 border-blue-100 shadow-sm'
+                    : 'hover:bg-gray-50 border-gray-50'
                     }`}
                   onMouseEnter={() => setPieIndex(index)}
                   onMouseLeave={() => setPieIndex(undefined)}
                   onClick={() => setSelectedMethodDetail(entry.name)}
                 >
-                  <div className="flex items-center gap-2 overflow-hidden">
+                  <div className="flex items-center gap-3 overflow-hidden">
                     <div
-                      className="w-3 h-3 rounded-full flex-shrink-0 shadow-sm"
+                      className="w-2.5 h-2.5 rounded-full flex-shrink-0 shadow-sm"
                       style={{ backgroundColor: COLORS[index % COLORS.length] }}
                     />
-                    <span className={`text-xs text-gray-600 truncate font-medium ${pieIndex === index ? 'text-gray-900' : ''}`}>
+                    <span className={`text-xs text-gray-700 truncate font-medium ${pieIndex === index ? 'text-blue-700' : ''}`}>
                       {entry.name}
                     </span>
                   </div>
                   <div className="flex items-center gap-3 text-xs">
-                    <span className="font-bold text-gray-700">{entry.value}</span>
-                    <span className="text-gray-400 w-8 text-right">
-                      {((entry.value / totalTransaksi) * 100).toFixed(0)}%
+                    <span className="font-bold text-gray-800">{entry.value}</span>
+                    <span className="text-gray-400 w-9 text-right font-medium">
+                      {((entry.value / (totalTransaksi || 1)) * 100).toFixed(0)}%
                     </span>
                   </div>
                 </div>
@@ -813,19 +939,19 @@ export default function TransactionPage() {
                 {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
                   let pageNum = i + 1;
                   if (totalPages > 5) {
-                     if(currentPage > 3) pageNum = currentPage - 2 + i;
-                     if(pageNum > totalPages) pageNum = totalPages - (4 - i); 
-                     // Fix negative page nums if currentPage is near end but totalPages huge
-                     if(pageNum < 1) pageNum = i + 1; 
+                    if (currentPage > 3) pageNum = currentPage - 2 + i;
+                    if (pageNum > totalPages) pageNum = totalPages - (4 - i);
+                    // Fix negative page nums if currentPage is near end but totalPages huge
+                    if (pageNum < 1) pageNum = i + 1;
                   }
-                  
+
                   return (
                     <button
                       key={pageNum}
                       onClick={() => setCurrentPage(pageNum)}
                       className={`w-7 h-7 flex items-center justify-center rounded text-xs border transition-colors
-                        ${currentPage === pageNum 
-                          ? "bg-blue-600 text-white border-blue-600" 
+                        ${currentPage === pageNum
+                          ? "bg-blue-600 text-white border-blue-600"
                           : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"}`}
                     >
                       {pageNum}
