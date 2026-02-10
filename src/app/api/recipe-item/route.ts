@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -32,7 +35,11 @@ export async function GET(request: Request) {
         WHERE COALESCE(ri.archived, FALSE) = FALSE
         ORDER BY ri.created_at DESC
       `);
-      return NextResponse.json(rows);
+      return NextResponse.json(rows, {
+        headers: {
+          'Cache-Control': 'no-store, max-age=0',
+        },
+      });
     }
 
     const rows = await query(
@@ -61,7 +68,11 @@ export async function GET(request: Request) {
       ORDER BY ri.created_at DESC`,
       [recipeId]
     );
-    return NextResponse.json(rows);
+    return NextResponse.json(rows, {
+      headers: {
+        'Cache-Control': 'no-store, max-age=0',
+      },
+    });
   } catch (error) {
     console.error('Error fetching recipe items:', error);
     return NextResponse.json({ error: 'Failed to fetch recipe items' }, { status: 500 });

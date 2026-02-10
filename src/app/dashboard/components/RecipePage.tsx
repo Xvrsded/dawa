@@ -1243,16 +1243,22 @@ export default function RecipePage() {
     });
   };
 
+  const resolveRecipeItemName = (item: any) => {
+    if (item?.item_name) return item.item_name;
+    const fallback = bahanList.find((b) => b.id === item?.item_id)?.nama_bahan;
+    return fallback || 'Unknown';
+  };
+
   // Helper function to get display name for items
   const getItemDisplayName = (item: any, hasChildren: boolean = false) => {
-    const baseName = item.item_name || 'Unknown';
+    const baseName = resolveRecipeItemName(item);
     // Only add "Default" suffix if there are optional children
     return hasChildren ? `${baseName} Default` : baseName;
   };
 
   // Helper function to get optional item display name
   const getOptionalItemDisplayName = (item: any, optionalIndex: number) => {
-    const baseName = item.item_name || 'Unknown';
+    const baseName = resolveRecipeItemName(item);
     return optionalIndex === 1 ? `${baseName} Optional` : `${baseName} Optional ${optionalIndex}`;
   };
 
@@ -4323,7 +4329,7 @@ export default function RecipePage() {
                               )
                               .map((item) => (
                                 <option key={item.id} value={item.id}>
-                                  {item.item_name || 'Unknown'}
+                                  {resolveRecipeItemName(item)}
                                 </option>
                               ))}
                           </select>
@@ -4791,7 +4797,7 @@ export default function RecipePage() {
                             <tr key={item.id} className="hover:bg-gray-50 border-b border-gray-100">
                               <td className="p-2">
                                 <div className="font-medium text-xs text-orange-600">
-                                  {item.item_name || 'Unknown'} Optional
+                                  {resolveRecipeItemName(item)} Optional
                                 </div>
                               </td>
                               <td className="p-2 text-xs text-orange-600">

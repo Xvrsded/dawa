@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -39,7 +42,7 @@ export async function GET(request: Request) {
         ri.updated_at,
         ri.archived
       FROM recipe_item ri
-      LEFT JOIN item i ON ri.item_id = i.id AND COALESCE(i.archived, FALSE) = FALSE
+      LEFT JOIN item i ON ri.item_id = i.id
       LEFT JOIN unit u ON ri.unit_basic_id = u.id AND COALESCE(u.archived, FALSE) = FALSE
       LEFT JOIN unit uc ON ri.unit_convert = uc.id AND COALESCE(uc.archived, FALSE) = FALSE
       WHERE 1=1
@@ -92,7 +95,11 @@ export async function GET(request: Request) {
     const result = await query(queryText, queryParams);
 
     console.log('Successfully fetched', result.length, 'recipe items');
-    return NextResponse.json(result);
+    return NextResponse.json(result, {
+      headers: {
+        'Cache-Control': 'no-store, max-age=0',
+      },
+    });
   } catch (error) {
     console.error('Error fetching recipe items:', error);
     return NextResponse.json({ error: `Failed to fetch recipe items: ${error instanceof Error ? error.message : 'Unknown error'}` }, { status: 500 });
@@ -189,7 +196,7 @@ export async function POST(request: Request) {
         ri.updated_at,
         ri.archived
       FROM recipe_item ri
-      LEFT JOIN item i ON ri.item_id = i.id AND COALESCE(i.archived, FALSE) = FALSE
+      LEFT JOIN item i ON ri.item_id = i.id
       LEFT JOIN unit u ON ri.unit_basic_id = u.id AND COALESCE(u.archived, FALSE) = FALSE
       LEFT JOIN unit uc ON ri.unit_convert = uc.id AND COALESCE(uc.archived, FALSE) = FALSE
       WHERE ri.id = $1
