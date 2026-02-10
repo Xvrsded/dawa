@@ -8,7 +8,7 @@ import {
   XIcon,
   RotateCcwIcon,
   EyeIcon,
-} from '../../../components/Icons';
+} from '../../components/Icons';
 
 interface DeletedItem {
   id: string;

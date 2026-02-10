@@ -12,7 +12,7 @@ import {
   ShoppingBagIcon,
   TrendingUpIcon,
   InfoIcon
-} from "../../../components/Icons";
+} from "../../components/Icons";
 
 interface SalesReport {
   id: string;

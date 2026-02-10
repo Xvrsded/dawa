@@ -11,7 +11,7 @@ import {
   XIcon,
   DownloadIcon,
   AlertCircleIcon
-} from "../../../components/Icons";
+} from "../../components/Icons";
 
 interface Outlet {
   id: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useAuth } from "../../../contexts/AuthContext";
+import { useAuth } from "../../contexts/AuthContext";
 
 const VIEW_TENANT_PERMISSION_ID = "96726a35-7e90-41c7-93e5-512f1f13c472";
 const EDIT_TENANT_PERMISSION_ID = "a72b9e38-d9a6-4594-abae-9db244d83954";

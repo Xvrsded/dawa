@@ -10,7 +10,7 @@ import {
   BuildingIcon,
   PackageIcon,
   TrendingUpIcon
-} from "../../../components/Icons";
+} from "../../components/Icons";
 
 interface PurchaseReport {
   id: string;

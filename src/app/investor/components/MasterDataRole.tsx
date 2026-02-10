@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useAuth } from "../../../contexts/AuthContext";
+import { useAuth } from "../../contexts/AuthContext";
 
 const VIEW_ROLE_PERMISSION_ID = "6796282a-a3c5-4c7a-97b3-cc25c66208e9";
 const EDIT_ROLE_PERMISSION_ID = "4717a498-fad5-4ab5-a3bc-628c233ccbc4";

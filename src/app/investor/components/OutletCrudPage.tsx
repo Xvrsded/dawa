@@ -16,7 +16,7 @@ import {
   UserIcon,
   BuildingIcon,
   HomeIcon
-} from "../../../components/Icons";
+} from "../../components/Icons";
 
 interface OutletData {
   id: string;

@@ -152,6 +152,7 @@ export async function PUT(req: Request) {
                 delta_qty,
                 new_qty: newQty
               });
+              
             } else {
               // Create new outlet_stock record
               await client.query(

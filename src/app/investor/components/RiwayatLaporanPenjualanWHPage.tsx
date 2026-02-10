@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import * as XLSX from "xlsx";
-import { SearchIcon, FilterIcon, DownloadIcon, CalendarIcon, BuildingIcon, ShoppingBagIcon, TrendingUpIcon } from "../../../components/Icons";
+import { SearchIcon, FilterIcon, DownloadIcon, CalendarIcon, BuildingIcon, ShoppingBagIcon, TrendingUpIcon } from "../../components/Icons";
 
 type Row = {
   id: string;
