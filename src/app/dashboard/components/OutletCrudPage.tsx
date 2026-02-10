@@ -3702,6 +3702,7 @@ export default function OutletCrudPage() {
                     </div>
 
                     <div className="max-h-60 overflow-y-auto space-y-2">
+                      
                       {(() => {
                         // Filter investors yang belum ada di form
                         const availableInvestors = existingInvestors
@@ -3823,3 +3824,4 @@ export default function OutletCrudPage() {
     </div>
   );
 }
+

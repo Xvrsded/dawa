@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { useAuth } from "../../../contexts/AuthContext";
+import { useAuth } from "../../contexts/AuthContext";
 
 const VIEW_USER_PERMISSION_ID = "4bfbe618-5fb9-4a78-b6c5-594ab9b44eef";
 const EDIT_USER_PERMISSION_ID = "5546c285-ce85-4a1e-8456-4501728db8b5";

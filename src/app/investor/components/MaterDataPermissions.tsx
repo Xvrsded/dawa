@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useAuth } from "../../../contexts/AuthContext";
+import { useAuth } from "../../contexts/AuthContext";
 
 const VIEW_PERMISSION_ID = "7ce1d43f-5286-445b-924b-f0b7e357629e";
 const EDIT_PERMISSION_ID = "ab327c39-7e46-44fb-9d5a-0fae53094c5e";

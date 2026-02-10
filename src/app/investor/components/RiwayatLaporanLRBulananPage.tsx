@@ -10,7 +10,7 @@ import {
   BuildingIcon,
   TrendingUpIcon,
   BarChartIcon
-} from "../../../components/Icons";
+} from "../../components/Icons";
 
 interface MonthlyLRReport {
   id: string;

@@ -4,41 +4,42 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { useAuth } from "../../contexts/AuthContext";
 import { useRouter, useParams } from "next/navigation";
-import ProductListPage from "./components/ProductListPage";
-import CategoryPage from "./components/CategoryPage";
-import PackagePage from "./components/PackagePage";
-import OthersPage from "./components/OthersPage";
+import ProductListPage from "../components/ProductListPage";
+import CategoryPage from "../components/CategoryPage";
+import PackagePage from "../components/PackagePage";
+import OthersPage from "../components/OthersPage";
 import DawaMonitoring from "../../monitoring/page";
 import PinSignal from "../../pin-signal/PinSignal";
-import VoucherDiscountPage from "./components/VoucherDiscountPage";
-import InventoryPage from "./components/InventoryPage";
-import SpecialTypePage from "./components/SpecialTypePage";
-import BarcodePage from "./components/BarcodePage";
-import DepositPage from "./components/DepositPage";
-import CustomersSuppliersPage from "./components/CustomersSuppliersPage";
-import AbsensiKaryawanPage from "./components/AbsensiKaryawanPage";
-import SalesPage from "./components/SalesPage";
-import IncomeExpensePage from "./components/IncomeExpensePage";
-import OutletCrudPage from "./components/OutletCrudPage";
-import RiwayatLaporanPembelianPage from "./components/RiwayatLaporanPembelianPage";
-import RiwayatLaporanPenjualanPage from "./components/RiwayatLaporanPenjualanPage";
-import LaporanLabaRugiPage from "./components/LaporanLabaRugiPage";
-import RiwayatLaporanLRBulananPage from "./components/RiwayatLaporanLRBulananPage";
+import VoucherDiscountPage from "../components/VoucherDiscountPage";
+import InventoryPage from "../components/InventoryPage";
+import SpecialTypePage from "../components/SpecialTypePage";
+import BarcodePage from "../components/BarcodePage";
+import DepositPage from "../components/DepositPage";
+import CustomersSuppliersPage from "../components/CustomersSuppliersPage";
+import AbsensiKaryawanPage from "../components/AbsensiKaryawanPage";
+import SalesPage from "../components/SalesPage";
+import IncomeExpensePage from "../components/IncomeExpensePage";
+import OutletCrudPage from "../components/OutletCrudPage";
+import RiwayatLaporanPembelianPage from "../components/RiwayatLaporanPembelianPage";
+import RiwayatLaporanPenjualanPage from "../components/RiwayatLaporanPenjualanPage";
+import LaporanLabaRugiPage from "../components/LaporanLabaRugiPage";
+import RiwayatLaporanLRBulananPage from "../components/RiwayatLaporanLRBulananPage";
 
-import MasterDataPage from "./components/MasterDataPage";
-import OperasionalPage from "./components/OperasionalPage";
-import InventoryManagementPage from "./components/InventoryManagementPage";
-import RiwayatLaporanPenjualanWHPage from "./components/RiwayatLaporanPenjualanWHPage";
-import RiwayatLaporanPembelianWHPage from "./components/RiwayatLaporanPembelianWHPage";
-import TransactionPage from "./components/TransactionPage";
-import UserPage from "./components/MasterDataUser";
-import RolesPage from "./components/MasterDataRole";
-import PermissionsPage from "./components/MaterDataPermissions";
-import TenantPage from "./components/MasterDataTenant";
-import TopupApprovalPage from "./components/TopupApprovalPage";
-import TopupHistoryPage from "./components/TopupHistoryPage";
-import BankAccountsPage from "./components/BankAccountsPage";
-import WarehouseSaleBankAccountsPage from "./components/WarehouseSaleBankAccountsPage";
+import MasterDataPage from "../components/MasterDataPage";
+import OperasionalPage from "../components/OperasionalPage";
+import InventoryManagementPage from "../components/InventoryManagementPage";
+import RiwayatLaporanPenjualanWHPage from "../components/RiwayatLaporanPenjualanWHPage";
+import RiwayatLaporanPembelianWHPage from "../components/RiwayatLaporanPembelianWHPage";
+import TransactionPage from "../components/TransactionPage";
+import UserPage from "../components/MasterDataUser";
+import RolesPage from "../components/MasterDataRole";
+import PermissionsPage from "../components/MaterDataPermissions";
+import TenantPage from "../components/MasterDataTenant";
+import TopupApprovalPage from "../components/TopupApprovalPage";
+import TopupHistoryPage from "../components/TopupHistoryPage";
+import BankAccountsPage from "../components/BankAccountsPage";
+import WarehouseSaleBankAccountsPage from "../components/WarehouseSaleBankAccountsPage";
+import InfoBantuanContent from "../components/InfoBantuanContent";
 import {
   HomeIcon,
   PackageIcon,
@@ -72,8 +73,8 @@ import {
 } from "../../components/Icons";
 import DatabaseConnectionPopup from "../../components/DatabaseConnectionPopup";
 import ResetFitur from "../../ResetFitur/ResetFitur";
-import RecipePage from "./components/RecipePage";
-import RecycleBinPage from "./components/RecycleBinPage";
+import RecipePage from "../components/RecipePage";
+import RecycleBinPage from "../components/RecycleBinPage";
 
 function getInitial(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -683,7 +684,7 @@ export default function InvestorDynamicPage() {
     () => [
       {
         key: "dashboard",
-        title: "Dasbor",
+        title: "Dasboard",
         icon: <HomeIcon className="w-5 h-5" />,
         badge: "13 Hari",
         items: [] as string[],
@@ -799,158 +800,7 @@ export default function InvestorDynamicPage() {
 
   return (
     <div className="min-h-screen bg-[#f5f7fb] text-[#212121]">
-      {/* TOPBAR */}
-      <div
-        className={`sticky top-0 z-30 h-14 bg-[#1283e3] text-white flex items-center px-2 sm:px-4 shadow transition-[margin] duration-300 ease-in-out ${
-          open ? "md:ml-72" : "md:ml-16"
-        }`}
-      >
-        <button
-          aria-label="menu"
-          className="mr-2 sm:mr-3"
-          onClick={() => setOpen(!open)}
-        >
-          <MenuIcon className="w-5 h-5 sm:w-6 sm:h-6" />
-        </button>
-        <div
-          className={`font-semibold text-sm sm:text-lg lg:text-xl truncate flex-1 min-w-0 ${
-            open ? "hidden md:block" : ""
-          }`}
-        >
-          {currentPage === "dashboard" && "Dasbor"}
-          {currentPage === "produk" &&
-            currentSubPage === "Produk" &&
-            "Katalog Produk / Daftar Produk"}
-          {currentPage === "produk" &&
-            currentSubPage === "Kategori" &&
-            "Katalog Produk / Grup Produk"}
-          {currentPage === "produk" &&
-            currentSubPage === "Promo" &&
-            "Katalog Produk / Promo Produk"}
-          {currentPage === "produk" &&
-            currentSubPage === "Brand" &&
-            "Katalog Produk / Product Others"}
-          {currentPage === "produk" &&
-            currentSubPage === "Inventori" &&
-            "Produk & Inventori / Inventori"}
-          {currentPage === "produk" &&
-            !["Produk", "Kategori", "Promo", "Brand", "Inventori"].includes(
-              currentSubPage
-            ) &&
-            `Produk & Inventori / ${currentSubPage}`}
-          {currentPage === "transaksi" &&
-            currentSubPage?.startsWith("Penjualan:") &&
-            `Penjualan / ${currentSubPage.split(":")[1]}`}
-          {currentPage === "transaksi" &&
-            currentSubPage?.startsWith("Pendapatan/Pengeluaran:") &&
-            `Income & Expense / ${currentSubPage.split(":")[1]}`}
-          {currentPage === "transaksi" &&
-            currentSubPage === "Transaction" &&
-            "Transaksi & Pembayaran / Transaction"}
-          {currentPage === "pelanggan" &&
-            (currentSubPage === "Tipe Pelanggan"
-              ? "Pelanggan / Tipe Pelanggan"
-              : "Pelanggan / Pelanggan")}
-          {currentPage === "kepegawaian" &&
-            currentSubPage === "Absensi Karyawan" &&
-            "Kepegawaian / Absensi Karyawan"}
-          {currentPage === "recipe" &&
-            currentSubPage === "Recipe" &&
-            "Recipe Management / Recipe"}
-          {/* Laporan titles removed */}
-          {currentPage === "outlet-crud" &&
-            currentSubPage === "Kelola Outlet" &&
-            "CRUD Akun Outlet / Kelola Outlet"}
-          {currentPage === "laporan" &&
-            currentSubPage === "Riwayat Laporan Pembelian Outlet" &&
-            "Laporan & Pembukuan / Riwayat Laporan Pembelian Outlet"}
-          {currentPage === "laporan" &&
-            currentSubPage === "Riwayat Laporan Penjualan Outlet" &&
-            "Laporan & Pembukuan / Riwayat Laporan Penjualan Outlet"}
-          {currentPage === "laporan" &&
-            currentSubPage === "Riwayat Laporan Penjualan WH" &&
-            "Laporan & Pembukuan / Riwayat Laporan Penjualan WH"}
-          {currentPage === "laporan" &&
-            currentSubPage === "Riwayat Laporan Pembelian WH" &&
-            "Laporan & Pembukuan / Riwayat Laporan Pembelian WH"}
-          {currentPage === "laporan" &&
-            currentSubPage === "Laporan Laba Rugi" &&
-            "Laporan & Pembukuan / Laporan Laba Rugi"}
-          {currentPage === "laporan" &&
-            currentSubPage === "Riwayat Laporan L/R Bulanan" &&
-            "Laporan & Pembukuan / Riwayat Laporan L/R Bulanan"}
-          
-          {currentPage === "master-data" &&
-            "Master Data Management"}
-          {currentPage === "data-master" &&
-            currentSubPage === "User" &&
-            "Data Master / User"}
-          {currentPage === "data-master" &&
-            currentSubPage === "Role" &&
-            "Data Master / Role"}
-          {currentPage === "data-master" &&
-            currentSubPage === "Permissions" &&
-            "Data Master / Permissions"}
-          {currentPage === "data-master" &&
-            currentSubPage === "Tenant" &&
-            "Data Master / Tenant"}
-          {currentPage === "pin-sprint-dashboard" &&
-            currentSubPage === "Setting Pin Sprint Dashboard" &&
-            "Setting Pin Sprint Dashboard"}
-          {currentPage === "recycle-bin" &&
-            "Recycle Bin"}
-          {currentPage === "operasional" &&
-            (currentSubPage === "Approval Petty Cash"
-              ? "Maintenance/Teknisi Ops / Approval Petty Cash"
-              : currentSubPage === "History Petty Cash"
-              ? "Maintenance/Teknisi Ops / History Petty Cash"
-              : currentSubPage === "Rekening Bank Petty Cash"
-              ? "Maintenance/Teknisi Ops / Rekening Bank Petty Cash"
-              : "Maintenance/Teknisi Ops")}
-          {currentPage === "warehouse" &&
-            (currentSubPage === "Rekening Bank Transaksi Warehouse"
-              ? "Warehouse / Rekening Bank Transaksi Warehouse"
-              : "Warehouse")}
-          {currentPage === "inventory" &&
-            "Inventory Management"}
-        </div>
-        <div
-          className={`ml-auto items-center gap-1 sm:gap-2 lg:gap-4 ${
-            open ? "hidden md:flex" : "flex"
-          }`}
-        >
-          {/* Pencari Pintar pill - hidden on mobile */}
-          <button
-            onClick={() => {
-              setSearchOpen(true);
-              setTimeout(() => {
-                const el = document.getElementById("smart-search-input");
-                el?.focus();
-              }, 0);
-            }}
-            className="hidden lg:flex items-center gap-2 bg-white/20 rounded-full h-9 pl-3 pr-4 hover:bg-white/30 active:scale-95 transition-all duration-200 ease-out"
-          >
-            <SearchIcon className="w-4 h-4 text-white/95" />
-            <span className="text-white font-semibold">Pencari Pintar</span>
-          </button>
-          {/* Search icon for mobile */}
-          <button
-            onClick={() => {
-              setSearchOpen(true);
-              setTimeout(() => {
-                const el = document.getElementById("smart-search-input");
-                el?.focus();
-              }, 0);
-            }}
-            className="lg:hidden p-1 hover:bg-white/20 active:scale-95 rounded transition-all duration-200 ease-out"
-          >
-            <SearchIcon className="w-5 h-5" />
-          </button>
-          
-          {/* Signal Indicator */}
-          <PinSignal showLatency={true} className="ml-2" />
-        </div>
-      </div>
+
 
       {/* Account pill and dropdown removed per request */}
 
@@ -962,468 +812,10 @@ export default function InvestorDynamicPage() {
         />
       )}
 
-      {/* SIDEBAR */}
-      <div
-        className={`fixed inset-y-0 left-0 ${
-          open ? "w-72" : "w-16"
-        } bg-white border-r border-[#e6eef7] transition-all duration-300 ease-in-out z-30 ${
-          open ? "translate-x-0" : "-translate-x-full"
-        } md:translate-x-0`}
-      >
-        {open ? (
-          <div className="h-full flex flex-col">
-            <div className="px-4 pt-4 mb-3">
-              <div className="bg-gradient-to-r from-[#1283e3] via-[#0f6bb8] to-[#1283e3] bg-[length:200%_100%] animate-gradient-shift text-white rounded-2xl p-3 shadow-lg transition-all duration-500 ease-in-out">
-                <button
-                  className="w-full flex items-center justify-between transition-all duration-300 ease-in-out hover:bg-white/10 rounded-xl p-2 cursor-pointer"
-                  onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-                >
-                  <div className="flex-1 text-center">
-                    <div className="font-semibold leading-tight transition-colors duration-300">
-                      {(user?.full_name || user?.username) ?? "-"}
-                    </div>
-                    <div className="text-xs opacity-90 transition-opacity duration-300">
-                      Investor
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div
-                      className="w-10 h-10 rounded-full flex items-center justify-center ring-2 ring-white/40 shadow-md transition-all duration-300 hover:ring-white/60 hover:shadow-lg"
-                      style={{ backgroundColor: avatarBg }}
-                    >
-                      <span className="text-white font-bold transition-transform duration-300">{initial}</span>
-                    </div>
-                    <ChevronDownIcon
-                      className={`w-4 h-4 transition-all duration-300 ease-in-out ${
-                        profileDropdownOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </div>
-                </button>
-
-                {/* Profile Dropdown Menu */}
-                <div
-                  className={`${profileDropdownOpen ? "mt-3" : "mt-0"} overflow-hidden smooth-dropdown ${
-                    profileDropdownOpen
-                      ? "max-h-96 opacity-100"
-                      : "max-h-0 opacity-0"
-                  }`}
-                >
-                  <div className="bg-white/10 rounded-lg p-2 space-y-1">
-                    <button
-                      onClick={() => {
-                        // init profile form value ketika modal dibuka
-                        setProfileUsername(user?.username || "");
-                        setProfilePhone(user?.phone || "");
-                        setProfileEmail(user?.email || "");
-                        setProfileEditMode(false);
-                        setProfileError(null);
-                        setShowProfileModal(true);
-                        setProfileDropdownOpen(false);
-                      }}
-                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/20 transition-all duration-200 ease-in-out text-left cursor-pointer"
-                    >
-                      <UserIcon className="w-4 h-4" />
-                      <span>Profil</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setNewPassword("");
-                        setConfirmPassword("");
-                        setPasswordError(null);
-                        setPasswordSuccess(null);
-                        setShowPasswordModal(true);
-                        setProfileDropdownOpen(false);
-                      }}
-                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/20 transition-all duration-200 ease-in-out text-left cursor-pointer"
-                    >
-                      <LockIcon className="w-4 h-4" />
-                      <span>Ubah Password</span>
-                    </button>
-                    <button
-                      onClick={() => setShowLogoutConfirm(true)}
-                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-red-500/20 transition-all duration-200 ease-in-out text-left cursor-pointer text-red-200"
-                    >
-                      <LogoutIcon className="w-4 h-4" />
-                      <span>Keluar</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            
-            <div className="px-4 text-sm text-[#1c2331] overflow-y-auto flex-1 pr-3 scroll-smooth">
-              {sections.map((section) => (
-                <div key={section.key} className="mb-3">
-                  {section.key === "dashboard" ? (
-                    <>
-                      <button
-                        className={`w-full flex items-center justify-between rounded-xl px-3 py-3 mb-2 transition-all duration-200 ease-in-out ${
-                          currentPage === "dashboard"
-                            ? "bg-[#eef5ff] text-[#1283e3]"
-                            : "text-[#1d2430]/90 hover:bg-[#e9f6ff]"
-                        }`}
-                        onClick={() => {
-                          setCurrentPage("dashboard");
-                          setCurrentSubPage("");
-                          setActiveTab("produk");
-                        }}
-                        aria-current={
-                          currentPage === "dashboard" ? "page" : undefined
-                        }
-                      >
-                        <div className="flex items-center gap-3">
-                          <HomeIcon className="w-5 h-5" />
-                          <span className="font-medium">Dasbor</span>
-                        </div>
-                      </button>
-                      <div className="h-px bg-[#eef2f7] my-2 mx-1 rounded"></div>
-                    </>
-                  ) : section.key === "pelanggan" ? (
-                    <button
-                      className={`w-full flex items-center justify-between px-2 py-2 rounded-xl transition-all duration-200 ease-in-out ${
-                        currentPage === "pelanggan"
-                          ? "bg-[#e9f6ff] text-[#1283e3]"
-                          : "hover:bg-[#f2f7ff]"
-                      }`}
-                      onClick={() => {
-                        setCurrentPage("pelanggan");
-                        setCurrentSubPage("Pelanggan");
-                      }}
-                      aria-current={
-                        currentPage === "pelanggan" ? "page" : undefined
-                      }
-                    >
-                      <span className="flex items-center gap-3">
-                        <span>{section.icon}</span>
-                        <span className="font-medium">{section.title}</span>
-                      </span>
-                    </button>
-                  ) : section.key === "pin-sprint-dashboard" ? (
-                    <button
-                      className={`w-full flex items-center justify-between px-2 py-2 rounded-xl transition-all duration-200 ease-in-out ${
-                        currentPage === "pin-sprint-dashboard"
-                          ? "bg-[#e9f6ff] text-[#1283e3]"
-                          : "hover:bg-[#f2f7ff]"
-                      }`}
-                      onClick={() => {
-                        setCurrentPage("pin-sprint-dashboard");
-                        setCurrentSubPage("Setting Pin Sprint Dashboard");
-                      }}
-                      aria-current={
-                        currentPage === "pin-sprint-dashboard" ? "page" : undefined
-                      }
-                    >
-                      <span className="flex items-center gap-3">
-                        <span>{section.icon}</span>
-                        <span className="font-medium">{section.title}</span>
-                      </span>
-                    </button>
-                  ) : section.key === "recycle-bin" ? (
-                    <button
-                      className={`w-full flex items-center justify-between px-2 py-2 rounded-xl transition-all duration-200 ease-in-out ${
-                        currentPage === "recycle-bin"
-                          ? "bg-[#e9f6ff] text-[#1283e3]"
-                          : "hover:bg-[#f2f7ff]"
-                      }`}
-                      onClick={() => {
-                        setCurrentPage("recycle-bin");
-                        setCurrentSubPage("");
-                      }}
-                    >
-                      <span className="flex items-center gap-3">
-                        <span>{section.icon}</span>
-                        <span className="font-medium">{section.title}</span>
-                      </span>
-                    </button>
-                  ) : section.key === "info-bantuan" ? (
-                    <button
-                      className="w-full flex items-center justify-between px-2 py-2 rounded-xl transition-all duration-200 ease-in-out hover:bg-[#f2f7ff]"
-                      onClick={() => {
-                        router.push("/dashboard/info-bantuan");
-                      }}
-                    >
-                      <span className="flex items-center gap-3">
-                        <span>{section.icon}</span>
-                        <span className="font-medium">{section.title}</span>
-                      </span>
-                    </button>
-                  ) : (
-                    <button
-                      className="w-full flex items-center justify-between px-2 py-2 hover:bg-[#f2f7ff] rounded-xl transition-all duration-200 ease-in-out"
-                      onClick={() =>
-                        setExpanded((s) => ({
-                          ...s,
-                          [section.key]: !s[section.key],
-                        }))
-                      }
-                    >
-                      <span className="flex items-center gap-3">
-                        <span>{section.icon}</span>
-                        <span className="font-medium">{section.title}</span>
-                      </span>
-                      <ChevronDownIcon
-                        className={`w-4 h-4 chevron-smooth ${
-                          expanded[section.key] ? "rotate-180" : ""
-                        }`}
-                      />
-                    </button>
-                  )}
-                  {section.items.length > 0 &&
-                    section.key !== "pelanggan" &&
-                    section.key !== "dashboard" && (
-                      <div
-                        className={`rounded-2xl border border-[#edf1f6] bg-[#f6f7f9] ${
-                          expanded[section.key]
-                            ? "max-h-[800px] opacity-100"
-                            : "max-h-0 opacity-0"
-                        } overflow-hidden smooth-dropdown`}
-                      >
-                        <ul className="py-2">
-                          {section.items.map((item, index) => {
-                            const isLocked = false;
-                            const isActive =
-                              item === "Produk"
-                                ? currentPage === section.key &&
-                                  [
-                                    "Produk",
-                                    "Kategori",
-                                    "Paket",
-                                    "Brand",
-                                  ].includes(currentSubPage)
-                                : currentPage === section.key &&
-                                  (currentSubPage === item ||
-                                    (item === "Penjualan" &&
-                                      currentSubPage.startsWith("Penjualan")) ||
-                                    (item === "Pendapatan/Pengeluaran" &&
-                                      currentSubPage.startsWith(
-                                        "Pendapatan/Pengeluaran"
-                                      )));
-                            return (
-                              <li
-                                key={item}
-                                className={`px-4 h-12 flex items-center justify-between rounded-lg mb-2 last:mb-0 text-[15px] smooth-hover dropdown-item 
-                            ${
-                              isLocked
-                                ? "text-[#a0a8b3] bg-white cursor-not-allowed"
-                                : "cursor-pointer hover:bg-[#e9f6ff] hover:text-[#1283e3]"
-                            }
-                            ${
-                              isActive && !isLocked
-                                ? "bg-[#e9f6ff] text-[#1283e3] font-medium"
-                                : ""
-                            }
-                          `}
-                                onClick={() => {
-                                  if (isLocked) return;
-                                  setCurrentPage(section.key);
-                                  setCurrentSubPage(
-                                    item === "Penjualan"
-                                      ? "Penjualan:Pesanan Butuh Diproses"
-                                      : item === "Pendapatan/Pengeluaran"
-                                      ? "Pendapatan/Pengeluaran:Transaksi"
-                                      : item
-                                  );
-                                  if (item === "Produk") setActiveTab("produk");
-                                }}
-                              >
-                                <span>{item}</span>
-                                {/* no lock icon */}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    )}
-                </div>
-              ))}
-
-              
-            </div>
-            {/* ResetFitur pinned at the very bottom of expanded sidebar */}
-            <ResetFitur />
-          </div>
-        ) : (
-          <div className="h-full flex flex-col items-center py-3 gap-1 relative">
-            <div
-              className="w-12 h-12 rounded-full mb-2 cursor-pointer transition-colors flex items-center justify-center ring-2 ring-[#e6eef7]"
-              style={{ backgroundColor: avatarBg }}
-              onMouseEnter={(e) => {
-                clearHoverTimeout();
-                const rect = (
-                  e.currentTarget as HTMLDivElement
-                ).getBoundingClientRect();
-                setHoverY(rect.top + rect.height / 2);
-                setHoverSection("profile");
-              }}
-              onMouseLeave={() => {
-                clearHoverTimeout();
-                hoverTimeoutRef.current = window.setTimeout(() => {
-                  setHoverSection((prev) => (prev === "profile" ? null : prev));
-                }, 180);
-              }}
-            >
-              <span className="text-white font-bold">{initial}</span>
-            </div>
-            {sections.map((section) => (
-              <button
-                key={section.key}
-                className={`w-12 h-12 flex items-center justify-center rounded-lg hover:bg-[#f2f7ff] ${
-                  currentPage === section.key
-                    ? "bg-[#e9f6ff] text-[#1283e3]"
-                    : "text-[#1d2430]"
-                }`}
-                onMouseEnter={(e) => {
-                  clearHoverTimeout();
-                  const rect = (
-                    e.currentTarget as HTMLButtonElement
-                  ).getBoundingClientRect();
-                  setHoverY(rect.top + rect.height / 2);
-                  if (section.items.length > 0) setHoverSection(section.key);
-                }}
-                onMouseLeave={() => {
-                  clearHoverTimeout();
-                  hoverTimeoutRef.current = window.setTimeout(() => {
-                    setHoverSection((prev) =>
-                      prev === section.key ? null : prev
-                    );
-                  }, 180);
-                }}
-                onClick={() => {
-                  if (section.key === "dashboard") {
-                    setCurrentPage("dashboard");
-                    setCurrentSubPage("");
-                    setActiveTab("produk");
-                    return;
-                  }
-                  if (section.key === "pelanggan") {
-                    setCurrentPage("pelanggan");
-                    setCurrentSubPage("Pelanggan");
-                    return;
-                  }
-                  if (section.key === "pin-sprint-dashboard") {
-                    setCurrentPage("pin-sprint-dashboard");
-                    setCurrentSubPage("Setting Pin Sprint Dashboard");
-                    setOpen(true);
-                    return;
-                  }
-                  if (section.key === "recycle-bin") {
-                    setCurrentPage("recycle-bin");
-                    setCurrentSubPage("");
-                    setOpen(true);
-                    return;
-                  }
-                  if (section.key === "info-bantuan") {
-                    router.push("/dashboard/info-bantuan");
-                    return;
-                  }
-                  setOpen(true);
-                  setExpanded((s) => ({ ...s, [section.key]: true }));
-                }}
-                aria-label={section.title}
-              >
-                <span className="scale-110">{section.icon}</span>
-              </button>
-            ))}
-            {hoverSection && (
-              <div
-                className="fixed left-16 z-30"
-                onMouseEnter={() => {
-                  clearHoverTimeout();
-                  if (hoverSection) setHoverSection(hoverSection);
-                }}
-                onMouseLeave={() => {
-                  clearHoverTimeout();
-                  hoverTimeoutRef.current = window.setTimeout(
-                    () => setHoverSection(null),
-                    120
-                  );
-                }}
-                style={{ top: Math.max(56, hoverY - 120) }}
-              >
-                <div className="w-64 bg-white rounded-2xl shadow-xl border border-[#e7eef7] overflow-hidden popover-panel">
-                  {hoverSection === "profile" ? (
-                    <div className="py-2">
-                      <div className="px-4 py-3 border-b border-[#eef2f7]">
-                        <div className="font-semibold text-[#1d2430]">
-                          {(user?.full_name || user?.username) ?? "-"}
-                        </div>
-                        <div className="text-sm text-[#7b8595]">Management</div>
-                      </div>
-                      <ul className="py-2">
-                        <li className="px-4 h-11 flex items-center gap-3 text-[15px] hover:bg-[#f2f7ff] cursor-pointer popover-item">
-                          <UserIcon className="w-4 h-4" />
-                          <span>Profil</span>
-                        </li>
-                        <li
-                          className="px-4 h-11 flex items-center gap-3 text-[15px] hover:bg-[#f2f7ff] cursor-pointer popover-item"
-                          onClick={() => {
-                            setNewPassword("");
-                            setConfirmPassword("");
-                            setPasswordError(null);
-                            setPasswordSuccess(null);
-                            setShowPasswordModal(true);
-                            setHoverSection(null);
-                          }}
-                        >
-                          <LockIcon className="w-4 h-4" />
-                          <span>Ubah Password</span>
-                        </li>
-                        <li
-                          className="px-4 h-11 flex items-center gap-3 text-[15px] hover:bg-red-50 cursor-pointer popover-item text-red-600"
-                          onClick={() => {
-                            setHoverSection(null);
-                            setShowLogoutConfirm(true);
-                          }}
-                        >
-                          <LogoutIcon className="w-4 h-4" />
-                          <span>Keluar</span>
-                        </li>
-                      </ul>
-                    </div>
-                  ) : (
-                    <ul className="py-2">
-                      {sections
-                        .find((s) => s.key === hoverSection)
-                        ?.items.map((item) => (
-                          <li
-                            key={item}
-                            className="px-4 h-11 flex items-center justify-between text-[15px] hover:bg-[#f2f7ff] cursor-pointer popover-item"
-                            onClick={() => {
-                              setCurrentPage(hoverSection);
-                              setCurrentSubPage(
-                                item === "Penjualan"
-                                  ? "Penjualan:Pesanan Butuh Diproses"
-                                  : item === "Pendapatan/Pengeluaran"
-                                  ? "Pendapatan/Pengeluaran:Transaksi"
-                                  : item
-                              );
-                              if (item === "Produk") setActiveTab("produk");
-                              setExpanded((s) => ({
-                                ...s,
-                                [hoverSection]: true,
-                              }));
-                              setHoverSection(null);
-                            }}
-                          >
-                            {item}
-                          </li>
-                        ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            )}
-            {/* ResetFitur compact at bottom of collapsed sidebar */}
-            <ResetFitur compact />
-          </div>
-        )}
-      </div>
 
       {/* CONTENT */}
       <div
-        className={`p-2 sm:p-4 md:p-6 transition-[margin] duration-300 ease-in-out ${
+        className={`p-2 sm:p-4 md:p-6 transition-all duration-300 ease-in-out ${
           open ? "md:ml-72" : "md:ml-16"
         }`}
       >
@@ -1588,32 +980,14 @@ export default function InvestorDynamicPage() {
             </div>
 
             {/* Middle row: Penting Diperhatikan & Transaksi Terbaru */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6 min-h-90">
               {/* Penting Diperhatikan */}
               <div className="bg-white rounded-xl border border-[#e6eef7] p-4 flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-semibold text-[#111827]">Sprint Dashboard</div>
-                    <div className="text-xs text-[#6b7280]">Preview Sprint Dashboard</div>
-                  </div>
-                  <button
-                    type="button"
-                    className="text-xs text-[#1283e3] hover:underline"
-                    onClick={() => router.push("/monitoring")}
-                  >
-                    Buka
-                  </button>
-                </div>
 
-                <div className="rounded-lg border border-slate-800 bg-slate-950 overflow-hidden h-[350px] relative">
-                  <div className="origin-top-left transform scale-[0.65] w-[153.85%] h-[153.85%] overflow-y-auto overflow-x-hidden">
-                    <DawaMonitoring embedded />
-                  </div>
-                </div>
-              </div>
+            </div>
 
-              {/* Transaksi Terbaru */}
-              <div className="bg-white rounded-xl border border-[#e6eef7] p-4 flex flex-col gap-3">
+            {/* Transaksi Terbaru */}
+            <div className="bg-white rounded-xl border border-[#e6eef7] p-4 flex flex-col gap-3">
                 <div className="flex items-center justify-between mb-1">
                   <div className="text-sm font-semibold text-[#111827]">Transaksi Terbaru</div>
                   <button
@@ -2188,6 +1562,7 @@ export default function InvestorDynamicPage() {
         {currentPage === "outlet-crud" &&
           currentSubPage === "Kelola Outlet" && <OutletCrudPage />}
         {currentPage === "recycle-bin" && <RecycleBinPage />}
+        {currentPage === "info-bantuan" && <InfoBantuanContent />}
       </div>
 
       {showOutletRankingModal && dashboardMetrics?.outletRanking && (
@@ -2356,7 +1731,7 @@ export default function InvestorDynamicPage() {
                         className="px-4 h-11 flex items-center justify-between text-[15px] hover:bg-[#f2f7ff] cursor-pointer search-result-item"
                         onClick={() => {
                           setSearchOpen(false);
-                          if (r.label === "Dasbor") {
+                          if (r.label === "Dasboard") {
                             setCurrentPage("dashboard");
                             setCurrentSubPage("");
                             setActiveTab("produk");
@@ -2389,7 +1764,7 @@ export default function InvestorDynamicPage() {
                         }}
                       >
                         <span>
-                          {r.sectionKey === "dashboard" ? "Dasbor" : r.label}
+                          {r.sectionKey === "dashboard" ? "Dasboard" : r.label}
                         </span>
                         <span className="text-xs text-[#8a94a6]">
                           {sections.find((s) => s.key === r.sectionKey)?.title}
@@ -2725,13 +2100,13 @@ export default function InvestorDynamicPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          setNewPassword("P@sswoD!");
-                          setConfirmPassword("P@sswoD!");
+                          setNewPassword("P@sswoD!1");
+                          setConfirmPassword("P@sswoD!1");
                           setPasswordError(null);
                         }}
                         className="text-xs uppercase tracking-wider font-bold px-3 py-2 bg-amber-50 text-amber-600 border border-amber-200 rounded-lg hover:bg-amber-100 transition-all duration-200 cursor-pointer"
                       >
-                        Set Default: P@sswoD!
+                        Set Default: P@sswoD!1
                       </button>
                     </div>
 
