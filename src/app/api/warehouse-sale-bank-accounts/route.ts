@@ -82,8 +82,8 @@ export async function POST(req: NextRequest) {
 
     const sql = `
       INSERT INTO warehouse_sale_bank_accounts
-        (id, bank_name, account_number, account_name, created_at, updated_at, archived)
-      VALUES (uuid_generate_v4(), $1, $2, $3, NOW(), NOW(), false)
+        (bank_name, account_number, account_name, created_at, updated_at, archived)
+      VALUES ($1, $2, $3, NOW(), NOW(), false)
       RETURNING
         id,
         bank_name,
@@ -205,7 +205,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     const res = await client.query(
-      `DELETE FROM warehouse_sale_bank_accounts WHERE id = $1`,
+      `UPDATE warehouse_sale_bank_accounts SET archived = true, updated_at = NOW() WHERE id = $1`,
       [id]
     );
 

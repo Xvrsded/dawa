@@ -11,7 +11,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from "recharts";
-import { Listbox, ListboxButton, ListboxOptions, ListboxOption, } from "@headlessui/react";
+import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from "@headlessui/react";
 import { ChevronDown } from 'lucide-react';
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
@@ -281,10 +281,10 @@ export default function ForecastingWarehousePage() {
                 />
               </div>
               <div className="flex w-full flex-col md:flex-row items-stretch md:items-center gap-2 w-full md:w-auto shrink-0 justify-start sm:justify-end text-[10px] sm:text-xs">
-                  <Listbox value={exportMode} onChange={setExportMode}>
-                    <div className="relative w-full md:w-auto">
-                      <ListboxButton
-                        className="
+                <Listbox value={exportMode} onChange={setExportMode}>
+                  <div className="relative w-full md:w-auto">
+                    <ListboxButton
+                      className="
                           w-full md:min-w-[160px]
                           flex items-center gap-2
                           min-w-0 h-8
@@ -297,24 +297,24 @@ export default function ForecastingWarehousePage() {
                           hover:bg-gray-50
                           focus:outline-none focus:ring-2 focus:ring-emerald-500/40
                         "
-                      >
-                        <span className="text-gray-500 text-xs">Export</span>
-                        <span className="font-medium text-gray-800 truncate max-w-[120px] sm:max-w-none">
-                          {exportOptions.find(o => o.value === exportMode)?.label}
-                        </span>
-                        <ChevronDown className="ml-auto h-4 w-4 text-gray-400" />
-                      </ListboxButton>
+                    >
+                      <span className="text-gray-500 text-xs">Export</span>
+                      <span className="font-medium text-gray-800 truncate max-w-[120px] sm:max-w-none">
+                        {exportOptions.find(o => o.value === exportMode)?.label}
+                      </span>
+                      <ChevronDown className="ml-auto h-4 w-4 text-gray-400" />
+                    </ListboxButton>
 
-                      <ListboxOptions
-                        className="
+                    <ListboxOptions
+                      className="
                           absolute right-0 z-10 mt-2 w-56
                           rounded-xl
                           bg-white shadow-lg
                           focus:outline-none
                           focus:ring-0
                         "
-                      >
-                        {exportOptions.map(option => (
+                    >
+                      {exportOptions.map(option => (
                         <ListboxOption
                           key={option.value}
                           value={option.value}
@@ -326,11 +326,11 @@ export default function ForecastingWarehousePage() {
                           }
                         >
                           {option.label}
-                          </ListboxOption>
-                        ))}
-                      </ListboxOptions>
-                    </div>
-                  </Listbox>
+                        </ListboxOption>
+                      ))}
+                    </ListboxOptions>
+                  </div>
+                </Listbox>
                 <button
                   type="button"
                   onClick={handleExportXlsx}

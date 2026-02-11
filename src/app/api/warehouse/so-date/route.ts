@@ -42,14 +42,14 @@ export async function GET(req: NextRequest) {
     let result;
 
     if (rawCategory) {
-      // Filter berdasarkan code kategori (master_stock_opname_category.code), case-insensitive
+      // Filter berdasarkan code kategori (string lookup di so_category), case-insensitive
       const code = String(rawCategory).trim().toLowerCase();
       result = await pool.query(
         `SELECT 
            d.id,
            d.so_category,
-           c.code       AS so_category_code,
-           c.name       AS so_category_name,
+           d.so_category AS so_category_code,
+           d.so_category AS so_category_name,
            d.schedule_type,
            d.day_of_week,
            d.day_of_month,
@@ -58,19 +58,18 @@ export async function GET(req: NextRequest) {
            d.created_at,
            d.updated_at
          FROM stock_opname_date d
-         JOIN master_stock_opname_category c ON d.so_category = c.id
-         WHERE LOWER(c.code) = $1
-         ORDER BY c.code ASC, d.created_at ASC`,
+         WHERE LOWER(d.so_category) = $1
+         ORDER BY d.so_category ASC, d.created_at ASC`,
         [code]
       );
     } else {
-      // Tanpa filter: ambil semua jadwal dengan informasi kategori lengkap
+      // Tanpa filter: ambil semua jadwal
       result = await pool.query(
         `SELECT 
            d.id,
            d.so_category,
-           c.code       AS so_category_code,
-           c.name       AS so_category_name,
+           d.so_category AS so_category_code,
+           d.so_category AS so_category_name,
            d.schedule_type,
            d.day_of_week,
            d.day_of_month,
@@ -79,8 +78,7 @@ export async function GET(req: NextRequest) {
            d.created_at,
            d.updated_at
          FROM stock_opname_date d
-         JOIN master_stock_opname_category c ON d.so_category = c.id
-         ORDER BY c.code ASC, d.created_at ASC`
+         ORDER BY d.so_category ASC, d.created_at ASC`
       );
     }
 
@@ -207,7 +205,7 @@ export async function POST(req: NextRequest) {
       // Untuk jadwal akhir_bulan, gunakan kolom end_of_month_day (28/29/30/31)
       const rawEom =
         typeof (body as any).end_of_month_day === "number" &&
-        Number.isFinite((body as any).end_of_month_day)
+          Number.isFinite((body as any).end_of_month_day)
           ? (body as any).end_of_month_day
           : null;
 

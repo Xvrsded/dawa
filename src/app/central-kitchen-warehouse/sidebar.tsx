@@ -7,12 +7,12 @@ import SidebarUser from "./SidebarUser";
 import ResetFitur from "../ResetFitur/ResetFitur";
 import { createPortal } from "react-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { 
-  CheckCircleIcon, 
-  LockIcon, 
-  EyeIcon, 
+import {
+  CheckCircleIcon,
+  LockIcon,
+  EyeIcon,
   EyeSlashIcon,
-  AlertTriangleIcon 
+  AlertTriangleIcon
 } from "../components/Icons";
 
 type MenuItem = { name: string; icon: React.ReactNode };
@@ -219,8 +219,8 @@ export default function CashierSidebar() {
       const scheduleDates =
         tanggalOptions.length > 0
           ? tanggalOptions
-              .map((date) => parseInt(date.split("-")[2]))
-              .sort((a, b) => a - b)
+            .map((date) => parseInt(date.split("-")[2]))
+            .sort((a, b) => a - b)
           : [5, 11, 17, 23];
 
       const day = now.getDate();
@@ -264,41 +264,41 @@ export default function CashierSidebar() {
     {
       name: "Transaksi",
       icon: (<svg aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#000000"
-      stroke-width="1"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M7 9m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z" />
-      <path d="M14 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
-      <path d="M17 9v-2a2 2 0 0 0 -2 -2h-10a2 2 0 0 0 -2 2v6a2 2 0 0 0 2 2h2" />
-    </svg>),
+        xmlns="http://www.w3.org/2000/svg"
+        width="32"
+        height="32"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#000000"
+        strokeWidth="1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M7 9m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z" />
+        <path d="M14 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+        <path d="M17 9v-2a2 2 0 0 0 -2 -2h-10a2 2 0 0 0 -2 2v6a2 2 0 0 0 2 2h2" />
+      </svg>),
     },
     {
       name: "Riwayat Transaksi ke Outlet",
       icon: (<svg aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#000000"
-      stroke-width="1"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
-      <path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
-      <path d="M3 6l0 13" />
-      <path d="M12 6l0 13" />
-      <path d="M21 6l0 13" />
-    </svg>
-    ),
+        xmlns="http://www.w3.org/2000/svg"
+        width="32"
+        height="32"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#000000"
+        strokeWidth="1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
+        <path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
+        <path d="M3 6l0 13" />
+        <path d="M12 6l0 13" />
+        <path d="M21 6l0 13" />
+      </svg>
+      ),
     },
     {
       name: "Data Master",
@@ -324,48 +324,48 @@ export default function CashierSidebar() {
     {
       name: "Inventori",
       icon: (<svg aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#000000"
-      stroke-width="1"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M7 16.5l-5 -3l5 -3l5 3v5.5l-5 3" />
-      <path d="M2 13.5v5.5l5 3" />
-      <path d="M7 16.545l5 -3.03" />
-      <path d="M17 16.5l-5 -3l5 -3l5 3v5.5l-5 3z" />
-      <path d="M12 19l5 3" />
-      <path d="M17 16.5l5 -3" />
-      <path d="M12 13.5v-5.5l-5 -3l5 -3l5 3v5.5" />
-      <path d="M7 5.03v5.455" />
-      <path d="M12 8l5 -3" />
-    </svg>
-    ),
+        xmlns="http://www.w3.org/2000/svg"
+        width="32"
+        height="32"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#000000"
+        strokeWidth="1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M7 16.5l-5 -3l5 -3l5 3v5.5l-5 3" />
+        <path d="M2 13.5v5.5l5 3" />
+        <path d="M7 16.545l5 -3.03" />
+        <path d="M17 16.5l-5 -3l5 -3l5 3v5.5l-5 3z" />
+        <path d="M12 19l5 3" />
+        <path d="M17 16.5l5 -3" />
+        <path d="M12 13.5v-5.5l-5 -3l5 -3l5 3v5.5" />
+        <path d="M7 5.03v5.455" />
+        <path d="M12 8l5 -3" />
+      </svg>
+      ),
     },
     {
       name: "Monitoring Outlet",
       icon: (<svg aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#000000"
-      stroke-width="1"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M3 21l18 0" />
-      <path d="M3 7v1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1h-18l2 -4h14l2 4" />
-      <path d="M5 21l0 -10.15" />
-      <path d="M19 21l0 -10.15" />
-      <path d="M9 21v-4a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4" />
-    </svg>
-    ),
+        xmlns="http://www.w3.org/2000/svg"
+        width="32"
+        height="32"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#000000"
+        strokeWidth="1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 21l18 0" />
+        <path d="M3 7v1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1h-18l2 -4h14l2 4" />
+        <path d="M5 21l0 -10.15" />
+        <path d="M19 21l0 -10.15" />
+        <path d="M9 21v-4a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4" />
+      </svg>
+      ),
     },
     {
       name: "Laporan & Pembukuan",
@@ -395,8 +395,8 @@ export default function CashierSidebar() {
       icon: "❓",
     },
     // {
-      // name: "Ganti Operator",
-      // icon: "👤",
+    // name: "Ganti Operator",
+    // icon: "👤",
     // },
     {
       name: "Ubah Password",
@@ -479,21 +479,21 @@ export default function CashierSidebar() {
     {
       name: "Master Barang Outlet",
       icon: (<svg aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="#000000"
-      stroke-width="1"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M4 5h16v14H4z" />
-      <path d="M4 9h16" />
-      <path d="M9 13h6" />
-    </svg>
-    ),
+        xmlns="http://www.w3.org/2000/svg"
+        width="32"
+        height="32"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#000000"
+        strokeWidth="1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M4 5h16v14H4z" />
+        <path d="M4 9h16" />
+        <path d="M9 13h6" />
+      </svg>
+      ),
     },
   ];
 
@@ -539,18 +539,16 @@ export default function CashierSidebar() {
       }
       else if (menuName !== "Master Barang") target = `/central-kitchen-warehouse?section=${encodeURIComponent(menuName)}`;
       router.push(target);
-    } catch {}
+    } catch { }
   };
   return (
     <div
-      className={`${
-        sidebarOpen ? "w-80" : "w-16"
-      } shrink-0 bg-white shadow-lg h-screen overflow-hidden sticky top-0 transition-[width] duration-400 ease-out`}
+      className={`${sidebarOpen ? "w-80" : "w-16"
+        } shrink-0 bg-white shadow-lg h-screen overflow-hidden sticky top-0 transition-[width] duration-400 ease-out`}
     >
       <div
-        className={`h-full flex flex-col ${
-          sidebarOpen ? "cursor-grab sm:cursor-default" : ""
-        }`}
+        className={`h-full flex flex-col ${sidebarOpen ? "cursor-grab sm:cursor-default" : ""
+          }`}
         onTouchStart={(e) => {
           (e.currentTarget as any)._touchX = e.touches[0].clientX;
         }}
@@ -648,19 +646,16 @@ export default function CashierSidebar() {
                       onMenuClick(item.name);
                     }
                   }}
-                  className={`w-full flex items-center justify-between ${
-                    sidebarOpen ? "space-x-3 px-3 lg:px-4" : "px-2 lg:px-3"
-                  } py-2 lg:py-3 rounded-lg text-left transition-all duration-300 ease-smooth cursor-pointer ${
-                    activeMenu === item.name
+                  className={`w-full flex items-center justify-between ${sidebarOpen ? "space-x-3 px-3 lg:px-4" : "px-2 lg:px-3"
+                    } py-2 lg:py-3 rounded-lg text-left transition-all duration-300 ease-smooth cursor-pointer ${activeMenu === item.name
                       ? "bg-blue-50 text-[#1283e3]"
                       : "text-gray-700 hover:bg-gray-50"
-                  }`}
+                    }`}
                   title={!sidebarOpen ? item.name : undefined}
                 >
                   <div
-                    className={`flex items-center ${
-                      sidebarOpen ? "space-x-3" : "justify-center w-full"
-                    }`}
+                    className={`flex items-center ${sidebarOpen ? "space-x-3" : "justify-center w-full"
+                      }`}
                   >
                     <div className="relative flex items-center justify-center w-6">
                       <span className={`text-gray-600`}>{item.icon}</span>
@@ -681,18 +676,16 @@ export default function CashierSidebar() {
                         )}
                     </div>
                     <span
-                      className={`font-semibold text-sm lg:text-base ${
-                        sidebarOpen ? "block" : "hidden"
-                      } truncate`}
+                      className={`font-semibold text-sm lg:text-base ${sidebarOpen ? "block" : "hidden"
+                        } truncate`}
                     >
                       {item.name}
                     </span>
                   </div>
                   {item.name === "Forecast" && (
                     <svg
-                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${
-                        forecastOpen ? "rotate-180" : ""
-                      } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
+                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${forecastOpen ? "rotate-180" : ""
+                        } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
                       role="button"
                       tabIndex={0}
                       onClick={(e) => {
@@ -723,9 +716,8 @@ export default function CashierSidebar() {
                   )}
                   {item.name === "Inventori" && (
                     <svg
-                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${
-                        inventoryOpen ? "rotate-180" : ""
-                      } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
+                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${inventoryOpen ? "rotate-180" : ""
+                        } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
                       role="button"
                       tabIndex={0}
                       onClick={(e) => {
@@ -761,9 +753,8 @@ export default function CashierSidebar() {
                   )}
                   {item.name === "Data Master" && (
                     <svg
-                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${
-                        dataMasterOpen ? "rotate-180" : ""
-                      } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
+                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${dataMasterOpen ? "rotate-180" : ""
+                        } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -787,9 +778,8 @@ export default function CashierSidebar() {
                   )}
                   {item.name === "Monitoring Outlet" && (
                     <svg
-                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${
-                        monitoringOutletOpen ? "rotate-180" : ""
-                      } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
+                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${monitoringOutletOpen ? "rotate-180" : ""
+                        } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -804,9 +794,8 @@ export default function CashierSidebar() {
                   )}
                   {item.name === "Laporan & Pembukuan" && (
                     <svg
-                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${
-                        laporanPembukuanOpen ? "rotate-180" : ""
-                      } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
+                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${laporanPembukuanOpen ? "rotate-180" : ""
+                        } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
@@ -841,9 +830,8 @@ export default function CashierSidebar() {
                   <div
                     className={`$
                       sidebarOpen ? "pl-4 pr-2" : "pl-0 pr-0"
-                    } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${
-                      forecastOpen ? "max-h-40" : "max-h-0"
-                    }`}
+                    } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${forecastOpen ? "max-h-40" : "max-h-0"
+                      }`}
                   >
                     {forecastSubmenuItems.map((sub) => (
                       <button
@@ -877,11 +865,9 @@ export default function CashierSidebar() {
 
                 {item.name === "Inventori" && activeMenu === "Inventori" && (
                   <div
-                    className={`${
-                      sidebarOpen ? "pl-4 pr-2" : "pl-0 pr-0"
-                    } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${
-                      inventoryOpen ? "max-h-[500px]" : "max-h-0"
-                    } ${sidebarOpen ? "pl-6" : "pl-0"}
+                    className={`${sidebarOpen ? "pl-4 pr-2" : "pl-0 pr-0"
+                      } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${inventoryOpen ? "max-h-[500px]" : "max-h-0"
+                      } ${sidebarOpen ? "pl-6" : "pl-0"}
                     `}
                   >
                     {/* Order Supplier List - diletakkan di atas Stok Opname */}
@@ -892,19 +878,17 @@ export default function CashierSidebar() {
                           router.push(
                             "/central-kitchen-warehouse/inventory/order-supplier-list"
                           );
-                        } catch {}
+                        } catch { }
                       }}
-                      className={`relative w-full flex items-center ${
-                        sidebarOpen
-                          ? "justify-between px-3"
-                          : "justify-center px-0"
-                      } py-2 rounded-lg text-gray-700 hover:bg-gray-50 transition-all duration-300 ease-smooth cursor-pointer`}
+                      className={`relative w-full flex items-center ${sidebarOpen
+                        ? "justify-between px-3"
+                        : "justify-center px-0"
+                        } py-2 rounded-lg text-gray-700 hover:bg-gray-50 transition-all duration-300 ease-smooth cursor-pointer`}
                       title={!sidebarOpen ? "Order Supplier List" : undefined}
                     >
                       <div
-                        className={`flex items-center ${
-                          sidebarOpen ? "space-x-4" : ""
-                        }`}
+                        className={`flex items-center ${sidebarOpen ? "space-x-4" : ""
+                          }`}
                       >
                         <svg
                           aria-hidden="true"
@@ -924,9 +908,8 @@ export default function CashierSidebar() {
                           <path d="M8 17h8" />
                         </svg>
                         <span
-                          className={`text-sm lg:text-[15px] font-semibold ${
-                            sidebarOpen ? "block" : "hidden"
-                          }`}
+                          className={`text-sm lg:text-[15px] font-semibold ${sidebarOpen ? "block" : "hidden"
+                            }`}
                         >
                           Order Supplier List
                         </span>
@@ -956,41 +939,38 @@ export default function CashierSidebar() {
                           router.push(
                             "/central-kitchen-warehouse/inventory/laporan-so"
                           );
-                        } catch {}
+                        } catch { }
                       }}
-                      className={`w-full flex items-center ${
-                        sidebarOpen
-                          ? "justify-between px-3"
-                          : "justify-center px-0"
-                      } py-2 rounded-lg text-gray-700 hover:bg-gray-50 transition-all duration-300 ease-smooth cursor-pointer`}
+                      className={`w-full flex items-center ${sidebarOpen
+                        ? "justify-between px-3"
+                        : "justify-center px-0"
+                        } py-2 rounded-lg text-gray-700 hover:bg-gray-50 transition-all duration-300 ease-smooth cursor-pointer`}
                       title={!sidebarOpen ? "Stok Opname" : undefined}
                     >
                       <div
-                        className={`flex items-center ${
-                          sidebarOpen ? "space-x-4" : ""
-                        }`}
+                        className={`flex items-center ${sidebarOpen ? "space-x-4" : ""
+                          }`}
                       >
                         <div className="relative">
                           <svg aria-hidden="true"
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="28"
-                          height="28"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="#000000"
-                          stroke-width="1"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                        >
-                          <path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2" />
-                          <path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z" />
-                          <path d="M9 14l2 2l4 -4" />
-                        </svg>
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="28"
+                            height="28"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#000000"
+                            strokeWidth="1"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2" />
+                            <path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z" />
+                            <path d="M9 14l2 2l4 -4" />
+                          </svg>
                         </div>
                         <span
-                          className={`text-sm lg:text-[15px] font-semibold ${
-                            sidebarOpen ? "block" : "hidden"
-                          }`}
+                          className={`text-sm lg:text-[15px] font-semibold ${sidebarOpen ? "block" : "hidden"
+                            }`}
                         >
                           Stok Opname
                         </span>
@@ -1005,19 +985,17 @@ export default function CashierSidebar() {
                           router.push(
                             "/central-kitchen-warehouse/inventory/stok-masuk"
                           );
-                        } catch {}
+                        } catch { }
                       }}
-                      className={`w-full flex items-center ${
-                        sidebarOpen
-                          ? "justify-between px-3"
-                          : "justify-center px-0"
-                      } py-2 mt-1 rounded-lg text-gray-700 hover:bg-gray-50 transition-all duration-300 ease-smooth cursor-pointer`}
+                      className={`w-full flex items-center ${sidebarOpen
+                        ? "justify-between px-3"
+                        : "justify-center px-0"
+                        } py-2 mt-1 rounded-lg text-gray-700 hover:bg-gray-50 transition-all duration-300 ease-smooth cursor-pointer`}
                       title={!sidebarOpen ? "Stok Masuk" : undefined}
                     >
                       <div
-                        className={`flex items-center ${
-                          sidebarOpen ? "space-x-2" : ""
-                        }`}
+                        className={`flex items-center ${sidebarOpen ? "space-x-2" : ""
+                          }`}
                       >
                         <svg aria-hidden="true"
                           xmlns="http://www.w3.org/2000/svg"
@@ -1026,9 +1004,9 @@ export default function CashierSidebar() {
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="#000000"
-                          stroke-width="1"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
+                          strokeWidth="1"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
                         >
                           <path d="M21 12.5v-4.509a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.007c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0" />
                           <path d="M12 22v-10" />
@@ -1038,9 +1016,8 @@ export default function CashierSidebar() {
                           <path d="M19 16v6" />
                         </svg>
                         <span
-                          className={`ml-2 text-sm lg:text-[15px] font-semibold ${
-                            sidebarOpen ? "block" : "hidden"
-                          }`}
+                          className={`ml-2 text-sm lg:text-[15px] font-semibold ${sidebarOpen ? "block" : "hidden"
+                            }`}
                         >
                           Stok Masuk
                         </span>
@@ -1051,17 +1028,15 @@ export default function CashierSidebar() {
                     <button
                       type="button"
                       // Locked: tidak bisa diklik / dinavigasi
-                      className={`w-full flex items-center ${
-                        sidebarOpen
-                          ? "justify-between px-3"
-                          : "justify-center px-0"
-                      } py-2 mt-1 rounded-lg text-gray-400 bg-gray-50 cursor-not-allowed`}
+                      className={`w-full flex items-center ${sidebarOpen
+                        ? "justify-between px-3"
+                        : "justify-center px-0"
+                        } py-2 mt-1 rounded-lg text-gray-400 bg-gray-50 cursor-not-allowed`}
                       title={!sidebarOpen ? "Transfer Stok (Terkunci)" : "Transfer Stok (Terkunci)"}
                     >
                       <div
-                        className={`flex items-center ${
-                          sidebarOpen ? "space-x-2" : ""
-                        }`}
+                        className={`flex items-center ${sidebarOpen ? "space-x-2" : ""
+                          }`}
                       >
                         <svg
                           aria-hidden="true"
@@ -1081,9 +1056,8 @@ export default function CashierSidebar() {
                           <path d="M3 9l4 0" />
                         </svg>
                         <span
-                          className={`ml-2 text-sm lg:text-[15px] font-semibold ${
-                            sidebarOpen ? "block" : "hidden"
-                          }`}
+                          className={`ml-2 text-sm lg:text-[15px] font-semibold ${sidebarOpen ? "block" : "hidden"
+                            }`}
                         >
                           Transfer Stok
                         </span>
@@ -1111,17 +1085,15 @@ export default function CashierSidebar() {
                         // locked: sementara tidak bisa diakses
                         return;
                       }}
-                      className={`w-full flex items-center ${
-                        sidebarOpen
-                          ? "justify-between px-3"
-                          : "justify-center px-0"
-                      } py-2 mt-1 rounded-lg text-gray-400 bg-gray-100/60 cursor-not-allowed`}
+                      className={`w-full flex items-center ${sidebarOpen
+                        ? "justify-between px-3"
+                        : "justify-center px-0"
+                        } py-2 mt-1 rounded-lg text-gray-400 bg-gray-100/60 cursor-not-allowed`}
                       title="Produk Rusak (terkunci)"
                     >
                       <div
-                        className={`flex items-center ${
-                          sidebarOpen ? "space-x-2" : ""
-                        }`}
+                        className={`flex items-center ${sidebarOpen ? "space-x-2" : ""
+                          }`}
                       >
                         <svg
                           aria-hidden="true"
@@ -1143,9 +1115,8 @@ export default function CashierSidebar() {
                           <path d="M13 7h2" />
                         </svg>
                         <span
-                          className={`ml-2 text-sm lg:text-[15px] font-semibold ${
-                            sidebarOpen ? "block" : "hidden"
-                          }`}
+                          className={`ml-2 text-sm lg:text-[15px] font-semibold ${sidebarOpen ? "block" : "hidden"
+                            }`}
                         >
                           Produk Rusak
                         </span>
@@ -1172,19 +1143,17 @@ export default function CashierSidebar() {
                         try {
                           // Navigate to dedicated riwayat route
                           router.push("/central-kitchen-warehouse/inventory/riwayat");
-                        } catch {}
+                        } catch { }
                       }}
-                      className={`w-full flex items-center ${
-                        sidebarOpen
-                          ? "justify-between px-3"
-                          : "justify-center px-0"
-                      } py-2 mt-1 rounded-lg text-gray-700 hover:bg-gray-50 transition-all duration-300 ease-smooth cursor-pointer`}
+                      className={`w-full flex items-center ${sidebarOpen
+                        ? "justify-between px-3"
+                        : "justify-center px-0"
+                        } py-2 mt-1 rounded-lg text-gray-700 hover:bg-gray-50 transition-all duration-300 ease-smooth cursor-pointer`}
                       title={!sidebarOpen ? "Riwayat SO" : undefined}
                     >
                       <div
-                        className={`flex items-center ${
-                          sidebarOpen ? "space-x-2" : ""
-                        }`}
+                        className={`flex items-center ${sidebarOpen ? "space-x-2" : ""
+                          }`}
                       >
                         <svg aria-hidden="true"
                           xmlns="http://www.w3.org/2000/svg"
@@ -1193,9 +1162,9 @@ export default function CashierSidebar() {
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="#000000"
-                          stroke-width="1"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
+                          strokeWidth="1"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
                         >
                           <path d="M5 3m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z" />
                           <path d="M9 7l6 0" />
@@ -1203,9 +1172,8 @@ export default function CashierSidebar() {
                           <path d="M9 15l4 0" />
                         </svg>
                         <span
-                          className={`ml-2 text-sm lg:text-[15px] font-semibold ${
-                            sidebarOpen ? "block" : "hidden"
-                          }`}
+                          className={`ml-2 text-sm lg:text-[15px] font-semibold ${sidebarOpen ? "block" : "hidden"
+                            }`}
                         >
                           Riwayat SO
                         </span>
@@ -1219,16 +1187,13 @@ export default function CashierSidebar() {
                     <div
                       className={`$
                         sidebarOpen ? "pl-4 pr-2" : "pl-0 pr-0"
-                      } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${
-                        monitoringOutletOpen ? "max-h-96" : "max-h-0"
-                      }`}
+                      } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${monitoringOutletOpen ? "max-h-96" : "max-h-0"
+                        }`}
                     >
                       <div
-                        className={`${
-                          sidebarOpen ? "ml-3" : "ml-0"
-                        } mt-1 space-y-1 ${
-                          !sidebarOpen ? "" : ""
-                        }`}
+                        className={`${sidebarOpen ? "ml-3" : "ml-0"
+                          } mt-1 space-y-1 ${!sidebarOpen ? "" : ""
+                          }`}
                       >
                         {/* Master Barang Outlet (baru) */}
                         <button
@@ -1255,11 +1220,10 @@ export default function CashierSidebar() {
                               router.push(
                                 "/central-kitchen-warehouse/monitoring-outlet/master-barang-outlet"
                               );
-                            } catch {}
+                            } catch { }
                           }}
-                          className={`w-full ${
-                            sidebarOpen ? "text-left px-5" : "text-center"
-                          } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                          className={`w-full ${sidebarOpen ? "text-left px-5" : "text-center"
+                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                           title={!sidebarOpen ? "Master Barang Outlet" : undefined}
                         >
                           {sidebarOpen ? (
@@ -1332,11 +1296,10 @@ export default function CashierSidebar() {
                               router.push(
                                 "/central-kitchen-warehouse/monitoring-outlet/master-setting-so"
                               );
-                            } catch {}
+                            } catch { }
                           }}
-                          className={`w-full ${
-                            sidebarOpen ? "text-left px-5" : "text-center"
-                          } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                          className={`w-full ${sidebarOpen ? "text-left px-5" : "text-center"
+                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                           title={!sidebarOpen ? "Master Setting SO" : undefined}
                         >
                           {sidebarOpen ? (
@@ -1406,11 +1369,10 @@ export default function CashierSidebar() {
                               router.push(
                                 "/central-kitchen-warehouse/monitoring-outlet/monitoring-stok-outlet"
                               );
-                            } catch {}
+                            } catch { }
                           }}
-                          className={`w-full ${
-                            sidebarOpen ? "text-left px-5" : "text-center"
-                          } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                          className={`w-full ${sidebarOpen ? "text-left px-5" : "text-center"
+                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                           title={!sidebarOpen ? "Estimate Stok BB" : undefined}
                         >
                           {sidebarOpen ? (
@@ -1490,11 +1452,10 @@ export default function CashierSidebar() {
                               router.push(
                                 "/central-kitchen-warehouse/monitoring-outlet/monitoring-so"
                               );
-                            } catch {}
+                            } catch { }
                           }}
-                          className={`w-full ${
-                            sidebarOpen ? "text-left px-5" : "text-center"
-                          } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                          className={`w-full ${sidebarOpen ? "text-left px-5" : "text-center"
+                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                           title={
                             !sidebarOpen ? "Monitoring SO Outlet" : undefined
                           }
@@ -1508,9 +1469,9 @@ export default function CashierSidebar() {
                                 viewBox="0 0 24 24"
                                 fill="none"
                                 stroke="#000000"
-                                stroke-width="1"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
+                                strokeWidth="1"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
                               >
                                 <path d="M3 4m0 1a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1z" />
                                 <path d="M7 20h10" />
@@ -1534,9 +1495,9 @@ export default function CashierSidebar() {
                               viewBox="0 0 24 24"
                               fill="none"
                               stroke="#000000"
-                              stroke-width="1"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
+                              strokeWidth="1"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
                             >
                               <path d="M3 4m0 1a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1z" />
                               <path d="M7 20h10" />
@@ -1557,11 +1518,9 @@ export default function CashierSidebar() {
                 {item.name === "Laporan & Pembukuan" &&
                   activeMenu === "Laporan & Pembukuan" && (
                     <div
-                      className={`${
-                        sidebarOpen ? "pl-4 pr-2" : "pl-0 pr-0"
-                      } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${
-                        laporanPembukuanOpen ? "max-h-96" : "max-h-0"
-                      }`}
+                      className={`${sidebarOpen ? "pl-4 pr-2" : "pl-0 pr-0"
+                        } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${laporanPembukuanOpen ? "max-h-96" : "max-h-0"
+                        }`}
                     >
                       <div
                         className={`${sidebarOpen ? "ml-3" : "ml-0"} mt-1 space-y-1`}
@@ -1590,11 +1549,10 @@ export default function CashierSidebar() {
                               router.push(
                                 "/central-kitchen-warehouse/laporan/riwayat-laporan-penjualan-wh"
                               );
-                            } catch {}
+                            } catch { }
                           }}
-                          className={`w-full ${
-                            sidebarOpen ? "text-left px-3" : "text-center"
-                          } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                          className={`w-full ${sidebarOpen ? "text-left px-3" : "text-center"
+                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                           title={!sidebarOpen ? "Riwayat Laporan Penjualan WH" : undefined}
                         >
                           {sidebarOpen ? (
@@ -1630,11 +1588,10 @@ export default function CashierSidebar() {
                               router.push(
                                 "/central-kitchen-warehouse/laporan/riwayat-laporan-pembelian-wh"
                               );
-                            } catch {}
+                            } catch { }
                           }}
-                          className={`w-full ${
-                            sidebarOpen ? "text-left px-3" : "text-center"
-                          } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                          className={`w-full ${sidebarOpen ? "text-left px-3" : "text-center"
+                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                           title={!sidebarOpen ? "Riwayat Laporan Pembelian WH" : undefined}
                         >
                           {sidebarOpen ? (
@@ -1670,11 +1627,10 @@ export default function CashierSidebar() {
                               router.push(
                                 "/central-kitchen-warehouse/laporan/laporan-laba-rugi"
                               );
-                            } catch {}
+                            } catch { }
                           }}
-                          className={`w-full ${
-                            sidebarOpen ? "text-left px-3" : "text-center"
-                          } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                          className={`w-full ${sidebarOpen ? "text-left px-3" : "text-center"
+                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                           title={!sidebarOpen ? "Laporan Laba Rugi" : undefined}
                         >
                           {sidebarOpen ? (
@@ -1710,11 +1666,10 @@ export default function CashierSidebar() {
                               router.push(
                                 "/central-kitchen-warehouse/laporan/riwayat-laporan-lr-bulanan"
                               );
-                            } catch {}
+                            } catch { }
                           }}
-                          className={`w-full ${
-                            sidebarOpen ? "text-left px-3" : "text-center"
-                          } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                          className={`w-full ${sidebarOpen ? "text-left px-3" : "text-center"
+                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                           title={!sidebarOpen ? "Riwayat Laporan L/R Bulanan" : undefined}
                         >
                           {sidebarOpen ? (
@@ -1732,18 +1687,14 @@ export default function CashierSidebar() {
                 {item.name === "Data Master" &&
                   activeMenu === "Data Master" && (
                     <div
-                      className={`${
-                        sidebarOpen ? "pl-4 pr-2" : "pl-0 pr-0"
-                      } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${
-                        dataMasterOpen ? "max-h-[520px]" : "max-h-0"
-                      }`}
+                      className={`${sidebarOpen ? "pl-4 pr-2" : "pl-0 pr-0"
+                        } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${dataMasterOpen ? "max-h-[520px]" : "max-h-0"
+                        }`}
                     >
                       <div
-                        className={`${
-                          sidebarOpen ? "ml-3" : "ml-0"
-                        } mt-1 space-y-1 ${
-                          !sidebarOpen ? "dropdown-collapsed-box" : ""
-                        }`}
+                        className={`${sidebarOpen ? "ml-3" : "ml-0"
+                          } mt-1 space-y-1 ${!sidebarOpen ? "dropdown-collapsed-box" : ""
+                          }`}
                       >
                         {/* Master Supplier */}
                         <div className="relative">
@@ -1753,11 +1704,10 @@ export default function CashierSidebar() {
                                 router.push(
                                   "/central-kitchen-warehouse/data-master/master-supplier"
                                 );
-                              } catch {}
+                              } catch { }
                             }}
-                            className={`w-full ${
-                              sidebarOpen ? "text-left px-3" : "text-center"
-                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                            className={`w-full ${sidebarOpen ? "text-left px-3" : "text-center"
+                              } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                             title={!sidebarOpen ? "Master Supplier" : undefined}
                           >
                             {sidebarOpen ? (
@@ -1798,11 +1748,10 @@ export default function CashierSidebar() {
                                 router.push(
                                   "/central-kitchen-warehouse/data-master/master-barang"
                                 );
-                              } catch {}
+                              } catch { }
                             }}
-                            className={`w-full ${
-                              sidebarOpen ? "text-left px-3" : "text-center"
-                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                            className={`w-full ${sidebarOpen ? "text-left px-3" : "text-center"
+                              } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                             title={!sidebarOpen ? "Master Barang" : undefined}
                           >
                             {sidebarOpen ? (
@@ -1834,6 +1783,7 @@ export default function CashierSidebar() {
                             )}
                           </button>
                         </div>
+
                         {/* Master Surat Jalan */}
                         <div className="relative">
                           <button
@@ -1842,11 +1792,10 @@ export default function CashierSidebar() {
                                 router.push(
                                   "/central-kitchen-warehouse/data-master/master-surat-jalan"
                                 );
-                              } catch {}
+                              } catch { }
                             }}
-                            className={`w-full ${
-                              sidebarOpen ? "text-left px-3" : "text-center"
-                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                            className={`w-full ${sidebarOpen ? "text-left px-3" : "text-center"
+                              } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
                             title={!sidebarOpen ? "Master Surat Jalan" : undefined}
                           >
                             {sidebarOpen ? (
@@ -1881,8 +1830,8 @@ export default function CashierSidebar() {
                           </button>
                         </div>
                       </div>
-                  </div>
-                )}
+                    </div>
+                  )}
               </div>
             ))}
           </div>
