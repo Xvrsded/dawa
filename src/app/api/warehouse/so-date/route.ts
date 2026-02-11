@@ -254,8 +254,8 @@ export async function POST(req: NextRequest) {
     }
 
     const insertRes = await pool.query(
-      `INSERT INTO stock_opname_date (so_category, schedule_type, day_of_week, day_of_month, end_of_month_day, is_active)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO stock_opname_date (so_category, schedule_type, day_of_week, day_of_month, end_of_month_day, is_active, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
        RETURNING id`,
       [cat, schType, dow, dom, eomDay, active]
     );

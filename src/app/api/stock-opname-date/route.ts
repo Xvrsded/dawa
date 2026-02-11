@@ -92,16 +92,25 @@ export async function GET(req: Request) {
     const soCategory = code;
 
     // Step 2: Ambil schedule setting untuk kategori ini
-    const settingResult = await pool.query(
-      `
-      SELECT active_schedule_type
-      FROM stock_opname_schedule_setting
-      WHERE so_category = $1
-        AND archived = FALSE
-      LIMIT 1
-      `,
-      [soCategory]
-    );
+    let settingResult;
+    try {
+      settingResult = await pool.query(
+        `
+        SELECT active_schedule_type
+        FROM stock_opname_schedule_setting
+        WHERE so_category = $1
+          AND archived = FALSE
+        LIMIT 1
+        `,
+        [soCategory]
+      );
+    } catch (err: any) {
+      console.warn("Table stock_opname_schedule_setting likely missing:", err.message);
+      return NextResponse.json({
+        success: false,
+        message: "Schedule setting table not found or empty",
+      });
+    }
 
     if (settingResult.rowCount === 0) {
       return NextResponse.json({
@@ -128,122 +137,135 @@ export async function GET(req: Request) {
       const lastDayOfMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
       const monthDates: { id: string; date: string; label: string; is_tolerance: boolean; related_to?: string }[] = [];
 
+
       if (activeType === "harian") {
-        // Query untuk schedule_type = 'harian'
-        const hariResult = await pool.query(
-          `
-          SELECT id, day_of_week
-          FROM stock_opname_date
-          WHERE so_category = $1
-            AND schedule_type = 'harian'
-            AND is_active = TRUE
-            AND archived = FALSE
-          `,
-          [soCategory]
-        );
+        try {
+          // Query untuk schedule_type = 'harian'
+          const hariResult = await pool.query(
+            `
+            SELECT id, day_of_week
+            FROM stock_opname_date
+            WHERE so_category = $1
+              AND schedule_type = 'harian'
+              AND is_active = TRUE
+              AND archived = FALSE
+            `,
+            [soCategory]
+          );
 
-        const targetDays = new Set<number>();
-        const idByDay = new Map<number, string>();
+          const targetDays = new Set<number>();
+          const idByDay = new Map<number, string>();
 
-        for (const row of hariResult.rows) {
-          const dayName = String(row.day_of_week);
-          const dayNumber = dayMap[dayName];
-          if (typeof dayNumber === "number") {
-            targetDays.add(dayNumber);
-            idByDay.set(dayNumber, String(row.id));
+          for (const row of hariResult.rows) {
+            const dayName = String(row.day_of_week);
+            const dayNumber = dayMap[dayName];
+            if (typeof dayNumber === "number") {
+              targetDays.add(dayNumber);
+              idByDay.set(dayNumber, String(row.id));
+            }
           }
+
+          // Generate semua tanggal dalam bulan yang sesuai dengan hari yang ditentukan
+          for (let day = 1; day <= lastDayOfMonth; day++) {
+            const jsDate = new Date(Date.UTC(targetYear, targetMonth, day));
+            const dayOfWeek = jsDate.getUTCDay();
+
+            if (targetDays.has(dayOfWeek)) {
+              const dateStr = jsDate.toISOString().split("T")[0];
+              const id = idByDay.get(dayOfWeek) || "";
+              monthDates.push({
+                id: id,
+                date: dateStr,
+                label: formatLabel(dateStr),
+                is_tolerance: false,
+              });
+            }
+          }
+        } catch (err: any) {
+          console.warn("Error fetching stock_opname_date (harian):", err.message);
         }
+      } else if (activeType === "tanggal") {
+        try {
+          // Query untuk schedule_type = 'tanggal'
+          const tanggalResult = await pool.query(
+            `
+            SELECT id, day_of_month
+            FROM stock_opname_date
+            WHERE so_category = $1
+              AND schedule_type = 'tanggal'
+              AND is_active = TRUE
+              AND archived = FALSE
+              AND day_of_month <= $2
+            ORDER BY day_of_month ASC
+            `,
+            [soCategory, lastDayOfMonth]
+          );
 
-        // Generate semua tanggal dalam bulan yang sesuai dengan hari yang ditentukan
-        for (let day = 1; day <= lastDayOfMonth; day++) {
-          const jsDate = new Date(Date.UTC(targetYear, targetMonth, day));
-          const dayOfWeek = jsDate.getUTCDay();
-
-          if (targetDays.has(dayOfWeek)) {
+          for (const row of tanggalResult.rows) {
+            const jsDate = new Date(Date.UTC(targetYear, targetMonth, row.day_of_month));
             const dateStr = jsDate.toISOString().split("T")[0];
-            const id = idByDay.get(dayOfWeek) || "";
             monthDates.push({
-              id: id,
+              id: String(row.id),
               date: dateStr,
               label: formatLabel(dateStr),
               is_tolerance: false,
             });
           }
-        }
-      } else if (activeType === "tanggal") {
-        // Query untuk schedule_type = 'tanggal'
-        const tanggalResult = await pool.query(
-          `
-          SELECT id, day_of_month
-          FROM stock_opname_date
-          WHERE so_category = $1
-            AND schedule_type = 'tanggal'
-            AND is_active = TRUE
-            AND archived = FALSE
-            AND day_of_month <= $2
-          ORDER BY day_of_month ASC
-          `,
-          [soCategory, lastDayOfMonth]
-        );
-
-        for (const row of tanggalResult.rows) {
-          const jsDate = new Date(Date.UTC(targetYear, targetMonth, row.day_of_month));
-          const dateStr = jsDate.toISOString().split("T")[0];
-          monthDates.push({
-            id: String(row.id),
-            date: dateStr,
-            label: formatLabel(dateStr),
-            is_tolerance: false,
-          });
+        } catch (err: any) {
+          console.warn("Error fetching stock_opname_date (tanggal):", err.message);
         }
       } else if (activeType === "akhir_bulan") {
-        // Query untuk schedule_type = 'akhir_bulan'
-        const akhirBulanResult = await pool.query(
-          `
-          SELECT id, end_of_month_day
-          FROM stock_opname_date
-          WHERE so_category = $1
-            AND schedule_type = 'akhir_bulan'
-            AND is_active = TRUE
-            AND archived = FALSE
-          `,
-          [soCategory]
-        );
+        try {
+          // Query untuk schedule_type = 'akhir_bulan'
+          const akhirBulanResult = await pool.query(
+            `
+            SELECT id, end_of_month_day
+            FROM stock_opname_date
+            WHERE so_category = $1
+              AND schedule_type = 'akhir_bulan'
+              AND is_active = TRUE
+              AND archived = FALSE
+            `,
+            [soCategory]
+          );
 
-        // Pilih tanggal AKHIR BULAN yang benar-benar terakhir
-        let chosenDay: number | null = null;
-        let chosenId: string | null = null;
+          // Pilih tanggal AKHIR BULAN yang benar-benar terakhir
+          let chosenDay: number | null = null;
+          let chosenId: string | null = null;
 
-        // Prioritaskan tanggal yang paling mendekati akhir bulan
-        const actualLastDay = lastDayOfMonth;
+          // Prioritaskan tanggal yang paling mendekati akhir bulan
+          const actualLastDay = lastDayOfMonth;
 
-        for (const row of akhirBulanResult.rows) {
-          const endDay = row.end_of_month_day ? Number(row.end_of_month_day) : NaN;
-          if (Number.isFinite(endDay) && endDay <= actualLastDay) {
-            // Pilih tanggal yang paling dekat dengan akhir bulan
-            if (chosenDay === null || Math.abs(actualLastDay - endDay) < Math.abs(actualLastDay - chosenDay)) {
-              chosenDay = endDay;
-              chosenId = String(row.id);
+          for (const row of akhirBulanResult.rows) {
+            const endDay = row.end_of_month_day ? Number(row.end_of_month_day) : NaN;
+            if (Number.isFinite(endDay) && endDay <= actualLastDay) {
+              // Pilih tanggal yang paling dekat dengan akhir bulan
+              if (chosenDay === null || Math.abs(actualLastDay - endDay) < Math.abs(actualLastDay - chosenDay)) {
+                chosenDay = endDay;
+                chosenId = String(row.id);
+              }
             }
           }
-        }
 
-        // Jika tidak ada setting yang cocok, gunakan tanggal terakhir bulan
-        if (chosenDay === null) {
-          chosenDay = actualLastDay;
-          chosenId = akhirBulanResult.rows[0]?.id || "default-akhir-bulan";
-        }
+          // Jika tidak ada setting yang cocok, gunakan tanggal terakhir bulan
+          if (chosenDay === null) {
+            chosenDay = actualLastDay;
+            chosenId = akhirBulanResult.rows[0]?.id || "default-akhir-bulan";
+          }
 
-        // Hanya tambahkan jika ada data yang valid untuk bulan ini
-        if (chosenDay !== null && chosenId !== null) {
-          const jsDate = new Date(Date.UTC(targetYear, targetMonth, chosenDay));
-          const dateStr = jsDate.toISOString().split("T")[0];
-          monthDates.push({
-            id: chosenId,
-            date: dateStr,
-            label: formatLabel(dateStr),
-            is_tolerance: false,
-          });
+          // Hanya tambahkan jika ada data yang valid untuk bulan ini
+          if (chosenDay !== null && chosenId !== null) {
+            const jsDate = new Date(Date.UTC(targetYear, targetMonth, chosenDay));
+            const dateStr = jsDate.toISOString().split("T")[0];
+            monthDates.push({
+              id: chosenId,
+              date: dateStr,
+              label: formatLabel(dateStr),
+              is_tolerance: false,
+            });
+          }
+        } catch (err: any) {
+          console.warn("Error fetching stock_opname_date (akhir_bulan):", err.message);
         }
       }
 

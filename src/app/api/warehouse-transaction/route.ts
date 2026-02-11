@@ -309,72 +309,88 @@ export async function POST(req: Request) {
 
     const orderDate = now.toISOString().slice(0, 10); // YYYY-MM-DD
 
-    let sequenceNumberForOrder = 1;
+    let orderNumber = ""; // Declare orderNumber here
 
-    if (buyerType === "OUTLET") {
-      const orderSeqRes = await client.query(
-        `SELECT last_number
-           FROM warehouse_order_sequence
-          WHERE outlet_id = $1
-            AND buyer_type = $2
-            AND order_date = $3
-          FOR UPDATE`,
-        [normalizedOutletId, buyerType, orderDate]
-      );
+    try {
+      let sequenceNumberForOrder = 1;
 
-      if (orderSeqRes.rowCount === 0) {
-        await client.query(
-          `INSERT INTO warehouse_order_sequence (
-             outlet_id,
-             buyer_type,
-             order_date,
-             last_number,
-             created_at,
-             updated_at,
-             archived
-           ) VALUES ($1, $2, $3, $4, NOW(), NOW(), FALSE)`,
-          [normalizedOutletId, buyerType, orderDate, 1]
+      if (buyerType === "OUTLET") {
+        const orderSeqRes = await client.query(
+          `SELECT last_number
+             FROM warehouse_order_sequence
+            WHERE outlet_id = $1
+              AND buyer_type = $2
+              AND order_date = $3
+            FOR UPDATE`,
+          [normalizedOutletId, buyerType, orderDate]
         );
-        sequenceNumberForOrder = 1;
+
+        if (orderSeqRes.rowCount === 0) {
+          await client.query(
+            `INSERT INTO warehouse_order_sequence (
+               outlet_id,
+               buyer_type,
+               order_date,
+               last_number,
+               created_at,
+               updated_at,
+               archived
+             ) VALUES ($1, $2, $3, $4, NOW(), NOW(), FALSE)`,
+            [normalizedOutletId, buyerType, orderDate, 1]
+          );
+          sequenceNumberForOrder = 1;
+        } else {
+          const current = Number(orderSeqRes.rows[0].last_number || 0);
+          sequenceNumberForOrder = current + 1;
+          await client.query(
+            `UPDATE warehouse_order_sequence
+               SET last_number = $4,
+                   updated_at = NOW()
+             WHERE outlet_id = $1
+               AND buyer_type = $2
+               AND order_date = $3`,
+            [normalizedOutletId, buyerType, orderDate, sequenceNumberForOrder]
+          );
+        }
       } else {
-        const current = Number(orderSeqRes.rows[0].last_number || 0);
-        sequenceNumberForOrder = current + 1;
-        await client.query(
-          `UPDATE warehouse_order_sequence
-             SET last_number = $4,
-                 updated_at = NOW()
-           WHERE outlet_id = $1
-             AND buyer_type = $2
-             AND order_date = $3`,
-          [normalizedOutletId, buyerType, orderDate, sequenceNumberForOrder]
+        // GENERAL: hitung jumlah transaksi GENERAL di warehouse & tanggal ini, lalu +1
+        const countRes = await client.query(
+          `SELECT COUNT(*) AS cnt
+             FROM warehouse_sale ws
+             JOIN warehouse_buyer wb ON wb.id = ws.buyer_id
+            WHERE ws.warehouse_id = $1
+              AND wb.buyer_type = 'GENERAL'
+              AND DATE(ws.created_at) = $2`,
+          [warehouseId, orderDate]
         );
+        const current = Number(countRes.rows[0]?.cnt || 0);
+        sequenceNumberForOrder = current + 1;
       }
-    } else {
-      // GENERAL: hitung jumlah transaksi GENERAL di warehouse & tanggal ini, lalu +1
-      const countRes = await client.query(
-        `SELECT COUNT(*) AS cnt
-           FROM warehouse_sale ws
-           JOIN warehouse_buyer wb ON wb.id = ws.buyer_id
-          WHERE ws.warehouse_id = $1
-            AND wb.buyer_type = 'GENERAL'
-            AND DATE(ws.created_at) = $2`,
-        [warehouseId, orderDate]
+
+      const sequence = String(sequenceNumberForOrder).padStart(5, "0");
+      orderNumber = `${statusCode}-WH-${outletCode}-${datePart}-${sequence}`;
+
+      await client.query(
+        `UPDATE warehouse_sale
+           SET order_number = $1,
+               updated_at = NOW()
+         WHERE id = $2`,
+        [orderNumber, warehouseSaleId]
       );
-      const current = Number(countRes.rows[0]?.cnt || 0);
-      sequenceNumberForOrder = current + 1;
+    } catch (seqErr) {
+      console.warn("Error generating order sequence (likely missing table), using fallback:", seqErr);
+      // Fallback: use timestamp + random
+      const fallbackSeq = Math.floor(Math.random() * 10000).toString().padStart(5, "0");
+      orderNumber = `${statusCode}-WH-${outletCode}-${datePart}-${fallbackSeq}-FB`;
+
+      await client.query(
+        `UPDATE warehouse_sale
+           SET order_number = $1,
+               updated_at = NOW()
+         WHERE id = $2`,
+        [orderNumber, warehouseSaleId]
+      );
     }
-
-    const sequence = String(sequenceNumberForOrder).padStart(5, "0");
-
-    const orderNumber = `${statusCode}-WH-${outletCode}-${datePart}-${sequence}`;
-
-    await client.query(
-      `UPDATE warehouse_sale
-         SET order_number = $1,
-             updated_at = NOW()
-       WHERE id = $2`,
-      [orderNumber, warehouseSaleId]
-    );
 
     // =============================
     // Generate invoice_number per outlet + buyer_type per hari
@@ -383,23 +399,25 @@ export async function POST(req: Request) {
     // =============================
 
     const invoiceDate = now.toISOString().slice(0, 10); // YYYY-MM-DD
+    let invoiceNumber = ""; // Declare invoiceNumber here
 
-    let sequenceNumberForInvoice = 1;
+    try {
+      let sequenceNumberForInvoice = 1;
 
-    if (buyerType === "OUTLET") {
-      const invSeqRes = await client.query(
-        `SELECT last_number
+      if (buyerType === "OUTLET") {
+        const invoiceSeqRes = await client.query(
+          `SELECT last_number
            FROM warehouse_invoice_sequence
           WHERE outlet_id = $1
             AND buyer_type = $2
             AND invoice_date = $3
           FOR UPDATE`,
-        [normalizedOutletId, buyerType, invoiceDate]
-      );
+          [normalizedOutletId, buyerType, invoiceDate]
+        );
 
-      if (invSeqRes.rowCount === 0) {
-        await client.query(
-          `INSERT INTO warehouse_invoice_sequence (
+        if (invoiceSeqRes.rowCount === 0) {
+          await client.query(
+            `INSERT INTO warehouse_invoice_sequence (
              outlet_id,
              buyer_type,
              invoice_date,
@@ -408,49 +426,60 @@ export async function POST(req: Request) {
              updated_at,
              archived
            ) VALUES ($1, $2, $3, $4, NOW(), NOW(), FALSE)`,
-          [normalizedOutletId, buyerType, invoiceDate, 1]
-        );
-        sequenceNumberForInvoice = 1;
-      } else {
-        const current = Number(invSeqRes.rows[0].last_number || 0);
-        sequenceNumberForInvoice = current + 1;
-        await client.query(
-          `UPDATE warehouse_invoice_sequence
+            [normalizedOutletId, buyerType, invoiceDate, 1]
+          );
+          sequenceNumberForInvoice = 1;
+        } else {
+          const current = Number(invoiceSeqRes.rows[0].last_number || 0);
+          sequenceNumberForInvoice = current + 1;
+          await client.query(
+            `UPDATE warehouse_invoice_sequence
              SET last_number = $4,
                  updated_at = NOW()
            WHERE outlet_id = $1
              AND buyer_type = $2
              AND invoice_date = $3`,
-          [normalizedOutletId, buyerType, invoiceDate, sequenceNumberForInvoice]
-        );
-      }
-    } else {
-      // GENERAL: hitung jumlah invoice GENERAL di warehouse & tanggal ini, lalu +1
-      const invCountRes = await client.query(
-        `SELECT COUNT(*) AS cnt
+            [normalizedOutletId, buyerType, invoiceDate, sequenceNumberForInvoice]
+          );
+        }
+      } else {
+        // GENERAL: hitung jumlah transaksi GENERAL di warehouse & tanggal ini, lalu +1
+        const countRes = await client.query(
+          `SELECT COUNT(*) AS cnt
            FROM warehouse_sale ws
            JOIN warehouse_buyer wb ON wb.id = ws.buyer_id
           WHERE ws.warehouse_id = $1
             AND wb.buyer_type = 'GENERAL'
-            AND DATE(ws.created_at) = $2
-            AND ws.delivery_note_number IS NOT NULL`,
-        [warehouseId, invoiceDate]
-      );
-      const current = Number(invCountRes.rows[0]?.cnt || 0);
-      sequenceNumberForInvoice = current + 1;
-    }
+            AND DATE(ws.created_at) = $2`,
+          [warehouseId, invoiceDate]
+        );
+        const current = Number(countRes.rows[0]?.cnt || 0);
+        sequenceNumberForInvoice = current + 1;
+      }
 
-    const invoiceSeqStr = String(sequenceNumberForInvoice).padStart(4, "0");
-    const invoiceNumber = `INV/${outletCode}/${datePart}/${invoiceSeqStr}`;
+      const sequence = String(sequenceNumberForInvoice).padStart(4, "0");
+      invoiceNumber = `INV/${outletCode}/${datePart}/${sequence}`;
 
-    // Simpan nomor invoice ke warehouse_sale.delivery_note_number
-    await client.query(
-      `UPDATE warehouse_sale
-         SET delivery_note_number = $1,
+      await client.query(
+        `UPDATE warehouse_sale
+         SET invoice_number = $1,
              updated_at = NOW()
        WHERE id = $2`,
-      [invoiceNumber, warehouseSaleId]
-    );
+        [invoiceNumber, warehouseSaleId]
+      );
+    } catch (invSeqErr) {
+      console.warn("Error generating invoice sequence (likely missing table), using fallback:", invSeqErr);
+      const fallbackSeq = Math.floor(Math.random() * 10000).toString().padStart(4, "0");
+      invoiceNumber = `INV/${outletCode}/${datePart}/${fallbackSeq}/FB`;
+
+      await client.query(
+        `UPDATE warehouse_sale
+             SET invoice_number = $1,
+                 updated_at = NOW()
+           WHERE id = $2`,
+        [invoiceNumber, warehouseSaleId]
+      );
+    }
 
     // Buat juga catatan goods_issue sebagai tracking internal perpindahan stok
     // (tidak dipakai langsung sebagai sumber tampilan untuk halaman transaksi outlet)
