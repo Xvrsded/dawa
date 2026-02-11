@@ -164,20 +164,20 @@ export async function POST(req: Request) {
       fs.mkdirSync(baseDir, { recursive: true });
     }
 
-    // Hapus semua folder bulan lain selain bulan sekarang
-    const entries = fs.readdirSync(baseDir, { withFileTypes: true });
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      const dirName = entry.name;
-      if (dirName !== ym) {
-        const dirPath = path.join(baseDir, dirName);
-        try {
-          fs.rmSync(dirPath, { recursive: true, force: true });
-        } catch (e) {
-          console.error("Gagal menghapus folder surat jalan lama:", dirPath, e);
-        }
-      }
-    }
+    // Hapus semua folder bulan lain selain bulan sekarang -- DIBATALKAN AGAR HISTORY TIDAK HILANG
+    // const entries = fs.readdirSync(baseDir, { withFileTypes: true });
+    // for (const entry of entries) {
+    //   if (!entry.isDirectory()) continue;
+    //   const dirName = entry.name;
+    //   if (dirName !== ym) {
+    //     const dirPath = path.join(baseDir, dirName);
+    //     try {
+    //       fs.rmSync(dirPath, { recursive: true, force: true });
+    //     } catch (e) {
+    //       console.error("Gagal menghapus folder surat jalan lama:", dirPath, e);
+    //     }
+    //   }
+    // }
 
     // Pastikan folder bulan sekarang ada
     if (!fs.existsSync(currentMonthDir)) {

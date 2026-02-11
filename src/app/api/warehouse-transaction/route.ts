@@ -172,8 +172,10 @@ export async function POST(req: Request) {
              buyer_type,
              outlet_id,
              name,
-             phone
-           ) VALUES ($1, $2, $3, $4)
+             phone,
+             created_at,
+             updated_at
+           ) VALUES ($1, $2, $3, $4, NOW(), NOW())
            RETURNING id`,
           [
             "OUTLET",
@@ -220,8 +222,10 @@ export async function POST(req: Request) {
              buyer_type,
              outlet_id,
              name,
-             phone
-           ) VALUES ('GENERAL', NULL, $1, $2)
+             phone,
+             created_at,
+             updated_at
+           ) VALUES ('GENERAL', NULL, $1, $2, NOW(), NOW())
            RETURNING id`,
           [normalizedName, normalizedPhone]
         );
@@ -246,8 +250,10 @@ export async function POST(req: Request) {
         note,
         verification_status,
         warehouse_sale_bank_accounts_id,
-        outlet_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+        outlet_id,
+        created_at,
+        updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
       RETURNING id`,
       [
         warehouseId,
@@ -454,8 +460,10 @@ export async function POST(req: Request) {
          outlet_id,
          status,
          note,
-         issued_at
-       ) VALUES ($1, $2, $3, $4, NOW())
+         issued_at,
+         created_at,
+         updated_at
+       ) VALUES ($1, $2, $3, $4, NOW(), NOW(), NOW())
        RETURNING id`,
       [warehouseId, normalizedOutletId, "issued", note || null]
     );
@@ -487,8 +495,10 @@ export async function POST(req: Request) {
           warehouse_item_id,
           unit_id,
           qty,
-          unit_price
-        ) VALUES ($1, $2, $3, $4, $5, $6)`,
+          unit_price,
+          created_at,
+          updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())`,
         [
           warehouseSaleId,
           item.item_id,
@@ -506,8 +516,10 @@ export async function POST(req: Request) {
            item_id,
            qty_issued,
            unit_cost,
-           batch_number
-         ) VALUES ($1, $2, $3, $4, $5)`,
+           batch_number,
+           created_at,
+           updated_at
+         ) VALUES ($1, $2, $3, $4, $5, NOW(), NOW())`,
         [goodsIssueId, item.item_id, qty, price, null]
       );
 
@@ -611,4 +623,3 @@ export async function POST(req: Request) {
     client.release();
   }
 }
-
