@@ -612,6 +612,19 @@ export async function PUT(request: NextRequest) {
         id,
       ]);
 
+      // 1b) Update keeper display info (outlet_keeper) even if keeper account credentials are not provided.
+      // This ensures "Nama Penjaga Outlet" edits are persisted.
+      if (keeperDisplayName !== undefined || keeperWa !== undefined) {
+        await client.query(
+          `UPDATE outlet_keeper
+           SET full_name = COALESCE($2, full_name),
+               wa_number = COALESCE($3, wa_number),
+               updated_at = NOW()
+           WHERE outlet_id = $1 AND archived = FALSE`,
+          [id, keeperDisplayName ?? null, keeperWa ?? null]
+        );
+      }
+
       // 2) Archive existing outlet_owner rows so edits/removals replace instead of duplicating
       if (processedOwners !== undefined) {
         await client.query(
