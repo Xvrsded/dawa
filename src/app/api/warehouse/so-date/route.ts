@@ -48,8 +48,8 @@ export async function GET(req: NextRequest) {
         `SELECT 
            d.id,
            d.so_category,
-           d.so_category AS so_category_code,
-           d.so_category AS so_category_name,
+           c.code AS so_category_code,
+           c.name AS so_category_name,
            d.schedule_type,
            d.day_of_week,
            d.day_of_month,
@@ -58,8 +58,9 @@ export async function GET(req: NextRequest) {
            d.created_at,
            d.updated_at
          FROM stock_opname_date d
-         WHERE d.so_category = $1
-         ORDER BY d.so_category ASC, d.created_at ASC`,
+         JOIN master_stock_opname_category c ON c.id = d.so_category
+         WHERE LOWER(c.code) = $1
+         ORDER BY c.code ASC, d.created_at ASC`,
         [code]
       );
     } else {
@@ -68,8 +69,8 @@ export async function GET(req: NextRequest) {
         `SELECT 
            d.id,
            d.so_category,
-           d.so_category AS so_category_code,
-           d.so_category AS so_category_name,
+           c.code AS so_category_code,
+           c.name AS so_category_name,
            d.schedule_type,
            d.day_of_week,
            d.day_of_month,
@@ -78,7 +79,8 @@ export async function GET(req: NextRequest) {
            d.created_at,
            d.updated_at
          FROM stock_opname_date d
-         ORDER BY d.so_category ASC, d.created_at ASC`
+         JOIN master_stock_opname_category c ON c.id = d.so_category
+         ORDER BY c.code ASC, d.created_at ASC`
       );
     }
 
@@ -229,10 +231,24 @@ export async function POST(req: NextRequest) {
 
     const pool = getPool();
 
+    // Lookup category UUID from code
+    const catRes = await pool.query(
+      `SELECT id FROM master_stock_opname_category WHERE code = $1 LIMIT 1`,
+      [cat]
+    );
+
+    if (catRes.rowCount === 0) {
+      return NextResponse.json(
+        { success: false, message: `Kategori '${cat}' tidak ditemukan di master_stock_opname_category` },
+        { status: 400 }
+      );
+    }
+    const catId = catRes.rows[0].id;
+
     // Upsert manual per so_category (satu jadwal aktif per kategori)
     const existing = await pool.query(
       `SELECT id FROM stock_opname_date WHERE so_category = $1 ORDER BY created_at ASC LIMIT 1`,
-      [cat]
+      [catId]
     );
 
     if ((existing?.rowCount ?? 0) > 0) {
@@ -257,7 +273,7 @@ export async function POST(req: NextRequest) {
       `INSERT INTO stock_opname_date (so_category, schedule_type, day_of_week, day_of_month, end_of_month_day, is_active, created_at, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
        RETURNING id`,
-      [cat, schType, dow, dom, eomDay, active]
+      [catId, schType, dow, dom, eomDay, active]
     );
 
     return NextResponse.json({ success: true, data: insertRes.rows[0], mode: "inserted" });

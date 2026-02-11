@@ -70,7 +70,7 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
     const usageRes = await pool.query(
       `SELECT ri.item_id,
               i.sku AS item_sku,
-              SUM(ti.qty * ri.qty) AS total_usage,
+              SUM(ti.qty * ri.qty_basic) AS total_usage,
               MAX(ub.code) AS unit_basic
          FROM transaction t
          JOIN transaction_item ti ON ti.transaction_id = t.id
