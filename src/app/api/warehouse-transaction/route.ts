@@ -250,10 +250,9 @@ export async function POST(req: Request) {
         note,
         verification_status,
         warehouse_sale_bank_accounts_id,
-        outlet_id,
         created_at,
         updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+      ) VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
       RETURNING id`,
       [
         warehouseId,
@@ -262,7 +261,6 @@ export async function POST(req: Request) {
         note || null,
         verificationStatus,
         warehouse_sale_bank_accounts_id,
-        normalizedOutletId,
       ]
     );
 

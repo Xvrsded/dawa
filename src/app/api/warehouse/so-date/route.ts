@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
            d.created_at,
            d.updated_at
          FROM stock_opname_date d
-         WHERE LOWER(d.so_category) = $1
+         WHERE d.so_category = $1
          ORDER BY d.so_category ASC, d.created_at ASC`,
         [code]
       );
