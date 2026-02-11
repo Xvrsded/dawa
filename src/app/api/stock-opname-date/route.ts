@@ -87,9 +87,23 @@ export async function GET(req: Request) {
 
     const pool = getPool();
 
-    // Removed master_stock_opname_category lookup because table does not exist.
-    // We assume 'code' is the valid so_category string key in the schedule tables.
-    const soCategory = code;
+    // Lookup category UUID from master table, because schedule tables store UUID.
+    const catRes = await pool.query(
+      `SELECT id FROM master_stock_opname_category WHERE LOWER(code) = $1 AND archived = FALSE LIMIT 1`,
+      [code]
+    );
+
+    if (catRes.rowCount === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Kategori '${code}' tidak ditemukan di master_stock_opname_category`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const soCategory = String(catRes.rows[0].id);
 
     // Step 2: Ambil schedule setting untuk kategori ini
     let settingResult;
