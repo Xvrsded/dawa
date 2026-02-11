@@ -20,8 +20,6 @@ interface WarehouseTransactionPayload {
   warehouse_sale_bank_accounts_id?: string | null;
 }
 
-// POST /api/warehouse-transaction
-// Body: { outlet_id, note?, items: [{ item_id, qty, unit_price, unit_id?, warehouse_item_id? }] }
 export async function POST(req: Request) {
   const client = await getPool().connect();
 
