@@ -64,6 +64,9 @@ async function processInvestorData(client: any, processedOwners: any[], outletId
         const createInvestorQuery = `
           INSERT INTO investor (code, user_id, created_at, archived, updated_at)
           VALUES ($1, $2, NOW(), FALSE, NOW())
+          ON CONFLICT (code) DO UPDATE
+          SET archived = FALSE,
+              updated_at = NOW()
           RETURNING id
         `;
         const investorResult = await client.query(createInvestorQuery, [
@@ -131,6 +134,9 @@ async function processInvestorData(client: any, processedOwners: any[], outletId
         const createInvestorQuery = `
           INSERT INTO investor (user_id, code, created_at, updated_at, archived)
           VALUES ($1, $2, NOW(), NOW(), FALSE)
+          ON CONFLICT (code) DO UPDATE
+          SET archived = FALSE,
+              updated_at = NOW()
           RETURNING id
         `;
         const investorResult = await client.query(createInvestorQuery, [
@@ -248,6 +254,9 @@ async function processInvestorData(client: any, processedOwners: any[], outletId
         const createInvestorQuery = `
           INSERT INTO investor (user_id, code, created_at, updated_at, archived)
           VALUES ($1, $2, NOW(), NOW(), FALSE)
+          ON CONFLICT (code) DO UPDATE
+          SET archived = FALSE,
+              updated_at = NOW()
           RETURNING id
         `;
         const investorResult = await client.query(createInvestorQuery, [
