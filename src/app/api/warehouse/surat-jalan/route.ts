@@ -8,6 +8,7 @@ interface SaveSuratJalanPayload {
   warehouseSaleId: string;
   orderNumber: string; // sudah dipaksa prefix 'S' dari frontend helper
   pdfData: string; // data URL atau base64
+  pdfType?: "surat_jalan" | "invoice"; // Jenis PDF
 }
 
 export async function GET(req: NextRequest) {
@@ -140,7 +141,7 @@ export async function PUT(req: NextRequest) {
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as SaveSuratJalanPayload;
-    const { warehouseSaleId, orderNumber, pdfData } = body;
+    const { warehouseSaleId, orderNumber, pdfData, pdfType } = body;
 
     if (!warehouseSaleId || !orderNumber || !pdfData) {
       return NextResponse.json(
@@ -183,14 +184,22 @@ export async function POST(req: Request) {
       fs.mkdirSync(currentMonthDir, { recursive: true });
     }
 
-    // Nama file mengikuti helper di frontend: "Surat Jalan <NoTransaksi>.pdf"
+    // Tentukan nama file berdasarkan pdfType
     let safeNoTransaksi = orderNumber.toString().trim();
     if (!safeNoTransaksi) {
       safeNoTransaksi = warehouseSaleId;
     }
     safeNoTransaksi = safeNoTransaksi.replace(/[\\/:*?"<>|]/g, "-");
 
-    const fileName = `Surat Jalan ${safeNoTransaksi}.pdf`;
+    // Gunakan underscore untuk konsistensi dengan frontend
+    let fileName: string;
+    if (pdfType === "invoice") {
+      fileName = `Invoice_${safeNoTransaksi}.pdf`;
+    } else {
+      // Default ke surat_jalan jika tidak ada pdfType
+      fileName = `Surat_Jalan_${safeNoTransaksi}.pdf`;
+    }
+
     const filePath = path.join(currentMonthDir, fileName);
 
     // Decode pdfData: bisa data URL atau base64 mentah
@@ -215,6 +224,7 @@ export async function POST(req: Request) {
       success: true,
       data: {
         url: publicUrl,
+        pdfType: pdfType || "surat_jalan",
       },
     });
   } catch (error: any) {
@@ -222,7 +232,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         success: false,
-        message: "Gagal menyimpan Surat Jalan",
+        message: "Gagal menyimpan PDF",
         error: error?.message || String(error),
       },
       { status: 500 }

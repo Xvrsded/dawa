@@ -1,5 +1,7 @@
+
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/database";
+// @ts-ignore
 import { readAuthFromRequestPerUserAsync } from "@/lib/auth";
 
 // GET /api/warehouse/wh-sale-bank-acc
@@ -48,4 +50,3 @@ export async function GET(req: Request) {
     );
   }
 }
-

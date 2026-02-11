@@ -22,15 +22,34 @@ function formatLabel(dateString: string, isTolerance: boolean = false, tolerance
     month: "long",
     year: "numeric",
   });
-  
+
   if (isTolerance) {
     return `${baseLabel} (Tolerance +${toleranceDays})`;
   }
-  
+
   return baseLabel;
 }
 
 // GET: ambil jadwal SO berdasarkan code dari master_stock_opname_category
+
+// function normalizeSoCategoryCode(raw: string | null): string {
+//   if (!raw) return "";
+//   const trimmed = raw.trim();
+//   if (!trimmed) return "";
+//
+//   const lower = trimmed.toLowerCase();
+//
+//   // Mapping to match DB string values
+//   if (lower === "bahan_baku_harian") {
+//     return "bahan_baku";
+//   }
+//   if (lower === "peralatan_bulanan") {
+//     return "peralatan";
+//   }
+//   // If user sends "bahan_baku" or "peralatan", keep it.
+//
+//   return trimmed; // Return original casing or lower? DB has 'bahan_baku' (lowercase) usually.
+// }
 
 function normalizeSoCategoryCode(raw: string | null): string {
   if (!raw) return "";
@@ -39,16 +58,12 @@ function normalizeSoCategoryCode(raw: string | null): string {
 
   const lower = trimmed.toLowerCase();
 
-  // Mapping kode lama dari frontend ke kode baru di master_stock_opname_category
-  if (lower === "bahan_baku") {
-    return "bahan_baku_harian";
-  }
-  if (lower === "peralatan") {
-    return "peralatan_bulanan";
-  }
+  if (lower === "bahan_baku_harian") return "bahan_baku";
+  if (lower === "peralatan_bulanan") return "peralatan";
 
-  return trimmed;
+  return lower;
 }
+
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
@@ -72,29 +87,9 @@ export async function GET(req: Request) {
 
     const pool = getPool();
 
-    // Step 1: Cari ID dari master_stock_opname_category berdasarkan code
-    const categoryResult = await pool.query(
-      `
-      SELECT id, code
-      FROM master_stock_opname_category
-      WHERE code = $1
-        AND is_active = TRUE
-        AND archived = FALSE
-      `,
-      [code]
-    );
-
-    if (categoryResult.rowCount === 0) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Kategori dengan code tersebut tidak ditemukan atau tidak aktif",
-        },
-        { status: 404 }
-      );
-    }
-
-    const soCategory = categoryResult.rows[0].id;
+    // Removed master_stock_opname_category lookup because table does not exist.
+    // We assume 'code' is the valid so_category string key in the schedule tables.
+    const soCategory = code;
 
     // Step 2: Ambil schedule setting untuk kategori ini
     const settingResult = await pool.query(
@@ -122,10 +117,10 @@ export async function GET(req: Request) {
     const now = new Date();
     const currentYear = now.getUTCFullYear();
     const currentMonth = now.getUTCMonth();
-    
+
     // Generate untuk 2 bulan: bulan ini dan bulan depan
     let generatedDates: { id: string; date: string; label: string; is_tolerance: boolean; related_to?: string }[] = [];
-    
+
     // Helper function untuk generate dates per bulan
     const generateDatesForMonth = async (year: number, month: number, isSecondMonth: boolean = false) => {
       const targetYear = year;
@@ -163,7 +158,7 @@ export async function GET(req: Request) {
         for (let day = 1; day <= lastDayOfMonth; day++) {
           const jsDate = new Date(Date.UTC(targetYear, targetMonth, day));
           const dayOfWeek = jsDate.getUTCDay();
-          
+
           if (targetDays.has(dayOfWeek)) {
             const dateStr = jsDate.toISOString().split("T")[0];
             const id = idByDay.get(dayOfWeek) || "";
@@ -221,7 +216,7 @@ export async function GET(req: Request) {
 
         // Prioritaskan tanggal yang paling mendekati akhir bulan
         const actualLastDay = lastDayOfMonth;
-        
+
         for (const row of akhirBulanResult.rows) {
           const endDay = row.end_of_month_day ? Number(row.end_of_month_day) : NaN;
           if (Number.isFinite(endDay) && endDay <= actualLastDay) {
@@ -251,14 +246,14 @@ export async function GET(req: Request) {
           });
         }
       }
-      
+
       return monthDates;
     };
-    
+
     // Generate untuk bulan ini
     const currentMonthDates = await generateDatesForMonth(currentYear, currentMonth, false);
     generatedDates = [...generatedDates, ...currentMonthDates];
-    
+
     // Generate untuk bulan depan
     const nextYear = currentMonth === 11 ? currentYear + 1 : currentYear;
     const nextMonth = currentMonth === 11 ? 0 : currentMonth + 1;
@@ -277,15 +272,15 @@ export async function GET(req: Request) {
         LIMIT 1
         `
       );
-      
+
       if (toleranceResult.rows.length > 0) {
         toleranceDays = Number(toleranceResult.rows[0].tolerance_days) || 0;
       }
-      
+
       // Debug log untuk troubleshooting
       console.log(`Tolerance days fetched: ${toleranceDays}`);
       console.log(`Generated dates count: ${generatedDates.length}`);
-      
+
     } catch (error) {
       // console.warn("Warning: Failed to fetch tolerance settings:", error);
       toleranceDays = 0;
@@ -293,21 +288,21 @@ export async function GET(req: Request) {
 
     // Step 5: Generate tolerance dates untuk kedua bulan
     if (toleranceDays > 0 && generatedDates.length > 0) {
-      const toleranceDates: Array<{id: string, date: string, label: string, is_tolerance: boolean, related_to: string}> = [];
+      const toleranceDates: Array<{ id: string, date: string, label: string, is_tolerance: boolean, related_to: string }> = [];
       const nonToleranceDates = generatedDates.filter(d => !d.is_tolerance);
-      
+
       for (let i = 1; i <= toleranceDays; i++) {
         for (const baseDate of nonToleranceDates) {
           const baseDateObj = new Date(baseDate.date);
           const toleranceDate = new Date(baseDateObj);
           toleranceDate.setDate(toleranceDate.getDate() + i);
-          
+
           const toleranceDateStr = toleranceDate.toISOString().split("T")[0];
-          
+
           // Cek apakah tolerance date bentrok dengan existing dates (termasuk tolerance yang sudah dibuat)
           const isConflict = generatedDates.some(d => d.date === toleranceDateStr) ||
-                            toleranceDates.some(d => d.date === toleranceDateStr);
-          
+            toleranceDates.some(d => d.date === toleranceDateStr);
+
           // Jika tidak bentrok, tambahkan sebagai tanggal tolerance
           if (!isConflict) {
             toleranceDates.push({
@@ -320,7 +315,7 @@ export async function GET(req: Request) {
           }
         }
       }
-      
+
       // Gabungkan tanggal utama dengan tanggal tolerance
       generatedDates = [...generatedDates, ...toleranceDates];
     }

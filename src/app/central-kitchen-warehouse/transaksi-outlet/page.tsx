@@ -88,7 +88,7 @@ export default function RiwayatOutletPage() {
     return orderNumber || "-";
   };
 
-  const handleReprintSuratJalan = (tx: OutletSaleRow) => {
+  const handleDownloadSuratJalan = (tx: OutletSaleRow) => {
     const raw = tx.raw || {};
     const orderNumberRaw = (raw.order_number || "").toString().trim();
     const saleDateValue: string | null = raw.sale_date || tx.createdAt;
@@ -119,7 +119,7 @@ export default function RiwayatOutletPage() {
       }
 
       const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; // YYYY-MM
-      const fileName = `Surat Jalan ${safeNoTransaksi}.pdf`;
+      const fileName = `Surat_Jalan_${safeNoTransaksi}.pdf`;
       const url = `/uploads/surat-jalan/${ym}/${encodeURIComponent(fileName)}`;
 
       // Paksa browser untuk mengunduh file dengan nama yang sama
@@ -133,6 +133,54 @@ export default function RiwayatOutletPage() {
     } catch (e) {
       console.error("Gagal membuka PDF surat jalan:", e);
       alert("Gagal membuka PDF surat jalan.");
+    }
+  };
+
+  const handleDownloadInvoice = (tx: OutletSaleRow) => {
+    const raw = tx.raw || {};
+    const orderNumberRaw = (raw.order_number || "").toString().trim();
+    const saleDateValue: string | null = raw.sale_date || tx.createdAt;
+
+    if (!orderNumberRaw || !saleDateValue) {
+      alert("Invoice belum tersedia untuk transaksi ini.");
+      return;
+    }
+
+    try {
+      // Samakan format dengan helper generateSuratJalanPdf:
+      // selalu pakai prefix 'S' di depan No Transaksi sebelum disimpan sebagai file.
+      let noTransaksi = orderNumberRaw;
+      if (!noTransaksi.startsWith("S")) {
+        if (noTransaksi.length > 0) {
+          noTransaksi = "S" + noTransaksi.slice(1);
+        } else {
+          noTransaksi = "S";
+        }
+      }
+
+      const safeNoTransaksi = noTransaksi.replace(/[\\/:*?"<>|]/g, "-");
+
+      const d = new Date(saleDateValue);
+      if (isNaN(d.getTime())) {
+        alert("Tanggal transaksi tidak valid untuk invoice.");
+        return;
+      }
+
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; // YYYY-MM
+      const fileName = `Invoice_${safeNoTransaksi}.pdf`;
+      const url = `/uploads/surat-jalan/${ym}/${encodeURIComponent(fileName)}`;
+
+      // Paksa browser untuk mengunduh file dengan nama yang sama
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      a.target = "_blank";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } catch (e) {
+      console.error("Gagal membuka PDF invoice:", e);
+      alert("Gagal membuka PDF invoice.");
     }
   };
 
@@ -230,8 +278,8 @@ export default function RiwayatOutletPage() {
             ws.verification_status === "diverifikasi"
               ? "Terverifikasi"
               : ws.verification_status === "complain"
-              ? "Complain"
-              : "Pending",
+                ? "Complain"
+                : "Pending",
           statusRaw: ws.verification_status,
           keterangan: ws.note || "-",
           total: parseFloat(ws.total_amount) || 0,
@@ -266,8 +314,8 @@ export default function RiwayatOutletPage() {
             rawStatus === "resolve"
               ? "Resolved"
               : rawStatus === "rejected"
-              ? "Rejected"
-              : "Open";
+                ? "Rejected"
+                : "Open";
 
           return {
             id: row.id,
@@ -369,24 +417,24 @@ export default function RiwayatOutletPage() {
             nextStatus === "resolve"
               ? "Resolved"
               : nextStatus === "rejected"
-              ? "Rejected"
-              : "Open";
+                ? "Rejected"
+                : "Open";
 
           // Jika komplain diselesaikan (Resolved), sinkronkan juga status item di UI
           // supaya langsung berubah tanpa perlu refresh / reload data.
           const nextItems =
             nextStatus === "resolve" && Array.isArray(ws.items)
               ? ws.items.map((it: any) => {
-                  const issueType = (it.issue_type as string | null) || "";
-                  const nextReportStatus =
-                    issueType === "damaged"
-                      ? "menunggu_laporan"
-                      : "dilaporkan";
-                  return {
-                    ...it,
-                    report_status: nextReportStatus,
-                  };
-                })
+                const issueType = (it.issue_type as string | null) || "";
+                const nextReportStatus =
+                  issueType === "damaged"
+                    ? "menunggu_laporan"
+                    : "dilaporkan";
+                return {
+                  ...it,
+                  report_status: nextReportStatus,
+                };
+              })
               : ws.items;
 
           return {
@@ -519,29 +567,26 @@ export default function RiwayatOutletPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
         <div className="relative inline-flex rounded-full bg-gray-100 p-1 text-xs xs:text-xs">
           <span
-            className={`absolute inset-y-1 left-1 w-1/2 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out ${
-              activeTab === "komplain" ? "translate-x-full" : "translate-x-0"
-            }`}
+            className={`absolute inset-y-1 left-1 w-1/2 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out ${activeTab === "komplain" ? "translate-x-full" : "translate-x-0"
+              }`}
           />
           <button
             type="button"
             onClick={() => setActiveTab("transaksi")}
-            className={`relative z-10 flex-1 px-4 py-1.5 text-center font-semibold transition-colors ${
-              activeTab === "transaksi"
-                ? "text-emerald-600"
-                : "text-gray-500 hover:text-gray-700"
-            }`}
+            className={`relative z-10 flex-1 px-4 py-1.5 text-center font-semibold transition-colors ${activeTab === "transaksi"
+              ? "text-emerald-600"
+              : "text-gray-500 hover:text-gray-700"
+              }`}
           >
             Riwayat Transaksi
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("komplain")}
-            className={`relative z-10 flex-1 px-4 py-1.5 text-center font-semibold transition-colors ${
-              activeTab === "komplain"
-                ? "text-emerald-600"
-                : "text-gray-500 hover:text-gray-700"
-            }`}
+            className={`relative z-10 flex-1 px-4 py-1.5 text-center font-semibold transition-colors ${activeTab === "komplain"
+              ? "text-emerald-600"
+              : "text-gray-500 hover:text-gray-700"
+              }`}
           >
             Komplain
           </button>
@@ -601,8 +646,8 @@ export default function RiwayatOutletPage() {
                     const q = outletSearch.trim().toLowerCase();
                     const filtered = q
                       ? outletOptions.filter((name) =>
-                          name.toLowerCase().includes(q)
-                        )
+                        name.toLowerCase().includes(q)
+                      )
                       : outletOptions;
 
                     if (filtered.length === 0) {
@@ -676,11 +721,11 @@ export default function RiwayatOutletPage() {
                   <span>{selectedPreset.label}</span>
                   <span>
                     <svg aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="16"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
                     >
                       <path d="M18 9c.852 0 1.297 .986 .783 1.623l-.076 .084l-6 6a1 1 0 0 1 -1.32 .083l-.094 -.083l-6 -6l-.083 -.094l-.054 -.077l-.054 -.096l-.017 -.036l-.027 -.067l-.032 -.108l-.01 -.053l-.01 -.06l-.004 -.057v-.118l.005 -.058l.009 -.06l.01 -.052l.032 -.108l.027 -.067l.07 -.132l.065 -.09l.073 -.081l.094 -.083l.077 -.054l.096 -.054l.036 -.017l.067 -.027l.108 -.032l.053 -.01l.06 -.01l.057 -.004l12.059 -.002z" />
                     </svg>
@@ -796,13 +841,12 @@ export default function RiwayatOutletPage() {
                       </td>
                       <td className="px-4 sm:px-6 py-2 align-top whitespace-nowrap text-center">
                         <span
-                          className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-medium ${
-                            tx.statusRaw === "diverifikasi"
-                              ? "bg-green-50 text-green-700 border border-green-200"
-                              : tx.statusRaw === "complain"
+                          className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-medium ${tx.statusRaw === "diverifikasi"
+                            ? "bg-green-50 text-green-700 border border-green-200"
+                            : tx.statusRaw === "complain"
                               ? "bg-red-50 text-red-700 border border-red-200"
                               : "bg-yellow-50 text-yellow-700 border border-yellow-200"
-                          }`}
+                            }`}
                         >
                           {tx.status}
                         </span>
@@ -811,11 +855,47 @@ export default function RiwayatOutletPage() {
                         <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
                           <button
                             type="button"
-                            onClick={() => handleReprintSuratJalan(tx)}
-                            className="inline-flex items-center px-3 py-1.5 rounded-lg border border-gray-400 text-[11px] sm:text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                            onClick={() => handleDownloadSuratJalan(tx)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500 text-[11px] sm:text-xs font-semibold text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                             disabled={!tx.raw?.order_number}
+                            title="Download Surat Jalan"
                           >
-                            Print PDF
+                            <svg
+                              className="w-3.5 h-3.5"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"
+                              />
+                            </svg>
+                            Surat Jalan
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadInvoice(tx)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-500 text-[11px] sm:text-xs font-semibold text-blue-600 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                            disabled={!tx.raw?.order_number}
+                            title="Download Invoice"
+                          >
+                            <svg
+                              className="w-3.5 h-3.5"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                              />
+                            </svg>
+                            Invoice
                           </button>
                           <button
                             type="button"
@@ -864,12 +944,12 @@ export default function RiwayatOutletPage() {
               filteredComplaints.map((ws) => {
                 const createdText = ws.createdAt
                   ? new Date(ws.createdAt).toLocaleString("id-ID", {
-                      day: "2-digit",
-                      month: "2-digit",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
                   : "-";
 
                 let waktuText = createdText;
@@ -889,12 +969,12 @@ export default function RiwayatOutletPage() {
 
                 const saleDateText = ws.saleDate
                   ? new Date(ws.saleDate).toLocaleString("id-ID", {
-                      day: "2-digit",
-                      month: "2-digit",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
                   : "-";
 
                 const relatedTx = ws.saleId
@@ -949,10 +1029,9 @@ export default function RiwayatOutletPage() {
                           )
                         }
                         className={`px-2 py-1 rounded-full text-[11px] md:text-xs font-semibold border focus:outline-none focus:ring-2 focus:ring-blue-500
-                          ${
-                            ws.statusRaw === "resolve"
-                              ? "bg-green-100 text-green-700 border-green-200"
-                              : ws.statusRaw === "rejected"
+                          ${ws.statusRaw === "resolve"
+                            ? "bg-green-100 text-green-700 border-green-200"
+                            : ws.statusRaw === "rejected"
                               ? "bg-red-100 text-red-700 border-red-200"
                               : "bg-yellow-100 text-yellow-700 border-yellow-200"
                           }
@@ -1134,12 +1213,12 @@ export default function RiwayatOutletPage() {
 
                       const createdItemText = it.created_at
                         ? new Date(it.created_at).toLocaleString("id-ID", {
-                            day: "2-digit",
-                            month: "2-digit",
-                            year: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
                         : "-";
 
                       let waktuItemText = createdItemText;
@@ -1175,9 +1254,8 @@ export default function RiwayatOutletPage() {
                             {it.description || "-"}
                           </td>
                           <td
-                            className={`px-3 py-2 border border-gray-200 text-center ${
-                              ""
-                            }`}
+                            className={`px-3 py-2 border border-gray-200 text-center ${""
+                              }`}
                           >
                             {it.attachment_url ? (
                               <a
@@ -1193,9 +1271,8 @@ export default function RiwayatOutletPage() {
                             )}
                           </td>
                           <td
-                            className={`px-3 py-2 border border-gray-200 text-center ${
-                              isLast ? "rounded-br-lg" : ""
-                            }`}
+                            className={`px-3 py-2 border border-gray-200 text-center ${isLast ? "rounded-br-lg" : ""
+                              }`}
                           >
                             <span className="text-[10px] sm:text-[11px] whitespace-pre-line">
                               {waktuItemText}

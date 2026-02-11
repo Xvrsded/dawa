@@ -245,8 +245,9 @@ export async function POST(req: Request) {
         total_amount,
         note,
         verification_status,
-        warehouse_sale_bank_accounts_id
-      ) VALUES ($1, $2, $3, $4, $5, $6)
+        warehouse_sale_bank_accounts_id,
+        outlet_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7)
       RETURNING id`,
       [
         warehouseId,
@@ -255,6 +256,7 @@ export async function POST(req: Request) {
         note || null,
         verificationStatus,
         warehouse_sale_bank_accounts_id,
+        normalizedOutletId,
       ]
     );
 
@@ -567,8 +569,8 @@ export async function POST(req: Request) {
       const message = hasZero && hasInsufficient
         ? "Ada barang yang mempunyai stok 0 dan ada yang melebihi stok tersedia. Kurangi jumlah atau lakukan stok masuk / stock opname."
         : hasZero
-        ? "Ada barang yang mempunyai stok 0. Silakan lakukan stok masuk atau stock opname terlebih dahulu."
-        : "Ada barang yang melebihi stok tersedia. Kurangi jumlah atau lakukan stok masuk / stock opname.";
+          ? "Ada barang yang mempunyai stok 0. Silakan lakukan stok masuk atau stock opname terlebih dahulu."
+          : "Ada barang yang melebihi stok tersedia. Kurangi jumlah atau lakukan stok masuk / stock opname.";
 
       return NextResponse.json(
         {

@@ -70,7 +70,7 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
     const usageRes = await pool.query(
       `SELECT ri.item_id,
               i.sku AS item_sku,
-              SUM(ti.qty * ri.qty_basic) AS total_usage,
+              SUM(ti.qty * ri.qty) AS total_usage,
               MAX(ub.code) AS unit_basic
          FROM transaction t
          JOIN transaction_item ti ON ti.transaction_id = t.id
@@ -83,7 +83,7 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
          ) r ON r.menu_id = m.id
          JOIN recipe_item ri ON ri.recipe_id = r.id
          JOIN item i ON i.id = ri.item_id
-         LEFT JOIN unit ub ON ub.id = ri.unit_basic_id AND COALESCE(ub.archived, FALSE) = FALSE
+         LEFT JOIN unit ub ON ub.id = ri.unit_id AND COALESCE(ub.archived, FALSE) = FALSE
         WHERE t.outlet_id = $1
           AND t.status = 'success'
           AND t.archived = FALSE
@@ -97,10 +97,9 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
     const opnameRes = await pool.query(
       `WITH latest_so AS (
          SELECT so.id FROM stock_opname so
-         JOIN master_stock_opname_category cat ON cat.id = so.so_category
          WHERE so.outlet_id = $1
            AND so.status = 'success'
-           AND cat.code IN ('bahan_baku_harian', 'besar_rutin', 'besar_khusus')
+           AND so.opname_type IN ('bahan_baku', 'besar_rutin', 'besar_khusus')
          ORDER BY so.created_at DESC, so.created_at DESC
          LIMIT 1
        )

@@ -105,47 +105,112 @@ const generateSuratJalanPdf = async (opts: {
 
   const tanggal = saleDate
     ? new Date(saleDate).toLocaleDateString("id-ID", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric",
-      })
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    })
     : new Date().toLocaleDateString("id-ID", {
-        day: "2-digit",
-        month: "long",
-        year: "numeric",
-      });
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    });
 
-  const headerBgRgb =
-    hexToRgb(headerBgColorHex) || ([0, 112, 192] as [number, number, number]);
-  const headerTextRgb =
-    hexToRgb(headerTextColorHex) || ([255, 255, 255] as [number, number, number]);
+  // Tentukan No Transaksi untuk nama file, pakai transactionNumber dari frontend
+  // dan pastikan prefix-nya 'S'
+  let noTransaksiRaw = (transactionNumber || "").toString().trim();
 
-  const drawHeader = () => {
+  if (!noTransaksiRaw) {
+    // fallback kalau tidak ada: gunakan warehouseSaleId saja
+    noTransaksiRaw = warehouseSaleId;
+  }
+
+  let noTransaksi = noTransaksiRaw;
+  if (!noTransaksi.startsWith("S")) {
+    // Kalau format sebelumnya misalnya D-... atau C-..., ganti huruf depan menjadi S
+    if (noTransaksi.length > 0) {
+      noTransaksi = "S" + noTransaksi.slice(1);
+    } else {
+      noTransaksi = "S";
+    }
+  }
+
+  // Bersihkan karakter yang tidak valid untuk nama file
+  const safeNoTransaksi = noTransaksi.replace(/[\\/:*?"<>|]/g, "-");
+
+  // --- PDF 1: SURAT JALAN ---
+  const docSurat = new jsPDF("p", "mm", "a4");
+  // --- PDF 2: INVOICE ---
+  const docInvoice = new jsPDF("p", "mm", "a4");
+
+  // Define shared constants and variables first
+  const headerBgRgb = hexToRgb(headerBgColorHex || "#0070c0") || [0, 112, 192];
+  const headerTextRgb = hexToRgb(headerTextColorHex || "#ffffff") || [255, 255, 255];
+
+  const rowsPerPage = 20;
+
+  // Calculate derived values
+  const totalItems = Array.isArray(items) ? items.length : 0;
+
+  // shippingCost cleanup
+  const shippingCostNumber = shippingCost != null
+    ? (() => {
+      const digits = shippingCost.toString().replace(/[^0-9]/g, "");
+      if (!digits) return 0;
+      const parsed = Number(digits);
+      return Number.isFinite(parsed) ? parsed : 0;
+    })()
+    : 0;
+
+  // Calculate totals
+  const totalItemsAmount = Array.isArray(items)
+    ? items.reduce((sum, it) => {
+      const qty = it?.qty != null ? Number(it.qty) : 0;
+      const price = it?.price != null ? Number(it.price) : 0;
+      return sum + qty * price;
+    }, 0)
+    : 0;
+
+  const hasShippingRow = !!shippingCostNumber || (shippingVia && shippingVia.trim().length > 0);
+  const hasTotalRow = totalItemsAmount > 0 || !!shippingCostNumber;
+
+  const shippingRowGlobalIndex = hasShippingRow ? totalItems : null;
+  const totalRowGlobalIndex = hasTotalRow ? totalItems + (hasShippingRow ? 1 : 0) : null;
+  const totalLogicalRows = totalItems + (hasShippingRow ? 1 : 0) + (hasTotalRow ? 1 : 0);
+
+  // Footer Constants
+  const colWidth = pageWidth / 3;
+  const signGap = 25;
+  const lineHalfWidth = 20;
+  const minBottomPadding = 15;
+
+
+  // Set fungsi drawHeader context-aware untuk docSurat
+  const drawHeaderSurat = (d: jsPDF) => {
     // Logo di kiri
     const logoX = 15;
     const logoY = 20;
     const logoW = 40;
     const logoH = 35;
     if (logoDataUrl) {
-      doc.addImage(logoDataUrl, "PNG", logoX, logoY, logoW, logoH);
+      d.addImage(logoDataUrl, "PNG", logoX, logoY, logoW, logoH);
     }
 
     // Background header di kanan logo (band warna)
-    const headerBandX = logoX + logoW + 5; // sedikit jarak dari logo
+    const headerBandX = logoX + logoW + 5;
     const headerBandY = 18;
     const headerBandW = pageWidth - headerBandX - 21;
     const headerBandH = 36;
-    doc.setFillColor(headerBgRgb[0], headerBgRgb[1], headerBgRgb[2]);
-    doc.rect(headerBandX, headerBandY, headerBandW, headerBandH, "F");
+    d.setFillColor(headerBgRgb[0], headerBgRgb[1], headerBgRgb[2]);
+    d.rect(headerBandX, headerBandY, headerBandW, headerBandH, "F");
 
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(headerTextRgb[0], headerTextRgb[1], headerTextRgb[2]);
+    d.setFont("helvetica", "bold");
+    d.setTextColor(headerTextRgb[0], headerTextRgb[1], headerTextRgb[2]);
 
-    doc.setFontSize(16);
-    doc.text("SURAT JALAN", pageWidth / 2, 30, { align: "center" });
+    d.setFontSize(16);
+    d.text("SURAT JALAN", pageWidth / 2, 30, { align: "center" });
 
-    doc.setFontSize(12);
-    doc.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
+    d.setFontSize(12);
+    d.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
 
     // Header baris bawah:
     // - Jika ada outletName & buyerPhone ->
@@ -155,71 +220,39 @@ const generateSuratJalanPdf = async (opts: {
     // - Jika hanya outletName -> nama + tanggal
     // - Jika tidak ada outletName -> hanya tanggal sedikit dinaikkan
     if (outletName) {
-      doc.setFontSize(11);
-      doc.text(outletName, pageWidth / 2, 42, { align: "center" });
+      d.setFontSize(11);
+      d.text(outletName, pageWidth / 2, 42, { align: "center" });
 
       let currentY = 47;
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(9.5);
+      d.setFont("helvetica", "normal");
+      d.setFontSize(9.5);
 
       if (buyerPhone) {
         const phoneLine = `No. Telp: ${buyerPhone}`;
-        doc.text(phoneLine, pageWidth / 2, currentY, { align: "center" });
+        d.text(phoneLine, pageWidth / 2, currentY, { align: "center" });
         currentY += 5;
       }
 
-      doc.setFontSize(10);
-      doc.text(tanggal, pageWidth / 2, currentY, { align: "center" });
+      d.setFontSize(10);
+      d.text(tanggal, pageWidth / 2, currentY, { align: "center" });
     } else {
       // Jika tidak ada outletName, tanggal digeser sedikit naik agar proporsional
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-      doc.text(tanggal, pageWidth / 2, 45, { align: "center" });
+      d.setFont("helvetica", "normal");
+      d.setFontSize(10);
+      d.text(tanggal, pageWidth / 2, 45, { align: "center" });
     }
   };
 
-  const rowsPerPage = 20;
-  const totalItems = Array.isArray(items) ? items.length : 0;
-  // shippingCost bisa dalam format "10.000" dari input, jadi bersihkan non-digit dulu
-  const shippingCostNumber =
-    shippingCost != null
-      ? (() => {
-          const digits = shippingCost.toString().replace(/[^0-9]/g, "");
-          if (!digits) return 0;
-          const parsed = Number(digits);
-          return Number.isFinite(parsed) ? parsed : 0;
-        })()
-      : 0;
 
-  // Hitung total semua item untuk kebutuhan Total Invoice
-  const totalItemsAmount = Array.isArray(items)
-    ? items.reduce((sum, it) => {
-        const qty = it?.qty != null ? Number(it.qty) : 0;
-        const price = it?.price != null ? Number(it.price) : 0;
-        return sum + qty * price;
-      }, 0)
-    : 0;
-
-  const hasShippingRow =
-    !!shippingCostNumber || (shippingVia && shippingVia.trim().length > 0);
-  const hasTotalRow = totalItemsAmount > 0 || !!shippingCostNumber;
-
-  const shippingRowGlobalIndex = hasShippingRow ? totalItems : null; // tepat setelah item terakhir
-  const totalRowGlobalIndex = hasTotalRow
-    ? totalItems + (hasShippingRow ? 1 : 0)
-    : null;
-
-  const totalLogicalRows =
-    totalItems + (hasShippingRow ? 1 : 0) + (hasTotalRow ? 1 : 0);
 
   // Halaman Surat Jalan hanya tergantung jumlah item
   const totalSuratPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
 
-  const renderTablePage = (pageIndex: number) => {
+  const renderTablePageSurat = (pageIndex: number) => {
     const start = pageIndex * rowsPerPage;
     const chunk = items.slice(start, start + rowsPerPage);
 
-    drawHeader();
+    drawHeaderSurat(docSurat);
 
     const body = chunk.map((it, idx) => [
       String(start + idx + 1),
@@ -231,7 +264,7 @@ const generateSuratJalanPdf = async (opts: {
       "",
     ]);
 
-    (autoTable as any)(doc, {
+    (autoTable as any)(docSurat, {
       head: [["No", "Kode Barang", "Nama Barang", "Satuan", "QTY", "CEK", "CEK"]],
       body,
       startY: 54,
@@ -256,50 +289,49 @@ const generateSuratJalanPdf = async (opts: {
         5: { halign: "center", cellWidth: 15 },
         6: { halign: "center", cellWidth: 15 },
       },
+      theme: 'grid',
     });
   };
 
   for (let pageIndex = 0; pageIndex < totalSuratPages; pageIndex++) {
-    if (pageIndex > 0) doc.addPage();
-    renderTablePage(pageIndex);
+    if (pageIndex > 0) docSurat.addPage();
+    renderTablePageSurat(pageIndex);
   }
 
   // Footer tanda tangan untuk lembar Surat Jalan
-  const lastYSurat = (doc as any).lastAutoTable?.finalY || 54;
-  const colWidth = pageWidth / 3;
-  const signGap = 25;
-  const lineHalfWidth = 20;
-  const minBottomPadding = 15;
+  const lastYSurat = (docSurat as any).lastAutoTable?.finalY || 54;
+
 
   let footerYSurat = lastYSurat + 20;
   if (footerYSurat + signGap + minBottomPadding > pageHeight) {
-    doc.addPage();
+    docSurat.addPage();
     footerYSurat = 40;
   }
 
-  doc.setFontSize(9);
-  doc.text("Penerima", colWidth * 0.5, footerYSurat, { align: "center" });
-  doc.text("Bagian Pengiriman", colWidth * 1.5, footerYSurat, {
+  docSurat.setFontSize(9);
+  docSurat.setTextColor(0, 0, 0);
+  docSurat.text("Penerima", colWidth * 0.5, footerYSurat, { align: "center" });
+  docSurat.text("Bagian Pengiriman", colWidth * 1.5, footerYSurat, {
     align: "center",
   });
-  doc.text("Petugas Gudang", colWidth * 2.5, footerYSurat, {
+  docSurat.text("Petugas Gudang", colWidth * 2.5, footerYSurat, {
     align: "center",
   });
 
   let lineOffsetYSurat = footerYSurat + signGap;
-  doc.line(
+  docSurat.line(
     colWidth * 0.5 - lineHalfWidth,
     lineOffsetYSurat,
     colWidth * 0.5 + lineHalfWidth,
     lineOffsetYSurat
   );
-  doc.line(
+  docSurat.line(
     colWidth * 1.5 - lineHalfWidth,
     lineOffsetYSurat,
     colWidth * 1.5 + lineHalfWidth,
     lineOffsetYSurat
   );
-  doc.line(
+  docSurat.line(
     colWidth * 2.5 - lineHalfWidth,
     lineOffsetYSurat,
     colWidth * 2.5 + lineHalfWidth,
@@ -317,7 +349,7 @@ const generateSuratJalanPdf = async (opts: {
     const logoW = 40;
     const logoH = 35;
     if (logoDataUrl) {
-      doc.addImage(logoDataUrl, "PNG", logoX, logoY, logoW, logoH);
+      docInvoice.addImage(logoDataUrl, "PNG", logoX, logoY, logoW, logoH);
     }
 
     // Background header di kanan logo (band warna)
@@ -325,39 +357,39 @@ const generateSuratJalanPdf = async (opts: {
     const headerBandY = 18;
     const headerBandW = pageWidth - headerBandX - 23;
     const headerBandH = 36;
-    doc.setFillColor(headerBgRgb[0], headerBgRgb[1], headerBgRgb[2]);
-    doc.rect(headerBandX, headerBandY, headerBandW, headerBandH, "F");
+    docInvoice.setFillColor(headerBgColorHex ? hexToRgb(headerBgColorHex)![0] : 0, headerBgColorHex ? hexToRgb(headerBgColorHex)![1] : 112, headerBgColorHex ? hexToRgb(headerBgColorHex)![2] : 192);
+    docInvoice.rect(headerBandX, headerBandY, headerBandW, headerBandH, "F");
 
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(headerTextRgb[0], headerTextRgb[1], headerTextRgb[2]);
+    docInvoice.setFont("helvetica", "bold");
+    docInvoice.setTextColor(headerTextColorHex ? hexToRgb(headerTextColorHex)![0] : 255, headerTextColorHex ? hexToRgb(headerTextColorHex)![1] : 255, headerTextColorHex ? hexToRgb(headerTextColorHex)![2] : 255);
 
-    doc.setFontSize(16);
-    doc.text("INVOICE", pageWidth / 2, 30, { align: "center" });
+    docInvoice.setFontSize(16);
+    docInvoice.text("INVOICE", pageWidth / 2, 30, { align: "center" });
 
-    doc.setFontSize(12);
-    doc.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
+    docInvoice.setFontSize(12);
+    docInvoice.text("DAWA MINUMAN REMPAH", pageWidth / 2, 37, { align: "center" });
 
     // Pola sama seperti Surat Jalan: outletName + optional No. Telp + tanggal
     if (outletName) {
-      doc.setFontSize(11);
-      doc.text(outletName, pageWidth / 2, 42, { align: "center" });
+      docInvoice.setFontSize(11);
+      docInvoice.text(outletName, pageWidth / 2, 42, { align: "center" });
 
       let currentY = 47;
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(9.5);
+      docInvoice.setFont("helvetica", "normal");
+      docInvoice.setFontSize(9.5);
 
       if (buyerPhone) {
         const phoneLine = `No. Telp: ${buyerPhone}`;
-        doc.text(phoneLine, pageWidth / 2, currentY, { align: "center" });
+        docInvoice.text(phoneLine, pageWidth / 2, currentY, { align: "center" });
         currentY += 5;
       }
 
-      doc.setFontSize(10);
-      doc.text(tanggal, pageWidth / 2, currentY, { align: "center" });
+      docInvoice.setFontSize(10);
+      docInvoice.text(tanggal, pageWidth / 2, currentY, { align: "center" });
     } else {
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-      doc.text(tanggal, pageWidth / 2, 45, { align: "center" });
+      docInvoice.setFont("helvetica", "normal");
+      docInvoice.setFontSize(10);
+      docInvoice.text(tanggal, pageWidth / 2, 45, { align: "center" });
     }
   };
 
@@ -409,9 +441,9 @@ const generateSuratJalanPdf = async (opts: {
           { content: "Biaya Pengiriman", styles: { fillColor: undefined } },
           shippingCostNumber
             ? {
-                content: `Rp ${shippingCostNumber.toLocaleString("id-ID")}`,
-                styles: { fillColor: undefined },
-              }
+              content: `Rp ${shippingCostNumber.toLocaleString("id-ID")}`,
+              styles: { fillColor: undefined },
+            }
             : "",
         ] as any);
         continue;
@@ -433,16 +465,16 @@ const generateSuratJalanPdf = async (opts: {
           { content: "Total Invoice", styles: { fillColor: undefined } },
           grandTotal
             ? {
-                content: `Rp ${grandTotal.toLocaleString("id-ID")}`,
-                styles: { fillColor: undefined },
-              }
+              content: `Rp ${grandTotal.toLocaleString("id-ID")}`,
+              styles: { fillColor: undefined },
+            }
             : "",
         ] as any);
         continue;
       }
     }
 
-    (autoTable as any)(doc, {
+    (autoTable as any)(docInvoice, {
       head: [
         [
           "No",
@@ -477,16 +509,17 @@ const generateSuratJalanPdf = async (opts: {
         5: { halign: "right", cellWidth: 25 },
         6: { halign: "right", cellWidth: 25 },
       },
+      theme: 'grid',
     });
   };
 
   for (let pageIndex = 0; pageIndex < totalInvoicePages; pageIndex++) {
-    doc.addPage();
+    if (pageIndex > 0) docInvoice.addPage();
     renderInvoicePage(pageIndex);
   }
 
   // Posisi dasar setelah tabel invoice terakhir
-  let lastTableYInvoice = (doc as any).lastAutoTable?.finalY || 54;
+  let lastTableYInvoice = (docInvoice as any).lastAutoTable?.finalY || 54;
   let lastContentYInvoice = lastTableYInvoice;
 
   // =========================
@@ -499,7 +532,7 @@ const generateSuratJalanPdf = async (opts: {
     !!(paymentAccountName && paymentAccountName.trim());
 
   if (hasPaymentInfo) {
-    const lastInvoiceTable: any = (doc as any).lastAutoTable;
+    const lastInvoiceTable: any = (docInvoice as any).lastAutoTable;
     const tableObj = lastInvoiceTable?.table;
 
     let payBoxX: number;
@@ -527,45 +560,42 @@ const generateSuratJalanPdf = async (opts: {
     let payBoxY = lastTableYInvoice + 6;
 
     if (payBoxY + payBoxH > pageHeight - minBottomPadding) {
-      doc.addPage();
+      docInvoice.addPage();
       payBoxY = 40;
     }
 
     // Gambar border luar
-    doc.setDrawColor(0, 0, 0);
-    doc.rect(payBoxX, payBoxY, payBoxW, payBoxH);
+    docInvoice.setDrawColor(0, 0, 0);
+    docInvoice.rect(payBoxX, payBoxY, payBoxW, payBoxH);
 
     // Header biru "PEMBAYARAN"
-    doc.setFillColor(0, 112, 192);
-    doc.rect(payBoxX, payBoxY, payBoxW, headerHeight, "F");
+    docInvoice.setFillColor(0, 112, 192);
+    docInvoice.rect(payBoxX, payBoxY, payBoxW, headerHeight, "F");
 
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.setTextColor(0, 0, 0);
-    doc.text("PEMBAYARAN", payBoxX + 2, payBoxY + headerHeight - 1.5);
+    docInvoice.setFont("helvetica", "bold");
+    docInvoice.setFontSize(9);
+    docInvoice.setTextColor(0, 0, 0);
+    docInvoice.text("PEMBAYARAN", payBoxX + 2, payBoxY + headerHeight - 1.5);
 
     // Isi detail pembayaran (tebal)
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
+    docInvoice.setFont("helvetica", "bold");
+    docInvoice.setFontSize(8);
 
     const contentStartY = payBoxY + headerHeight + boxPaddingY + 1;
     let lineY = contentStartY;
 
-    const bankNameLine = `NAMA BANK : ${
-      (paymentBankName || "-").toString().trim() || "-"
-    }`;
-    const accountNumberLine = `NO. REK : ${
-      (paymentAccountNumber || "-").toString().trim() || "-"
-    }`;
-    const accountNameLine = `NAMA : ${
-      (paymentAccountName || "-").toString().trim() || "-"
-    }`;
+    const bankNameLine = `NAMA BANK : ${(paymentBankName || "-").toString().trim() || "-"
+      }`;
+    const accountNumberLine = `NO. REK : ${(paymentAccountNumber || "-").toString().trim() || "-"
+      }`;
+    const accountNameLine = `NAMA : ${(paymentAccountName || "-").toString().trim() || "-"
+      }`;
 
-    doc.text(bankNameLine, payBoxX + 2, lineY);
+    docInvoice.text(bankNameLine, payBoxX + 2, lineY);
     lineY += lineHeight;
-    doc.text(accountNumberLine, payBoxX + 2, lineY);
+    docInvoice.text(accountNumberLine, payBoxX + 2, lineY);
     lineY += lineHeight;
-    doc.text(accountNameLine, payBoxX + 2, lineY);
+    docInvoice.text(accountNameLine, payBoxX + 2, lineY);
 
     // Update posisi konten terakhir supaya No Invoice, Via, dan footer di bawah kotak ini
     lastContentYInvoice = payBoxY + payBoxH;
@@ -580,13 +610,13 @@ const generateSuratJalanPdf = async (opts: {
   if (invoiceNoText) {
     let invY = lastContentYInvoice + 6;
     if (invY + 4 > pageHeight - minBottomPadding) {
-      doc.addPage();
+      docInvoice.addPage();
       invY = 40;
     }
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(0, 0, 0);
-    doc.text(invoiceNoText, 15, invY);
+    docInvoice.setFont("helvetica", "bold");
+    docInvoice.setFontSize(11);
+    docInvoice.setTextColor(0, 0, 0);
+    docInvoice.text(invoiceNoText, 15, invY);
     lastContentYInvoice = invY;
   }
 
@@ -599,80 +629,43 @@ const generateSuratJalanPdf = async (opts: {
     let viaY = lastContentYInvoice + 4;
     if (viaY + 4 > pageHeight - minBottomPadding) {
       // Kalau terlalu dekat dengan bawah halaman, pindahkan ke halaman baru
-      doc.addPage();
+      docInvoice.addPage();
       viaY = 40;
     }
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(0, 0, 0);
-    doc.text(viaText, 15, viaY);
+    docInvoice.setFont("helvetica", "bold");
+    docInvoice.setFontSize(11);
+    docInvoice.setTextColor(0, 0, 0);
+    docInvoice.text(viaText, 15, viaY);
     lastContentYInvoice = viaY;
   }
 
-  // Footer tanda tangan untuk lembar Invoice (opsional, sama seperti Surat Jalan)
+
   const lastYInvoice = lastContentYInvoice;
   let footerYInvoice = lastYInvoice + 20;
 
   if (footerYInvoice + signGap + minBottomPadding > pageHeight) {
-    doc.addPage();
+    docInvoice.addPage();
     footerYInvoice = 40;
   }
 
-  doc.setFontSize(9);
-  doc.text("Penerima", colWidth * 0.5, footerYInvoice, { align: "center" });
-  doc.text("Bagian Keuangan", colWidth * 1.5, footerYInvoice, {
-    align: "center",
-  });
-  doc.text("Petugas Gudang", colWidth * 2.5, footerYInvoice, {
-    align: "center",
-  });
+  docInvoice.setFontSize(9);
+  docInvoice.text("Penerima", colWidth * 0.5, footerYInvoice, { align: "center" });
+  docInvoice.text("Bagian Keuangan", colWidth * 1.5, footerYInvoice, { align: "center" });
+  docInvoice.text("Petugas Gudang", colWidth * 2.5, footerYInvoice, { align: "center" });
 
   const lineOffsetYInvoice = footerYInvoice + signGap;
-  doc.line(
-    colWidth * 0.5 - lineHalfWidth,
-    lineOffsetYInvoice,
-    colWidth * 0.5 + lineHalfWidth,
-    lineOffsetYInvoice
-  );
-  doc.line(
-    colWidth * 1.5 - lineHalfWidth,
-    lineOffsetYInvoice,
-    colWidth * 1.5 + lineHalfWidth,
-    lineOffsetYInvoice
-  );
-  doc.line(
-    colWidth * 2.5 - lineHalfWidth,
-    lineOffsetYInvoice,
-    colWidth * 2.5 + lineHalfWidth,
-    lineOffsetYInvoice
-  );
+  docInvoice.line(colWidth * 0.5 - lineHalfWidth, lineOffsetYInvoice, colWidth * 0.5 + lineHalfWidth, lineOffsetYInvoice);
+  docInvoice.line(colWidth * 1.5 - lineHalfWidth, lineOffsetYInvoice, colWidth * 1.5 + lineHalfWidth, lineOffsetYInvoice);
+  docInvoice.line(colWidth * 2.5 - lineHalfWidth, lineOffsetYInvoice, colWidth * 2.5 + lineHalfWidth, lineOffsetYInvoice);
 
-  // Tentukan No Transaksi untuk nama file, pakai transactionNumber dari frontend
-  // dan pastikan prefix-nya 'S'
-  let noTransaksiRaw = (transactionNumber || "").toString().trim();
+  // --- SAVE FILES ---
 
-  if (!noTransaksiRaw) {
-    // fallback kalau tidak ada: gunakan warehouseSaleId saja
-    noTransaksiRaw = warehouseSaleId;
-  }
-
-  let noTransaksi = noTransaksiRaw;
-  if (!noTransaksi.startsWith("S")) {
-    // Kalau format sebelumnya misalnya D-... atau C-..., ganti huruf depan menjadi S
-    if (noTransaksi.length > 0) {
-      noTransaksi = "S" + noTransaksi.slice(1);
-    } else {
-      noTransaksi = "S";
-    }
-  }
-
-  // Bersihkan karakter yang tidak valid untuk nama file
-  const safeNoTransaksi = noTransaksi.replace(/[\\/:*?"<>|]/g, "-");
-
-  // Generate data URL untuk dikirim ke backend (penyimpanan file)
+  // Generate data URL untuk kedua PDF dan kirim ke backend
   try {
-    const dataUrl = doc.output("datauristring");
-    // Kirim ke API untuk disimpan di public/uploads/surat-jalan/YYYY-MM
+    const suratJalanDataUrl = docSurat.output("datauristring");
+    const invoiceDataUrl = docInvoice.output("datauristring");
+
+    // Kirim Surat Jalan
     fetch("/api/warehouse/surat-jalan", {
       method: "POST",
       headers: {
@@ -681,17 +674,35 @@ const generateSuratJalanPdf = async (opts: {
       body: JSON.stringify({
         warehouseSaleId,
         orderNumber: noTransaksi,
-        pdfData: dataUrl,
+        pdfData: suratJalanDataUrl,
+        pdfType: "surat_jalan", // Tambahkan tipe
       }),
     }).catch((err) => {
       console.error("Gagal mengirim Surat Jalan ke server:", err);
     });
+
+    // Kirim Invoice
+    fetch("/api/warehouse/surat-jalan", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        warehouseSaleId,
+        orderNumber: noTransaksi,
+        pdfData: invoiceDataUrl,
+        pdfType: "invoice", // Tambahkan tipe
+      }),
+    }).catch((err) => {
+      console.error("Gagal mengirim Invoice ke server:", err);
+    });
   } catch (err) {
-    console.error("Gagal menyiapkan data URL Surat Jalan:", err);
+    console.error("Gagal menyiapkan data URL PDF:", err);
   }
 
-  // Tetap download ke user untuk cetak langsung
-  doc.save(`Surat Jalan dan Invoice ${safeNoTransaksi}.pdf`);
+  // Download 2 separate files
+  docSurat.save(`Surat_Jalan_${safeNoTransaksi}.pdf`);
+  docInvoice.save(`Invoice_${safeNoTransaksi}.pdf`);
 };
 
 export default function POSPage() {
@@ -1049,7 +1060,7 @@ export default function POSPage() {
       id: draftId,
       timestamp: activeDraftId
         ? existingDrafts.find((d: any) => d.id === draftId)?.timestamp ||
-          new Date().toISOString()
+        new Date().toISOString()
         : new Date().toISOString(),
       isVisible: false, // Draft is transparent during payment process
       cartItems: [...cartItems],
@@ -1460,20 +1471,20 @@ export default function POSPage() {
             id: ws.id,
             waktu: ws.sale_date
               ? new Date(ws.sale_date).toLocaleString("id-ID", {
-                  day: "2-digit",
-                  month: "2-digit",
-                  year: "numeric",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })
               : "-",
             outletName,
             status:
               ws.verification_status === "diverifikasi"
                 ? "Terverifikasi"
                 : ws.verification_status === "complain"
-                ? "Complain"
-                : "Pending",
+                  ? "Complain"
+                  : "Pending",
             statusRaw: ws.verification_status,
             keterangan: ws.note || "-",
             total: parseFloat(ws.total_amount) || 0,
@@ -1654,7 +1665,7 @@ export default function POSPage() {
             id: draftId,
             timestamp: stateSnapshot.activeDraftId
               ? existingDrafts.find((d: any) => d.id === draftId)?.timestamp ||
-                new Date().toISOString()
+              new Date().toISOString()
               : new Date().toISOString(),
             isVisible: true, // Make draft visible in Draft Page after unload
             cartItems: [...stateSnapshot.cartItems],
@@ -1802,10 +1813,10 @@ export default function POSPage() {
         cartItems.map((item) =>
           item.id === product.id
             ? {
-                ...item,
-                quantity: item.quantity + 1,
-                totalPrice: item.price * (item.quantity + 1),
-              }
+              ...item,
+              quantity: item.quantity + 1,
+              totalPrice: item.price * (item.quantity + 1),
+            }
             : item
         )
       );
@@ -1889,11 +1900,11 @@ export default function POSPage() {
           cartItems.map((item) =>
             item.id === selectedProduct.id
               ? {
-                  ...item,
-                  quantity: item.quantity + productQuantity,
-                  totalPrice: item.price * (item.quantity + productQuantity),
-                  notes: productNotes,
-                }
+                ...item,
+                quantity: item.quantity + productQuantity,
+                totalPrice: item.price * (item.quantity + productQuantity),
+                notes: productNotes,
+              }
               : item
           )
         );
@@ -1967,18 +1978,18 @@ export default function POSPage() {
     setShowCashPayment(false);
     setShowPaymentModal(false);
     setShowPrePaymentForm(false);
-    
+
     // Reset WhatsApp and payer input
     setPayerWhatsapp("");
     setPayerName("");
     setWhatsappReceipt("");
     setEmailReceipt("");
-    
+
     // Reset validation errors
     setCancelNoteError("");
     setPayerNameError("");
     setPayerWhatsappError("");
-    
+
     // Delete active draft
     if (activeDraftId) {
       const existingDrafts = JSON.parse(
@@ -1988,17 +1999,17 @@ export default function POSPage() {
         (d: any) => d.id !== activeDraftId
       );
       localStorage.setItem("posDrafts", JSON.stringify(updatedDrafts));
-      
+
       // Update drafts state to show only visible drafts
       const visibleDrafts = updatedDrafts.filter(
         (d: any) => d.isVisible !== false
       );
       setDrafts(visibleDrafts);
     }
-    
+
     setActiveDraftId(null);
     setShowCartPage(false);
-    
+
     // Clear payment state from localStorage
     localStorage.removeItem("activePayment");
   };
@@ -2011,7 +2022,7 @@ export default function POSPage() {
     setShowCancelModal(false);
     setCancelNote("");
     setCancelNoteError("");
-    
+
     // Update drafts state to show only visible drafts
     const existingDrafts = JSON.parse(
       localStorage.getItem("posDrafts") || "[]"
@@ -2029,7 +2040,7 @@ export default function POSPage() {
       await notifyWithVibration("error", "Catatan pembatalan wajib diisi!");
       return;
     }
-    
+
     setCancelNoteError("");
 
     // Simpan transaksi yang dibatalkan
@@ -2079,7 +2090,7 @@ export default function POSPage() {
       let json: any = {};
       try {
         json = await resp.json();
-      } catch {}
+      } catch { }
       if (resp.status === 423) {
         // service reports lock - show retry modal
         setShowSaveTxModal(false);
@@ -2117,7 +2128,7 @@ export default function POSPage() {
 
     // Clear payment state from localStorage
     localStorage.removeItem("activePayment");
-    
+
     // Update drafts state to show only visible drafts
     const existingDrafts = JSON.parse(
       localStorage.getItem("posDrafts") || "[]"
@@ -2177,7 +2188,7 @@ export default function POSPage() {
   const closePaymentModal = () => {
     setShowPaymentModal(false);
     setSelectedPaymentMethod("");
-    
+
     // Update drafts state to show only visible drafts
     const existingDrafts = JSON.parse(
       localStorage.getItem("posDrafts") || "[]"
@@ -2190,7 +2201,7 @@ export default function POSPage() {
 
   const closePrePaymentForm = () => {
     setShowPrePaymentForm(false);
-    
+
     // Update drafts state to show only visible drafts
     const existingDrafts = JSON.parse(
       localStorage.getItem("posDrafts") || "[]"
@@ -2199,7 +2210,7 @@ export default function POSPage() {
       (d: any) => d.isVisible !== false
     );
     setDrafts(visibleDrafts);
-    
+
     // Don't reset data - preserve for next time
   };
 
@@ -2207,15 +2218,15 @@ export default function POSPage() {
     // Clear previous errors
     setPayerNameError("");
     setPayerWhatsappError("");
-    
+
     let hasError = false;
-    
+
     // Validate name
     if (!(payerName || "").trim()) {
       setPayerNameError("Nama lengkap wajib diisi");
       hasError = true;
     }
-    
+
     // Validate whatsapp
     const whatsappValue = (payerWhatsapp || "").trim();
     if (!whatsappValue) {
@@ -2234,7 +2245,7 @@ export default function POSPage() {
         hasError = true;
       }
     }
-    
+
     if (hasError) {
       await notifyWithVibration("error", "Lengkapi semua data dengan benar");
       return;
@@ -2352,7 +2363,7 @@ export default function POSPage() {
       let saveJson: any = {};
       try {
         saveJson = await saveRes.json();
-      } catch {}
+      } catch { }
 
       if (!saveRes.ok || !saveJson.success) {
         const errorCode = (saveJson as any)?.errorCode as
@@ -3122,7 +3133,7 @@ export default function POSPage() {
                         key={`${product.id}-${index}`}
                         onClick={() => handleProductClick(product)}
                         className="bg-white border border-gray-200 rounded-lg p-3 sm:p-4 cursor-pointer group transform transition-transform transition-shadow duration-200 ease-out hover:scale-105 hover:shadow-lg active:scale-95"
-                      >  
+                      >
                         <div className="flex items-start justify-between gap-2 mb-1">
                           <h3 className="text-[14px] sm:text-sm font-medium text-gray-900">
                             {product.name}
@@ -3151,9 +3162,8 @@ export default function POSPage() {
 
       {/* Bottom Cart Bar */}
       <div
-        className={`fixed bottom-0 right-0 bg-green-600 text-white shadow-lg z-50 transition-all duration-300 ${
-          sidebarOpen ? "left-80" : "sm:left-16 left-0"
-        }`}
+        className={`fixed bottom-0 right-0 bg-green-600 text-white shadow-lg z-50 transition-all duration-300 ${sidebarOpen ? "left-80" : "sm:left-16 left-0"
+          }`}
       >
         <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex items-center space-x-3">
@@ -3213,7 +3223,7 @@ export default function POSPage() {
                 <h3 className="text-lg font-semibold text-gray-900">
                   {selectedProduct.name}
                 </h3>
-             
+
                 <button
                   onClick={closeProductModal}
                   className="text-gray-400 hover:text-red-600 cursor-pointer"
@@ -3296,11 +3306,10 @@ export default function POSPage() {
                 <button
                   onClick={saveProductToCart}
                   disabled={productQuantity <= 0}
-                  className={`w-full py-3 px-4 rounded-lg font-medium transition-colors ${
-                    productQuantity > 0
-                      ? "bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
-                      : "bg-gray-300 text-gray-500 cursor-not-allowed"
-                  }`}
+                  className={`w-full py-3 px-4 rounded-lg font-medium transition-colors ${productQuantity > 0
+                    ? "bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
+                    : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                    }`}
                 >
                   Tambah ke Keranjang
                 </button>
@@ -3330,7 +3339,7 @@ export default function POSPage() {
                     Keranjang Belanja
                   </h3>
 
-                   {/* Close Modal Button */}
+                  {/* Close Modal Button */}
                   <button
                     onClick={() => setShowCartPage(false)}
                     className="text-gray-400 hover:text-red-600"
@@ -3372,7 +3381,7 @@ export default function POSPage() {
                             id={`upload-${item.id}`}
                             onChange={(e) => {
                               const file = e.target.files?.[0] || null;
-                              handleImageSelect(item.id,file);
+                              handleImageSelect(item.id, file);
                             }}
                           />
                           {!item.imagePreview && (
@@ -3445,11 +3454,11 @@ export default function POSPage() {
                                     cartItems.map((cartItem) =>
                                       cartItem === item
                                         ? {
-                                            ...cartItem,
-                                            quantity: parsed,
-                                            totalPrice:
-                                              cartItem.price * parsed,
-                                          }
+                                          ...cartItem,
+                                          quantity: parsed,
+                                          totalPrice:
+                                            cartItem.price * parsed,
+                                        }
                                         : cartItem
                                     )
                                   );
@@ -3554,11 +3563,10 @@ export default function POSPage() {
                 <button
                   type="button"
                   onClick={() => setTransactionDestinationType("outlet")}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold transition-colors ${
-                    transactionDestinationType === "outlet"
-                      ? "border-emerald-500 bg-emerald-50 text-emerald-700"
-                      : "border-gray-300 bg-white text-gray-800 hover:border-gray-400"
-                  }`}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold transition-colors ${transactionDestinationType === "outlet"
+                    ? "border-emerald-500 bg-emerald-50 text-emerald-700"
+                    : "border-gray-300 bg-white text-gray-800 hover:border-gray-400"
+                    }`}
                 >
                   <span>Outlet</span>
                   {transactionDestinationType === "outlet" && (
@@ -3571,11 +3579,10 @@ export default function POSPage() {
                 <button
                   type="button"
                   onClick={() => setTransactionDestinationType("umum")}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold transition-colors ${
-                    transactionDestinationType === "umum"
-                      ? "border-emerald-500 bg-emerald-50 text-emerald-700"
-                      : "border-gray-300 bg-white text-gray-800 hover:border-gray-400"
-                  }`}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold transition-colors ${transactionDestinationType === "umum"
+                    ? "border-emerald-500 bg-emerald-50 text-emerald-700"
+                    : "border-gray-300 bg-white text-gray-800 hover:border-gray-400"
+                    }`}
                 >
                   <span>Umum</span>
                   {transactionDestinationType === "umum" && (
@@ -3995,11 +4002,10 @@ export default function POSPage() {
                     setPaymentInfoText(info);
                     setShowPaymentInfoModal(false);
                   }}
-                  className={`px-4 py-2 rounded-lg text-sm font-semibold ${
-                    selectedBankAccount
-                      ? "bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
-                      : "bg-gray-300 text-gray-500 cursor-not-allowed"
-                  }`}
+                  className={`px-4 py-2 rounded-lg text-sm font-semibold ${selectedBankAccount
+                    ? "bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
+                    : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                    }`}
                 >
                   Simpan
                 </button>
@@ -4034,9 +4040,8 @@ export default function POSPage() {
                   }}
                   placeholder="Masukkan alasan pembatalan..."
                   rows={3}
-                  className={`text-gray-700 w-full px-3 py-2 border-2 ${
-                    cancelNoteError ? "border-red-500" : "border-gray-400"
-                  } rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none resize-none`}
+                  className={`text-gray-700 w-full px-3 py-2 border-2 ${cancelNoteError ? "border-red-500" : "border-gray-400"
+                    } rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none resize-none`}
                 />
                 {cancelNoteError && (
                   <p className="text-red-600 text-sm mt-1">{cancelNoteError}</p>
@@ -4090,24 +4095,21 @@ export default function POSPage() {
                       key={method}
                       disabled={!isEnabled}
                       onClick={() => selectPaymentMethod(method)}
-                      className={`w-full p-4 border-2 rounded-lg text-left ${
-                        isEnabled 
-                          ? "border-gray-300 hover:bg-gray-50 cursor-pointer"
-                          : "border-gray-200 bg-gray-100 cursor-not-allowed opacity-50"
-                      } transition-colors`}
+                      className={`w-full p-4 border-2 rounded-lg text-left ${isEnabled
+                        ? "border-gray-300 hover:bg-gray-50 cursor-pointer"
+                        : "border-gray-200 bg-gray-100 cursor-not-allowed opacity-50"
+                        } transition-colors`}
                     >
                       <div className="flex items-center justify-between">
                         <span
-                          className={`font-semibold ${
-                            isEnabled ? "text-gray-700" : "text-gray-400"
-                          }`}
+                          className={`font-semibold ${isEnabled ? "text-gray-700" : "text-gray-400"
+                            }`}
                         >
                           {method}
                         </span>
                         <svg
-                          className={`w-5 h-5 font-semibold ${
-                            isEnabled ? "text-gray-700" : "text-gray-400"
-                          }`}
+                          className={`w-5 h-5 font-semibold ${isEnabled ? "text-gray-700" : "text-gray-400"
+                            }`}
                           fill="none"
                           stroke="currentColor"
                           viewBox="0 0 24 24"
@@ -4519,7 +4521,7 @@ export default function POSPage() {
                                       (draft.cartItems || []).length,
                                       2
                                     ) -
-                                      1 && ", "}
+                                    1 && ", "}
                                 </span>
                               ))}
                             {(draft.cartItems || []).length > 2 && (
