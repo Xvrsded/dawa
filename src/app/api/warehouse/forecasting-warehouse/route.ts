@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/database";
 import { readAuthFromRequestPerUserAsync } from "@/lib/auth";
 
@@ -110,7 +110,10 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
     const opnameStockMap = opnameRes.rows.reduce((acc, row) => {
       const qty = Number(row.qty) || 0;
       const damaged = Number(row.damaged) || 0;
-      acc[row.item_id] = qty - damaged;
+      // Filter out invalid item keys if any
+      if (row.item_id) {
+        acc[row.item_id] = qty - damaged;
+      }
       return acc;
     }, {} as Record<string, number>);
 
@@ -119,6 +122,8 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
     //  - Kedua, pastikan item yang hanya punya stok opname (tanpa usage) juga ikut masuk.
     for (const usageRow of usageRes.rows) {
       const itemId = usageRow.item_id as string;
+      if (!itemId) continue; // Skip invalid IDs
+
       const sku = (usageRow.item_sku as string | null) || null;
       const unitBasic = (usageRow.unit_basic as string | null) || null;
       if (!itemAggregates[itemId]) {
@@ -142,6 +147,8 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
 
     // Tambahkan item yang hanya punya stok opname (sisa stok > 0) tapi tidak ada usage di minggu ini.
     for (const [itemId, qty] of Object.entries(opnameStockMap)) {
+      if (!itemId || itemId === 'null' || itemId === 'undefined') continue;
+
       const stok = Number(qty) || 0;
       if (stok <= 0) continue;
       if (!itemAggregates[itemId]) {
@@ -157,7 +164,16 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
   }
 
   // Setelah semua outlet diproses, ambil master data item (nama, SKU, unit) untuk semua item_id
-  const allItemIds = Object.keys(itemAggregates);
+  const rawItemIds = Object.keys(itemAggregates);
+  // Filter only valid UUIDs to prevent crash in SQL query
+  const allItemIds = rawItemIds.filter(id =>
+    id &&
+    id !== 'null' &&
+    id !== 'undefined' &&
+    // Simple regex check for UUID format (8-4-4-4-12 hex digits)
+    /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(id)
+  );
+
   let itemMasterDetails: Record<string, { sku: string | null; name: string | null; unitCode: string | null; categoryName: string | null }> = {};
 
   if (allItemIds.length > 0) {
@@ -191,6 +207,9 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
   let totalRekomendasiKirim = 0; // now represents total NOMINAL rekomendasi kirim (Rp)
 
   for (const itemId in itemAggregates) {
+    // Skip if ID was filtered out from master query (safeguard)
+    if (!allItemIds.includes(itemId)) continue;
+
     const itemData = itemAggregates[itemId];
     const masterInfo = itemMasterDetails[itemId] || { sku: null, name: null, unitCode: null, categoryName: null };
 
@@ -248,9 +267,9 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
   };
 }
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   try {
-    const { user, error } = await readAuthFromRequestPerUserAsync(req as any);
+    const { user, error } = await readAuthFromRequestPerUserAsync(req);
     if (error || !user) {
       return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
     }

@@ -88,7 +88,7 @@ export default function RiwayatOutletPage() {
     return orderNumber || "-";
   };
 
-  const handleDownloadSuratJalan = (tx: OutletSaleRow) => {
+  const handleDownloadSuratJalan = async (tx: OutletSaleRow) => {
     const raw = tx.raw || {};
     const orderNumberRaw = (raw.order_number || "").toString().trim();
     const saleDateValue: string | null = raw.sale_date || tx.createdAt;
@@ -122,6 +122,18 @@ export default function RiwayatOutletPage() {
       const fileName = `Surat_Jalan_${safeNoTransaksi}.pdf`;
       const url = `/uploads/surat-jalan/${ym}/${encodeURIComponent(fileName)}`;
 
+      // Cek apakah file ada di server sebelum download
+      try {
+        const checkRes = await fetch(url, { method: "HEAD" });
+        if (!checkRes.ok) {
+          alert("Maaf, file Surat Jalan belum tersedia di server. Transaksi ini mungkin dibuat sebelum fitur penyimpanan PDF aktif.");
+          return;
+        }
+      } catch (err) {
+        console.error("Gagal mengecek file:", err);
+        // Tetap coba download jika fetch error (misal CORS/network), siapa tahu bisa
+      }
+
       // Paksa browser untuk mengunduh file dengan nama yang sama
       const a = document.createElement("a");
       a.href = url;
@@ -136,7 +148,7 @@ export default function RiwayatOutletPage() {
     }
   };
 
-  const handleDownloadInvoice = (tx: OutletSaleRow) => {
+  const handleDownloadInvoice = async (tx: OutletSaleRow) => {
     const raw = tx.raw || {};
     const orderNumberRaw = (raw.order_number || "").toString().trim();
     const saleDateValue: string | null = raw.sale_date || tx.createdAt;
@@ -169,6 +181,18 @@ export default function RiwayatOutletPage() {
       const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; // YYYY-MM
       const fileName = `Invoice_${safeNoTransaksi}.pdf`;
       const url = `/uploads/surat-jalan/${ym}/${encodeURIComponent(fileName)}`;
+
+      // Cek apakah file ada di server sebelum download
+      try {
+        const checkRes = await fetch(url, { method: "HEAD" });
+        if (!checkRes.ok) {
+          alert("Maaf, file Invoice belum tersedia di server. Transaksi ini mungkin dibuat sebelum fitur penyimpanan PDF aktif.");
+          return;
+        }
+      } catch (err) {
+        console.error("Gagal mengecek file:", err);
+        // Tetap coba download jika fetch error
+      }
 
       // Paksa browser untuk mengunduh file dengan nama yang sama
       const a = document.createElement("a");
