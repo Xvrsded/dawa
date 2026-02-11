@@ -11,11 +11,9 @@ export async function GET() {
         u.full_name,
         u.email,
         u.phone,
-        u.created_at,
-        i.code as investor_code
+        u.created_at
       FROM "user" u
       LEFT JOIN role r ON r.id = u.role_id
-      LEFT JOIN investor i ON i.user_id = u.id AND i.archived = FALSE
       WHERE LOWER(r.name) = LOWER('investor') 
         AND u.archived = FALSE
         AND u.is_active = TRUE
@@ -32,7 +30,7 @@ export async function GET() {
         username: row.username,
         email: row.email,
         noWa: row.phone,
-        code: row.investor_code,
+        code: null,
         createdAt: row.created_at
       }))
     });

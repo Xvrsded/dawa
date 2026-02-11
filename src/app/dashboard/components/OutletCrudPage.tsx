@@ -68,12 +68,6 @@ export default function OutletCrudPage() {
   const [isGeneratingCode, setIsGeneratingCode] = useState(false);
   const [codeGenerationInterval, setCodeGenerationInterval] = useState<NodeJS.Timeout | null>(null);
   const [mode, setMode] = useState<'create' | 'update'>('create');
-  // Investor selection modal states
-  const [showInvestorModal, setShowInvestorModal] = useState(false);
-  const [existingInvestors, setExistingInvestors] = useState<any[]>([]);
-  const [selectedInvestor, setSelectedInvestor] = useState<any>(null);
-  const [showInvestorList, setShowInvestorList] = useState(false);
-  const [investorSearchTerm, setInvestorSearchTerm] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -205,20 +199,10 @@ export default function OutletCrudPage() {
   // Download Template function
   const handleDownloadTemplate = async () => {
     try {
-      // Generate investor codes for the first row
-      const year = new Date().getFullYear().toString();
       // Hitung max owners dari data yang ada di form saat ini
       const currentFormOwners = formData.namaPemilik.length;
       const maxOwners = Math.max(currentFormOwners, 3); // Minimal 3, sesuai form
-      const generateResponse = await fetch(`/api/generate-investor-code?year=${year}&count=${maxOwners}`);
-      const generateData = await generateResponse.json();
-      
-      if (!generateData.success) {
-        console.error('Failed to generate investor codes:', generateData.error);
-        return;
-      }
-      
-      const generatedCodes = generateData.data.codes;
+      const generatedCodes = new Array(maxOwners).fill("");
       
       // 1. Prepare Data
       const title = [["TEMPLATE IMPORT AKUN OUTLET"]];
@@ -1214,11 +1198,15 @@ export default function OutletCrudPage() {
               // Owner user account fields
               ownerUsername: (() => {
                 const usernames = o.owner_usernames && o.owner_usernames.trim() ? o.owner_usernames.split(',').map((u: string) => u.trim()).filter(Boolean) : [];
-                return usernames;
+                return ownerNames.length
+                  ? [...usernames, ...new Array(Math.max(0, ownerNames.length - usernames.length)).fill("")].slice(0, ownerNames.length)
+                  : usernames;
               })(),
               ownerEmail: (() => {
                 const emails = o.owner_emails && o.owner_emails.trim() ? o.owner_emails.split(',').map((e: string) => e.trim()).filter(Boolean) : [];
-                return emails;
+                return ownerNames.length
+                  ? [...emails, ...new Array(Math.max(0, ownerNames.length - emails.length)).fill("")].slice(0, ownerNames.length)
+                  : emails;
               })(),
               ownerPassword: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
               ownerPasswordConfirm: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
@@ -1420,7 +1408,8 @@ export default function OutletCrudPage() {
           if (createCodeIndices.length > 0) {
             // Generate new sequential codes for Create codes only, based on Update codes
             (async () => {
-              const result = await generateInvestorCodes(createCodeIndices.length, updateCodes);
+              const result: { codes: string[]; prefix?: string; generatedNumbers?: number[] } | null =
+                await generateInvestorCodes(createCodeIndices.length, updateCodes);
               if (result) {
                 // Update only Create codes, preserve Update codes
                 const updatedCodes = [...currentData.investorCodes];
@@ -1548,75 +1537,48 @@ export default function OutletCrudPage() {
       // Process each owner for Create/Update logic
       const processedOwners = await Promise.all(
         formData.namaPemilik.map(async (ownerName, index) => {
-          const investorCode = formData.investorCodes[index];
           const username = formData.ownerUsername[index]?.trim();
           const email = formData.ownerEmail[index]?.trim();
           const waNumber = formData.waPemilik[index];
           
           if (!ownerName.trim()) return null;
-          
-          // Check if this is Create or Update based on databaseInvestorCodes
-          const isUpdate = databaseInvestorCodes.includes(investorCode);
-          
-          if (isUpdate) {
-            // Update mode: check existing data via API
-            const checkUrl = `/api/user/check-existing-crud-outlet-management?code=${encodeURIComponent(investorCode)}`;
+
+          // Check if user already exists (by username/email/name/wa). Avoid calling API if no params.
+          const checkParams = new URLSearchParams();
+          if (username) checkParams.append('username', username);
+          if (email) checkParams.append('email', email);
+          if (ownerName) checkParams.append('ownerName', ownerName);
+          if (waNumber) checkParams.append('waNumber', waNumber);
+
+          let checkData = { success: false, action: 'create_new', existingData: null } as any;
+
+          if (checkParams.toString()) {
+            const checkUrl = `/api/user/check-existing-crud-outlet-management?${checkParams.toString()}`;
             const checkRes = await fetch(checkUrl);
-            const checkData = await checkRes.json();
-            
-            if (checkData.success && checkData.action === 'relate_existing') {
-              const existingUser = checkData.existingData.user;
-              
-              // Check if there are any changes in the data
-              const hasChanges = 
-                formData.ownerPassword[index]?.trim() !== '' || // Password changed
-                username !== existingUser.username || // Username changed
-                email !== existingUser.email || // Email changed
-                waNumber !== existingUser.phone || // Phone changed
-                ownerName !== existingUser.full_name; // Name changed
-              
-              // Check if relation already exists with this outlet
-              const currentOutletId = editingOutlet?.id;
-              const hasRelation = checkData.existingData.relations?.some(
-                (relation: any) => relation.outlet_id === currentOutletId
-              );
-              
-              if (hasChanges) {
-                // Include in processedOwners if there are changes
-                return {
-                  mode: 'update',
-                  investorCode,
-                  userData: checkData.existingData.user,
-                  existingRelations: checkData.existingData.relations,
-                  // Include updated data for processing
-                  updatedData: {
-                    name: ownerName,
-                    username,
-                    email,
-                    waNumber,
-                    password: formData.ownerPassword[index]
-                  }
-                };
-              } else if (!hasRelation) {
-                // No changes but no relation with current outlet - just create relation
-                return {
-                  mode: 'relate_only',
-                  investorCode,
-                  userData: checkData.existingData.user,
-                  existingRelations: checkData.existingData.relations
-                };
-              } else {
-                // No changes and relation already exists - don't include
-                return null;
-              }
-            } else {
-              // Fallback: treat as create if investor not found
+            checkData = await checkRes.json();
+          }
+
+          if (checkData?.success && checkData?.action === 'relate_existing' && checkData?.existingData?.user) {
+            const existingUser = checkData.existingData.user;
+
+            const hasChanges =
+              formData.ownerPassword[index]?.trim() !== '' ||
+              username !== existingUser.username ||
+              email !== existingUser.email ||
+              waNumber !== existingUser.phone ||
+              ownerName !== existingUser.full_name;
+
+            const currentOutletId = editingOutlet?.id;
+            const hasRelation = checkData.existingData.relations?.some(
+              (relation: any) => relation.outlet_id === currentOutletId
+            );
+
+            if (hasChanges) {
               return {
-                mode: 'create',
-                investorCode,
-                action: 'create_new',
-                existingData: null,
-                ownerData: {
+                mode: 'update',
+                userData: existingUser,
+                existingRelations: checkData.existingData.relations,
+                updatedData: {
                   name: ownerName,
                   username,
                   email,
@@ -1625,38 +1587,30 @@ export default function OutletCrudPage() {
                 }
               };
             }
-          } else {
-            // Create mode: check if user already exists
-            // Only check if we have at least one parameter to avoid API error
-            const checkParams = new URLSearchParams();
-            if (username) checkParams.append('username', username);
-            if (email) checkParams.append('email', email);
-            if (ownerName) checkParams.append('ownerName', ownerName);
-            if (waNumber) checkParams.append('waNumber', waNumber);
-            
-            let checkData = { success: false, action: 'create_new', existingData: null };
-            
-            // Only call API if we have parameters to check
-            if (checkParams.toString()) {
-              const checkUrl = `/api/user/check-existing-crud-outlet-management?${checkParams.toString()}`;
-              const checkRes = await fetch(checkUrl);
-              checkData = await checkRes.json();
+
+            if (!hasRelation) {
+              return {
+                mode: 'relate_only',
+                userData: existingUser,
+                existingRelations: checkData.existingData.relations
+              };
             }
-            
-            return {
-              mode: 'create',
-              investorCode,
-              action: checkData.success ? checkData.action : 'create_new',
-              existingData: checkData.success ? checkData.existingData : null,
-              ownerData: {
-                name: ownerName,
-                username,
-                email,
-                waNumber,
-                password: formData.ownerPassword[index]
-              }
-            };
+
+            return null;
           }
+
+          return {
+            mode: 'create',
+            action: checkData?.success ? checkData.action : 'create_new',
+            existingData: checkData?.success ? checkData.existingData : null,
+            ownerData: {
+              name: ownerName,
+              username,
+              email,
+              waNumber,
+              password: formData.ownerPassword[index]
+            }
+          };
         })
       );
       
@@ -1858,27 +1812,15 @@ export default function OutletCrudPage() {
   };
 
   // Function to generate investor codes (manual trigger only)
-  const generateInvestorCodes = async (count: number = 1, existingCodes: string[] = []) => {
+  const generateInvestorCodes = async (
+    count: number = 1,
+    existingCodes: string[] = []
+  ): Promise<{ codes: string[]; prefix?: string; generatedNumbers?: number[] } | null> => {
     try {
       setIsGeneratingCode(true);
-      const year = new Date().getFullYear().toString();
-      
-      // Send existing codes to API for proper sequential generation
-      const existingCodesParam = existingCodes.filter(code => code && code !== '').join(',');
-      const url = `/api/generate-investor-code?year=${year}&count=${count}${existingCodesParam ? `&existingCodes=${encodeURIComponent(existingCodesParam)}` : ''}`;
-      
-      const res = await fetch(url);
-      const data = await res.json();
-      
-      if (data.success) {
-        return {
-          codes: data.data.codes,
-          prefix: data.data.prefix,
-          generatedNumbers: data.data.generatedNumbers
-        };
-      } else {
-        throw new Error(data.error || 'Failed to generate codes');
-      }
+      void count;
+      void existingCodes;
+      return null;
     } catch (error) {
       console.error('Error generating investor codes:', error);
       return null;
@@ -2137,120 +2079,7 @@ export default function OutletCrudPage() {
       );
       return next;
     });
-  };
 
-  // Fetch existing investors for selection
-  const fetchExistingInvestors = async () => {
-    try {
-      const res = await fetch('/api/investor/list-investor-account');
-      const json = await res.json();
-      if (json.success) {
-        setExistingInvestors(json.data || []);
-      }
-    } catch (error) {
-      console.error('Error fetching existing investors:', error);
-    }
-  };
-
-  // Open investor selection modal
-  const openInvestorModal = () => {
-    setShowInvestorModal(true);
-    setShowInvestorList(false);
-    fetchExistingInvestors();
-    setSelectedInvestor(null);
-    setInvestorSearchTerm(''); // Reset search term
-  };
-
-  // Add new investor (original function)
-  const handleAddNewInvestor = () => {
-    setShowInvestorModal(false);
-    setShowInvestorList(false);
-    handleAddPemilik();
-    
-    // Manual trigger with longer delay for both create and update modes
-    if (mode === 'create' || mode === 'update') {
-      setTimeout(() => {
-        // Get fresh state by using a callback
-        setFormData(currentData => {
-          // Count owners that need codes
-          const createOwnerCount = currentData.namaPemilik.filter((name, index) => {
-            const needsCode = !currentData.investorCodes[index] || currentData.investorCodes[index] === '';
-            return needsCode;
-          }).length;
-          
-          if (createOwnerCount > 0) {
-            // Trigger async code generation and update state separately
-            (async () => {
-              const result = await generateInvestorCodes(createOwnerCount, currentData.investorCodes);
-              if (result) {
-                const updatedCodes = [...currentData.investorCodes];
-                let codeIndex = 0;
-                
-                for (let i = 0; i < currentData.namaPemilik.length; i++) {
-                  if (!currentData.investorCodes[i] || currentData.investorCodes[i] === '') {
-                    updatedCodes[i] = result.codes[codeIndex];
-                    codeIndex++;
-                  }
-                }
-                
-                // Update state with new codes using separate setFormData call
-                setFormData({
-                  ...currentData,
-                  investorCodes: updatedCodes
-                });
-                
-                // Add new codes to databaseInvestorCodes tracking
-                const newCodes = updatedCodes.filter((code, index) => 
-                  code && code !== '' && 
-                  (!currentData.investorCodes[index] || currentData.investorCodes[index] === '')
-                );
-                
-                if (newCodes.length > 0) {
-                  setDatabaseInvestorCodes(prev => [...prev, ...newCodes]);
-                }
-              }
-            })();
-          }
-          
-          return currentData;
-        });
-      }, 100);
-    }
-  };
-
-  // Add existing investor
-  const handleAddExistingInvestor = () => {
-    if (selectedInvestor) {
-      // Get the investor code from the selected investor (from database)
-      const investorCode = selectedInvestor.code || '';
-      
-      // Add to databaseInvestorCodes tracking since this is from database
-      if (investorCode && !databaseInvestorCodes.includes(investorCode)) {
-        setDatabaseInvestorCodes(prev => [...prev, investorCode]);
-      }
-      
-      setFormData(prev => ({
-        ...prev,
-        namaPemilik: [...prev.namaPemilik, selectedInvestor.full_name],
-        waPemilik: [...prev.waPemilik, selectedInvestor.phone || ""],
-        ownerUsername: [...prev.ownerUsername, selectedInvestor.username || ""],
-        ownerEmail: [...prev.ownerEmail, selectedInvestor.email || ""],
-        ownerPassword: [...prev.ownerPassword, ""],
-        ownerPasswordConfirm: [...prev.ownerPasswordConfirm, ""],
-        investorCodes: [...prev.investorCodes, investorCode],
-      }));
-      setShowOwnerPasswords(prev => [...prev, false]);
-      setShowOwnerPasswordConfirms(prev => [...prev, false]);
-    }
-    setShowInvestorModal(false);
-    setSelectedInvestor(null);
-  };
-
-  const openAddModal = () => {
-    resetForm();
-    setEditingOutlet(null);
-    setMode('create');
-    setIsModalOpen(true);
   };
 
   // Helper: cek apakah ada perubahan di form yang belum disimpan
@@ -2842,7 +2671,10 @@ export default function OutletCrudPage() {
                       value={formData.nomorWa}
                       onChange={(e) => setFormData(prev => ({ ...prev, nomorWa: formatWa(e.target.value) }))}
                       onFocus={() => {
-                        setFormData(prev => ({ ...prev, nomorWa: prev.nomorWa || "+62" }));
+                        setFormData(prev => ({
+                          ...prev,
+                          nomorWa: prev.nomorWa || "+62",
+                        }));
                       }}
                       placeholder="+62 812-3456-7890"
                       className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
@@ -2960,34 +2792,6 @@ export default function OutletCrudPage() {
                           <div className="flex flex-row">
                             <div className="flex-1">
                               <div className="flex flex-col md:flex-row gap-2 mb-3">
-                                <div className="flex-1">
-                                  <label className="block text-sm font-semibold text-gray-600 mb-1">
-                                    Kode Investor 
-                                    {(!formData.investorCodes[index] || formData.investorCodes[index] === '') && (
-                                      <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">Create</span>
-                                    )}
-                                    {formData.investorCodes[index] && formData.investorCodes[index] !== '' && (
-                                      <span className={`ml-2 text-xs px-2 py-1 rounded ${
-                                        databaseInvestorCodes.includes(formData.investorCodes[index])
-                                          ? 'bg-green-100 text-green-800'
-                                          : 'bg-blue-100 text-blue-800'
-                                      }`}>
-                                        {databaseInvestorCodes.includes(formData.investorCodes[index]) ? 'Update' : 'Create'}
-                                      </span>
-                                    )}
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={formData.investorCodes[index] || ''}
-                                    readOnly
-                                    placeholder="Memuat..."
-                                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent ${
-                                      mode === 'create' && (!formData.investorCodes[index] || formData.investorCodes[index] === '')
-                                        ? 'bg-yellow-50 border-yellow-300 text-yellow-800'
-                                        : 'bg-gray-100 border-[#e6eef7] text-gray-700'
-                                    }`}
-                                  />
-                                </div>
                                 <div className="flex-1">
                                     <label className="block text-sm font-semibold text-gray-600 mb-1">Nama Investor</label>
                                     <input
@@ -3144,7 +2948,7 @@ export default function OutletCrudPage() {
                       
                       <button
                         type="button"
-                        onClick={openInvestorModal}
+                        onClick={handleAddPemilik}
                         className="flex items-center gap-2 text-[#1283e3] hover:text-[#0f6bb8] text-sm"
                       >
                         <PlusIcon className="w-4 h-4" />
@@ -3415,7 +3219,7 @@ export default function OutletCrudPage() {
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center group-hover:bg-red-200 transition-colors">
                         <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0112.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                         </svg>
                       </div>
                       <div className="text-left">
@@ -3507,58 +3311,58 @@ export default function OutletCrudPage() {
       {showUnsavedModal && (
         <>
           <div className="fixed inset-0 z-60 bg-black/30" onClick={() => setShowUnsavedModal(false)} />
-            <div className="fixed z-60 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
-              <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
-                <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between bg-yellow-50">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
-                      <svg className="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                      </svg>
-                    </div>
-                    <h3 className="text-lg font-semibold text-yellow-900">
-                      Perubahan Belum Disimpan
-                    </h3>
+          <div className="fixed z-60 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between bg-yellow-50">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                    <svg className="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
                   </div>
+                  <h3 className="text-lg font-semibold text-yellow-900">
+                    Perubahan Belum Disimpan
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setShowUnsavedModal(false)}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <p className="text-[#1d2430] mb-4">
+                  Perubahan pada form belum disimpan. Apakah Anda yakin ingin menutup tanpa menyimpan?
+                </p>
+                <p className="text-sm text-[#7a8190]">
+                  Semua perubahan yang Anda buat akan hilang jika Anda menutup form ini.
+                </p>
+
+                <div className="flex gap-3 mt-6">
                   <button
                     onClick={() => setShowUnsavedModal(false)}
-                    className="text-[#7a8190] hover:text-[#1d2430]"
+                    className="flex-1 px-6 py-2.5 bg-[#1283e3] text-white rounded-lg hover:bg-[#0f6bb8] transition-colors font-medium"
                   >
-                    <XIcon className="w-5 h-5" />
+                    Lanjut Edit
+                  </button>
+                  <button
+                    onClick={confirmCloseModal}
+                    className="flex-1 px-6 py-2.5 text-[#7a8190] border-2 border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors font-medium"
+                  >
+                    Tutup Tanpa Simpan
                   </button>
                 </div>
-
-                <div className="p-6">
-                  <p className="text-[#1d2430] mb-4">
-                    Perubahan pada form belum disimpan. Apakah Anda yakin ingin menutup tanpa menyimpan?
-                  </p>
-                  <p className="text-sm text-[#7a8190]">
-                    Semua perubahan yang Anda buat akan hilang jika Anda menutup form ini.
-                  </p>
-
-                  <div className="flex gap-3 mt-6">
-                    <button
-                      onClick={() => setShowUnsavedModal(false)}
-                      className="flex-1 px-6 py-2.5 bg-[#1283e3] text-white rounded-lg hover:bg-[#0f6bb8] transition-colors font-medium"
-                    >
-                      Lanjut Edit
-                    </button>
-                    <button
-                      onClick={confirmCloseModal}
-                      className="flex-1 px-6 py-2.5 text-[#7a8190] border-2 border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors font-medium"
-                    >
-                      Tutup Tanpa Simpan
-                    </button>
-                  </div>
-                </div>
               </div>
+            </div>
           </div>
         </>
       )}
 
       {/* Modal Bulk Delete Confirmation */}
       {showBulkDeleteModal && (
-        <>
+        <div>
           <div className="fixed inset-0 z-50 bg-black/30" onClick={() => setShowBulkDeleteModal(false)} />
           <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
             <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
@@ -3610,216 +3414,7 @@ export default function OutletCrudPage() {
               </div>
             </div>
           </div>
-        </>
-      )}
-
-      {/* Modal Pilihan Investor */}
-      {showInvestorModal && (
-        <>
-          <div className="fixed inset-0 z-60 bg-black/30" onClick={() => {
-            setShowInvestorModal(false);
-            setShowInvestorList(false);
-          }} />
-          <div className="fixed z-60 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-2xl w-[90%]">
-            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
-              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-[#1d2430]">
-                  Tambah Investor / Pemilik
-                </h3>
-                <button
-                  onClick={() => {
-                    setShowInvestorModal(false);
-                    setShowInvestorList(false);
-                  }}
-                  className="text-[#7a8190] hover:text-red-500 cursor-pointer"
-                >
-                  <XIcon className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="p-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                  <button
-                    onClick={handleAddNewInvestor}
-                    className="p-6 border-2 border-dashed border-[#e6eef7] rounded-lg hover:border-[#1283e3] hover:bg-[#f8fafc] transition-colors cursor-pointer"
-                  >
-                    <div className="flex flex-col items-center gap-3">
-                      <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
-                        <PlusIcon className="w-6 h-6 text-blue-600" />
-                      </div>
-                      <div className="text-center">
-                        <h4 className="font-semibold text-[#1d2430] mb-1">Buat Akun Baru</h4>
-                        <p className="text-sm text-[#7a8190]">Tambah investor baru dengan akun user baru</p>
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      if (existingInvestors.length === 0) {
-                        alert('Tidak ada investor yang tersedia. Silakan buat akun baru.');
-                        return;
-                      }
-                      setShowInvestorList(true);
-                    }}
-                    className="p-6 border-2 border-dashed border-[#e6eef7] rounded-lg hover:border-[#1283e3] hover:bg-[#f8fafc] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    <div className="flex flex-col items-center gap-3">
-                      <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
-                        <UserIcon className="w-6 h-6 text-green-600" />
-                      </div>
-                      <div className="text-center">
-                        <h4 className="font-semibold text-[#1d2430] mb-1">Gunakan Investor Yang Ada</h4>
-                        <p className="text-sm text-[#7a8190]">Pilih dari investor yang sudah terdaftar</p>
-                      </div>
-                    </div>
-                  </button>
-                </div>
-
-                {showInvestorList && existingInvestors.length > 0 && (
-                  <div className="border-t border-[#e6eef7] pt-4">
-                    <h4 className="text-sm font-semibold text-[#1d2430] mb-3">Pilih Investor Yang Ada:</h4>
-                    
-                    {/* Search Input */}
-                    <div className="mb-4">
-                      <div className="relative">
-                        <input
-                          type="text"
-                          value={investorSearchTerm}
-                          placeholder="Cari berdasarkan nama, kode investor, atau username..."
-                          className="w-full px-4 py-2 pl-10 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-                          onChange={(e) => {
-                            const searchTerm = e.target.value;
-                            setInvestorSearchTerm(searchTerm);
-                          }}
-                        />
-                        <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
-                          <svg className="w-4 h-4 text-[#7a8190]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                          </svg>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="max-h-60 overflow-y-auto space-y-2">
-                      
-                      {(() => {
-                        // Filter investors yang belum ada di form
-                        const availableInvestors = existingInvestors
-                          .filter(investor => {
-                            // Search filter - cari berdasarkan nama, code, atau username
-                            const matchesSearch = !investorSearchTerm || 
-                              investor.full_name.toLowerCase().includes(investorSearchTerm.toLowerCase()) ||
-                              investor.code.toLowerCase().includes(investorSearchTerm.toLowerCase()) ||
-                              investor.username.toLowerCase().includes(investorSearchTerm.toLowerCase());
-                            
-                            if (!matchesSearch) {
-                              return false; // Skip jika tidak match dengan search
-                            }
-                            
-                            const alreadyInForm = formData.namaPemilik.some((name, index) => {
-                              const investorCode = formData.investorCodes[index];
-                              // Prioritaskan investor_code dan full_name untuk exact match
-                              // Username/email/phone bisa duplikat, jadi tidak digunakan untuk filter utama
-                              const match = investorCode === investor.code || 
-                                     name === investor.full_name;
-                              
-                              return match;
-                            });
-                            
-                            const isAvailable = !alreadyInForm;
-                            return isAvailable;
-                          })
-                          .sort((a, b) => {
-                            // Extract tahun dan nomor dari kode investor (format: INV-YYYY-NNNNN)
-                            const extractCodeParts = (code: string) => {
-                              const match = code.match(/INV-(\d{4})-(\d+)/);
-                              if (match) {
-                                return {
-                                  year: parseInt(match[1]),
-                                  number: parseInt(match[2])
-                                };
-                              }
-                              return { year: 0, number: 0 };
-                            };
-                            
-                            const aParts = extractCodeParts(a.code);
-                            const bParts = extractCodeParts(b.code);
-                            
-                            // Sort by tahun descending (2026 > 2025 > ...)
-                            if (aParts.year !== bParts.year) {
-                              return bParts.year - aParts.year;
-                            }
-                            
-                            // Sort by nomor ascending (00001 < 00002 < ...)
-                            return aParts.number - bParts.number;
-                          });
-
-                        return (
-                          <>
-                            {availableInvestors.map((investor) => (
-                              <div
-                                key={investor.id}
-                                onClick={() => setSelectedInvestor(investor)}
-                                className={`p-3 border rounded-lg cursor-pointer transition-colors ${
-                                  selectedInvestor?.id === investor.id
-                                    ? 'border-[#1283e3] bg-blue-50'
-                                    : 'border-[#e6eef7] hover:bg-gray-50'
-                                }`}
-                              >
-                                <div className="flex items-center justify-between">
-                                  <div>
-                                    <div className="font-medium text-[#1d2430]">{investor.full_name}</div>
-                                    <div className="text-sm text-[#7a8190]">
-                                      {investor.code && `${investor.code}`}
-                                      {investor.username && ` • @${investor.username}`}
-                                    </div>
-                                  </div>
-                                  {selectedInvestor?.id === investor.id && (
-                                    <div className="w-5 h-5 bg-[#1283e3] rounded-full flex items-center justify-center">
-                                      <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                                      </svg>
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            ))}
-                            
-                            {availableInvestors.length === 0 && (
-                              <div className="p-4 text-center text-gray-500 text-sm">
-                                Semua investor sudah ditambahkan ke form
-                              </div>
-                            )}
-                          </>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-[#e6eef7]">
-                  <button
-                    onClick={() => {
-                      setShowInvestorModal(false);
-                      setShowInvestorList(false);
-                    }}
-                    className="px-4 py-2 text-white bg-red-600 border border-[#e6eef7] rounded-lg hover:bg-red-700 transition-colors cursor-pointer"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    onClick={handleAddExistingInvestor}
-                    disabled={!selectedInvestor}
-                    className="px-4 py-2 bg-[#1283e3] text-white rounded-lg hover:bg-[#0f6bb8] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    Tambah Investor
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
+        </div>
       )}
     </div>
   );

@@ -3,27 +3,26 @@ import pool from '@/lib/db';
 
 export async function GET(request: NextRequest) {
   try {
+    void request;
     const client = await pool.connect();
     
     try {
       // Query untuk mendapatkan semua investor dengan data user mereka
       const query = `
         SELECT 
-          i.id,
-          i.code,
-          i.user_id,
           u.username,
+          u.id as user_id,
           u.full_name,
           u.email,
           u.phone,
           u.is_active,
-          i.created_at as investor_created_at
-        FROM investor i
-        INNER JOIN "user" u ON i.user_id = u.id
-        WHERE i.archived = FALSE 
-        AND u.archived = FALSE
-        AND u.is_active = TRUE
-        ORDER BY i.created_at DESC
+          u.created_at as investor_created_at
+        FROM "user" u
+        INNER JOIN role r ON r.id = u.role_id
+        WHERE u.archived = FALSE
+          AND u.is_active = TRUE
+          AND LOWER(r.name) = LOWER('investor')
+        ORDER BY u.created_at DESC
       `;
       
       const result = await client.query(query);

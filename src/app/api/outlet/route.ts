@@ -59,29 +59,13 @@ async function processInvestorData(client: any, processedOwners: any[], outletId
         userId = userResult.rows[0].id;
       }
       
-      // Create investor record
+      // Create outlet_owner relation without using investor table
       if (userId) {
-        const createInvestorQuery = `
-          INSERT INTO investor (code, user_id, created_at, archived, updated_at)
-          VALUES ($1, $2, NOW(), FALSE, NOW())
-          ON CONFLICT (code) DO UPDATE
-          SET archived = FALSE,
-              updated_at = NOW()
-          RETURNING id
-        `;
-        const investorResult = await client.query(createInvestorQuery, [
-          owner.investorCode,
-          userId
-        ]);
-        const investorId = investorResult.rows[0].id;
-        
-        // Create outlet_owner relation
         const createOutletOwnerQuery = `
-          INSERT INTO outlet_owner (investor_id, outlet_id, owner_name, wa_number, created_at, archived, updated_at)
-          VALUES ($1, $2, $3, $4, NOW(), FALSE, NOW())
+          INSERT INTO outlet_owner (outlet_id, owner_name, wa_number, created_at, archived, updated_at)
+          VALUES ($1, $2, $3, NOW(), FALSE, NOW())
         `;
         await client.query(createOutletOwnerQuery, [
-          investorId,
           outletId,
           owner.ownerData.name,
           owner.ownerData.waNumber
@@ -96,62 +80,31 @@ async function processInvestorData(client: any, processedOwners: any[], outletId
         console.error('Error: existingUser is null for investor:', owner.investorCode);
         throw new Error(`User data is required for investor ${owner.investorCode}`);
       }
-      
-      // Find or create investor record for this user
-      let investorId = null;
-      const findInvestorQuery = `
-        SELECT id FROM investor WHERE user_id = $1 AND archived = FALSE
+
+      // Update existing outlet_owner row if found (match by previous name/wa), otherwise insert
+      const updateOutletOwnerQuery = `
+        UPDATE outlet_owner
+        SET owner_name = $3,
+            wa_number = $4,
+            updated_at = NOW()
+        WHERE outlet_id = $1
+          AND archived = FALSE
+          AND (owner_name = $2 OR wa_number = $5)
       `;
-      const investorResult = await client.query(findInvestorQuery, [existingUser.id]);
-      
-      if (investorResult.rows.length > 0) {
-        investorId = investorResult.rows[0].id;
-        const checkRelationQuery = `
-          SELECT id FROM outlet_owner WHERE investor_id = $1 AND outlet_id = $2 AND archived = FALSE
-        `;
-        const relationResult = await client.query(checkRelationQuery, [investorId, outletId]);
-        
-        if (relationResult.rows.length === 0) {
-          // Create new outlet_owner relation
-          const createOutletOwnerQuery = `
-            INSERT INTO outlet_owner (investor_id, outlet_id, owner_name, wa_number, created_at, archived, updated_at)
-            VALUES ($1, $2, $3, $4, NOW(), FALSE, NOW())
-          `;
-          await client.query(createOutletOwnerQuery, [
-            investorId,
-            outletId,
-            existingUser.full_name,
-            existingUser.phone
-          ]);
-        }
-      } else {
-        // Create investor record if it doesn't exist
-        if (!existingUser.id) {
-          console.error('Error: existingUser.id is null for investor:', owner.investorCode);
-          throw new Error(`User ID is required for investor ${owner.investorCode}`);
-        }
-        
-        const createInvestorQuery = `
-          INSERT INTO investor (user_id, code, created_at, updated_at, archived)
-          VALUES ($1, $2, NOW(), NOW(), FALSE)
-          ON CONFLICT (code) DO UPDATE
-          SET archived = FALSE,
-              updated_at = NOW()
-          RETURNING id
-        `;
-        const investorResult = await client.query(createInvestorQuery, [
-          existingUser.id,
-          owner.investorCode
-        ]);
-        const investorId = investorResult.rows[0].id;
-        
-        // Create outlet_owner relation
+      const updateResult = await client.query(updateOutletOwnerQuery, [
+        outletId,
+        existingUser.full_name,
+        existingUser.full_name,
+        existingUser.phone,
+        existingUser.phone,
+      ]);
+
+      if ((updateResult.rowCount || 0) === 0) {
         const createOutletOwnerQuery = `
-          INSERT INTO outlet_owner (investor_id, outlet_id, owner_name, wa_number, created_at, archived, updated_at)
-          VALUES ($1, $2, $3, $4, NOW(), FALSE, NOW())
+          INSERT INTO outlet_owner (outlet_id, owner_name, wa_number, created_at, archived, updated_at)
+          VALUES ($1, $2, $3, NOW(), FALSE, NOW())
         `;
         await client.query(createOutletOwnerQuery, [
-          investorId,
           outletId,
           existingUser.full_name,
           existingUser.phone
@@ -166,6 +119,9 @@ async function processInvestorData(client: any, processedOwners: any[], outletId
         console.error('Error: existingUser is null for investor:', owner.investorCode);
         throw new Error(`User data is required for investor ${owner.investorCode}`);
       }
+
+      const previousOwnerName = existingUser.full_name;
+      const previousWaNumber = existingUser.phone;
       
       // Check if there are actual changes to process
       if (owner.updatedData) {
@@ -215,66 +171,37 @@ async function processInvestorData(client: any, processedOwners: any[], outletId
           await client.query(updateUserQuery, updateValues);
         }
       }
-      
-      // Find investor record for this user
-      const findInvestorQuery = `
-        SELECT id FROM investor WHERE user_id = $1 AND archived = FALSE
+
+      const finalOwnerName = owner.updatedData?.name ?? previousOwnerName;
+      const finalWaNumber = owner.updatedData?.waNumber ?? previousWaNumber;
+
+      // Update existing outlet_owner row if found (match by previous name/wa), otherwise insert
+      const updateOutletOwnerQuery = `
+        UPDATE outlet_owner
+        SET owner_name = $3,
+            wa_number = $4,
+            updated_at = NOW()
+        WHERE outlet_id = $1
+          AND archived = FALSE
+          AND (owner_name = $2 OR wa_number = $5)
       `;
-      const investorResult = await client.query(findInvestorQuery, [existingUser.id]);
-      
-      if (investorResult.rows.length > 0) {
-        const investorId = investorResult.rows[0].id;
-        
-        // Check if outlet_owner relation already exists
-        const checkRelationQuery = `
-          SELECT id FROM outlet_owner WHERE investor_id = $1 AND outlet_id = $2 AND archived = FALSE
-        `;
-        const relationResult = await client.query(checkRelationQuery, [investorId, outletId]);
-        
-        if (relationResult.rows.length === 0) {
-          // Create new outlet_owner relation
-          const createOutletOwnerQuery = `
-            INSERT INTO outlet_owner (investor_id, outlet_id, owner_name, wa_number, created_at, archived, updated_at)
-            VALUES ($1, $2, $3, $4, NOW(), FALSE, NOW())
-          `;
-          await client.query(createOutletOwnerQuery, [
-            investorId,
-            outletId,
-            existingUser.full_name,
-            existingUser.phone
-          ]);
-        }
-      } else {
-        // Create investor record if it doesn't exist
-        if (!existingUser.id) {
-          console.error('Error: existingUser.id is null for investor:', owner.investorCode);
-          throw new Error(`User ID is required for investor ${owner.investorCode}`);
-        }
-        
-        const createInvestorQuery = `
-          INSERT INTO investor (user_id, code, created_at, updated_at, archived)
-          VALUES ($1, $2, NOW(), NOW(), FALSE)
-          ON CONFLICT (code) DO UPDATE
-          SET archived = FALSE,
-              updated_at = NOW()
-          RETURNING id
-        `;
-        const investorResult = await client.query(createInvestorQuery, [
-          existingUser.id,
-          owner.investorCode
-        ]);
-        const investorId = investorResult.rows[0].id;
-        
-        // Create outlet_owner relation
+      const updateResult = await client.query(updateOutletOwnerQuery, [
+        outletId,
+        previousOwnerName,
+        finalOwnerName,
+        finalWaNumber,
+        previousWaNumber,
+      ]);
+
+      if ((updateResult.rowCount || 0) === 0) {
         const createOutletOwnerQuery = `
-          INSERT INTO outlet_owner (investor_id, outlet_id, owner_name, wa_number, created_at, archived, updated_at)
-          VALUES ($1, $2, $3, $4, NOW(), FALSE, NOW())
+          INSERT INTO outlet_owner (outlet_id, owner_name, wa_number, created_at, archived, updated_at)
+          VALUES ($1, $2, $3, NOW(), FALSE, NOW())
         `;
         await client.query(createOutletOwnerQuery, [
-          investorId,
           outletId,
-          existingUser.full_name,
-          existingUser.phone
+          finalOwnerName,
+          finalWaNumber
         ]);
       }
     }
@@ -370,8 +297,8 @@ export async function GET(request: NextRequest) {
         COALESCE(string_agg(DISTINCT oo.wa_number, ', ') FILTER (WHERE oo.wa_number IS NOT NULL), '') AS owner_was,
         COALESCE(string_agg(DISTINCT u_owner.username, ', ') FILTER (WHERE u_owner.username IS NOT NULL), '') AS owner_usernames,
         COALESCE(string_agg(DISTINCT u_owner.email, ', ') FILTER (WHERE u_owner.email IS NOT NULL), '') AS owner_emails,
-        COALESCE(string_agg(DISTINCT i.code, ', ') FILTER (WHERE i.code IS NOT NULL), '') AS investor_codes,
-        COALESCE(string_agg(DISTINCT i.id::text, ', ') FILTER (WHERE i.id IS NOT NULL), '') AS investor_ids,
+        '' AS investor_codes,
+        '' AS investor_ids,
         -- data akun penjaga utama (role 'penjaga outlet')
         MAX(u.id::text)       FILTER (WHERE LOWER(r.name) = LOWER('penjaga outlet')) AS keeper_account_user_id,
         MAX(u.username)       FILTER (WHERE LOWER(r.name) = LOWER('penjaga outlet')) AS keeper_account_username,
@@ -387,7 +314,6 @@ export async function GET(request: NextRequest) {
       LEFT JOIN outlet_owner oo ON oo.outlet_id = o.id AND oo.archived = FALSE
       LEFT JOIN "user" u_owner ON u_owner.full_name = oo.owner_name AND u_owner.archived = FALSE
       LEFT JOIN role r_owner ON r_owner.id = u_owner.role_id AND LOWER(r_owner.name) = LOWER('investor')
-      LEFT JOIN investor i ON i.user_id = u_owner.id AND i.archived = FALSE
       ${whereClause}
       GROUP BY o.id, o.code, o.name, o.address, o.mess_adress, o.latitude, o.longitude, o.gps_tolerance_meters, o.schedule_in, o.schedule_out, o.created_at, o.updated_at, t.full_name, t.wa_number
       ORDER BY o.created_at DESC
@@ -686,12 +612,20 @@ export async function PUT(request: NextRequest) {
         id,
       ]);
 
-      // 2) Process investor data using new helper function
+      // 2) Archive existing outlet_owner rows so edits/removals replace instead of duplicating
+      if (processedOwners !== undefined) {
+        await client.query(
+          'UPDATE outlet_owner SET archived = TRUE, updated_at = NOW() WHERE outlet_id = $1 AND archived = FALSE',
+          [id]
+        );
+      }
+
+      // 3) Process investor data using new helper function
       if (processedOwners && processedOwners.length > 0) {
         await processInvestorData(client, processedOwners, id);
       }
 
-      // 3) Handle keeper account if provided
+      // 4) Handle keeper account if provided
       if (keeperUsername && keeperPassword) {
         // Get keeper role
         const keeperRoleQuery = `SELECT id FROM role WHERE LOWER(name) = LOWER('penjaga outlet')`;
