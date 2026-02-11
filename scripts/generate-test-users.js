@@ -78,11 +78,7 @@ const getPassword = () => {
   // Check both possible env var names
   const password = process.env.DB_PASSWORD || process.env.DATABASE_PASSWORD;
 
-  // If password is not set at all, try default "postgres" (common default)
-  // User can override by setting DB_PASSWORD="" for no password
   if (password === undefined || password === null) {
-    // Try default password "postgres" - common PostgreSQL default
-    // If this doesn't work, user should set DB_PASSWORD in .env.local
     return "postgres";
   }
 
@@ -95,8 +91,7 @@ const getPassword = () => {
     passwordStr === "undefined" ||
     passwordStr === "null"
   ) {
-    // If explicitly set to empty string, use empty (for no password auth)
-    // Otherwise try default
+    
     if (process.env.DB_PASSWORD === "") {
       return "";
     }
