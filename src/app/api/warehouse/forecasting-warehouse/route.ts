@@ -83,7 +83,7 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
          ) r ON r.menu_id = m.id
          JOIN recipe_item ri ON ri.recipe_id = r.id
          JOIN item i ON i.id = ri.item_id
-         LEFT JOIN unit ub ON ub.id = ri.unit_id AND COALESCE(ub.archived, FALSE) = FALSE
+         LEFT JOIN unit ub ON ub.id = i.unit_id AND COALESCE(ub.archived, FALSE) = FALSE
         WHERE t.outlet_id = $1
           AND t.status = 'success'
           AND t.archived = FALSE
