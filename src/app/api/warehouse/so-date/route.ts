@@ -148,13 +148,28 @@ export async function POST(req: NextRequest) {
     // Jika schedule_type tidak dikirim dan hanya ingin ubah is_active, lakukan partial update
     if (!schType && typeof is_active === "boolean") {
       const pool = getPool();
+
+      // Lookup category UUID from code
+      const catRes = await pool.query(
+        `SELECT id FROM master_stock_opname_category WHERE code = $1 LIMIT 1`,
+        [cat]
+      );
+
+      if (catRes.rowCount === 0) {
+        return NextResponse.json(
+          { success: false, message: `Kategori '${cat}' tidak ditemukan di master_stock_opname_category` },
+          { status: 400 }
+        );
+      }
+      const catId = catRes.rows[0].id;
+
       const updateOnly = await pool.query(
         `UPDATE stock_opname_date
          SET is_active = $2,
              updated_at = NOW()
          WHERE so_category = $1
          RETURNING id`,
-        [cat, is_active]
+        [catId, is_active]
       );
 
       if (updateOnly.rowCount === 0) {
