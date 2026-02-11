@@ -58,8 +58,10 @@ function normalizeSoCategoryCode(raw: string | null): string {
 
   const lower = trimmed.toLowerCase();
 
-  if (lower === "bahan_baku_harian") return "bahan_baku";
-  if (lower === "peralatan_bulanan") return "peralatan";
+  // Canonical codes are the "new" ones in master_stock_opname_category.
+  // Keep new codes as-is, but map legacy codes to the new ones.
+  if (lower === "bahan_baku") return "bahan_baku_harian";
+  if (lower === "peralatan") return "peralatan_bulanan";
 
   return lower;
 }
