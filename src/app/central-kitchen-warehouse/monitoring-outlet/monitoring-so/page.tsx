@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headlessui/react";
+import ExcelJS from "exceljs";
 
 // Kode kategori SO sesuai master_stock_opname_category.code
 type JenisSOOption =
@@ -230,6 +231,162 @@ export default function MonitoringSOOutletPage() {
     fetchLatestSOForOutlets();
   }, [selectedOutletIds, currentOpnameType]);
 
+  // Export to Excel function
+  const handleExportExcel = async () => {
+    if (!selectedOutletIds.length) return;
+
+    try {
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = "DAWA POS System";
+      workbook.created = new Date();
+
+      const categoryLabels: Record<string, string> = {
+        "bahan_baku_harian": "Bahan Baku Harian",
+        "bahan_baku_mingguan": "Bahan Baku Mingguan",
+        "peralatan_bulanan": "Peralatan Bulanan",
+        "besar_rutin": "Besar Rutin",
+        "besar_khusus": "Besar Khusus",
+      };
+
+      // Determine which categories to export
+      const categoriesToExport: JenisSOOption[] =
+        currentOpnameType === "semua_kategori"
+          ? ["bahan_baku_harian", "bahan_baku_mingguan", "peralatan_bulanan", "besar_rutin", "besar_khusus"]
+          : [currentOpnameType];
+
+      // Create sheets for each outlet + category combination
+      for (const outletId of selectedOutletIds) {
+        const outletNameFromList = outletList.find((o: any) => String(o.id) === String(outletId))?.name || "Unknown";
+
+        for (const category of categoriesToExport) {
+          const key = currentOpnameType === "semua_kategori" ? `${outletId}_${category}` : outletId;
+          const data = latestSOMap[key];
+
+          if (!data || !data.items || data.items.length === 0) continue;
+
+          const resolvedOutletName = data.outlet_name || outletNameFromList;
+          const sheetName = currentOpnameType === "semua_kategori"
+            ? `${resolvedOutletName} - ${categoryLabels[category]}`.substring(0, 31)
+            : resolvedOutletName.substring(0, 31);
+
+          const worksheet = workbook.addWorksheet(sheetName);
+
+          // Header rows
+          worksheet.mergeCells("A1:I1");
+          const titleCell = worksheet.getCell("A1");
+          titleCell.value = `Stock Opname - ${resolvedOutletName}`;
+          titleCell.font = { bold: true, size: 16, color: { argb: "FFFFFFFF" } };
+          titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4472C4" } };
+          titleCell.alignment = { horizontal: "center", vertical: "middle" };
+
+          worksheet.mergeCells("A2:I2");
+          const subtitleCell = worksheet.getCell("A2");
+          subtitleCell.value = `Kategori: ${categoryLabels[category]} | Tanggal: ${formatDateID(data.opname_date)}`;
+          subtitleCell.font = { italic: true, size: 12 };
+          subtitleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE7E6E6" } };
+          subtitleCell.alignment = { horizontal: "center", vertical: "middle" };
+
+          // Empty row
+          worksheet.addRow([]);
+
+          // Column headers
+          const headerRow = worksheet.addRow([
+            "No",
+            "Nama Barang",
+            "Kategori",
+            "Satuan",
+            "Qty",
+            "Rusak",
+            "Qty Warning",
+            "Status",
+            "Keterangan",
+          ]);
+
+          headerRow.font = { bold: true, color: { argb: "FFFFFFFF" } };
+          headerRow.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF44546A" } };
+          headerRow.alignment = { horizontal: "center", vertical: "middle" };
+          headerRow.height = 25;
+
+          // Data rows
+          data.items.forEach((item, idx) => {
+            const limit = Number(item.safety_stock_outlet ?? 0) || 0;
+            const qty = Number(item.qty ?? 0) || 0;
+            const isNotSafe = qty <= limit;
+
+            const row = worksheet.addRow([
+              idx + 1,
+              item.item_name || "(Tanpa nama)",
+              item.item_category || "-",
+              item.unit_name || "-",
+              qty,
+              item.damaged ?? 0,
+              limit,
+              isNotSafe ? "Tidak Aman" : "Aman",
+              item.description || "-",
+            ]);
+
+            // Color-code unsafe items
+            if (isNotSafe) {
+              row.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFC7CE" } };
+              row.font = { color: { argb: "FF9C0006" } };
+            }
+
+            // Center align for specific columns
+            [1, 3, 4, 5, 6, 7, 8].forEach((colNum) => {
+              row.getCell(colNum).alignment = { horizontal: "center", vertical: "middle" };
+            });
+          });
+
+          // Auto-fit columns
+          worksheet.columns = [
+            { key: "no", width: 5 },
+            { key: "name", width: 35 },
+            { key: "category", width: 20 },
+            { key: "unit", width: 12 },
+            { key: "qty", width: 10 },
+            { key: "damaged", width: 10 },
+            { key: "warning", width: 13 },
+            { key: "status", width: 13 },
+            { key: "description", width: 30 },
+          ];
+
+          // Apply borders to all cells with data
+          worksheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+            if (rowNumber >= 4) {
+              row.eachCell({ includeEmpty: true }, (cell) => {
+                cell.border = {
+                  top: { style: "thin" },
+                  left: { style: "thin" },
+                  bottom: { style: "thin" },
+                  right: { style: "thin" },
+                };
+              });
+            }
+          });
+        }
+      }
+
+      // Generate and download
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+
+      const dateStr = new Date().toISOString().split("T")[0];
+      const categoryStr = currentOpnameType === "semua_kategori" ? "All" : categoryLabels[currentOpnameType];
+      link.download = `SO_Monitoring_${categoryStr}_${dateStr}.xlsx`;
+
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Error exporting to Excel:", error);
+      alert("Gagal export ke Excel. Silakan coba lagi.");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50">
       <div className="p-4 sm:p-6 lg:p-8 space-y-6">
@@ -245,6 +402,20 @@ export default function MonitoringSOOutletPage() {
                   Pantau stock opname outlet secara real-time
                 </p>
               </div>
+
+              {/* Export Excel Button */}
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                disabled={!selectedOutletIds.length || loading}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-green-600 to-green-700 text-white text-sm font-bold shadow-lg hover:from-green-700 hover:to-green-800 hover:shadow-xl transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-lg"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span className="hidden sm:inline">Export Excel</span>
+                <span className="sm:hidden">Export</span>
+              </button>
             </div>
 
             {/* Filter Controls with better layout */}
