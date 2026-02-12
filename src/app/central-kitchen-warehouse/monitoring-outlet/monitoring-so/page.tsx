@@ -5,6 +5,7 @@ import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headless
 
 // Kode kategori SO sesuai master_stock_opname_category.code
 type JenisSOOption =
+  | "semua_kategori"
   | "bahan_baku_harian"
   | "bahan_baku_mingguan"
   | "peralatan_bulanan"
@@ -38,7 +39,7 @@ type LatestSOResponse = {
 } | null;
 
 export default function MonitoringSOOutletPage() {
-  const [jenisSO, setJenisSO] = useState<JenisSOOption>("bahan_baku_harian");
+  const [jenisSO, setJenisSO] = useState<JenisSOOption>("semua_kategori");
   const [outletList, setOutletList] = useState<any[]>([]);
   const [selectedOutletIds, setSelectedOutletIds] = useState<string[]>([]);
   const [showOutletFilter, setShowOutletFilter] = useState(false);
@@ -47,18 +48,27 @@ export default function MonitoringSOOutletPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [latestSOMap, setLatestSOMap] = useState<Record<string, LatestSOResponse | null>>({});
-  const [outletFilter, setOutletFilter] = useState<string[]>([]);
 
   const JENIS_SO_OPTIONS: {
     value: JenisSOOption;
     label: string;
   }[] = [
-    { value: "bahan_baku_harian", label: "Bahan Baku Harian" },
-    { value: "bahan_baku_mingguan", label: "Bahan Baku Mingguan" },
-    { value: "peralatan_bulanan", label: "Peralatan Bulanan" },
-    { value: "besar_rutin", label: "Besar Rutin" },
-    { value: "besar_khusus", label: "Besar Khusus" },
-  ];
+      { value: "semua_kategori", label: "Semua Kategori" },
+      { value: "bahan_baku_harian", label: "Bahan Baku Harian" },
+      { value: "bahan_baku_mingguan", label: "Bahan Baku Mingguan" },
+      { value: "peralatan_bulanan", label: "Peralatan Bulanan" },
+      { value: "besar_rutin", label: "Besar Rutin" },
+      { value: "besar_khusus", label: "Besar Khusus" },
+    ];
+
+  // Color mapping untuk badge kategori
+  const CATEGORY_COLORS: Record<string, string> = {
+    "bahan_baku_harian": "bg-blue-100 text-blue-700 border-blue-200",
+    "bahan_baku_mingguan": "bg-purple-100 text-purple-700 border-purple-200",
+    "peralatan_bulanan": "bg-green-100 text-green-700 border-green-200",
+    "besar_rutin": "bg-orange-100 text-orange-700 border-orange-200",
+    "besar_khusus": "bg-pink-100 text-pink-700 border-pink-200",
+  };
 
   const toggleTempOutletSelection = (idStr: string) => {
     setTempSelectedOutletIds((prev) =>
@@ -88,7 +98,7 @@ export default function MonitoringSOOutletPage() {
     setJenisSO(value);
   };
 
-  // Ambil daftar outlet untuk dropdown
+  // Ambil daftar outlet untuk dropdown dan auto-select outlet yang punya data SO
   useEffect(() => {
     const fetchOutlets = async () => {
       try {
@@ -97,6 +107,35 @@ export default function MonitoringSOOutletPage() {
         const json = await res.json().catch(() => null);
         const data = Array.isArray(json?.data) ? json.data : [];
         setOutletList(data);
+
+        // Auto-select HANYA outlet yang punya data SO
+        // Cek data untuk kategori pertama (bahan_baku_harian) sebagai sample
+        if (data.length > 0) {
+          const outletsWithData: string[] = [];
+
+          // Fetch data untuk setiap outlet (sample 1 kategori aja untuk cek)
+          for (const outlet of data) {
+            try {
+              const checkRes = await fetch(
+                `/api/warehouse/monitor-so-outlet?outlet_id=${outlet.id}&opname_type=bahan_baku_harian`
+              );
+              const checkJson = await checkRes.json().catch(() => null);
+
+              // Kalau ada data dan sukses, masukkan outlet ini ke list
+              if (checkRes.ok && checkJson?.success !== false && checkJson?.data) {
+                outletsWithData.push(String(outlet.id));
+              }
+            } catch (err) {
+              // Skip outlet yang error
+              console.error("Error checking SO data for outlet", outlet.id, err);
+            }
+          }
+
+          // Set selected outlets = hanya yang punya data
+          if (outletsWithData.length > 0) {
+            setSelectedOutletIds(outletsWithData);
+          }
+        }
       } catch (err) {
         console.error("Gagal memuat daftar outlet untuk monitoring SO:", err);
         setOutletList([]);
@@ -123,37 +162,58 @@ export default function MonitoringSOOutletPage() {
       const newMap: Record<string, LatestSOResponse | null> = {};
 
       try {
+        // Tentukan kategori mana yang akan di-fetch
+        const categoriesToFetch: JenisSOOption[] =
+          currentOpnameType === "semua_kategori"
+            ? ["bahan_baku_harian", "bahan_baku_mingguan", "peralatan_bulanan", "besar_rutin", "besar_khusus"]
+            : [currentOpnameType];
+
         for (const outletId of selectedOutletIds) {
-          const params = new URLSearchParams({
-            outlet_id: outletId,
-            opname_type: currentOpnameType,
-          });
+          for (const category of categoriesToFetch) {
+            const params = new URLSearchParams({
+              outlet_id: outletId,
+              opname_type: category,
+            });
 
-          try {
-            const res = await fetch(
-              `/api/warehouse/monitor-so-outlet?${params.toString()}`
-            );
-            const json = await res.json().catch(() => null);
-
-            if (!res.ok || json?.success === false) {
-              console.error(
-                "Gagal mengambil data monitoring SO untuk outlet",
-                outletId,
-                json
+            try {
+              const res = await fetch(
+                `/api/warehouse/monitor-so-outlet?${params.toString()}`
               );
-              newMap[outletId] = null;
-              continue;
-            }
+              const json = await res.json().catch(() => null);
 
-            const data = (json?.data || null) as LatestSOResponse;
-            newMap[outletId] = data;
-          } catch (innerErr) {
-            console.error(
-              "Error fetch monitor SO outlet (per-outlet):",
-              outletId,
-              innerErr
-            );
-            newMap[outletId] = null;
+              if (!res.ok || json?.success === false) {
+                console.error(
+                  "Gagal mengambil data monitoring SO untuk outlet",
+                  outletId,
+                  "kategori",
+                  category,
+                  json
+                );
+                const key = currentOpnameType === "semua_kategori"
+                  ? `${outletId}_${category}`
+                  : outletId;
+                newMap[key] = null;
+                continue;
+              }
+
+              const data = (json?.data || null) as LatestSOResponse;
+              const key = currentOpnameType === "semua_kategori"
+                ? `${outletId}_${category}`
+                : outletId;
+              newMap[key] = data;
+            } catch (innerErr) {
+              console.error(
+                "Error fetch monitor SO outlet (per-outlet):",
+                outletId,
+                "kategori:",
+                category,
+                innerErr
+              );
+              const key = currentOpnameType === "semua_kategori"
+                ? `${outletId}_${category}`
+                : outletId;
+              newMap[key] = null;
+            }
           }
         }
 
@@ -171,412 +231,505 @@ export default function MonitoringSOOutletPage() {
   }, [selectedOutletIds, currentOpnameType]);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
-        <h1 className="text-lg sm:text-xl font-semibold text-gray-900">
-          Monitoring SO 
-        </h1>
-
-        <div className="flex flex-wrap gap-2 items-center w-full">
-          <Listbox value={currentJenisSO} onChange={handleChangeJenisSO}>
-            <div className="relative">  
-              <ListboxButton
-                className="
-                  flex-1 min-w-0 truncate px-3 py-1.5
-                  rounded-lg border border-gray-300
-                  bg-white text-[11px] sm:text-sm
-                  font-semibold text-gray-800
-                  flex items-center justify-between
-                  shadow-sm hover:border-gray-400
-                  focus:outline-none focus:ring-2 focus:ring-blue-500
-                "
-              >
-                <span className="truncate">
-                  {
-                    JENIS_SO_OPTIONS.find(
-                      (o) => o.value === currentJenisSO
-                    )?.label
-                  }
-                </span>
-
-                <svg
-                  className="ml-2 h-4 w-4 text-gray-400"
-                  viewBox="0 0 20 20"
-                  fill="currentColor"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-              </ListboxButton>
-
-              <ListboxOptions
-                className="absolute z-50 mt-2 w-full rounded-xl bg-white border border-gray-200 shadow-lg overflow-hidden">
-                {JENIS_SO_OPTIONS.map((opt) => (
-                  <ListboxOption
-                    key={opt.value}
-                    value={opt.value}
-                    className={({ active, selected }) =>
-                      `
-                      cursor-pointer px-4 py-2
-                      text-xs sm:text-sm
-                      ${
-                        active
-                          ? "bg-blue-50 text-blue-700"
-                          : "text-gray-700"
-                      }
-                      ${
-                        selected ? "font-semibold" : "font-normal"
-                      }
-                      `
-                    }
-                  >
-                    {opt.label}
-                  </ListboxOption>
-                ))}
-              </ListboxOptions>
-            </div>
-          </Listbox>
-
-          <button
-            type="button"
-            onClick={() => {
-              setTempSelectedOutletIds(selectedOutletIds);
-              setOutletSearch("");
-              setShowOutletFilter(true);
-            }}
-            className="flex-1 min-w-0 truncate px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-[11px] sm:text-sm font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 whitespace-nowrap"
-          >
-            {selectedOutletIds.length === 0
-              ? "Filter Outlet"
-              : selectedOutletIds.length === 1
-              ? (() => {
-                  const found = outletList.find(
-                    (o: any) => String(o.id) === String(selectedOutletIds[0])
-                  );
-                  return found?.name || "1 outlet dipilih";
-                })()
-              : `${selectedOutletIds.length} outlet dipilih`}
-          </button>
-        </div>
-      </div>
-
-      {showOutletFilter && (
-        <div className="relative z-40">
-          <div className="absolute right-0 mt-1 w-80 sm:w-96 bg-white rounded-lg shadow-lg border border-gray-200 p-4 sm:p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm sm:text-base font-semibold text-gray-800">
-                Filter Outlet
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowOutletFilter(false)}
-                className="text-gray-500 hover:text-gray-700 text-lg"
-              >
-                &times;
-              </button>
-            </div>
-
-            <div className="mb-3">
-              <div className="flex items-center gap-2 h-9 px-3 rounded-md border border-gray-300 bg-white focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 flex-shrink-0"
-                  checked={
-                    outletList.length > 0 &&
-                    outletList.every((o: any) =>
-                      tempSelectedOutletIds.includes(String(o.id))
-                    )
-                  }
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    if (checked) {
-                      setTempSelectedOutletIds(
-                        outletList.map((o: any) => String(o.id)).filter(Boolean)
-                      );
-                    } else {
-                      setTempSelectedOutletIds([]);
-                    }
-                  }}
-                />
-                <input
-                  type="text"
-                  value={outletSearch}
-                  onChange={(e) => setOutletSearch(e.target.value)}
-                  placeholder="Cari outlet..."
-                  className="flex-1 h-full border-none outline-none bg-transparent text-xs sm:text-sm text-gray-700 placeholder:text-gray-400"
-                />
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50">
+      <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+        {/* Header Section with improved design */}
+        <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-md border border-gray-100/50 p-5 sm:p-6 overflow-visible relative z-10">
+          <div className="flex flex-col gap-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-gray-900 via-gray-700 to-gray-600 bg-clip-text text-transparent">
+                  Monitoring SO
+                </h1>
+                <p className="text-sm text-gray-500 mt-1.5">
+                  Pantau stock opname outlet secara real-time
+                </p>
               </div>
             </div>
 
-            <div className="border border-gray-300 rounded-md max-h-64 overflow-auto mb-3">
-              {outletList.length === 0 ? (
-                <div className="px-3 py-4 text-center text-xs sm:text-sm text-gray-500">
-                  Tidak ada data outlet.
-                </div>
-              ) : (
-                <ul className="divide-y divide-gray-100">
-                  {outletList
-                    .filter((o: any) => {
-                      const q = outletSearch.trim().toLowerCase();
-                      if (!q) return true;
-                      const name = String(o.name || "").toLowerCase();
-                      const code = String(o.code || "").toLowerCase();
-                      return name.includes(q) || code.includes(q);
-                    })
-                    .map((o: any) => {
-                      const idStr = String(o.id);
-                      const checked = tempSelectedOutletIds.includes(idStr);
-                      return (
-                        <li
-                          key={o.id}
-                          onClick={() => toggleTempOutletSelection(idStr)}
-                          className="flex items-center gap-2 px-3 py-2 text-xs sm:text-sm text-gray-800 hover:bg-gray-50 cursor-pointer select-none"
+            {/* Filter Controls with better layout */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Dropdown Kategori SO */}
+              <div className="flex-1">
+                <label className="block text-xs font-semibold text-gray-700 mb-2">
+                  Kategori SO
+                </label>
+                <Listbox value={currentJenisSO} onChange={handleChangeJenisSO}>
+                  <div className="relative z-50">
+                    <ListboxButton className="w-full px-4 py-3 rounded-xl border-2 border-gray-200 bg-white text-sm font-semibold text-gray-800 flex items-center justify-between shadow-sm hover:border-blue-400 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200">
+                      <span className="truncate">
+                        {
+                          JENIS_SO_OPTIONS.find(
+                            (o) => o.value === currentJenisSO
+                          )?.label
+                        }
+                      </span>
+
+                      <svg
+                        className="ml-2 h-5 w-5 text-gray-400 transition-transform"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                      >
+                        <path
+                          fillRule="evenodd"
+                          d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                    </ListboxButton>
+
+                    <ListboxOptions className="absolute z-[9999] mt-2 w-full rounded-2xl bg-white border border-gray-200 shadow-2xl overflow-hidden">
+                      {JENIS_SO_OPTIONS.map((opt) => (
+                        <ListboxOption
+                          key={opt.value}
+                          value={opt.value}
+                          className={({ active, selected }) => {
+                            const base = "cursor-pointer px-4 py-3.5 text-sm transition-all duration-150";
+                            if (selected) return `${base} font-bold bg-blue-100 text-blue-900`;
+                            if (active) return `${base} bg-blue-50 text-blue-800 font-semibold`;
+                            return `${base} text-gray-800 font-normal hover:bg-gray-50`;
+                          }}
                         >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            readOnly
-                            className="h-4 w-4 rounded border-gray-300 text-blue-600 pointer-events-none"
-                          />
+                          {opt.label}
+                        </ListboxOption>
+                      ))}
+                    </ListboxOptions>
+                  </div>
+                </Listbox>
+              </div>
 
-                          <div className="flex-1 flex flex-col min-w-0">
-                            <span className="font-medium truncate">
-                              {o.name || "(Tanpa nama)"}
-                            </span>
-                            {o.code && (
-                              <span className="text-[11px] text-gray-500 truncate">
-                                Kode: {o.code}
-                              </span>
-                            )}
-                          </div>
-                        </li>
-                      );
-                    })}
-                </ul>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowOutletFilter(false)}
-                className="px-3 py-1.5 rounded-md border text-xs sm:text-sm text-gray-700 hover:bg-gray-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedOutletIds(tempSelectedOutletIds);
-                  setShowOutletFilter(false);
-                }}
-                className="px-3 py-1.5 rounded-md bg-blue-600 text-white text-xs sm:text-sm font-semibold hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                Terapkan
-              </button>
+              {/* Dropdown Filter Outlet */}
+              <div className="flex-1">
+                <label className="block text-xs font-semibold text-gray-700 mb-2">
+                  Filter Outlet
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTempSelectedOutletIds(selectedOutletIds);
+                    setOutletSearch("");
+                    setShowOutletFilter(true);
+                  }}
+                  className="w-full px-4 py-3 rounded-xl border-2 border-gray-200 text-sm font-semibold text-gray-700 bg-white hover:border-blue-400 hover:shadow-lg transition-all duration-200 text-left flex items-center justify-between"
+                >
+                  <span className="truncate">
+                    {selectedOutletIds.length === 0
+                      ? "Pilih Outlet"
+                      : selectedOutletIds.length === 1
+                        ? (() => {
+                          const found = outletList.find(
+                            (o: any) => String(o.id) === String(selectedOutletIds[0])
+                          );
+                          return found?.name || "1 outlet dipilih";
+                        })()
+                        : `${selectedOutletIds.length} outlet dipilih`}
+                  </span>
+                  <svg
+                    className="ml-2 h-5 w-5 text-gray-400"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      )}
 
-      {/* Konten monitoring multi-outlet */}
-      <div className="space-y-4">
-        {(() => {
-          if (!selectedOutletIds.length) {
-            return (
-              <div className="bg-white rounded-lg shadow-sm p-4 sm:p-5 text-sm text-gray-700 space-y-3 border border-gray-200">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm text-gray-800">
-                  <div>
-                    <span className="font-semibold">Outlet:</span>{" "}
-                    <span>-</span>
+        {/* Outlet Filter Modal with better design */}
+        {showOutletFilter && (
+          <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4">
+            <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" onClick={() => setShowOutletFilter(false)}></div>
+            <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-gray-200 p-6 max-h-[80vh] flex flex-col">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-bold text-gray-900">
+                  Filter Outlet
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowOutletFilter(false)}
+                  className="text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg p-1.5 transition-colors"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="mb-4">
+                <div className="flex items-center gap-3 px-4 py-3 rounded-xl border-2 border-gray-200 bg-gray-50 focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500 focus-within:bg-white transition-all">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 flex-shrink-0"
+                    checked={
+                      outletList.length > 0 &&
+                      outletList.every((o: any) =>
+                        tempSelectedOutletIds.includes(String(o.id))
+                      )
+                    }
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      if (checked) {
+                        setTempSelectedOutletIds(
+                          outletList.map((o: any) => String(o.id)).filter(Boolean)
+                        );
+                      } else {
+                        setTempSelectedOutletIds([]);
+                      }
+                    }}
+                  />
+                  <input
+                    type="text"
+                    value={outletSearch}
+                    onChange={(e) => setOutletSearch(e.target.value)}
+                    placeholder="Cari outlet..."
+                    className="flex-1 border-none outline-none bg-transparent text-sm text-gray-700 placeholder:text-gray-400"
+                  />
+                </div>
+              </div>
+
+              <div className="border-2 border-gray-200 rounded-xl overflow-hidden flex-1 overflow-y-auto mb-4">
+                {outletList.length === 0 ? (
+                  <div className="px-4 py-8 text-center text-sm text-gray-500">
+                    Tidak ada data outlet.
                   </div>
-                  <div className="text-right">
-                    <span className="font-semibold">Tanggal SO:</span>{" "}
-                    <span>-</span>
+                ) : (
+                  <ul className="divide-y divide-gray-100">
+                    {outletList
+                      .filter((o: any) => {
+                        const q = outletSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        const name = String(o.name || "").toLowerCase();
+                        const code = String(o.code || "").toLowerCase();
+                        return name.includes(q) || code.includes(q);
+                      })
+                      .map((o: any) => {
+                        const idStr = String(o.id);
+                        const checked = tempSelectedOutletIds.includes(idStr);
+                        return (
+                          <li
+                            key={o.id}
+                            onClick={() => toggleTempOutletSelection(idStr)}
+                            className="flex items-center gap-3 px-4 py-3 text-sm text-gray-800 hover:bg-blue-50/50 cursor-pointer select-none transition-colors"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              readOnly
+                              className="h-4 w-4 rounded border-gray-300 text-blue-600 pointer-events-none"
+                            />
+
+                            <div className="flex-1 flex flex-col min-w-0">
+                              <span className="font-semibold truncate">
+                                {o.name || "(Tanpa nama)"}
+                              </span>
+                              {o.code && (
+                                <span className="text-xs text-gray-500 truncate">
+                                  Kode: {o.code}
+                                </span>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowOutletFilter(false)}
+                  className="px-4 py-2.5 rounded-xl border-2 border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedOutletIds(tempSelectedOutletIds);
+                    setShowOutletFilter(false);
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 text-white text-sm font-bold hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-200"
+                >
+                  Terapkan
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Konten monitoring multi-outlet */}
+        <div className="space-y-5">
+          {(() => {
+            if (!selectedOutletIds.length) {
+              return (
+                <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-md p-8 text-center border border-gray-100">
+                  <div className="max-w-md mx-auto">
+                    <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                      </svg>
+                    </div>
+                    <h3 className="text-lg font-bold text-gray-900 mb-2">Belum Ada Outlet Dipilih</h3>
+                    <p className="text-sm text-gray-500">
+                      Pilih satu atau lebih outlet untuk melihat data stock opname terbaru
+                    </p>
                   </div>
                 </div>
-
-                <div className="relative overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-xl ">
-                  <table className="w-full text-xs sm:text-sm text-left text-body">
-                    <thead className="text-xs sm:text-sm text-neutral-600 border-b border-gray-300 border-default">
-                      <tr>
-                        <th className="px-3 py-2 text-center">No</th>
-                        <th className="px-3 py-2">Nama Barang</th>
-                        <th className="px-3 py-2 text-center">Kategori</th>
-                        <th className="px-3 py-2 text-center">Satuan</th>
-                        <th className="px-3 py-2 text-center">Qty</th>
-                        <th className="px-3 py-2 text-center">Rusak</th>
-                        <th className="px-3 py-2 text-center">Qty Warning</th>
-                        <th className="px-3 py-2 text-center">Status</th>
-                        <th className="px-3 py-2">Keterangan</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr className="bg-white">
-                        <td
-                          colSpan={9}
-                          className="px-3 py-4 text-center text-gray-500"
-                        >
-                          Pilih satu atau lebih outlet untuk melihat SO terakhir.
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            );
-          }
-
-          if (loading && !Object.keys(latestSOMap).length) {
-            return (
-              <div className="bg-white rounded-lg shadow-sm p-4 sm:p-5 text-sm text-gray-700">
-                <p className="text-gray-500 text-sm">Memuat data SO terakhir...</p>
-              </div>
-            );
-          }
-
-          if (error) {
-            return (
-              <div className="bg-white rounded-lg shadow-sm p-4 sm:p-5 text-sm text-gray-700">
-                <p className="text-red-600 text-sm">{error}</p>
-              </div>
-            );
-          }
-
-          return selectedOutletIds.map((outletId) => {
-            const data = latestSOMap[outletId] || null;
-
-            const outletNameFromList = (() => {
-              const found = outletList.find(
-                (o: any) => String(o.id) === String(outletId)
               );
-              return found?.name as string | undefined;
-            })();
+            }
 
-            const resolvedOutletName =
-              (data && data.outlet_name) || outletNameFromList || "(Tanpa nama)";
-
-            return (
-              <div
-                key={outletId}
-                className="bg-white rounded-lg shadow-sm p-4 sm:p-5 text-sm text-gray-700 space-y-3 border border-gray-200"
-              >
-                {/* Ringkasan header SO per outlet */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm text-gray-800">
-                  <div>
-                    <span className="font-semibold">Outlet:</span>{" "}
-                    <span>{resolvedOutletName}</span>
+            if (loading && !Object.keys(latestSOMap).length) {
+              return (
+                <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-md p-8 text-center border border-gray-100">
+                  <div className="animate-pulse space-y-4">
+                    <div className="h-4 bg-gray-200 rounded w-3/4 mx-auto"></div>
+                    <div className="h-4 bg-gray-200 rounded w-1/2 mx-auto"></div>
                   </div>
-
-                  <div className="text-right">
-                    <span className="font-semibold">Tanggal SO:</span>{" "}
-                    <span>{data ? formatDateID(data.opname_date) : "-"}</span>
-                  </div>
+                  <p className="text-gray-500 text-sm mt-4">Memuat data SO terakhir...</p>
                 </div>
+              );
+            }
 
-                {/* Tabel item SO terakhir per outlet */}
-                <div className="relative overflow-x-auto bg-neutral-primary-soft shadow-xsmt-2">
-                  <table className="w-full text-xs sm:text-sm text-left text-body">
-                    <thead className="text-xs sm:text-sm text-neutral-600 border-b border-gray-300">
-                      <tr>
-                        <th className="px-3 py-2 text-center">No</th>
-                        <th className="px-3 py-2">Nama Barang</th>
-                        <th className="px-3 py-2 text-center">Kategori</th>
-                        <th className="px-3 py-2 text-center">Satuan</th>
-                        <th className="px-3 py-2 text-center">Qty</th>
-                        <th className="px-3 py-2 text-center">Rusak</th>
-                        <th className="px-3 py-2 text-center">Qty Warning</th>
-                        <th className="px-3 py-2 text-center">Status</th>
-                        <th className="px-3 py-2">Keterangan</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {loading && !data ? (
-                        <tr className="bg-white">
-                          <td
-                            colSpan={9}
-                            className="px-3 py-4 text-center text-gray-500"
-                          >
-                            Memuat data SO terakhir...
-                          </td>
-                        </tr>
-                      ) : !data ? (
-                        <tr className="bg-white">
-                          <td
-                            colSpan={9}
-                            className="px-3 py-4 text-center text-gray-500"
-                          >
-                            Belum ada data stock opname untuk kombinasi outlet dan kategori
-                            ini.
-                          </td>
-                        </tr>
-                      ) : !data.items || data.items.length === 0 ? (
-                        <tr className="bg-white">
-                          <td
-                            colSpan={9}
-                            className="px-3 py-4 text-center text-gray-500"
-                          >
-                            Tidak ada item di SO terakhir.
-                          </td>
-                        </tr>
-                      ) : (
-                        data.items.map((item, idx) => {
-                          const limit = Number(item.safety_stock_outlet ?? 0) || 0;
-                          const qty = Number(item.qty ?? 0) || 0;
-                          const isNotSafe = qty <= limit;
-                          const statusLabel = isNotSafe ? "Tidak Aman" : "Aman";
+            if (error) {
+              return (
+                <div className="bg-red-50 rounded-2xl shadow-md p-6 border border-red-100">
+                  <p className="text-red-700 font-medium text-sm">{error}</p>
+                </div>
+              );
+            }
 
-                          return (
-                            <tr
-                              key={item.id}
-                              className={
-                                "border-b last:border-b-0 border-neutral-200 " +
-                                (isNotSafe ? "bg-red-200" : "bg-white")
-                              }
-                            >
-                              <td className="px-3 py-2 text-center text-neutral-700">
-                                {idx + 1}
-                              </td>
-                              <td className="px-3 py-2 text-neutral-800">
-                                {item.item_name || "(Tanpa nama)"}
-                              </td>
-                              <td className="px-3 py-2 text-center text-neutral-800">
-                                {item.item_category || "-"}
-                              </td>
-                              <td className="px-3 py-2 text-center text-neutral-800">
-                                {item.unit_name || "-"}
-                              </td>
-                              <td className="px-3 py-2 text-center text-neutral-800">
-                                {qty}
-                              </td>
-                              <td className="px-3 py-2 text-center text-neutral-800">
-                                {item.damaged ?? 0}
-                              </td>
-                              <td className="px-3 py-2 text-center text-neutral-800">
-                                {limit}
-                              </td>
-                              <td className="px-3 py-2 text-center text-neutral-800">
-                                {statusLabel}
-                              </td>
-                              <td className="px-3 py-2 text-neutral-800">
-                                {item.description || "-"}
-                              </td>
+            // Jika pilih "Semua Kategori", tampilkan per kategori per outlet
+            if (currentOpnameType === "semua_kategori") {
+              const allCategories: JenisSOOption[] = ["bahan_baku_harian", "bahan_baku_mingguan", "peralatan_bulanan", "besar_rutin", "besar_khusus"];
+              const categoryLabels: Record<string, string> = {
+                "bahan_baku_harian": "Bahan Baku Harian",
+                "bahan_baku_mingguan": "Bahan Baku Mingguan",
+                "peralatan_bulanan": "Peralatan Bulanan",
+                "besar_rutin": "Besar Rutin",
+                "besar_khusus": "Besar Khusus",
+              };
+
+              return selectedOutletIds.flatMap((outletId) => {
+                const outletNameFromList = (() => {
+                  const found = outletList.find(
+                    (o: any) => String(o.id) === String(outletId)
+                  );
+                  return found?.name as string | undefined;
+                })();
+
+                return allCategories.map((category) => {
+                  const key = `${outletId}_${category}`;
+                  const data = latestSOMap[key] || null;
+
+                  const resolvedOutletName =
+                    (data && data.outlet_name) || outletNameFromList || "(Tanpa nama)";
+
+                  return (
+                    <div
+                      key={key}
+                      className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-lg hover:shadow-xl p-5 sm:p-6 space-y-4 border border-gray-100/50 transition-all duration-300 hover:scale-[1.01]"
+                    >
+                      {/* Header dengan kategori badge yang colorful */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-medium text-gray-600">Outlet:</span>
+                          <span className="text-base font-bold text-gray-900">{resolvedOutletName}</span>
+                          <span className={`px-3 py-1 ${CATEGORY_COLORS[category]} border rounded-full text-xs font-bold`}>
+                            {categoryLabels[category]}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 text-sm">
+                          <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                          </svg>
+                          <span className="font-semibold text-gray-700">{data ? formatDateID(data.opname_date) : "-"}</span>
+                        </div>
+                      </div>
+
+                      {/* Table dengan sticky header */}
+                      <div className="relative overflow-x-auto rounded-xl border-2 border-gray-100">
+                        <table className="w-full text-sm">
+                          <thead className="sticky top-0 bg-gradient-to-r from-gray-50 to-gray-100 border-b-2 border-gray-200 z-10">
+                            <tr>
+                              <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">No</th>
+                              <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">Nama Barang</th>
+                              <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Kategori</th>
+                              <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Satuan</th>
+                              <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Qty</th>
+                              <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Rusak</th>
+                              <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Safety Stock</th>
+                              <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Status</th>
+                              <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">Keterangan</th>
                             </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
+                          </thead>
+                          <tbody className="bg-white divide-y divide-gray-100">
+                            {loading && !data ? (
+                              <tr>
+                                <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
+                                  <div className="animate-pulse">Memuat data...</div>
+                                </td>
+                              </tr>
+                            ) : !data ? (
+                              <tr>
+                                <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
+                                  Belum ada data stock opname
+                                </td>
+                              </tr>
+                            ) : !data.items || data.items.length === 0 ? (
+                              <tr>
+                                <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
+                                  Tidak ada item di SO terakhir
+                                </td>
+                              </tr>
+                            ) : (
+                              data.items.map((item, idx) => {
+                                const limit = Number(item.safety_stock_outlet ?? 0) || 0;
+                                const qty = Number(item.qty ?? 0) || 0;
+                                const isNotSafe = qty <= limit;
+
+                                return (
+                                  <tr
+                                    key={item.id}
+                                    className={`transition-colors hover:bg-gray-50 ${isNotSafe ? "bg-red-50/80 hover:bg-red-100/80" : ""}`}
+                                  >
+                                    <td className="px-4 py-3 text-center text-gray-600 font-medium">{idx + 1}</td>
+                                    <td className="px-4 py-3 font-semibold text-gray-900">{item.item_name || "(Tanpa nama)"}</td>
+                                    <td className="px-4 py-3 text-center text-gray-600">{item.item_category || "-"}</td>
+                                    <td className="px-4 py-3 text-center text-gray-600">{item.unit_name || "-"}</td>
+                                    <td className="px-4 py-3 text-center font-bold text-gray-900">{qty}</td>
+                                    <td className="px-4 py-3 text-center text-red-600 font-semibold">{item.damaged ?? 0}</td>
+                                    <td className="px-4 py-3 text-center text-gray-600">{limit}</td>
+                                    <td className="px-4 py-3 text-center">
+                                      <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${isNotSafe ? "bg-red-100 text-red-700 border border-red-200" : "bg-green-100 text-green-700 border border-green-200"}`}>
+                                        {isNotSafe ? "Tidak Aman" : "Aman"}
+                                      </span>
+                                    </td>
+                                    <td className="px-4 py-3 text-gray-600">{item.description || "-"}</td>
+                                  </tr>
+                                );
+                              })
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                });
+              });
+            }
+
+            // Jika pilih kategori spesifik (rendering sama tapi tanpa badge)
+            return selectedOutletIds.map((outletId) => {
+              const data = latestSOMap[outletId] || null;
+
+              const outletNameFromList = (() => {
+                const found = outletList.find(
+                  (o: any) => String(o.id) === String(outletId)
+                );
+                return found?.name as string | undefined;
+              })();
+
+              const resolvedOutletName =
+                (data && data.outlet_name) || outletNameFromList || "(Tanpa nama)";
+
+              return (
+                <div
+                  key={outletId}
+                  className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-lg hover:shadow-xl p-5 sm:p-6 space-y-4 border border-gray-100/50 transition-all duration-300 hover:scale-[1.01]"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-gray-600">Outlet:</span>
+                      <span className="text-base font-bold text-gray-900">{resolvedOutletName}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2 text-sm">
+                      <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                      </svg>
+                      <span className="font-semibold text-gray-700">{data ? formatDateID(data.opname_date) : "-"}</span>
+                    </div>
+                  </div>
+
+                  <div className="relative overflow-x-auto rounded-xl border-2 border-gray-100">
+                    <table className="w-full text-sm">
+                      <thead className="sticky top-0 bg-gradient-to-r from-gray-50 to-gray-100 border-b-2 border-gray-200">
+                        <tr>
+                          <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">No</th>
+                          <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">Nama Barang</th>
+                          <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Kategori</th>
+                          <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Satuan</th>
+                          <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Qty</th>
+                          <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Rusak</th>
+                          <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Safety Stock</th>
+                          <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Status</th>
+                          <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">Keterangan</th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-100">
+                        {loading && !data ? (
+                          <tr>
+                            <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
+                              <div className="animate-pulse">Memuat data...</div>
+                            </td>
+                          </tr>
+                        ) : !data ? (
+                          <tr>
+                            <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
+                              Belum ada data stock opname
+                            </td>
+                          </tr>
+                        ) : !data.items || data.items.length === 0 ? (
+                          <tr>
+                            <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
+                              Tidak ada item di SO terakhir
+                            </td>
+                          </tr>
+                        ) : (
+                          data.items.map((item, idx) => {
+                            const limit = Number(item.safety_stock_outlet ?? 0) || 0;
+                            const qty = Number(item.qty ?? 0) || 0;
+                            const isNotSafe = qty <= limit;
+
+                            return (
+                              <tr
+                                key={item.id}
+                                className={`transition-colors hover:bg-gray-50 ${isNotSafe ? "bg-red-50/80 hover:bg-red-100/80" : ""}`}
+                              >
+                                <td className="px-4 py-3 text-center text-gray-600 font-medium">{idx + 1}</td>
+                                <td className="px-4 py-3 font-semibold text-gray-900">{item.item_name || "(Tanpa nama)"}</td>
+                                <td className="px-4 py-3 text-center text-gray-600">{item.item_category || "-"}</td>
+                                <td className="px-4 py-3 text-center text-gray-600">{item.unit_name || "-"}</td>
+                                <td className="px-4 py-3 text-center font-bold text-gray-900">{qty}</td>
+                                <td className="px-4 py-3 text-center text-red-600 font-semibold">{item.damaged ?? 0}</td>
+                                <td className="px-4 py-3 text-center text-gray-600">{limit}</td>
+                                <td className="px-4 py-3 text-center">
+                                  <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${isNotSafe ? "bg-red-100 text-red-700 border border-red-200" : "bg-green-100 text-green-700 border border-green-200"}`}>
+                                    {isNotSafe ? "Tidak Aman" : "Aman"}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-gray-600">{item.description || "-"}</td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
-            );
-          });
-        })()}
+              );
+            });
+          })()}
+        </div>
       </div>
     </div>
   );
 }
-
