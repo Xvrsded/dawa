@@ -5825,8 +5825,8 @@ export default function POSPage() {
               scrollbarColor: '#c1c1c1 #f1f1f1'
             }}
           >
-            <div className="px-4 py-4 sm:p-6">
-              <div className="flex items-center justify-between mb-4">
+            <div className="px-4 py-3 sm:px-5 sm:py-4">
+              <div className="flex items-center justify-between mb-2">
                 <div className="flex flex-col gap-0.5 min-w-0">
                   <h3 className="text-lg font-semibold text-gray-900">
                     {selectedProduct.name}
@@ -5859,7 +5859,7 @@ export default function POSPage() {
                 </button>
               </div>
 
-              <div className="aspect-square bg-gray-100 rounded-lg mb-4 flex items-center justify-center">
+              <div className="aspect-square bg-gray-100 rounded-lg mb-3 flex items-center justify-center max-w-[180px] mx-auto">
                 <img
                   src={
                     selectedProduct.image || "/images/placeholders/150x150.svg"
@@ -5873,10 +5873,10 @@ export default function POSPage() {
                 />
               </div>
 
-              <div className="space-y-4 flex flex-col justify-between">
+              <div className="space-y-3 flex flex-col justify-between">
                 {/* Dine In Quantity */}
                 <div className="flex flex-row sm:flex-col justify-between sm:justify-start">
-                  <label className="block text-[16px] translate-y-1.5 sm:translate-y-0 font-semibold text-gray-700 mb-2">
+                  <label className="block text-sm sm:text-[15px] translate-y-1.5 sm:translate-y-0 font-semibold text-gray-700 mb-1.5">
                     Jumlah Produk Dine In:
                   </label>
                   <div className="flex items-center space-x-2 text-gray-600 font-semibold">
@@ -6007,7 +6007,7 @@ export default function POSPage() {
 
                 {/* Take Away Quantity */}
                 <div className="flex flex-row sm:flex-col justify-between sm:justify-start">
-                  <label className="block text-[16px] translate-y-1.5 sm:translate-y-0 font-semibold text-gray-700 mb-2">
+                  <label className="block text-sm sm:text-[15px] translate-y-1.5 sm:translate-y-0 font-semibold text-gray-700 mb-1.5">
                     Jumlah Produk Take Away:
                   </label>
                   <div className="flex items-center space-x-2 text-gray-600 font-semibold">
@@ -6150,7 +6150,7 @@ export default function POSPage() {
                   ) : null;
                 })()} */}
 
-                <div className="border-t border-gray-400 pt-4 space-y-1.5">
+                <div className="border-t border-gray-400 pt-3 space-y-1">
                   {(() => {
                     const basePromo =
                       promoByProduct[String(selectedProduct.id)];
@@ -6213,7 +6213,7 @@ export default function POSPage() {
                             }
                             className="w-full mt-1 flex justify-between items-end text-left"
                           >
-                            <span className="text-lg font-bold text-gray-900">
+                            <span className="text-base sm:text-lg font-bold text-gray-900">
                               Total
                             </span>
                             <div className="text-right">
@@ -6476,7 +6476,7 @@ export default function POSPage() {
                           {hasDineInItems && (
                             <div className="bg-gray-50 border border-gray-100 p-4 rounded-lg">
                               <h4 className="text-lg font-semibold text-gray-900 mb-4">
-                                Pesanan Dine In:
+                                Pesanan Jumlah Produk Dine In:
                               </h4>
                               
                               {/* Normal Items */}
@@ -6553,7 +6553,7 @@ export default function POSPage() {
                           {hasTakeAwayItems && (
                             <div className="bg-gray-50 border border-gray-100 p-4 rounded-lg">
                               <h4 className="text-lg font-semibold text-gray-900 mb-4">
-                                Pesanan Take Away:
+                                Pesanan Jumlah Produk Take Away:
                               </h4>
                               
                               {/* Normal Items */}
