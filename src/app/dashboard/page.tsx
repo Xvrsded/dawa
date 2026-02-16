@@ -40,6 +40,7 @@ import TopupHistoryPage from "./components/TopupHistoryPage";
 import BankAccountsPage from "./components/BankAccountsPage";
 import WarehouseSaleBankAccountsPage from "./components/WarehouseSaleBankAccountsPage";
 import ApprovalManagementPage from "./components/ApprovalManagementPage";
+import HapusSaldoTeknisiPage from "../admin/hapus-saldo-teknisi/page";
 import {
   HomeIcon,
   PackageIcon,
@@ -741,7 +742,7 @@ export default function DashboardPage() {
         key: "operasional",
         title: "Maintenance/Teknisi Ops",
         icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash", "Approval Management"],
+        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash", "Approval Management", "Reset Saldo Petty Cash"],
       },
       {
         key: "warehouse",
@@ -2158,6 +2159,8 @@ export default function DashboardPage() {
             <TopupHistoryPage />
           ) : currentSubPage === "Approval Management" ? (
             <ApprovalManagementPage />
+          ) : currentSubPage === "Reset Saldo Petty Cash" ? (
+            <HapusSaldoTeknisiPage />
           ) : (
             <OperasionalPage
               activeTab={currentSubPage || "cash-ledger"}
