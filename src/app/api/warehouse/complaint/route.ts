@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/lib/database";
 import { readAuthFromRequestPerUserAsync } from "@/lib/auth";
+import { v4 as uuidv4 } from "uuid";
 
 // GET /api/warehouse/complaint
 // Returns list of complaints from outlets to warehouse
@@ -219,6 +220,74 @@ export async function PUT(req: NextRequest) {
               AND c.warehouse_sale_id = ws.id`,
           [body.id]
         );
+
+        // 🔄 UPDATE STOK OUTLET (Net Qty = Kirim - Complain)
+        // Ambil detail transaksi (sale ID & Outlet ID dari buyer)
+        const saleInfo = await client.query(
+          `SELECT c.warehouse_sale_id, wb.outlet_id
+             FROM warehouse_sale_complaint c
+             JOIN warehouse_sale ws ON c.warehouse_sale_id = ws.id
+             JOIN warehouse_buyer wb ON ws.buyer_id = wb.id
+            WHERE c.id = $1`,
+          [body.id]
+        );
+
+        if (saleInfo.rowCount > 0 && saleInfo.rows[0].outlet_id) {
+          const wsId = saleInfo.rows[0].warehouse_sale_id;
+          const targetOutletId = saleInfo.rows[0].outlet_id;
+
+          // Hitung item yg diterima bersih
+          const itemsRes = await client.query(
+            `WITH complaint_data AS (
+               SELECT 
+                 ci.item_id, 
+                 SUM(ci.qty_problem) as total_complained_qty
+               FROM warehouse_sale_complaint c
+               JOIN warehouse_sale_complaint_item ci ON c.id = ci.complaint_id
+               WHERE c.warehouse_sale_id = $1
+                 AND COALESCE(c.archived, FALSE) = FALSE
+                 AND c.status != 'rejected'
+                 AND COALESCE(ci.archived, FALSE) = FALSE
+               GROUP BY ci.item_id
+             )
+             SELECT 
+               wsi.item_id, 
+               wsi.qty,
+               COALESCE(cd.total_complained_qty, 0) as complained_qty
+             FROM warehouse_sale_item wsi
+             LEFT JOIN complaint_data cd ON wsi.item_id = cd.item_id
+             WHERE wsi.warehouse_sale_id = $1`,
+            [wsId]
+          );
+
+          // Update atau Insert ke outlet_stock
+          for (const item of itemsRes.rows) {
+            const netQty = Number(item.qty || 0) - Number(item.complained_qty || 0);
+
+            if (netQty > 0 && item.item_id) {
+              const stockCheck = await client.query(
+                `SELECT id FROM outlet_stock 
+                 WHERE outlet_id = $1 AND item_id = $2`,
+                [targetOutletId, item.item_id]
+              );
+
+              if (stockCheck.rows.length > 0) {
+                await client.query(
+                  `UPDATE outlet_stock 
+                   SET qty = qty + $1, updated_at = NOW() 
+                   WHERE id = $2`,
+                  [netQty, stockCheck.rows[0].id]
+                );
+              } else {
+                await client.query(
+                  `INSERT INTO outlet_stock (id, outlet_id, item_id, qty, created_at, updated_at) 
+                   VALUES ($1, $2, $3, $4, NOW(), NOW())`,
+                  [uuidv4(), targetOutletId, item.item_id, netQty]
+                );
+              }
+            }
+          }
+        }
       }
 
       await client.query("COMMIT");
