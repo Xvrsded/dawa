@@ -11,6 +11,9 @@ import { generateTransactionNumber } from "../utils/transactionGenerator";
 import SaveTransactionLoadingProgressModal from "../components/SaveTransactionLoadingProgressModal";
 import { loadPrinterSettings } from "../utils/printerUtilsUpdated";
 import SuratJalanSuccessModal from "../components/SuratJalanSuccessModal";
+import { Combobox, ComboboxButton, ComboboxInput, ComboboxOption, ComboboxOptions, Transition } from "@headlessui/react";
+import { Check, ChevronDown, ChevronsUpDown } from "lucide-react";
+import { Fragment } from "react";
 
 interface ReceiptData {
   header: string;
@@ -786,6 +789,17 @@ export default function POSPage() {
   const [outlets, setOutlets] = useState<any[]>([]);
   const [outletsLoading, setOutletsLoading] = useState(false);
   const [selectedOutletId, setSelectedOutletId] = useState<string>("");
+  const [outletQuery, setOutletQuery] = useState("");
+
+  const filteredOutlets =
+    outletQuery === ""
+      ? outlets
+      : outlets.filter((o) =>
+        o.name
+          .toLowerCase()
+          .replace(/\s+/g, "")
+          .includes(outletQuery.toLowerCase().replace(/\s+/g, ""))
+      );
   const [orderNotes, setOrderNotes] = useState("");
   const [shippingVia, setShippingVia] = useState("");
   const [shippingCost, setShippingCost] = useState("");
@@ -3650,26 +3664,75 @@ export default function POSPage() {
                   </label>
                   {transactionDestinationType === "outlet" ? (
                     <>
-                      <select
-                        value={selectedOutletId}
-                        onChange={(e) => {
-                          setSelectedOutletId(e.target.value);
-                          setOutletError("");
-                        }}
-                        className="w-full px-3 py-2 border border-gray-300 text-black rounded-lg text-sm focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none"
-                        disabled={outletsLoading}
-                      >
-                        <option value="">
-                          {outletsLoading
-                            ? "Memuat daftar outlet..."
-                            : "Pilih outlet tujuan"}
-                        </option>
-                        {outlets.map((o: any) => (
-                          <option key={o.id} value={o.id}>
-                            {o.name}
-                          </option>
-                        ))}
-                      </select>
+                      <Combobox value={selectedOutletId} onChange={(val) => {
+                        setSelectedOutletId(val || "");
+                        setOutletError("");
+                      }}>
+                        <div className="relative mt-1">
+                          <div className="relative w-full cursor-default overflow-hidden rounded-lg bg-white text-left shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-white/75 focus-visible:ring-offset-2 focus-visible:ring-offset-teal-300 sm:text-sm border border-gray-300">
+                            <ComboboxInput
+                              className="w-full border-none py-2 pl-3 pr-10 text-sm leading-5 text-gray-900 focus:ring-0 outline-none"
+                              displayValue={(id: any) => {
+                                const found = outlets.find(o => o.id === id);
+                                return found ? found.name : "";
+                              }}
+                              onChange={(event) => setOutletQuery(event.target.value)}
+                              placeholder="Ketik nama outlet..."
+                            />
+                            <ComboboxButton className="absolute inset-y-0 right-0 flex items-center pr-2">
+                              <ChevronsUpDown
+                                className="h-5 w-5 text-gray-400"
+                                aria-hidden="true"
+                              />
+                            </ComboboxButton>
+                          </div>
+                          <Transition
+                            as={Fragment}
+                            leave="transition ease-in duration-100"
+                            leaveFrom="opacity-100"
+                            leaveTo="opacity-0"
+                            afterLeave={() => setOutletQuery("")}
+                          >
+                            <ComboboxOptions className="absolute mt-1 max-h-60 w-full overflow-auto rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black/5 focus:outline-none sm:text-sm z-50">
+                              {filteredOutlets.length === 0 && outletQuery !== "" ? (
+                                <div className="relative cursor-default select-none px-4 py-2 text-gray-700">
+                                  Outlet tidak ditemukan.
+                                </div>
+                              ) : (
+                                filteredOutlets.map((o) => (
+                                  <ComboboxOption
+                                    key={o.id}
+                                    className={({ active }) =>
+                                      `relative cursor-default select-none py-2 pl-10 pr-4 ${active ? "bg-[#1283e3] text-white" : "text-gray-900"
+                                      }`
+                                    }
+                                    value={o.id}
+                                  >
+                                    {({ selected, active }) => (
+                                      <>
+                                        <span
+                                          className={`block truncate ${selected ? "font-medium" : "font-normal"
+                                            }`}
+                                        >
+                                          {o.name}
+                                        </span>
+                                        {selected ? (
+                                          <span
+                                            className={`absolute inset-y-0 left-0 flex items-center pl-3 ${active ? "text-white" : "text-[#1283e3]"
+                                              }`}
+                                          >
+                                            <Check className="h-5 w-5" aria-hidden="true" />
+                                          </span>
+                                        ) : null}
+                                      </>
+                                    )}
+                                  </ComboboxOption>
+                                ))
+                              )}
+                            </ComboboxOptions>
+                          </Transition>
+                        </div>
+                      </Combobox>
                       {outletError && (
                         <p className="mt-1 text-xs text-red-600 animate-pulse">
                           {outletError}
