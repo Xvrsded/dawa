@@ -262,7 +262,7 @@ export async function POST(req: Request) {
 
       // Validasi complaint_number dari request body
       const { complaint_number } = body;
-      
+
       if (!complaint_number) {
         await client.query("ROLLBACK");
         return NextResponse.json(
@@ -412,9 +412,17 @@ export async function POST(req: Request) {
       client.release();
     }
   } catch (e: any) {
-    console.error("Create/resolve warehouse complaint error:", e);
+    console.error("❌ Create/resolve warehouse complaint error:", e);
+    if (e.detail) console.error("DB Error Detail:", e.detail);
+    if (e.table) console.error("DB Error Table:", e.table);
+
     return NextResponse.json(
-      { success: false, message: e.message || "Internal error" },
+      {
+        success: false,
+        message: e.message || "Internal error",
+        error_detail: String(e), // Tampilkan detail error ke frontend untuk debugging
+        db_detail: e.detail || null
+      },
       { status: 500 }
     );
   }
