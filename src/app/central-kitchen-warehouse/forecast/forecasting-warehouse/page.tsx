@@ -64,7 +64,7 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Bahan Baku</th>
             <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Penggunaan Mingguan</th>
             <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Sisa Stok Opname</th>
-            <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Rekomendasi Kirim</th>
+            <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Rekomendasi Belanja</th>
           </tr>
         </thead>
         <tbody className="bg-white divide-y divide-gray-200">
@@ -212,7 +212,7 @@ export default function ForecastingWarehousePage() {
         "SKU / Bahan Baku": item.bahanBaku,
         "Penggunaan Mingguan": item.penggunaanMingguan,
         "Sisa Stok Opname": item.sisaStokOpname,
-        "Rekomendasi Kirim": item.rekomendasiKirim,
+        "Rekomendasi Belanja": item.rekomendasiKirim,
       };
     });
 
@@ -262,7 +262,7 @@ export default function ForecastingWarehousePage() {
           ) : displayedData && (
             <>
               <SummaryCard title="Total Kebutuhan Mingguan" value={displayedData.summary.totalKebutuhanMingguan.toLocaleString("id-ID")} unit={unitsLabel} />
-              <SummaryCard title="Total Rekomendasi Kirim" value={displayedData.summary.totalRekomendasiKirim.toLocaleString("id-ID")} unit={unitsLabel} />
+              <SummaryCard title="Total Rekomendasi Belanja" value={displayedData.summary.totalRekomendasiKirim.toLocaleString("id-ID")} unit={unitsLabel} />
             </>
           )}
         </div>

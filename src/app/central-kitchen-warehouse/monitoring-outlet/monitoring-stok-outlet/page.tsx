@@ -204,10 +204,10 @@ export default function MonitoringStokOutletPage() {
                   const q = outletSearch.trim().toLowerCase();
                   const filtered = q
                     ? outletList.filter((o: any) => {
-                        const name = (o.name || "").toString().toLowerCase();
-                        const code = (o.code || o.outlet_code || "").toString().toLowerCase();
-                        return name.includes(q) || code.includes(q);
-                      })
+                      const name = (o.name || "").toString().toLowerCase();
+                      const code = (o.code || o.outlet_code || "").toString().toLowerCase();
+                      return name.includes(q) || code.includes(q);
+                    })
                     : outletList;
 
                   if (filtered.length === 0) {
@@ -301,9 +301,21 @@ export default function MonitoringStokOutletPage() {
             );
             const outletName = outlet?.name || "(Tanpa nama)";
 
-            const outletRows = rows.filter(
-              (row: any) => String(row.outlet_id) === String(outletId)
-            );
+            const outletRows = rows.filter((row: any) => {
+              if (String(row.outlet_id) !== String(outletId)) return false;
+
+              // Filter kategori: Hanya tampilkan BB (Bahan Baku)
+              // Asumsi nama kategori mengandung "bahan baku" atau "bb"
+              // User request: "kategori selain BB jangan dimunculkan"
+              const cat = (row.item_category_name || "").toLowerCase();
+              const isBB =
+                cat.includes("bahan baku") ||
+                cat.includes("bb") ||
+                cat.includes("raw material") ||
+                cat === "ingredients"; // jaga-jaga bahasa inggris
+
+              return isBB;
+            });
 
             return (
               <div
@@ -334,7 +346,7 @@ export default function MonitoringStokOutletPage() {
                             colSpan={4}
                             className="px-3 py-4 text-center text-gray-500"
                           >
-                            Belum ada data stok untuk outlet ini.
+                            Tidak ada data bahan baku stok untuk outlet ini.
                           </td>
                         </tr>
                       ) : (
@@ -350,7 +362,8 @@ export default function MonitoringStokOutletPage() {
                               {row.item_name || "(Tanpa nama)"}
                             </td>
                             <td className="px-3 py-2 text-center text-neutral-800">
-                              {row.remaining_stock ?? 0}
+                              {/* Stok minimal 0, tidak boleh minus */}
+                              {Math.max(0, Number(row.remaining_stock ?? 0))}
                             </td>
                             <td className="px-3 py-2 text-center text-neutral-800">
                               {row.unit_name || row.unit || "-"}
