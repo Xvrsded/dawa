@@ -1414,6 +1414,96 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // 5️⃣ Update Stok Outlet Berdasarkan Resep (POS Deduction)
+    // ------------------------------------------------------------------
+    // Logika Pengurangan Stok:
+    // Setiap item yang terjual akan mengurangi stok bahan baku sesuai resep.
+    // Jika stok tidak mencukupi, stok akan menjadi negatif (hutang stok).
+    // ------------------------------------------------------------------
+    try {
+      // console.log("[TX POST STOCK] Starting stock deduction process...");
+
+      const deductionItems: any[] = Array.isArray(items) ? items : [];
+
+      for (const item of deductionItems) {
+        const itemQty = Number(item?.qty || 0);
+        const menuId = item?.menu_id;
+
+        // Skip jika tidak ada menu_id, qty 0, atau order dibatalkan (tapi ini create trx baru, jadi asumsi valid)
+        if (!menuId || itemQty <= 0) continue;
+
+        // 1. Cari Recipe ID untuk Menu ini
+        // Asumsi: ambil resep aktif terbaru
+        const recipeRes = await client.query(
+          `SELECT id FROM recipe 
+           WHERE menu_id = $1 
+             AND COALESCE(archived, FALSE) = FALSE 
+           ORDER BY created_at DESC 
+           LIMIT 1`,
+          [menuId]
+        );
+
+        if (recipeRes.rows.length === 0) {
+          // console.warn(`[TX POST STOCK] No active recipe found for menu_id: ${menuId}`);
+          continue;
+        }
+
+        const recipeId = recipeRes.rows[0].id;
+
+        // 2. Ambil Bahan Baku dari Recipe Item
+        const recipeItemsRes = await client.query(
+          `SELECT item_id, qty_basic 
+           FROM recipe_item 
+           WHERE recipe_id = $1 
+             AND COALESCE(archived, FALSE) = FALSE`,
+          [recipeId]
+        );
+
+        // 3. Kurangi stok untuk setiap bahan baku
+        for (const rItem of recipeItemsRes.rows) {
+          const rawItemId = rItem.item_id;
+          const basicQtyPerPortion = Number(rItem.qty_basic || 0);
+
+          if (!rawItemId || basicQtyPerPortion <= 0) continue;
+
+          const totalDeduction = basicQtyPerPortion * itemQty;
+
+          // console.log(`[TX POST STOCK] Deducting: Item ${rawItemId} - Qty ${totalDeduction} (${basicQtyPerPortion} x ${itemQty})`);
+
+          // Cek apakah record stok sudah ada
+          const stockCheck = await client.query(
+            `SELECT id, qty FROM outlet_stock 
+             WHERE outlet_id = $1 AND item_id = $2 
+             LIMIT 1 FOR UPDATE`, // Lock row untuk menghindari race condition
+            [outlet_id, rawItemId]
+          );
+
+          if (stockCheck.rows.length > 0) {
+            // Update
+            await client.query(
+              `UPDATE outlet_stock 
+               SET qty = qty - $1, updated_at = NOW() 
+               WHERE id = $2`,
+              [totalDeduction, stockCheck.rows[0].id]
+            );
+          } else {
+            // Insert baru (langsung minus)
+            await client.query(
+              `INSERT INTO outlet_stock (id, outlet_id, item_id, qty, created_at, updated_at) 
+               VALUES ($1, $2, $3, $4, NOW(), NOW())`,
+              [uuidv4(), outlet_id, rawItemId, -totalDeduction] // Negatif karena stok belum ada tapi sudah dipakai
+            );
+          }
+        }
+      }
+      // console.log("[TX POST STOCK] Deduction completed successfully.");
+
+    } catch (stockError) {
+      // NOTE: Kita catch error di sini agar transaksi PENJUALAN tetap berhasil walau logic stok bermasalah.
+      // Di sistem POS, uang masuk lebih prioritas daripada akurasi stok real-time yang bisa diperbaiki nanti.
+      console.error("❌ [TX POST STOCK ERROR] Failed to deduct stock:", stockError);
+    }
+
     // 6️⃣ Commit transaksi utama (tanpa menunggu update stok)
     await client.query("COMMIT");
 

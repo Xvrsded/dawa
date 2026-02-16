@@ -11,19 +11,19 @@ import { v4 as uuidv4 } from "uuid"; // ✅ Tambahkan ini
 // 🔧 Helper function untuk handle stock_monthly_summary (khusus besar_rutin)
 // =======================================================
 async function handleStockMonthlySummary(client: any, outlet_id: string, items: any[], opnameDate: string) {
-  
+
   const opnameDateObj = new Date(opnameDate);
   const currentYear = opnameDateObj.getFullYear();
   const currentMonth = opnameDateObj.getMonth() + 1; // 1-12
-  
-  
+
+
   for (const item of items) {
     if (!item.item_id || !item.qty || parseFloat(item.qty) <= 0) {
       continue;
     }
-    
+
     const qtyValue = parseFloat(item.qty);
-    
+
     try {
       // 1. Cari data bulan ini untuk update closing_stock
       // Pertama cek dengan opening_stock tidak null dan > 0
@@ -39,18 +39,18 @@ async function handleStockMonthlySummary(client: any, outlet_id: string, items: 
         ORDER BY created_at DESC 
         LIMIT 1
       `;
-      
+
       const currentResult = await client.query(existingCurrentQuery, [
-        outlet_id, 
-        item.item_id, 
-        currentYear, 
+        outlet_id,
+        item.item_id,
+        currentYear,
         currentMonth
       ]);
-      
+
       if (currentResult.rows.length > 0) {
         const currentRecord = currentResult.rows[0];
         // console.log(`📝 Found current record for item ${item.item_id}, updating closing_stock to ${qtyValue}`);
-        
+
         // Update closing_stock pada bulan ini
         await client.query(
           `UPDATE stock_monthly_summary 
@@ -61,7 +61,7 @@ async function handleStockMonthlySummary(client: any, outlet_id: string, items: 
       } else {
         // Fallback: cek apakah ada data bulan ini (meskipun opening_stock null)
         // console.log(`ℹ️ No valid current record found, checking for any existing record in ${currentYear}-${currentMonth.toString().padStart(2, '0')}`);
-        
+
         const fallbackQuery = `
           SELECT id, opening_stock 
           FROM stock_monthly_summary 
@@ -72,18 +72,18 @@ async function handleStockMonthlySummary(client: any, outlet_id: string, items: 
           ORDER BY created_at DESC 
           LIMIT 1
         `;
-        
+
         const fallbackResult = await client.query(fallbackQuery, [
-          outlet_id, 
-          item.item_id, 
-          currentYear, 
+          outlet_id,
+          item.item_id,
+          currentYear,
           currentMonth
         ]);
-        
+
         if (fallbackResult.rows.length > 0) {
           const fallbackRecord = fallbackResult.rows[0];
           // console.log(`📝 Found fallback record for item ${item.item_id}, updating closing_stock to ${qtyValue} (opening_stock was: ${fallbackRecord.opening_stock})`);
-          
+
           // Update closing_stock meskipun opening_stock null
           await client.query(
             `UPDATE stock_monthly_summary 
@@ -93,10 +93,10 @@ async function handleStockMonthlySummary(client: any, outlet_id: string, items: 
           );
         } else {
           // console.log(`ℹ️ No record found for item ${item.item_id} in ${currentYear}-${currentMonth.toString().padStart(2, '0')}`);
-          
+
           // Create record untuk bulan ini jika tidak ada
           // console.log(`➕ Creating current month record for item ${item.item_id} in ${currentYear}-${currentMonth.toString().padStart(2, '0')} with closing_stock ${qtyValue}`);
-          
+
           await client.query(
             `INSERT INTO stock_monthly_summary (
               id, outlet_id, item_id, year, month, opening_stock, 
@@ -117,12 +117,12 @@ async function handleStockMonthlySummary(client: any, outlet_id: string, items: 
           );
         }
       }
-      
+
       // 2. Create data baru untuk bulan depan (next month)
       // Jika laporan bulan Januari, maka buat data untuk Februari
       const nextMonth = currentMonth === 12 ? 1 : currentMonth + 1;
       const nextYear = currentMonth === 12 ? currentYear + 1 : currentYear;
-      
+
       // Cek apakah data untuk bulan depan sudah ada
       const existingNextQuery = `
         SELECT id 
@@ -132,17 +132,17 @@ async function handleStockMonthlySummary(client: any, outlet_id: string, items: 
           AND year = $3 
           AND month = $4
       `;
-      
+
       const nextResult = await client.query(existingNextQuery, [
-        outlet_id, 
-        item.item_id, 
-        nextYear, 
+        outlet_id,
+        item.item_id,
+        nextYear,
         nextMonth
       ]);
-      
+
       if (nextResult.rows.length === 0) {
         // console.log(`➕ Creating new record for item ${item.item_id} in ${nextYear}-${nextMonth.toString().padStart(2, '0')} with opening_stock ${qtyValue}`);
-        
+
         // Create data baru untuk bulan depan dengan opening_stock dari Qty SO
         await client.query(
           `INSERT INTO stock_monthly_summary (
@@ -165,14 +165,46 @@ async function handleStockMonthlySummary(client: any, outlet_id: string, items: 
       } else {
         console.log(`ℹ️ Record already exists for item ${item.item_id} in ${nextYear}-${nextMonth.toString().padStart(2, '0')}`);
       }
-      
+
     } catch (error) {
       console.error(`❌ Error processing item ${item.item_id}:`, error);
       // Continue processing other items even if one fails
     }
   }
-  
+
   // console.log("✅ Stock monthly summary processing completed");
+}
+
+// =======================================================
+// 🔧 Helper function updateOutletStockRealtime
+// Update tabel outlet_stock (real-time) sesuai hasil opname
+// =======================================================
+async function updateOutletStockRealtime(client: any, outlet_id: string, items: any[]) {
+  // console.log("🔄 Updating real-time outlet_stock from SO...");
+  for (const item of items) {
+    const qty = parseFloat(item.qty || 0);
+    if (!item.item_id) continue;
+
+    // Update or Insert
+    const check = await client.query(
+      `SELECT id FROM outlet_stock WHERE outlet_id = $1 AND item_id = $2`,
+      [outlet_id, item.item_id]
+    );
+
+    if (check.rows.length > 0) {
+      await client.query(
+        `UPDATE outlet_stock SET qty = $1, updated_at = NOW() WHERE id = $2`,
+        [qty, check.rows[0].id]
+      );
+    } else {
+      await client.query(
+        `INSERT INTO outlet_stock (id, outlet_id, item_id, qty, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, NOW(), NOW())`,
+        [uuidv4(), outlet_id, item.item_id, qty]
+      );
+    }
+  }
+  // console.log("✅ Real-time outlet_stock updated.");
 }
 
 // =======================================================
@@ -338,15 +370,15 @@ export async function POST(req: Request) {
         WHERE irs.item_id = $1 AND irs.so_category = $2
         LIMIT 1
       `;
-      
+
       const validationResult = await client.query(validationQuery, [item.item_id, so_category]);
-      
+
       if (validationResult.rows.length === 0) {
         await client.query("ROLLBACK");
         return NextResponse.json(
-          { 
-            success: false, 
-            message: `Item dengan ID ${item.item_id} tidak valid untuk kategori ${so_category}. Item tidak ditemukan di required category.` 
+          {
+            success: false,
+            message: `Item dengan ID ${item.item_id} tidak valid untuk kategori ${so_category}. Item tidak ditemukan di required category.`
           },
           { status: 400 }
         );
@@ -452,6 +484,15 @@ export async function POST(req: Request) {
           description,
         ]
       );
+    }
+
+    // 🔄 Update Real-time Stock (Outlet Stock) jika status success
+    if (statusValue === 'success') {
+      try {
+        await updateOutletStockRealtime(client, outlet_id, items);
+      } catch (stockError) {
+        console.error("❌ Error resetting real-time stock:", stockError);
+      }
     }
 
     // Jika tidak perlu penyesuaian stok, atau penyesuaian stok berhasil,
@@ -629,15 +670,15 @@ export async function PUT(req: Request) {
         WHERE irs.item_id = $1 AND irs.so_category = $2
         LIMIT 1
       `;
-      
+
       const validationResult = await client.query(validationQuery, [item.item_id, soCategory]);
-      
+
       if (validationResult.rows.length === 0) {
         await client.query("ROLLBACK");
         return NextResponse.json(
-          { 
-            success: false, 
-            message: `Item dengan ID ${item.item_id} tidak valid untuk kategori ${soCategory}. Item tidak ditemukan di required category.` 
+          {
+            success: false,
+            message: `Item dengan ID ${item.item_id} tidak valid untuk kategori ${soCategory}. Item tidak ditemukan di required category.`
           },
           { status: 400 }
         );
@@ -711,6 +752,16 @@ export async function PUT(req: Request) {
       );
     }
 
+    // 🔄 Update Real-time Stock (Outlet Stock) jika status success
+    if (statusValue === 'success') {
+      try {
+        // Get outlet_id for safety (though it should be same as verified above)
+        await updateOutletStockRealtime(client, outlet_id, items);
+      } catch (stockError) {
+        console.error("❌ Error resetting real-time stock:", stockError);
+      }
+    }
+
     // Jika tidak perlu penyesuaian stok, atau penyesuaian stok berhasil,
     // commit transaksi update stock_opname.
     await client.query("COMMIT");
@@ -723,7 +774,7 @@ export async function PUT(req: Request) {
           `SELECT outlet_id FROM stock_opname WHERE id = $1`,
           [id]
         );
-        
+
         if (outletRes.rows.length > 0) {
           const outlet_id = outletRes.rows[0].outlet_id;
           await handleStockMonthlySummary(client, outlet_id, items, opnameDateValue);

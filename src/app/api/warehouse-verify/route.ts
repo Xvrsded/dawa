@@ -77,10 +77,27 @@ export async function PUT(req: Request) {
     // Setelah status diverifikasi berhasil diupdate, ambil semua item penjualan gudang
     // dan naikkan stok outlet untuk setiap item tersebut melalui stock-outlet-system.
     try {
+      // Update query untuk mengambil qty bersih (dikirim - complain)
       const itemsRes = await pool.query(
-        `SELECT item_id, qty
-           FROM warehouse_sale_item
-          WHERE warehouse_sale_id = $1`,
+        `WITH complaint_data AS (
+           SELECT 
+             ci.item_id, 
+             SUM(ci.qty_problem) as total_complained_qty
+           FROM warehouse_sale_complaint c
+           JOIN warehouse_sale_complaint_item ci ON c.id = ci.complaint_id
+           WHERE c.warehouse_sale_id = $1
+             AND COALESCE(c.archived, FALSE) = FALSE
+             AND c.status != 'rejected'
+             AND COALESCE(ci.archived, FALSE) = FALSE
+           GROUP BY ci.item_id
+         )
+         SELECT 
+           wsi.item_id, 
+           wsi.qty,
+           COALESCE(cd.total_complained_qty, 0) as complained_qty
+         FROM warehouse_sale_item wsi
+         LEFT JOIN complaint_data cd ON wsi.item_id = cd.item_id
+         WHERE wsi.warehouse_sale_id = $1`,
         [id]
       );
 
@@ -94,16 +111,32 @@ export async function PUT(req: Request) {
 
       for (const row of itemsRes.rows || []) {
         const itemId = row.item_id as string | null;
-        const qty = row.qty != null ? Number(row.qty) : 0;
-        if (!itemId || !qty || qty <= 0) {
-          console.warn('[WAREHOUSE VERIFY] Skipping invalid item:', { itemId, qty });
+        const sentQty = row.qty != null ? Number(row.qty) : 0;
+        const complainedQty = row.complained_qty != null ? Number(row.complained_qty) : 0;
+
+        // Hitung qty bersih yang diterima (dikirim - complain)
+        // Pastikan tidak negatif (safety check)
+        const netQty = Math.max(0, sentQty - complainedQty);
+
+        if (!itemId || !sentQty) {
+          console.warn('[WAREHOUSE VERIFY] Skipping invalid item:', { itemId, sentQty });
           continue;
         }
-        stockChanges.push({
-          outlet_id: String(outletId),
-          item_id: String(itemId),
-          delta_qty: qty,
-        });
+
+        // Hanya proses jika ada barang bagus yang diterima
+        if (netQty > 0) {
+          stockChanges.push({
+            outlet_id: String(outletId),
+            item_id: String(itemId),
+            delta_qty: netQty,
+          });
+
+          if (complainedQty > 0) {
+            console.log(`[WAREHOUSE VERIFY] Item ${itemId}: Sent ${sentQty}, Complained ${complainedQty}, Added to Stock ${netQty}`);
+          }
+        } else {
+          console.log(`[WAREHOUSE VERIFY] Item ${itemId}: All items complained/damaged (Sent ${sentQty}, Complained ${complainedQty}). No stock added.`);
+        }
       }
 
       console.log('[WAREHOUSE VERIFY] Prepared stock changes:', stockChanges);
@@ -118,7 +151,7 @@ export async function PUT(req: Request) {
 
           for (const change of stockChanges) {
             const { outlet_id, item_id, delta_qty } = change;
-            
+
             console.log('[WAREHOUSE VERIFY] Processing item:', {
               outlet_id,
               item_id,
@@ -137,14 +170,14 @@ export async function PUT(req: Request) {
               // Update existing stock
               const currentQty = Number(existingStockRes.rows[0].qty) || 0;
               const newQty = currentQty + delta_qty;
-              
+
               await client.query(
                 `UPDATE outlet_stock 
                    SET qty = $3, updated_at = NOW()
                  WHERE outlet_id = $1 AND item_id = $2`,
                 [outlet_id, item_id, newQty]
               );
-              
+
               console.log('[WAREHOUSE VERIFY] Updated existing stock:', {
                 outlet_id,
                 item_id,
@@ -152,7 +185,7 @@ export async function PUT(req: Request) {
                 delta_qty,
                 new_qty: newQty
               });
-              
+
             } else {
               // Create new outlet_stock record
               await client.query(
@@ -160,7 +193,7 @@ export async function PUT(req: Request) {
                  VALUES (uuid_generate_v4(), $1, $2, $3, NOW(), NOW())`,
                 [outlet_id, item_id, delta_qty]
               );
-              
+
               console.log('[WAREHOUSE VERIFY] Created new stock record:', {
                 outlet_id,
                 item_id,

@@ -120,23 +120,26 @@ export async function POST(req: Request) {
 
     // Status verifikasi awal default "pending".
     // Dapat diubah menjadi "diverifikasi" secara otomatis jika setting mengizinkan.
+    // Status verifikasi awal default "pending".
+    // Kita memaksa pending agar Outlet bisa melakukan pengecekan fisik dan complain jika perlu.
     let verificationStatus: "pending" | "diverifikasi" = "pending";
 
-    const AUTO_VERIFY_SETTING_KEY = "AUTO_VERIFIED_WAREHOUSE_SALE";
-    const settingRes = await client.query(
-      `SELECT "value"
-         FROM setting
-        WHERE "key" = $1
-          AND COALESCE(archived, FALSE) = FALSE
-        LIMIT 1`,
-      [AUTO_VERIFY_SETTING_KEY]
-    );
-    const settingValueRaw = String(settingRes.rows[0]?.value ?? "false")
-      .trim()
-      .toLowerCase();
-    if (settingValueRaw === "true") {
-      verificationStatus = "diverifikasi";
-    }
+    // DISABLED AUTO VERIFY:
+    // const AUTO_VERIFY_SETTING_KEY = "AUTO_VERIFIED_WAREHOUSE_SALE";
+    // const settingRes = await client.query(
+    //   `SELECT "value"
+    //      FROM setting
+    //     WHERE "key" = $1
+    //       AND COALESCE(archived, FALSE) = FALSE
+    //     LIMIT 1`,
+    //   [AUTO_VERIFY_SETTING_KEY]
+    // );
+    // const settingValueRaw = String(settingRes.rows[0]?.value ?? "false")
+    //   .trim()
+    //   .toLowerCase();
+    // if (settingValueRaw === "true") {
+    //   verificationStatus = "diverifikasi";
+    // }
 
     // Tentukan / buat buyer di warehouse_buyer
     let buyerId: string | undefined;
@@ -293,9 +296,8 @@ export async function POST(req: Request) {
     const yearShort = String(now.getFullYear()).slice(-2);
     const datePart = `${day}${month}${yearShort}`; // DDMMYY
 
-    // Jika auto-verify aktif (verificationStatus = "diverifikasi"), gunakan kode 'S'.
-    // Jika tidak, tetap 'D' (draft/pending).
-    const statusCode = verificationStatus === "diverifikasi" ? "S" : "D";
+    // Default PENDING ('D') agar outlet bisa verify manual.
+    const statusCode = "D";
 
     // =============================
     // Generate sequence untuk order_number per outlet + buyer_type per hari
