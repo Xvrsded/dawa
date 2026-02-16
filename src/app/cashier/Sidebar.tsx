@@ -20,11 +20,11 @@ type MenuItemCfg = {
   route?: string;
   onClick?: () => void;
   expandKey?:
-    | "inventoryOpen"
-    | "riwayatOpen"
-    | "dataMasterOpen"
-    | "laporanOpen"
-    | "besarOpen";
+  | "inventoryOpen"
+  | "riwayatOpen"
+  | "dataMasterOpen"
+  | "laporanOpen"
+  | "besarOpen";
   children?: MenuItemCfg[];
 };
 
@@ -48,7 +48,7 @@ export default function CashierSidebar() {
     setLaporanSub,
     setCurrentSection,
     setDisplayedSection,
-    
+
     setIsPageLoading,
     attendanceChangedTick,
     navigateWithConfirmation,
@@ -321,19 +321,19 @@ export default function CashierSidebar() {
             // Menu Bahan Baku (ambil dari API dengan code 'bahan_baku_harian')
             ...(loadingCategories ? [{
               id: "laporan-bahan-baku",
-              name: "Stock Opname Bahan Baku",
+              name: "SO Bahan Baku",
               icon: "🧾",
               route: "/cashier/inventory/laporan/bahan-baku-harian",
-            }] : getCategoriesByCode(['bahan_baku_harian'], "Stock Opname Bahan Baku", "🧾", "laporan-bahan-baku")),
-            
+            }] : getCategoriesByCode(['bahan_baku_harian'], "SO Bahan Baku", "🧾", "laporan-bahan-baku")),
+
             // Menu Peralatan (ambil dari API dengan code 'peralatan')
             ...(loadingCategories ? [{
               id: "laporan-peralatan",
-              name: "Stock Opname Peralatan",
+              name: "SO Peralatan",
               icon: "🧰",
               route: "/cashier/inventory/laporan/peralatan",
-            }] : getCategoriesByCode(['peralatan'], "Stock Opname Peralatan", "🧰", "laporan-peralatan")),
-            
+            }] : getCategoriesByCode(['peralatan'], "SO Peralatan", "🧰", "laporan-peralatan")),
+
             {
               id: "laporan-besar",
               name: "Stock Opname Besar",
@@ -347,7 +347,7 @@ export default function CashierSidebar() {
                   icon: "🗓️",
                   route: "/cashier/inventory/laporan/besar-rutin",
                 }] : getCategoriesByCode(['besar_rutin'], "Laporan Rutin", "🗓️", "laporan-besar-rutin")),
-                
+
                 // Menu Besar Khusus (ambil dari API dengan code 'besar_khusus')
                 ...(loadingCategories ? [{
                   id: "laporan-besar-khusus",
@@ -402,10 +402,10 @@ export default function CashierSidebar() {
         : undefined;
       const setOpen = item.expandKey
         ? (expandState as any)[
-            `set${item.expandKey.charAt(0).toUpperCase()}${item.expandKey.slice(
-              1
-            )}`
-          ]
+        `set${item.expandKey.charAt(0).toUpperCase()}${item.expandKey.slice(
+          1
+        )}`
+        ]
         : undefined;
       const hasChildren =
         Array.isArray(item.children) && item.children.length > 0;
@@ -439,7 +439,7 @@ export default function CashierSidebar() {
             if (willNavigate) {
               setIsPageLoading(true);
             }
-          } catch {}
+          } catch { }
           return;
         }
         // Default: set active
@@ -448,9 +448,8 @@ export default function CashierSidebar() {
 
       const caret = hasChildren ? (
         <svg
-          className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${
-            isOpen ? "rotate-180" : ""
-          } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
+          className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${isOpen ? "rotate-180" : ""
+            } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
           role="button"
           tabIndex={0}
           onClick={(e) => {
@@ -480,22 +479,19 @@ export default function CashierSidebar() {
         <div key={item.id} style={indentStyle}>
           <button
             onClick={handleClick}
-            className={`w-full flex items-center justify-between ${
-              sidebarOpen ? "space-x-2 px-1 lg:px-2" : "px-2 lg:px-3"
-            } py-2 lg:py-2 rounded-lg text-left transition-all duration-300 ease-smooth cursor-pointer ${
-              isActive
+            className={`w-full flex items-center justify-between ${sidebarOpen ? "space-x-2 px-1 lg:px-2" : "px-2 lg:px-3"
+              } py-2 lg:py-2 rounded-lg text-left transition-all duration-300 ease-smooth cursor-pointer ${isActive
                 ? "bg-blue-50 text-[#1283e3]"
                 : "text-gray-700 hover:bg-gray-50"
-            }`}
+              }`}
             title={!sidebarOpen ? item.name : undefined}
           >
             <div
-              className={`flex items-center ${
-                sidebarOpen ? "space-x-2" : "justify-center w-full"
-              }`}
+              className={`flex items-center ${sidebarOpen ? "space-x-2" : "justify-center w-full"
+                }`}
             >
-              <div className="relative flex items-center justify-center w-5">
-                <span className={`text-gray-600`}>{item.icon}</span>
+              <div className="relative flex items-center justify-center w-5 h-5">
+                <span className={`text-gray-600 flex items-center justify-center`}>{item.icon}</span>
                 <span
                   className={
                     `absolute -top-1 -left-1 w-3 h-3 rounded-full z-[60] transform transition-all duration-300 ease-out ` +
@@ -512,9 +508,8 @@ export default function CashierSidebar() {
                 ></span>
               </div>
               <span
-                className={`font-semibold text-sm lg:text-base ${
-                  sidebarOpen ? "block" : "hidden"
-                } truncate`}
+                className={`font-semibold text-sm lg:text-base leading-none ${sidebarOpen ? "block" : "hidden"
+                  } truncate`}
                 style={{ fontSize: fontSizePx }}
               >
                 {item.name}
@@ -525,16 +520,13 @@ export default function CashierSidebar() {
 
           {hasChildren && (
             <div
-              className={`${
-                sidebarOpen ? "pl-0 pr-2" : "pl-0 pr-0"
-              } mt-1 overflow-hidden transition-[max-height] duration-500 ease-in-out ${
-                isOpen ? "max-h-[600px]" : "max-h-0"
-              }`}
+              className={`${sidebarOpen ? "pl-0 pr-2" : "pl-0 pr-0"
+                } mt-1 overflow-hidden transition-[max-height] duration-500 ease-in-out ${isOpen ? "max-h-[600px]" : "max-h-0"
+                }`}
             >
               <div
-                className={`${sidebarOpen ? "ml-0" : "ml-0"} mt-0.5 space-y-1 ${
-                  !sidebarOpen ? "dropdown-collapsed-box" : ""
-                }`}
+                className={`${sidebarOpen ? "ml-0" : "ml-0"} mt-0.5 space-y-1 ${!sidebarOpen ? "dropdown-collapsed-box" : ""
+                  }`}
               >
                 {renderMenuItems(item.children!, level + 1)}
               </div>
@@ -583,21 +575,18 @@ export default function CashierSidebar() {
           target = `/cashier?section=${encodeURIComponent(menuName)}`;
         router.push(target);
       }, 150); // Wait for fade-out animation
-    } catch {}
+    } catch { }
   };
 
   return (
     <div
-      className={`${
-        sidebarOpen ? "w-80" : "w-16"
-      } fixed left-0 top-0 z-50 transition-all duration-300 ease-smooth bg-white shadow-lg lg:z-auto h-screen overflow-hidden ${
-        !sidebarOpen ? "hidden sm:block" : ""
-      }`}
+      className={`${sidebarOpen ? "w-60 lg:w-72" : "w-16"
+        } fixed left-0 top-0 z-50 transition-all duration-300 ease-smooth bg-white shadow-lg lg:z-auto h-screen overflow-hidden ${!sidebarOpen ? "hidden sm:block" : ""
+        }`}
     >
       <div
-        className={`h-full flex flex-col ${
-          sidebarOpen ? "cursor-grab sm:cursor-default" : ""
-        }`}
+        className={`h-full flex flex-col ${sidebarOpen ? "cursor-grab sm:cursor-default" : ""
+          }`}
         onTouchStart={(e) => {
           (e.currentTarget as any)._touchX = e.touches[0].clientX;
         }}
@@ -630,55 +619,53 @@ export default function CashierSidebar() {
           (e.currentTarget as any)._dragging = false;
         }}
       >
-        {/* Sidebar Header - Blue Section */}
+        {/* Sidebar Header - White Section */}
         <SidebarUser sidebarOpen={sidebarOpen} />
-
-        {/* Bluetooth Status Indicator */}
-        <div
-          className={`px-2 lg:px-4 py-2 border-b border-gray-200 flex justify-center transition-all duration-300 ease-in-out`}
-        >
-          <div
-            className={`flex items-center ${
-              sidebarOpen ? "space-x-2" : "justify-center"
-            }`}
-          >
-            <div
-              className={`w-3 h-3 rounded-full ${
-                bluetoothStatus === "connected"
-                  ? "bg-green-500"
-                  : bluetoothStatus === "connecting" ||
-                    bluetoothStatus === "reconnecting"
-                  ? "bg-yellow-500 animate-pulse"
-                  : "bg-red-500 animate-blink-1_5s"
-              }`}
-              title={
-                bluetoothStatus === "connected"
-                  ? "Printer Terhubung"
-                  : bluetoothStatus === "connecting" ||
-                    bluetoothStatus === "reconnecting"
-                  ? "Menghubungkan..."
-                  : "Printer Belum Terhubung"
-              }
-            ></div>
-            
-            {sidebarOpen && (
-              <span className="text-xs text-gray-600 font-medium">
-                {bluetoothStatus === "connected"
-                  ? "Printer Terhubung"
-                  : bluetoothStatus === "connecting" ||
-                    bluetoothStatus === "reconnecting"
-                  ? "Menghubungkan..."
-                  : "Printer Belum Terhubung"}
-              </span>
-            )}
-          </div>
-        </div>
 
         {/* Sidebar Menu */}
         <div className="flex-1 bg-white overflow-hidden flex flex-col min-h-0">
           <div className="flex-1 p-2 lg:p-4 space-y-1 overflow-y-auto overflow-x-hidden scrollbar-hide scroll-smooth">
             {renderMenuItems(menuItems)}
           </div>
+          {/* Bluetooth Status Indicator */}
+          <div
+            className={`px-2 lg:px-4 py-2 border-t border-b border-gray-200 flex justify-center transition-all duration-300 ease-in-out`}
+          >
+            <div
+              className={`flex items-center ${sidebarOpen ? "space-x-2" : "justify-center"
+                }`}
+            >
+              <div
+                className={`w-3 h-3 rounded-full ${bluetoothStatus === "connected"
+                  ? "bg-green-500"
+                  : bluetoothStatus === "connecting" ||
+                    bluetoothStatus === "reconnecting"
+                    ? "bg-yellow-500 animate-pulse"
+                    : "bg-red-500 animate-blink-1_5s"
+                  }`}
+                title={
+                  bluetoothStatus === "connected"
+                    ? "Printer Terhubung"
+                    : bluetoothStatus === "connecting" ||
+                      bluetoothStatus === "reconnecting"
+                      ? "Menghubungkan..."
+                      : "Printer Belum Terhubung"
+                }
+              ></div>
+
+              {sidebarOpen && (
+                <span className="text-xs text-gray-600 font-medium">
+                  {bluetoothStatus === "connected"
+                    ? "Printer Terhubung"
+                    : bluetoothStatus === "connecting" ||
+                      bluetoothStatus === "reconnecting"
+                      ? "Menghubungkan..."
+                      : "Printer Belum Terhubung"}
+                </span>
+              )}
+            </div>
+          </div>
+
           {/* Footer actions: ResetFitur (red button + version) */}
           <ResetFitur compact={!sidebarOpen} />
         </div>

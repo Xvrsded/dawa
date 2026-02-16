@@ -905,40 +905,69 @@ export default function AbsensiPage() {
       <div className={`p-6 ${sidebarOpen ? 'min-w-[480px]' : 'min-w-[380px]'}`}>
         <div className="max-w-7xl mx-auto">
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <div className={`flex ${sidebarOpen ? 'flex-col lg:flex-row items-start lg:items-center justify-start lg:justify-between' : 'flex-col sm:flex-row items-start sm:items-center justify-start sm:justify-between'} mb-4 sm:mb-6`}>
-              <div>
+            <div className="mb-4 sm:mb-6">
+              {/* Baris 1: Absensi dan Jam sejajar */}
+              <div className="flex flex-row items-center justify-between">
                 <h1 className="text-lg sm:text-2xl font-bold text-gray-900">Absensi</h1>
-                <p className="text-sm sm:text-base text-gray-600 mt-1 mb-1 sm:mb-1.5">
-                  Kelola kehadiran Anda
-                </p>
-
-                {loadingOutlet ? (
-                  <div className={`w-full mt-1 border border-gray-200 rounded-md px-3 py-2 bg-gray-50 text-xs sm:text-sm text-gray-800 ${sidebarOpen ? "hidden lg:block" : "hidden sm:block"}`}>
-                    Memuat...
-                  </div>
-                ) : outlet ? (
-                  <div className={`w-full mt-1 border border-gray-200 rounded-md px-3 py-2 bg-gray-50 text-xs sm:text-sm text-gray-800 ${sidebarOpen ? "hidden lg:block" : "hidden sm:block"}`}>
-                    <div className="font-semibold text-gray-900">
-                      Outlet: <span className="font-medium">{outlet.name}</span>
-                    </div>
-                    <div className="mt-0.5">
-                      <span className="font-semibold block">Alamat:</span>
-                      <span className="font-normal block">
-                        {outlet.address || "-"}
-                      </span>
-                    </div>
-                    <div className="mt-0.5">
-                      <span className="font-semibold">Jadwal:</span>{" "}
-                      <span className="font-normal">
-                        {formatScheduleTime(outlet.schedule_in)} - {" "}
-                        {formatScheduleTime(outlet.schedule_out)}
-                      </span>
-                    </div>
-                  </div>
-                ) : null}
+                <div
+                  className="text-lg sm:text-2xl font-bold text-gray-900"
+                  suppressHydrationWarning
+                >
+                  {isClient && now.toLocaleTimeString("id-ID", {
+                    timeZone: "Asia/Jakarta",
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                  })}
+                </div>
               </div>
 
-              {loadingOutlet ? (
+              {/* Baris 2: Kelola kehadiran Anda dan Tanggal sejajar */}
+              <div className="flex flex-row items-center justify-between mt-1">
+                <p className="text-sm sm:text-base text-gray-600">
+                  Kelola kehadiran Anda
+                </p>
+                <div
+                  className="text-sm sm:text-base text-gray-600"
+                  suppressHydrationWarning
+                >
+                  {isClient && now.toLocaleDateString("id-ID", {
+                    timeZone: "Asia/Jakarta",
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric'
+                  })}
+                </div>
+              </div>
+
+
+              {/* INFORMASI OUTLET - TEMPORARILY HIDDEN */}
+              {/* {loadingOutlet ? (
+                <div className={`w-full mt-1 border border-gray-200 rounded-md px-3 py-2 bg-gray-50 text-xs sm:text-sm text-gray-800 ${sidebarOpen ? "hidden lg:block" : "hidden sm:block"}`}>
+                  Memuat...
+                </div>
+              ) : outlet ? (
+                <div className={`w-full mt-1 border border-gray-200 rounded-md px-3 py-2 bg-gray-50 text-xs sm:text-sm text-gray-800 ${sidebarOpen ? "hidden lg:block" : "hidden sm:block"}`}>
+                  <div className="font-semibold text-gray-900">
+                    Outlet: <span className="font-medium">{outlet.name}</span>
+                  </div>
+                  <div className="mt-0.5">
+                    <span className="font-semibold block">Alamat:</span>
+                    <span className="font-normal block">
+                      {outlet.address || "-"}
+                    </span>
+                  </div>
+                  <div className="mt-0.5">
+                    <span className="font-semibold">Jadwal:</span>{" "}
+                    <span className="font-normal">
+                      {formatScheduleTime(outlet.schedule_in)} - {" "}
+                      {formatScheduleTime(outlet.schedule_out)}
+                    </span>
+                  </div>
+                </div>
+              ) : null} */}
+
+              {/* {loadingOutlet ? (
                 <div className={`w-full mt-1 px-2 py-2 bg-gray-50 ${sidebarOpen ? "text-sm sm:text-base" : "text-sm"} text-gray-800 ${sidebarOpen ? "lg:hidden" : "sm:hidden"}`}>
                   Memuat...
                 </div>
@@ -963,15 +992,8 @@ export default function AbsensiPage() {
                     </span>
                   </div>
                 </div>
-              ) : null}
+              ) : null} */}
 
-              <div
-                className={`${sidebarOpen ? "mt-1 lg:mt-0 gap-1 lg:gap-0" : "mt-1 sm:mt-0 gap-1 sm:gap-0"} flex flex-row items-start justify-start text-sm sm:text-base text-gray-800 font-medium sm:font-semibold`}
-                suppressHydrationWarning
-              >
-                <span className={`font-semibold ${sidebarOpen ? "block lg:hidden" : "block sm:hidden"}`}>Waktu:</span>{" "}
-                {isClient ? now.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : ""}
-              </div>
             </div>
 
             {/* Tabs Absen / Riwayat */}
@@ -1035,8 +1057,8 @@ export default function AbsensiPage() {
                     </div>
 
                     {/* Kamera & Hasil Foto */}
-                    {/* Desktop / laptop: dua kolom kamera + hasil */}
-                    <div className={`mt-3 sm:mt-6 hidden sm:grid grid-cols-1 ${sidebarOpen ? "lg:grid-cols-2" : "md:grid-cols-2"} gap-4 mb-4 border-t pt-4 border-gray-400`}>
+                    {/* Tablet & Desktop: dua kolom kamera + hasil samping-sampingan */}
+                    <div className="mt-3 sm:mt-6 hidden sm:grid sm:grid-cols-2 gap-4 mb-4 border-t pt-4 border-gray-400">
                       {/* Kamera */}
                       <div className="flex flex-col">
                         <div className="text-sm sm:text-base font-semibold text-gray-800 mb-1">
