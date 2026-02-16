@@ -125,7 +125,7 @@ export async function POST(req: NextRequest) {
     
     if (selectedIds.length > 0) {
       // Delete specific selected IDs
-      const validIds = selectedIds.filter(id => typeof id === 'string' && id.trim() !== '');
+      const validIds = selectedIds.filter((id: any) => typeof id === 'string' && id.trim() !== '');
       if (validIds.length === 0) {
         await client.query("ROLLBACK");
         return NextResponse.json({ error: "No valid IDs provided" }, { status: 400 });
@@ -134,6 +134,10 @@ export async function POST(req: NextRequest) {
       // Delete dependent records first
       await client.query(
         `DELETE FROM maintenance_job_technician WHERE maintenance_job_id = ANY($1::uuid[])`,
+        [validIds]
+      );
+      await client.query(
+        `DELETE FROM maintenance_job_asset WHERE maintenance_job_id = ANY($1::uuid[])`,
         [validIds]
       );
       await client.query(

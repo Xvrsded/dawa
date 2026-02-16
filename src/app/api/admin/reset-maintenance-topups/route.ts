@@ -112,6 +112,7 @@ export async function POST(req: NextRequest) {
 
     await client.query(`DELETE FROM maintenance_operational_balance_mutations`);
     await client.query(`DELETE FROM maintenance_operational_topups`);
+    await client.query(`UPDATE maintenance_operational_balances SET balance = 0, updated_at = NOW()`);
 
     await client.query("COMMIT");
 
