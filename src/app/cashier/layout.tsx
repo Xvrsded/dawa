@@ -167,11 +167,11 @@ function LayoutInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [bluetoothStatus, setBluetoothStatus] =
     useState<ConnectionState>("idle");
-  const { 
-    showPrinterWarning, 
-    setShowPrinterWarning, 
-    hasShownPrinterWarning, 
-    setHasShownPrinterWarning 
+  const {
+    showPrinterWarning,
+    setShowPrinterWarning,
+    hasShownPrinterWarning,
+    setHasShownPrinterWarning
   } = useAuth();
 
   // Subscribe to Bluetooth connection status
@@ -207,20 +207,20 @@ function LayoutInner({ children }: { children: ReactNode }) {
   const handleGoToSettings = () => {
     setShowPrinterWarning(false);
     setHasShownPrinterWarning(true); // Set ke false untuk modal tidak muncul lagi
-    
+
     // Update localStorage untuk persist state
     if (typeof window !== 'undefined') {
       localStorage.setItem('showPrinterWarning', 'false');
       localStorage.setItem('hasShownPrinterWarning', 'true');
     }
-    
+
     router.push("/cashier/pengaturan");
   };
 
   const handleDismiss = () => {
     setShowPrinterWarning(false);
     setHasShownPrinterWarning(true); // Set ke false untuk modal tidak muncul lagi
-    
+
     // Update localStorage untuk persist state
     if (typeof window !== 'undefined') {
       localStorage.setItem('showPrinterWarning', 'false');
@@ -238,9 +238,8 @@ function LayoutInner({ children }: { children: ReactNode }) {
         <Navigation />
       </Suspense>
       <div
-        className={`${
-          sidebarOpen ? "ml-80 lg:ml-80" : "ml-0 sm:ml-16 lg:ml-16"
-        } flex-1 flex flex-col transition-all duration-300 pt-12 sm:pt-16`}
+        className={`${sidebarOpen ? "ml-60 lg:ml-72" : "ml-0 sm:ml-16 lg:ml-16"
+          } flex-1 flex flex-col transition-all duration-300 pt-12 sm:pt-16`}
       >
         <RouteChangeMonitor />
         {children}
@@ -301,7 +300,7 @@ function SessionWatcher() {
           showDraftPage,
         };
         localStorage.setItem("cashier_autosave_v1", JSON.stringify(snapshot));
-      } catch {}
+      } catch { }
     };
 
     if (!isLoading) {

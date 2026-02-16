@@ -41,7 +41,7 @@ export default function CashFlowPage() {
   const [isClient, setIsClient] = useState(false);
   const [outletName, setOutletName] = useState<string | null>(null);
   const [outletId, setOutletId] = useState<string | null>(null);
-  
+
   // Filter states
   const [timeFilter, setTimeFilter] = useState<"today" | "all">("today");
   const [typeFilter, setTypeFilter] = useState<"all" | "in" | "out">("all");
@@ -86,7 +86,7 @@ export default function CashFlowPage() {
       } else {
         setSidebarOpen(saved === "true");
       }
-    } catch {}
+    } catch { }
   }, []);
 
   // Ambil data outlet untuk generate report number dan penamaan file kas
@@ -112,19 +112,19 @@ export default function CashFlowPage() {
       if (typeof window !== "undefined") {
         localStorage.setItem("sidebarOpen", String(sidebarOpen));
       }
-    } catch {}
+    } catch { }
   }, [sidebarOpen]);
 
   // State for loading
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
-  
+
   // Refetch data when filters change
   useEffect(() => {
     if (isClient) {
       fetchCashLedgerHistory();
     }
   }, [timeFilter, typeFilter, isClient]);
-  
+
   useEffect(() => {
     setIsClient(true);
   }, []);
@@ -177,18 +177,18 @@ export default function CashFlowPage() {
     try {
       // Build query parameters based on filters
       const params = new URLSearchParams();
-      
+
       // Add type filter if not "all"
       if (typeFilter !== "all") {
         params.append("type", typeFilter);
       }
-      
+
       // Add date filter if "today" - use local timezone
       if (timeFilter === "today") {
         const today = new Date();
         // Format as YYYY-MM-DD using local timezone
-        const todayString = today.getFullYear() + '-' + 
-          String(today.getMonth() + 1).padStart(2, '0') + '-' + 
+        const todayString = today.getFullYear() + '-' +
+          String(today.getMonth() + 1).padStart(2, '0') + '-' +
           String(today.getDate()).padStart(2, '0');
         params.append("date", todayString);
       }
@@ -234,7 +234,7 @@ export default function CashFlowPage() {
             ? localStorage.getItem("kasTransactions")
             : null;
         if (saved) setKasTransactions(JSON.parse(saved));
-      } catch {}
+      } catch { }
     } finally {
       setIsLoadingHistory(false);
     }
@@ -292,7 +292,7 @@ export default function CashFlowPage() {
   const handleAmountChange = (value: string) => {
     // Remove all non-numeric characters
     const numericValue = value.replace(/[^0-9]/g, "");
-    
+
     // Format with thousand separator (dot)
     if (numericValue) {
       const formattedValue = parseInt(numericValue).toLocaleString('id-ID');
@@ -370,17 +370,17 @@ export default function CashFlowPage() {
   useEffect(() => {
     if (kasOptionsFetchedRef.current) return;
     kasOptionsFetchedRef.current = true;
-    
+
     const fetchKasCategories = async () => {
       setIsLoadingKasMasukOptions(true);
       setIsLoadingKasKeluarOptions(true);
-      
+
       try {
         // Fetch kategori masuk
         const masukRes = await fetch("/api/cash-ledger/cash-category-dynamic?type=in");
         const masukData = await masukRes.json();
         if (masukData.success) setKasMasukOptions(masukData.data);
-        
+
         // Fetch kategori keluar
         const keluarRes = await fetch("/api/cash-ledger/cash-category-dynamic?type=out");
         const keluarData = await keluarRes.json();
@@ -414,8 +414,8 @@ export default function CashFlowPage() {
 
       // Validasi
       if (!categoryId || !amount || !file) {
-        const requiredFields = transactionType === 'keluar' 
-          ? "jenis, jumlah, sumber" 
+        const requiredFields = transactionType === 'keluar'
+          ? "jenis, jumlah, sumber"
           : "jenis, jumlah";
         alert(`Harap isi field (${requiredFields}) dan unggah lampiran.`);
         return;
@@ -531,7 +531,7 @@ export default function CashFlowPage() {
                   <option value="all">Semua</option>
                 </select>
               </div>
-              
+
               {/* Type Filter */}
               <div className="flex items-center gap-2">
                 <span className="text-sm  text-white font-semibold">Tipe:</span>
@@ -546,7 +546,7 @@ export default function CashFlowPage() {
                   <option value="out">Kas Keluar</option>
                 </select>
               </div>
-              
+
               {/* Loading indicator */}
               {isLoadingHistory && (
                 <div className="flex items-center gap-2 text-sm text-white font-medium">
@@ -555,7 +555,7 @@ export default function CashFlowPage() {
                 </div>
               )}
             </div>
-            
+
             {/* Data count */}
             {!isLoadingHistory && (
               <div className="text-sm  text-white font-semibold">
@@ -606,11 +606,10 @@ export default function CashFlowPage() {
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center space-x-2">
                         <div
-                          className={`w-2 sm:w-3 h-2 sm:h-3 rounded-full ${
-                            transaction.type === "masuk"
-                              ? "bg-green-500"
-                              : "bg-red-500"
-                          }`}
+                          className={`w-2 sm:w-3 h-2 sm:h-3 rounded-full ${transaction.type === "masuk"
+                            ? "bg-green-500"
+                            : "bg-red-500"
+                            }`}
                         ></div>
                         <span className="font-semibold text-gray-700 text-sm sm:text-base">
                           {transaction.type === "masuk"
@@ -686,9 +685,8 @@ export default function CashFlowPage() {
 
         {/* Bottom Footer */}
         <div
-          className={`fixed bottom-0 left-0 right-0 z-50 w-full bg-gray-100 border-t border-blue-200 transition-all duration-300 ease-in-out ${
-            sidebarOpen ? "left-80" : "sm:left-16 left-0"
-          }`}
+          className={`fixed bottom-0 left-0 right-0 z-50 w-full bg-gray-100 border-t border-blue-200 transition-all duration-300 ease-in-out ${sidebarOpen ? "left-60 lg:left-72" : "sm:left-16 left-0"
+            }`}
         >
           <div className="px-4 sm:px-6 lg:px-8 py-4">
             <div className={`flex items-center ${sidebarOpen ? "justify-center sm:justify-between" : "justify-between"}`}>
@@ -715,10 +713,10 @@ export default function CashFlowPage() {
                           ? total + amount
                           : total - amount;
                       }, 0);
-                    
+
                     const isPositive = total >= 0;
                     const colorClass = isPositive ? "text-green-600" : "text-red-600";
-                    
+
                     return (
                       <span className={`text-lg sm:text-2xl md:text-3xl ${colorClass} flex items-center`}>
                         {isPositive ? (
@@ -726,7 +724,7 @@ export default function CashFlowPage() {
                         ) : (
                           <TrendingDown className="w-6 h-6 sm:w-8 sm:h-8 mr-2" />
                         )}
-                         {isPositive ? "Rp. " : "Rp. -"}{Math.abs(total).toLocaleString("id-ID")}
+                        {isPositive ? "Rp. " : "Rp. -"}{Math.abs(total).toLocaleString("id-ID")}
                       </span>
                     );
                   })()}
@@ -734,9 +732,8 @@ export default function CashFlowPage() {
               </div>
               <button
                 onClick={() => setShowMenuModal(true)}
-                className={`w-12 h-12 sm:w-14 sm:h-14 bg-[#1283e3] rounded-full flex items-center justify-center hover:bg-[#0f6bb8]  transition-all duration-300 ease-in-out shadow-lg cursor-pointer ${
-                  sidebarOpen ? "mr-80" : "sm:mr-16 mr-0"
-                }`}
+                className={`w-12 h-12 sm:w-14 sm:h-14 bg-[#1283e3] rounded-full flex items-center justify-center hover:bg-[#0f6bb8]  transition-all duration-300 ease-in-out shadow-lg cursor-pointer ${sidebarOpen ? "mr-80" : "sm:mr-16 mr-0"
+                  }`}
               >
                 <svg
                   className="w-6 h-6 sm:w-7 sm:h-7 text-white"
@@ -835,35 +832,35 @@ export default function CashFlowPage() {
               </button>
             </div>
             <div className={`px-2 py-3 ${sidebarOpen ? "flex sm:hidden" : "hidden"} items-center justify-between border-t border-white/20 pt-2`}>
-                <span className="text-sm sm:text-base font-semibold text-white">
-                  Total:
-                </span>
-                <span className="font-bold text-white">
-                  {isLoadingHistory ? (
-                    <span className="text-sm">
-                      Menghitung Jumlah Kas...
-                    </span>
-                  ) : kasTransactions.length === 0 ? (
-                    <span className="text-md">
-                      Rp. 0
-                    </span>
-                  ) : (
-                    <span className="text-md">
-                      Rp.{" "}
-                      {kasTransactions
-                        .reduce((total, transaction) => {
-                          const amount =
-                            parseFloat(transaction.amount?.toString() || "0") ||
-                            0;
-                          return transaction.type === "masuk"
-                            ? total + amount
-                            : total - amount;
-                        }, 0)
-                        .toLocaleString("id-ID")}
-                    </span>
-                  )}
-                </span>
-              </div>
+              <span className="text-sm sm:text-base font-semibold text-white">
+                Total:
+              </span>
+              <span className="font-bold text-white">
+                {isLoadingHistory ? (
+                  <span className="text-sm">
+                    Menghitung Jumlah Kas...
+                  </span>
+                ) : kasTransactions.length === 0 ? (
+                  <span className="text-md">
+                    Rp. 0
+                  </span>
+                ) : (
+                  <span className="text-md">
+                    Rp.{" "}
+                    {kasTransactions
+                      .reduce((total, transaction) => {
+                        const amount =
+                          parseFloat(transaction.amount?.toString() || "0") ||
+                          0;
+                        return transaction.type === "masuk"
+                          ? total + amount
+                          : total - amount;
+                      }, 0)
+                      .toLocaleString("id-ID")}
+                  </span>
+                )}
+              </span>
+            </div>
           </div>
         </div>
       )}
@@ -958,9 +955,8 @@ export default function CashFlowPage() {
                       setSelectedKasKeluar(e.target.value);
                     }
                   }}
-                  className={`w-full px-3 py-2 border border-gray-300 text-gray-700 text-sm sm:text-base rounded-md focus:ring-2 focus:outline-none cursor-pointer ${
-                    showKasMasukModal ? 'focus:ring-green-500' : 'focus:ring-red-500'
-                  }`}
+                  className={`w-full px-3 py-2 border border-gray-300 text-gray-700 text-sm sm:text-base rounded-md focus:ring-2 focus:outline-none cursor-pointer ${showKasMasukModal ? 'focus:ring-green-500' : 'focus:ring-red-500'
+                    }`}
                 >
                   {showKasMasukModal ? (
                     isLoadingKasMasukOptions ? (
@@ -977,15 +973,15 @@ export default function CashFlowPage() {
                   )}
                   {showKasMasukModal
                     ? kasMasukOptions.map((opt) => (
-                        <option key={opt.id} value={opt.id}>
-                          {opt.name}
-                        </option>
-                      ))
+                      <option key={opt.id} value={opt.id}>
+                        {opt.name}
+                      </option>
+                    ))
                     : kasKeluarOptions.map((opt) => (
-                        <option key={opt.id} value={opt.id}>
-                          {opt.name}
-                        </option>
-                      ))}
+                      <option key={opt.id} value={opt.id}>
+                        {opt.name}
+                      </option>
+                    ))}
                 </select>
               </div>
 
@@ -1055,9 +1051,8 @@ export default function CashFlowPage() {
                 </label>
                 <button
                   onClick={() => document.getElementById('file-upload')?.click()}
-                  className={`w-full flex items-center justify-center space-x-2 p-3 sm:p-4 border-2 border-dashed rounded-lg transition-colors cursor-pointer ${
-                    attachedFile ? "border-[#1283e3]" : "border-gray-300 hover:border-[#1283e3]"
-                  }`}
+                  className={`w-full flex items-center justify-center space-x-2 p-3 sm:p-4 border-2 border-dashed rounded-lg transition-colors cursor-pointer ${attachedFile ? "border-[#1283e3]" : "border-gray-300 hover:border-[#1283e3]"
+                    }`}
                 >
                   <span className={`font-semibold text-sm sm:text-base ${attachedFile ? "text-[#1283e3]" : "text-gray-600 hover:text-[#1283e3]"}`}>
                     {attachedFile ? attachedFile.name : "File lampiran"}
@@ -1103,22 +1098,22 @@ export default function CashFlowPage() {
                   onClick={async () => {
                     // Validasi input sebelum proses
                     const selectedCategory = showKasMasukModal ? selectedKasMasuk : selectedKasKeluar;
-                    
+
                     if (!selectedCategory) {
                       alert(`Harap pilih jenis kas ${showKasMasukModal ? 'masuk' : 'keluar'}.`);
                       return;
                     }
-                    
+
                     if (!amount || parseFloat(amount) <= 0) {
                       alert("Harap isi jumlah dengan nilai yang valid.");
                       return;
                     }
-                    
+
                     if (!attachedFile) {
                       alert("Harap unggah lampiran sebagai bukti.");
                       return;
                     }
-                    
+
                     // Validasi khusus untuk kas keluar
                     if (showKasKeluarModal) {
                       if (!selectedKeluarSource) {
