@@ -5,11 +5,29 @@ import { useRouter } from "next/navigation";
 import { useCashierState } from "./StateContext";
 import { useAuth } from "../contexts/AuthContext";
 import SidebarUser from "./SidebarUser";
-import ResetFitur from "../ResetFitur/ResetFitur";
+
 import {
   connectionService,
   ConnectionState,
 } from "./utils/bluetoothConnectionService";
+import {
+  Store,
+  ReceiptText,
+  Users,
+  Truck,
+  Package,
+  ClipboardList,
+  ScrollText,
+  Wrench,
+  Warehouse,
+  CalendarDays,
+  Search,
+  History,
+  ArrowLeftRight,
+  Clock,
+  Settings,
+  CircleHelp
+} from "lucide-react";
 
 
 type MenuItemCfg = {
@@ -246,11 +264,18 @@ export default function CashierSidebar() {
     fetchCategories();
   }, []);
 
+  // Save active menu to localStorage when it changes
+  useEffect(() => {
+    if (activeMenu) {
+      localStorage.setItem("activeMenu", activeMenu);
+    }
+  }, [activeMenu]);
+
   // Helper function untuk mengubah underscore menjadi dash
   const codeToUrl = (code: string) => code.replace(/_/g, "-");
 
   // Helper function untuk membuat menu item dinamis
-  const createDynamicMenuItem = (category: any, defaultName: string, defaultIcon: string, defaultId: string) => {
+  const createDynamicMenuItem = (category: any, defaultName: string, defaultIcon: React.ReactNode, defaultId: string) => {
     const urlCode = codeToUrl(category.code);
     return {
       id: defaultId,
@@ -261,7 +286,7 @@ export default function CashierSidebar() {
   };
 
   // Filter kategori berdasarkan kode tertentu
-  const getCategoriesByCode = (codes: string[], defaultName: string, defaultIcon: string, defaultId: string) => {
+  const getCategoriesByCode = (codes: string[], defaultName: string, defaultIcon: React.ReactNode, defaultId: string) => {
     return stockOpnameCategories
       .filter(cat => codes.includes(cat.code))
       .map(cat => createDynamicMenuItem(cat, defaultName, defaultIcon, defaultId));
@@ -285,84 +310,76 @@ export default function CashierSidebar() {
 
   // Konfigurasi Sidebar via variable menuItems (flexibel & nested)
   const menuItems: MenuItemCfg[] = [
-    { id: "pos", name: "Point of Sale", icon: "💼", route: "/cashier/POS" },
+    { id: "pos", name: "Point of Sale", icon: <Store className="w-5 h-5" />, route: "/cashier/POS" },
     {
       id: "transaksi",
       name: "Transaksi",
-      icon: "💰",
+      icon: <ReceiptText className="w-5 h-5" />,
       expandKey: "riwayatOpen",
       children: [
         {
           id: "transaksi-pelanggan",
           name: "Pelanggan",
-          icon: "🛍️",
+          icon: <Users className="w-5 h-5" />,
           route: "/cashier/transaksi/transaksi-pelanggan",
         },
         {
           id: "transaksi-suplayer",
           name: "Central Warehouse",
-          icon: "🚚",
+          icon: <Truck className="w-5 h-5" />,
           route: "/cashier/transaksi/transaksi-suplayer",
         },
       ],
     },
     {
-      id: "inventori",
-      name: "Inventori",
-      icon: "📦",
-      expandKey: "inventoryOpen",
+      id: "laporan",
+      name: "Laporan",
+      icon: <ClipboardList className="w-5 h-5" />,
+      expandKey: "laporanOpen",
       children: [
+        // Menu Bahan Baku (ambil dari API dengan code 'bahan_baku_harian')
+        ...(loadingCategories ? [{
+          id: "laporan-bahan-baku",
+          name: "SO Bahan Baku",
+          icon: <ScrollText className="w-5 h-5" />,
+          route: "/cashier/inventory/laporan/bahan-baku-harian",
+        }] : getCategoriesByCode(['bahan_baku_harian'], "SO Bahan Baku", <ScrollText className="w-5 h-5" />, "laporan-bahan-baku")),
+
+        // Menu Peralatan (ambil dari API dengan code 'peralatan')
+        ...(loadingCategories ? [{
+          id: "laporan-peralatan",
+          name: "SO Peralatan",
+          icon: <Wrench className="w-5 h-5" />,
+          route: "/cashier/inventory/laporan/peralatan",
+        }] : getCategoriesByCode(['peralatan'], "SO Peralatan", <Wrench className="w-5 h-5" />, "laporan-peralatan")),
+
         {
-          id: "laporan",
-          name: "Laporan",
-          icon: "📊",
-          expandKey: "laporanOpen",
+          id: "laporan-besar",
+          name: "SO Besar",
+          icon: <Warehouse className="w-5 h-5" />,
+          expandKey: "besarOpen",
           children: [
-            // Menu Bahan Baku (ambil dari API dengan code 'bahan_baku_harian')
+            // Menu Besar Rutin (ambil dari API dengan code 'besar_rutin')
             ...(loadingCategories ? [{
-              id: "laporan-bahan-baku",
-              name: "SO Bahan Baku",
-              icon: "🧾",
-              route: "/cashier/inventory/laporan/bahan-baku-harian",
-            }] : getCategoriesByCode(['bahan_baku_harian'], "SO Bahan Baku", "🧾", "laporan-bahan-baku")),
+              id: "laporan-besar-rutin",
+              name: "Laporan Rutin",
+              icon: <CalendarDays className="w-5 h-5" />,
+              route: "/cashier/inventory/laporan/besar-rutin",
+            }] : getCategoriesByCode(['besar_rutin'], "Laporan Rutin", <CalendarDays className="w-5 h-5" />, "laporan-besar-rutin")),
 
-            // Menu Peralatan (ambil dari API dengan code 'peralatan')
+            // Menu Besar Khusus (ambil dari API dengan code 'besar_khusus')
             ...(loadingCategories ? [{
-              id: "laporan-peralatan",
-              name: "SO Peralatan",
-              icon: "🧰",
-              route: "/cashier/inventory/laporan/peralatan",
-            }] : getCategoriesByCode(['peralatan'], "SO Peralatan", "🧰", "laporan-peralatan")),
-
-            {
-              id: "laporan-besar",
-              name: "Stock Opname Besar",
-              icon: "🏭",
-              expandKey: "besarOpen",
-              children: [
-                // Menu Besar Rutin (ambil dari API dengan code 'besar_rutin')
-                ...(loadingCategories ? [{
-                  id: "laporan-besar-rutin",
-                  name: "Laporan Rutin",
-                  icon: "🗓️",
-                  route: "/cashier/inventory/laporan/besar-rutin",
-                }] : getCategoriesByCode(['besar_rutin'], "Laporan Rutin", "🗓️", "laporan-besar-rutin")),
-
-                // Menu Besar Khusus (ambil dari API dengan code 'besar_khusus')
-                ...(loadingCategories ? [{
-                  id: "laporan-besar-khusus",
-                  name: "Laporan Khusus",
-                  icon: "🔍",
-                  route: "/cashier/inventory/laporan/besar-khusus",
-                }] : getCategoriesByCode(['besar_khusus'], "Laporan Khusus", "🔍", "laporan-besar-khusus")),
-              ],
-            },
+              id: "laporan-besar-khusus",
+              name: "Laporan Khusus",
+              icon: <Search className="w-5 h-5" />,
+              route: "/cashier/inventory/laporan/besar-khusus",
+            }] : getCategoriesByCode(['besar_khusus'], "Laporan Khusus", <Search className="w-5 h-5" />, "laporan-besar-khusus")),
           ],
         },
         {
           id: "riwayat",
           name: "Riwayat",
-          icon: "🗂️",
+          icon: <History className="w-5 h-5" />,
           route: "/cashier/inventory/riwayat",
         },
       ],
@@ -370,20 +387,20 @@ export default function CashierSidebar() {
     {
       id: "cashflow",
       name: "Kas Masuk-Keluar",
-      icon: "💵",
+      icon: <ArrowLeftRight className="w-5 h-5" />,
       route: "/cashier/cash-flow",
     },
-    { id: "absensi", name: "Absensi", icon: "🕒", route: "/cashier/absensi" },
+    { id: "absensi", name: "Absensi", icon: <Clock className="w-5 h-5" />, route: "/cashier/absensi" },
     {
       id: "pengaturan",
       name: "Pengaturan",
-      icon: "⚙️",
+      icon: <Settings className="w-5 h-5" />,
       route: "/cashier/pengaturan",
     },
     {
       id: "info-bantuan",
       name: "Info & Bantuan",
-      icon: "❓",
+      icon: <CircleHelp className="w-5 h-5" />,
       route: "/cashier/info-bantuan",
     },
     // {
@@ -393,6 +410,49 @@ export default function CashierSidebar() {
     //   route: "/cashier/ganti-operator",
     // },
   ];
+
+  // Restore active menu and open parent dropdowns on mount (after menuItems is defined)
+  useEffect(() => {
+    if (loadingCategories) return; // Wait until categories are loaded
+
+    const savedActiveMenu = localStorage.getItem("activeMenu");
+    if (savedActiveMenu && savedActiveMenu !== activeMenu) {
+      setActiveMenu(savedActiveMenu);
+
+      // Auto-open parent dropdowns based on active menu
+      menuItems.forEach((parent) => {
+        if (parent.children) {
+          const hasActiveChild = parent.children.some((child: MenuItemCfg) => {
+            if (child.name === savedActiveMenu) return true;
+            // Check nested children
+            if (child.children) {
+              return child.children.some((grandchild: MenuItemCfg) => grandchild.name === savedActiveMenu);
+            }
+            return false;
+          });
+
+          if (hasActiveChild && parent.expandKey) {
+            // Open the parent dropdown
+            const setterName = `set${parent.expandKey.charAt(0).toUpperCase()}${parent.expandKey.slice(1)}`;
+            const setter = (expandState as any)[setterName];
+            if (setter) setter(true);
+
+            // Also check for nested dropdowns (e.g., SO Besar)
+            parent.children.forEach((child: MenuItemCfg) => {
+              if (child.children && child.expandKey) {
+                const hasActiveGrandchild = child.children.some((grandchild: MenuItemCfg) => grandchild.name === savedActiveMenu);
+                if (hasActiveGrandchild) {
+                  const childSetterName = `set${child.expandKey.charAt(0).toUpperCase()}${child.expandKey.slice(1)}`;
+                  const childSetter = (expandState as any)[childSetterName];
+                  if (childSetter) childSetter(true);
+                }
+              }
+            });
+          }
+        }
+      });
+    }
+  }, [loadingCategories]); // Run after categories are loaded
 
   // Renderer generik untuk menu dan children
   const renderMenuItems = (items: MenuItemCfg[], level = 0) => {
@@ -409,59 +469,84 @@ export default function CashierSidebar() {
         : undefined;
       const hasChildren =
         Array.isArray(item.children) && item.children.length > 0;
-      const isActive = activeMenu === item.name;
+
+      // Check if this item or any of its children is active
+      const isDirectlyActive = activeMenu === item.name;
+      const isChildActive = hasChildren && item.children!.some((child: MenuItemCfg) => {
+        if (activeMenu === child.name) return true;
+        // Check nested children recursively
+        if (child.children) {
+          return child.children.some((grandchild: MenuItemCfg) => activeMenu === grandchild.name);
+        }
+        return false;
+      });
+
+      // Determine active state based on level and whether item has children
+      // - Level 0 with children: active only if a child is selected
+      // - Level 0 without children: active if directly selected
+      // - Level > 0: active if directly selected
+      const isActive = level === 0
+        ? (hasChildren ? isChildActive : isDirectlyActive)
+        : isDirectlyActive;
+
       const showWarning = (() => {
-
-
         switch (item.id) {
-
           case "absensi":
             return attendanceWarning !== "none";
           default:
             return false;
         }
       })();
-      const indentStyle = sidebarOpen ? { marginLeft: level * 8 } : undefined; // 8px per level
-      const fontSizePx = Math.max(13, 16 - level); // base 16px, reduce 1px per level, floor 13px
 
       const handleClick = () => {
         if (item.onClick) return item.onClick();
         if (hasChildren && setOpen) {
-          // Toggle expandable item and set active menu
-          setActiveMenu(item.name);
+          // Toggle dropdown without setting active state for parent
           setOpen(!isOpen);
           return;
         }
         if (item.route) {
-          // Direct navigate for leaf items (jangan tutup/collapse sidebar otomatis)
           try {
             const willNavigate = navigateWithConfirmation(item.route);
             if (willNavigate) {
+              setActiveMenu(item.name);
               setIsPageLoading(true);
             }
           } catch { }
           return;
         }
-        // Default: set active
         setActiveMenu(item.name);
       };
 
+      // Styles - Different for parent (level 0) vs children (level > 0)
+      const isParentLevel = level === 0;
+
+      // Parent styling
+      const parentActiveBg = "bg-sky-50";
+      const parentActiveText = "text-sky-500 font-semibold";
+      const parentInactiveText = "text-slate-600 font-normal hover:bg-slate-50";
+
+      // Child styling - no background, only text/icon color change
+      const childActiveText = "text-sky-500 font-normal";
+      const childInactiveText = "text-slate-600 font-normal hover:text-slate-800";
+
+      // Apply appropriate styles based on level
+      const activeTextClass = isParentLevel ? parentActiveText : childActiveText;
+      const inactiveTextClass = isParentLevel ? parentInactiveText : childInactiveText;
+      const activeBgClass = isParentLevel ? parentActiveBg : "";
+
+      // Icon coloring - should match the active state
+      const iconClass = isActive ? "text-sky-500" : "text-slate-500";
+
+      // Padding adjustments
+      const paddingClass = sidebarOpen
+        ? "py-2.5 px-3"
+        : "py-2.5 px-2 justify-center";
+
       const caret = hasChildren ? (
         <svg
-          className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${isOpen ? "rotate-180" : ""
-            } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
-          role="button"
-          tabIndex={0}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (setOpen) setOpen(!isOpen);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              if (setOpen) setOpen(!isOpen);
-            }
-          }}
+          className={`w-4 h-4 transform transition-transform duration-300 ml-auto ${isOpen ? "rotate-180" : ""
+            } ${sidebarOpen ? "opacity-100" : "opacity-0"} ${isActive ? "text-sky-500" : "text-slate-400"}`}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -476,57 +561,61 @@ export default function CashierSidebar() {
       ) : null;
 
       return (
-        <div key={item.id} style={indentStyle}>
+        <div key={item.id} className="relative">
           <button
             onClick={handleClick}
-            className={`w-full flex items-center justify-between ${sidebarOpen ? "space-x-2 px-1 lg:px-2" : "px-2 lg:px-3"
-              } py-2 lg:py-2 rounded-lg text-left transition-all duration-300 ease-smooth cursor-pointer ${isActive
-                ? "bg-blue-50 text-[#1283e3]"
-                : "text-gray-700 hover:bg-gray-50"
-              }`}
+            className={`w-full flex items-center transition-all duration-200 ease-in-out rounded-lg cursor-pointer ${paddingClass} ${isActive
+              ? `${activeBgClass} ${activeTextClass}`
+              : inactiveTextClass
+              } relative group`}
             title={!sidebarOpen ? item.name : undefined}
           >
-            <div
-              className={`flex items-center ${sidebarOpen ? "space-x-2" : "justify-center w-full"
-                }`}
-            >
-              <div className="relative flex items-center justify-center w-5 h-5">
-                <span className={`text-gray-600 flex items-center justify-center`}>{item.icon}</span>
+            <div className={`flex items-center ${sidebarOpen ? "gap-3" : "justify-center w-full"}`}>
+              {/* Icon Container */}
+              <div className={`relative flex items-center justify-center transition-colors duration-200`}>
+                {/* Icon */}
+                {React.isValidElement(item.icon)
+                  ? React.cloneElement(item.icon as React.ReactElement<any>, { className: `w-5 h-5 ${iconClass}` })
+                  : <span className={iconClass}>{item.icon}</span>
+                }
+
+                {/* Warning Dot */}
                 <span
                   className={
-                    `absolute -top-1 -left-1 w-3 h-3 rounded-full z-[60] transform transition-all duration-300 ease-out ` +
+                    `absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white z-[60] transform transition-all duration-300 ease-out ` +
                     (showWarning
-                      ? `opacity-100 scale-100 animate-blink-1_5s`
-                      : `opacity-0 scale-75`) +
+                      ? `opacity-100 scale-100 animate-pulse`
+                      : `opacity-0 scale-0`) +
                     " " +
                     (item.id === "absensi"
                       ? attendanceWarning === "needCheckIn"
                         ? "bg-red-500"
-                        : "bg-yellow-500"
-                      : "bg-yellow-500")
+                        : "bg-amber-500"
+                      : "bg-amber-500")
                   }
                 ></span>
               </div>
+
+              {/* Text Label */}
               <span
-                className={`font-semibold text-sm lg:text-base leading-none ${sidebarOpen ? "block" : "hidden"
-                  } truncate`}
-                style={{ fontSize: fontSizePx }}
+                className={`text-[14px] leading-none ${sidebarOpen ? "block" : "hidden"} truncate transition-opacity duration-300`}
               >
                 {item.name}
               </span>
             </div>
-            {caret}
+
+            {/* Caret / Arrow */}
+            {sidebarOpen && caret}
           </button>
 
+          {/* Submenu with Tree Lines */}
           {hasChildren && (
             <div
-              className={`${sidebarOpen ? "pl-0 pr-2" : "pl-0 pr-0"
-                } mt-1 overflow-hidden transition-[max-height] duration-500 ease-in-out ${isOpen ? "max-h-[600px]" : "max-h-0"
+              className={`overflow-hidden transition-[max-height] duration-500 ease-in-out ${isOpen ? "max-h-[800px]" : "max-h-0"
                 }`}
             >
               <div
-                className={`${sidebarOpen ? "ml-0" : "ml-0"} mt-0.5 space-y-1 ${!sidebarOpen ? "dropdown-collapsed-box" : ""
-                  }`}
+                className={`relative mt-1 space-y-1 ${!sidebarOpen ? "hidden" : "ml-5 pl-4 border-l-2 border-slate-100"}`}
               >
                 {renderMenuItems(item.children!, level + 1)}
               </div>
@@ -568,8 +657,8 @@ export default function CashierSidebar() {
         else if (menuName === "Absensi") target = "/cashier/absensi";
         else if (menuName === "Customer Facing Display")
           target = "/cashier/CFD";
-        else if (menuName === "Ganti Operator")
-          target = "/cashier/ganti-operator";
+        // else if (menuName === "Ganti Operator")
+        //   target = "/cashier/ganti-operator";
         else if (menuName === "Data Master") target = "/cashier/data-master";
         else if (menuName !== "Point of Sale")
           target = `/cashier?section=${encodeURIComponent(menuName)}`;
@@ -624,7 +713,7 @@ export default function CashierSidebar() {
 
         {/* Sidebar Menu */}
         <div className="flex-1 bg-white overflow-hidden flex flex-col min-h-0">
-          <div className="flex-1 p-2 lg:p-4 space-y-1 overflow-y-auto overflow-x-hidden scrollbar-hide scroll-smooth">
+          <div className="flex-1 p-2 pt-0 lg:p-4 lg:pt-0 space-y-1 overflow-y-auto overflow-x-hidden scrollbar-hide scroll-smooth">
             {renderMenuItems(menuItems)}
           </div>
           {/* Bluetooth Status Indicator */}
@@ -665,9 +754,6 @@ export default function CashierSidebar() {
               )}
             </div>
           </div>
-
-          {/* Footer actions: ResetFitur (red button + version) */}
-          <ResetFitur compact={!sidebarOpen} />
         </div>
       </div>
     </div>
