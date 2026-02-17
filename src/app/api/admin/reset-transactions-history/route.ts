@@ -24,16 +24,23 @@ export async function GET(req: NextRequest) {
 
     const pool = getPool();
     const url = new URL(req.url);
-    const limitParam = Number(url.searchParams.get("limit") || 50);
+
+    // Pagination parameters
+    const pageParam = Number(url.searchParams.get("page") || 1);
+    const page = Number.isFinite(pageParam) ? Math.max(1, pageParam) : 1;
+
+    const limitParam = Number(url.searchParams.get("limit") || 10);
     const limit = Number.isFinite(limitParam)
-      ? Math.max(1, Math.min(200, limitParam))
-      : 50;
+      ? Math.max(1, Math.min(100, limitParam))
+      : 10;
+
+    const offset = (page - 1) * limit;
 
     const countRes = await pool.query(
       `SELECT COUNT(*)::bigint AS transaction_count FROM transaction`
     );
 
-    // Fetch sample data for preview, ensuring we join correctly to get names
+    // Fetch data with pagination
     const rowsRes = await pool.query(
       `
       SELECT
@@ -49,9 +56,9 @@ export async function GET(req: NextRequest) {
       LEFT JOIN outlet o ON o.id = t.outlet_id
       LEFT JOIN payment_method pm ON pm.id = t.payment_method_id
       ORDER BY t.created_at DESC NULLS LAST
-      LIMIT $1;
+      LIMIT $1 OFFSET $2;
       `,
-      [limit]
+      [limit, offset]
     );
 
     return NextResponse.json({
@@ -60,6 +67,11 @@ export async function GET(req: NextRequest) {
           countRes.rows?.[0]?.transaction_count || 0
         ),
         rows: rowsRes.rows,
+        page,
+        limit,
+        total_pages: Math.ceil(
+          Number(countRes.rows?.[0]?.transaction_count || 0) / limit
+        ),
       },
     });
   } catch (err: any) {
@@ -150,26 +162,45 @@ export async function DELETE(req: NextRequest) {
     }
 
     const url = new URL(req.url);
-    const id = url.searchParams.get("id");
+    const idParam = url.searchParams.get("id");
 
-    if (!id) {
-        return NextResponse.json({ error: "ID is required" }, { status: 400 });
+    let idsToDelete: string[] = [];
+
+    if (idParam) {
+      idsToDelete = [idParam];
+    } else {
+      // Try to read JSON body for bulk delete
+      const body = await req.json().catch(() => ({}));
+      if (Array.isArray(body?.ids) && body.ids.length > 0) {
+        idsToDelete = body.ids;
+      }
+    }
+
+    if (idsToDelete.length === 0) {
+        return NextResponse.json({ error: "ID or IDs are required" }, { status: 400 });
     }
 
     await client.query("BEGIN");
+    
     // Delete transaction items items first
-    await client.query(`DELETE FROM transaction_item WHERE transaction_id = $1`, [id]);
-    // Then delete transaction
-    const res = await client.query(`DELETE FROM transaction WHERE id = $1`, [id]);
+    // Use ANY($1) for array handling
+    await client.query(`DELETE FROM transaction_item WHERE transaction_id = ANY($1)`, [idsToDelete]);
+    
+    // Then delete transactions
+    const res = await client.query(`DELETE FROM transaction WHERE id = ANY($1)`, [idsToDelete]);
     
     if (res.rowCount === 0) {
         await client.query("ROLLBACK");
-        return NextResponse.json({ error: "Transaction not found" }, { status: 404 });
+        // If single ID was requested and not found, return 404. For bulk, return success with 0 deleted? 
+        // Let's stick to success: true for bulk even if 0 found (idempotent).
+        if (idsToDelete.length === 1) {
+             return NextResponse.json({ error: "Transaction not found" }, { status: 404 });
+        }
     }
 
     await client.query("COMMIT");
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, deleted_count: res.rowCount });
   } catch (err: any) {
     try { await client.query("ROLLBACK"); } catch {}
     return NextResponse.json(

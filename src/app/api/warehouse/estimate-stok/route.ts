@@ -46,11 +46,13 @@ export async function GET(req: NextRequest) {
         os.qty AS remaining_stock,
         u.id AS unit_id,
         u.name AS unit_name,
+        ic.name AS item_category_name,
         os.created_at,
         os.updated_at
       FROM outlet_stock os
       LEFT JOIN item i ON i.id = os.item_id
       LEFT JOIN unit u ON i.unit_id = u.id
+      LEFT JOIN item_category ic ON i.item_category_id = ic.id
       ${whereClause}
       ORDER BY i.name ASC;
     `;
