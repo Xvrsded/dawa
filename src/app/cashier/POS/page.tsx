@@ -5697,16 +5697,16 @@ export default function POSPage() {
           className={`flex flex-row items-center ${sidebarOpen
             ? "sm:justify-between justify-center"
             : "justify-between"
-            } px-2 sm:px-4 py-3 sm:py-4`}
+            } px-2 sm:px-4 py-2 sm:py-2.5`}
         >
           {/* Icon, Total, Item */}
           <div
             className={`${sidebarOpen ? "sm:flex hidden" : "flex"
-              } items-center space-x-3`}
+              } items-center space-x-2`}
           >
             <div className="relative">
               <svg
-                className="w-8 h-8 sm:w-11 sm:h-11"
+                className="w-7 h-7 sm:w-9 sm:h-9"
                 fill="currentColor"
                 viewBox="0 0 20 20"
               >
@@ -5749,13 +5749,13 @@ export default function POSPage() {
             className={`relative ${sidebarOpen ? "sm:block hidden" : "block"}`}
           >
             {totalCartQuantity > 0 && (
-              <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full h-5 w-5 sm:h-6 sm:w-6 flex items-center justify-center font-bold">
+              <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[10px] sm:text-xs rounded-full h-4 w-4 sm:h-5 sm:w-5 flex items-center justify-center font-bold">
                 {totalCartQuantity}
               </span>
             )}
             <button
               onClick={openCartPage}
-              className="bg-white text-green-600 px-4 py-2 rounded-lg font-medium hover:bg-green-50 transition-colors text-sm sm:text-base cursor-pointer"
+              className="bg-white text-green-600 px-3 py-1.5 rounded-lg font-medium hover:bg-green-50 transition-colors text-sm sm:text-base cursor-pointer"
             >
               <span className="sm:hidden block">Keranjang</span>
               <span className="hidden sm:block">Lihat Keranjang</span>
@@ -5767,13 +5767,13 @@ export default function POSPage() {
               }`}
           >
             {totalCartQuantity > 0 && (
-              <span className="absolute -top-1 left-[31px] bg-red-500 text-white text-xs rounded-full h-5 w-5 sm:h-6 sm:w-6 flex items-center justify-center font-bold">
+              <span className="absolute -top-0.5 left-[28px] bg-red-500 text-white text-[10px] sm:text-xs rounded-full h-4 w-4 sm:h-5 sm:w-5 flex items-center justify-center font-bold">
                 {totalCartQuantity}
               </span>
             )}
             <button
               onClick={openCartPage}
-              className="bg-white text-green-600 px-2 py-2 rounded-full font-medium hover:bg-green-50 transition-colors text-sm sm:text-base cursor-pointer"
+              className="bg-white text-green-600 px-2 py-1.5 rounded-full font-medium hover:bg-green-50 transition-colors text-sm sm:text-base cursor-pointer"
             >
               <svg className="w-7 h-7" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M3 1a1 1 0 000 2h1.22l.305 1.222a.997.997 0 00.01.042l1.358 5.43-.893.892C3.74 11.846 4.632 14 6.414 14H15a1 1 0 000-2H6.414l1-1H14a1 1 0 00.894-.553l3-6A1 1 0 0017 3H6.28l-.31-1.243A1 1 0 005 1H3zM16 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM6.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z" />
@@ -5784,7 +5784,7 @@ export default function POSPage() {
       </div>
 
       {/* Add bottom padding to account for fixed cart bar */}
-      <div className="h-12 sm:h-16"></div>
+      <div className="h-10 sm:h-12"></div>
 
       {/* PAYMENT FLOW */}
 

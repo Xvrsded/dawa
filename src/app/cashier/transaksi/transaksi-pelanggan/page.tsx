@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useCashierState } from "../../StateContext";
@@ -17,6 +17,7 @@ import PrintProgressModal, {
 } from "../../components/PrintProgressModal";
 import SavePDFSrtukModal from "../../components/SavePDFSrtukModal";
 import SaveStrukKasirAndCustomer from "../../components/SaveStrukKasirAndCustomer";
+import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 
 export default function TransaksiPage() {
   const router = useRouter();
@@ -44,6 +45,9 @@ export default function TransaksiPage() {
   // Payment methods state
   const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
+
+  // Chart state
+  const [pieIndex, setPieIndex] = useState<number | undefined>(undefined);
 
   const { user } = useAuth();
   const [showDetail, setShowDetail] = useState(false);
@@ -694,15 +698,15 @@ export default function TransaksiPage() {
       }
 
       // Langsung buka WhatsApp (mobile atau desktop) tanpa pilihan
-      const waUrl = isMobile 
+      const waUrl = isMobile
         ? `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`
         : `https://web.whatsapp.com/send?phone=${waNumber}&text=${encodeURIComponent(message)}`;
-      
+
       // Auto download PDF untuk desktop agar mudah diattach
       if (!isMobile) {
         handleDownloadEReceiptPdfFromDetail();
       }
-      
+
       window.open(waUrl, "_blank");
 
       // Notifikasi untuk desktop
@@ -958,6 +962,72 @@ export default function TransaksiPage() {
     });
   })();
 
+  // Computed values untuk statistik dan chart
+  const chartData = useMemo(() => {
+    const stats: Record<string, { count: number; total: number }> = {};
+    filteredTransactions.forEach((t) => {
+      const method = t.raw?.payment_method_code || t.metode || "Tidak Diketahui";
+      if (!stats[method]) stats[method] = { count: 0, total: 0 };
+      stats[method].count += 1;
+      stats[method].total += Number(t.total || 0);
+    });
+    return Object.entries(stats)
+      .map(([name, data]) => ({ name, value: data.count, total: data.total }))
+      .sort((a, b) => b.value - a.value);
+  }, [filteredTransactions]);
+
+  const totalUangMasuk = useMemo(
+    () => filteredTransactions
+      .filter((t) => normalizeStatus(t.status) === "success")
+      .reduce((s, t) => s + Number(t.total || 0), 0),
+    [filteredTransactions]
+  );
+
+  const totalCash = useMemo(
+    () => filteredTransactions
+      .filter((t) => normalizeStatus(t.status) === "success" && (t.raw?.payment_method_code === "CASH" || t.metode === "CASH"))
+      .reduce((s, t) => s + Number(t.total || 0), 0),
+    [filteredTransactions]
+  );
+
+  const totalQRIS = useMemo(
+    () => filteredTransactions
+      .filter((t) => normalizeStatus(t.status) === "success" && (t.raw?.payment_method_code === "QRIS" || t.metode === "QRIS"))
+      .reduce((s, t) => s + Number(t.total || 0), 0),
+    [filteredTransactions]
+  );
+
+  const totalGoFood = useMemo(
+    () => filteredTransactions
+      .filter((t) => normalizeStatus(t.status) === "success" && (t.raw?.payment_method_code === "GOFOOD" || t.metode === "GOFOOD" || t.metode === "GoFood"))
+      .reduce((s, t) => s + Number(t.total || 0), 0),
+    [filteredTransactions]
+  );
+
+  const totalDibatalkan = useMemo(
+    () => filteredTransactions.filter((t) => normalizeStatus(t.status) === "cancelled").length,
+    [filteredTransactions]
+  );
+
+  const rataNilai = useMemo(
+    () => {
+      const successTx = filteredTransactions.filter((t) => normalizeStatus(t.status) === "success");
+      if (successTx.length === 0) return 0;
+      return successTx.reduce((s, t) => s + Number(t.total || 0), 0) / successTx.length;
+    },
+    [filteredTransactions]
+  );
+
+  const COLORS = [
+    "#0ea5e9", // Sky 500
+    "#10b981", // Emerald 500
+    "#f59e0b", // Amber 500
+    "#ef4444", // Red 500
+    "#8b5cf6", // Violet 500
+    "#ec4899", // Pink 500
+    "#6366f1", // Indigo 500
+  ];
+
   // Loading UI dengan skeleton
   if (isLoading) {
     return (
@@ -1017,6 +1087,24 @@ export default function TransaksiPage() {
 
   return (
     <>
+      <style jsx global>{`
+        .recharts-wrapper path { outline: none !important; }
+        .recharts-surface:focus { outline: none !important; }
+        .recharts-layer:focus { outline: none !important; }
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background-color: #e2e8f0;
+          border-radius: 20px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+          background-color: #cbd5e1;
+        }
+      `}</style>
       <div className="min-h-screen bg-gray-50 flex">
         <div className="flex-1 bg-white">
           <div className="p-2 sm:p-4 lg:p-6 space-y-3 sm:space-y-4">
@@ -1083,12 +1171,12 @@ export default function TransaksiPage() {
                           key={t.key}
                           onClick={() => setStatusFilter(t.key)}
                           className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${t.color === "green"
-                              ? "bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
-                              : t.color === "red"
-                                ? "bg-red-50 border-red-200 text-red-700 hover:bg-red-100"
-                                : t.color === "orange"
-                                  ? "bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100"
-                                  : "bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100"
+                            ? "bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
+                            : t.color === "red"
+                              ? "bg-red-50 border-red-200 text-red-700 hover:bg-red-100"
+                              : t.color === "orange"
+                                ? "bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100"
+                                : "bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100"
                             } ${statusFilter === t.key
                               ? "ring-2 ring-offset-1 ring-[#1283e3]"
                               : ""
@@ -1117,8 +1205,8 @@ export default function TransaksiPage() {
                           key={opt.key}
                           onClick={() => setTimeFilter(opt.key)}
                           className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border border-blue-400 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap bg-blue-100 hover:bg-blue-200 text-gray-700 ${timeFilter === opt.key
-                              ? "ring-2 ring-offset-1 ring-[#1283e3]"
-                              : ""
+                            ? "ring-2 ring-offset-1 ring-[#1283e3]"
+                            : ""
                             } cursor-pointer`}
                         >
                           {opt.label}
@@ -1139,8 +1227,8 @@ export default function TransaksiPage() {
                         key="all"
                         onClick={() => setPaymentFilter("all")}
                         className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap bg-blue-100 hover:bg-blue-200 text-gray-700 ${paymentFilter === "all"
-                            ? "ring-2 ring-offset-1 ring-[#1283e3]"
-                            : ""
+                          ? "ring-2 ring-offset-1 ring-[#1283e3]"
+                          : ""
                           } cursor-pointer`}
                       >
                         Semua
@@ -1150,8 +1238,8 @@ export default function TransaksiPage() {
                           key={method.code}
                           onClick={() => setPaymentFilter(method.code)}
                           className={`flex items-center justify-center px-2 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap bg-blue-100 hover:bg-blue-200 text-gray-700 ${paymentFilter === method.code
-                              ? "ring-2 ring-offset-1 ring-[#1283e3]"
-                              : ""
+                            ? "ring-2 ring-offset-1 ring-[#1283e3]"
+                            : ""
                             } cursor-pointer`}
                         >
                           {method.name}
@@ -1226,12 +1314,12 @@ export default function TransaksiPage() {
                           <td className="px-4 py-3">
                             <div
                               className={`w-16 py-1 text-center flex items-center justify-center rounded-lg text-xs font-semibold mx-auto ${transaction.status === "cancelled"
-                                  ? "bg-red-50 text-red-700 border border-red-200"
-                                  : transaction.status === "Sukses"
-                                    ? "bg-green-50 text-green-700 border border-green-200"
-                                    : transaction.status === "failed"
-                                      ? "bg-orange-50 text-orange-700 border border-orange-200"
-                                      : "bg-gray-50 text-gray-700 border border-gray-200"
+                                ? "bg-red-50 text-red-700 border border-red-200"
+                                : transaction.status === "Sukses"
+                                  ? "bg-green-50 text-green-700 border border-green-200"
+                                  : transaction.status === "failed"
+                                    ? "bg-orange-50 text-orange-700 border border-orange-200"
+                                    : "bg-gray-50 text-gray-700 border border-gray-200"
                                 }`}
                             >
                               {transaction.status}
@@ -1312,12 +1400,12 @@ export default function TransaksiPage() {
                         </div>
                         <div
                           className={`px-2 py-1 rounded text-xs font-semibold ml-2 ${transaction.status === "cancelled"
-                              ? "bg-red-50 text-red-700 border border-red-200"
-                              : transaction.status === "Sukses"
-                                ? "bg-green-50 text-green-700 border border-green-200"
-                                : transaction.status === "failed"
-                                  ? "bg-orange-50 text-orange-700 border border-orange-200"
-                                  : "bg-gray-50 text-gray-700 border border-gray-200"
+                            ? "bg-red-50 text-red-700 border border-red-200"
+                            : transaction.status === "Sukses"
+                              ? "bg-green-50 text-green-700 border border-green-200"
+                              : transaction.status === "failed"
+                                ? "bg-orange-50 text-orange-700 border border-orange-200"
+                                : "bg-gray-50 text-gray-700 border border-gray-200"
                             }`}
                         >
                           {transaction.status}
@@ -1393,40 +1481,181 @@ export default function TransaksiPage() {
             </div>
 
             {/* Summary Cards - mengikuti hasil filter */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-              <div className="bg-white rounded-lg border p-3 sm:p-4">
-                <div className="text-xs sm:text-sm text-gray-600">
-                  Total Transaksi (setelah filter)
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+              {/* Pie Chart Section */}
+              <div className="lg:col-span-1 bg-white rounded-xl border border-gray-200 p-5 shadow-sm flex flex-col">
+                <div className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                  <span>📊</span> Distribusi Metode Bayar
                 </div>
-                <div className="text-lg sm:text-2xl font-bold text-gray-900">
-                  {filteredTransactions.length}
+
+                <div className="flex flex-col sm:flex-row items-center gap-4 h-full">
+                  {/* Chart Area */}
+                  <div className="relative w-[200px] h-[200px] flex-shrink-0">
+                    {/* Center Text */}
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10 transition-all duration-300">
+                      <span className="text-[10px] text-gray-500 font-medium uppercase tracking-wide mb-1 px-2 text-center truncate w-full">
+                        {pieIndex !== undefined && chartData[pieIndex] ? chartData[pieIndex].name : "Total"}
+                      </span>
+
+                      {/* Count */}
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-2xl font-bold text-gray-900 transition-all duration-300 leading-none">
+                          {pieIndex !== undefined && chartData[pieIndex] ? chartData[pieIndex].value : filteredTransactions.length}
+                        </span>
+                        <span className="text-xs text-gray-400 font-medium">Trx</span>
+                      </div>
+
+                      {/* Nominal */}
+                      <span className="text-xs font-semibold text-gray-500 mt-1 transition-all duration-300">
+                        {pieIndex !== undefined && chartData[pieIndex]
+                          ? formatRp(chartData[pieIndex].total)
+                          : formatRp(totalUangMasuk)}
+                      </span>
+                    </div>
+
+                    {chartData.length > 0 ? (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={chartData}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={65}
+                            outerRadius={85}
+                            paddingAngle={4}
+                            dataKey="value"
+                            onMouseEnter={(_, index) => setPieIndex(index)}
+                            onMouseLeave={() => setPieIndex(undefined)}
+                            className="cursor-pointer outline-none focus:outline-none"
+                          >
+                            {chartData.map((entry, index) => (
+                              <Cell
+                                key={`cell-${index}`}
+                                fill={COLORS[index % COLORS.length]}
+                                stroke={pieIndex === index ? "#fff" : "transparent"}
+                                strokeWidth={pieIndex === index ? 2 : 0}
+                                style={{
+                                  outline: 'none',
+                                  filter: pieIndex === index ? 'drop-shadow(0px 4px 6px rgba(0,0,0,0.15))' : 'none',
+                                  opacity: pieIndex !== undefined && pieIndex !== index ? 0.4 : 1,
+                                  transition: 'all 0.3s ease'
+                                }}
+                                className="transition-all duration-300"
+                              />
+                            ))}
+                          </Pie>
+                        </PieChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <div className="flex items-center justify-center h-full text-gray-300 text-xs italic">
+                        No Data
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Custom Legend */}
+                  <div className="flex-1 w-full flex flex-col gap-2 overflow-y-auto max-h-[220px] pr-2 custom-scrollbar">
+                    {chartData.map((entry, index) => (
+                      <div
+                        key={index}
+                        className={`flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition-all border border-transparent ${pieIndex === index
+                          ? 'bg-blue-50 border-blue-100 shadow-sm'
+                          : 'hover:bg-gray-50 border-gray-50'
+                          }`}
+                        onMouseEnter={() => setPieIndex(index)}
+                        onMouseLeave={() => setPieIndex(undefined)}
+                      >
+                        <div className="flex items-center gap-3 overflow-hidden">
+                          <div
+                            className="w-2.5 h-2.5 rounded-full flex-shrink-0 shadow-sm"
+                            style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                          />
+                          <span className={`text-xs text-gray-700 truncate font-medium ${pieIndex === index ? 'text-blue-700' : ''}`}>
+                            {entry.name}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs">
+                          <span className="font-bold text-gray-800">{entry.value}</span>
+                          <span className="text-gray-400 w-9 text-right font-medium">
+                            {((entry.value / (filteredTransactions.length || 1)) * 100).toFixed(0)}%
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
-              <div className="bg-white rounded-lg border p-3 sm:p-4">
-                <div className="text-xs sm:text-sm text-gray-600">
-                  Rata-rata Nilai
+
+              {/* Statistics Cards */}
+              <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {/* 1. Total Transaksi */}
+                <div className="bg-white rounded-lg border p-3 sm:p-4">
+                  <div className="text-xs text-gray-600">
+                    Total Transaksi
+                  </div>
+                  <div className="text-lg sm:text-2xl font-bold text-gray-900">
+                    {filteredTransactions.length}
+                  </div>
                 </div>
-                <div className="text-lg sm:text-2xl font-bold text-gray-900">
-                  {filteredTransactions.length > 0
-                    ? `Rp ${Math.round(
-                      filteredTransactions.reduce(
-                        (sum, t) => sum + (t.total || 0),
-                        0
-                      ) / filteredTransactions.length
-                    ).toLocaleString("id-ID")}`
-                    : "0"}
+
+                {/* 2. Jumlah Uang Masuk Keseluruhan */}
+                <div className="bg-white rounded-lg border p-3 sm:p-4">
+                  <div className="text-xs text-gray-600">
+                    Uang Masuk
+                  </div>
+                  <div className="text-sm sm:text-lg font-bold text-green-600">
+                    {formatRp(totalUangMasuk)}
+                  </div>
                 </div>
-              </div>
-              <div className="bg-white rounded-lg border p-3 sm:p-4 sm:col-span-2 lg:col-span-1">
-                <div className="text-xs sm:text-sm text-gray-600">
-                  Total Dibatalkan
+
+                {/* 3. Jumlah metode pembayaran Cash */}
+                <div className="bg-white rounded-lg border p-3 sm:p-4">
+                  <div className="text-xs text-gray-600">
+                    Cash
+                  </div>
+                  <div className="text-sm sm:text-lg font-bold text-blue-600">
+                    {formatRp(totalCash)}
+                  </div>
                 </div>
-                <div className="text-lg sm:text-2xl font-bold text-gray-900">
-                  {
-                    filteredTransactions.filter(
-                      (t) => normalizeStatus(t.status) === "cancelled"
-                    ).length
-                  }
+
+                {/* 4. Jumlah metode pembayaran QRIS */}
+                <div className="bg-white rounded-lg border p-3 sm:p-4">
+                  <div className="text-xs text-gray-600">
+                    QRIS
+                  </div>
+                  <div className="text-sm sm:text-lg font-bold text-purple-600">
+                    {formatRp(totalQRIS)}
+                  </div>
+                </div>
+
+                {/* 5. Jumlah metode pembayaran GoFood */}
+                <div className="bg-white rounded-lg border p-3 sm:p-4">
+                  <div className="text-xs text-gray-600">
+                    GoFood
+                  </div>
+                  <div className="text-sm sm:text-lg font-bold text-orange-600">
+                    {formatRp(totalGoFood)}
+                  </div>
+                </div>
+
+                {/* 6. Total Transaksi Dibatalkan */}
+                <div className="bg-white rounded-lg border p-3 sm:p-4">
+                  <div className="text-xs text-gray-600">
+                    Dibatalkan
+                  </div>
+                  <div className="text-lg sm:text-2xl font-bold text-red-600">
+                    {totalDibatalkan}
+                  </div>
+                </div>
+
+                {/* 7. Rata-rata Nilai */}
+                <div className="bg-white rounded-lg border p-3 sm:p-4 col-span-2">
+                  <div className="text-xs text-gray-600">
+                    Rata-rata Nilai
+                  </div>
+                  <div className="text-sm sm:text-lg font-bold text-gray-900">
+                    {formatRp(rataNilai)}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1472,10 +1701,10 @@ export default function TransaksiPage() {
                 <span className="font-semibold">Status Pembayaran:</span>
                 <span
                   className={`ml-2 px-2 py-0.5 rounded text-xs font-semibold shadow-sm transition-all duration-150 ${detailTx?.status === "Sukses"
-                      ? "bg-green-50 text-green-700 border border-green-200"
-                      : detailTx?.status === "Batal"
-                        ? "bg-red-50 text-red-700 border border-red-200"
-                        : "bg-orange-50 text-orange-700 border border-orange-200"
+                    ? "bg-green-50 text-green-700 border border-green-200"
+                    : detailTx?.status === "Batal"
+                      ? "bg-red-50 text-red-700 border border-red-200"
+                      : "bg-orange-50 text-orange-700 border border-orange-200"
                     }`}
                 >
                   {detailTx?.status || "Gagal"}
@@ -1560,8 +1789,8 @@ export default function TransaksiPage() {
                                 </td>
                                 <td className="p-2 border text-center">
                                   <span className={`px-2 py-1 rounded text-xs font-semibold ${it.item_type === 'PROMO'
-                                      ? 'bg-purple-100 text-purple-700 border border-purple-200'
-                                      : 'bg-blue-100 text-blue-700 border border-blue-200'
+                                    ? 'bg-purple-100 text-purple-700 border border-purple-200'
+                                    : 'bg-blue-100 text-blue-700 border border-blue-200'
                                     }`}>
                                     {it.item_type || 'NORMAL'}
                                   </span>
@@ -1686,8 +1915,8 @@ export default function TransaksiPage() {
                           onClick={canPrint ? handlePrintReceiptFromDetailClick : undefined}
                           disabled={!canPrint}
                           className={`w-full text-sm sm:text-[16px] font-semibold py-2.5 px-4 rounded-lg transition-colors ${canPrint
-                              ? "bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
-                              : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                            ? "bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
+                            : "bg-gray-300 text-gray-500 cursor-not-allowed"
                             }`}
                         >
                           🖨️ Cetak Struk
