@@ -127,7 +127,9 @@ export async function GET(req: NextRequest) {
           i.name AS item_name,
           u.id AS unit_id,
           u.name AS unit_name,
-          soi.qty
+          soi.qty,
+          soi.damaged,
+          soi.remaining_stock
         FROM latest_so ls
         JOIN stock_opname so ON so.id = ls.stock_opname_id
         LEFT JOIN outlet o ON so.outlet_id = o.id
@@ -157,7 +159,9 @@ export async function GET(req: NextRequest) {
               item_name: r.item_name,
               unit_id: r.unit_id,
               unit_name: r.unit_name,
-              qty: r.qty,
+              qty: Number(r.qty),
+              damaged: Number(r.damaged),
+              remaining_stock: r.remaining_stock !== null ? Number(r.remaining_stock) : null,
             })),
         };
       }
@@ -169,6 +173,9 @@ export async function GET(req: NextRequest) {
           soi.item_id,
           so.outlet_id,
           (soi.qty - COALESCE(soi.damaged, 0)) AS outlet_qty,
+          soi.qty,
+          soi.damaged,
+          soi.remaining_stock,
           i.name AS item_name,
           i.sku,
           i.description,
@@ -288,6 +295,9 @@ export async function GET(req: NextRequest) {
           i.id AS item_id,
           $1::uuid AS outlet_id,
           0 AS outlet_qty,
+          0 AS qty,
+          0 AS damaged,
+          0 AS remaining_stock,
           i.name AS item_name,
           i.sku,
           i.description,
@@ -320,8 +330,18 @@ export async function GET(req: NextRequest) {
     // Tambahkan usage & rekomendasi kirim per item di union (SO ∪ usage)
     const enrichedOutletItems = allBaseItems.map((row) => {
       const key = String(row.item_id);
-      const usage = itemUsageMap[key] ?? 0;
-      const sisaStok = opnameStockMap[key] ?? 0;
+      const usage = Number(itemUsageMap[key] ?? 0);
+
+      // Sisa Stok berdasarkan sistem: Prioritaskan remaining_stock (jika ada),
+      // jika tidak ada fallback ke (qty - damaged).
+      // Ini harus konsisten dengan tampilan di Monitoring SO.
+      const qty = Number(row.qty ?? 0);
+      const damaged = Number(row.damaged ?? 0);
+
+      const sisaStok = (row.remaining_stock !== null && row.remaining_stock !== undefined)
+        ? Number(row.remaining_stock)
+        : (qty - damaged);
+
       const rekomendasi = usage * multiplierFactor - sisaStok;
 
       const unitBasic = itemUnitBasicMap[key];
@@ -332,7 +352,8 @@ export async function GET(req: NextRequest) {
         // fallback ke unit_name existing jika tidak ada mapping.
         unit_name: unitBasic || row.unit_name,
         usage_qty: usage,
-        opname_stock_qty: sisaStok,
+        opname_stock_qty: sisaStok,       // Sisa Stok (System)
+        actual_opname_qty: qty,           // Stok Opname (Counted)
         rekomendasi_kirim: rekomendasi > 0 ? rekomendasi : 0,
       };
     });

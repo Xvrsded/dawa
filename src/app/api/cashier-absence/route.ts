@@ -324,26 +324,23 @@ export async function POST(req: NextRequest) {
     // 🟢 CHECK-IN
     // ======================
     if (type === "checkin") {
-      // Pastikan tidak ada sesi absensi yang MASIH BERJALAN di window saat ini
-      // (windowStart → nextScheduleIn). Jika semua sesi di window ini sudah punya
-      // check_out_time, maka boleh membuat sesi baru.
+      // Pastikan tidak ada sesi absensi yang MASIH BERJALAN (belum checkout)
+      // Cukup cek apakah ada record dengan check_out_time IS NULL untuk user ini
+      // dalam 24 jam terakhir (untuk menghindari sesi 'nyangkut' dari masa lalu yang jauh).
       const existingOpen = await client.query(
         `
           SELECT id FROM outlet_attendance
           WHERE outlet_id = $1
           AND outlet_keeper_id = $2
           AND user_id = $3
-          AND check_in_time >= $4
-          AND check_in_time < $5
           AND check_out_time IS NULL
+          AND check_in_time > (NOW() - INTERVAL '24 hours')
           LIMIT 1
         `,
         [
           outletId,
           outletKeeperId,
           user.id,
-          now.toISOString(), // Jakarta time
-          now.toISOString(), // Jakarta time
         ]
       );
 
@@ -355,6 +352,37 @@ export async function POST(req: NextRequest) {
             success: false,
             message:
               "Anda masih memiliki sesi absensi yang belum selesai (belum check-out). Selesaikan terlebih dahulu sebelum membuat absensi baru.",
+          },
+          { status: 409 }
+        );
+      }
+
+      // Validasi Tambahan: Cek apakah SUDAH PERNAH Check-in hari ini?
+      // Rules: "Tidak boleh absen masuk di hari / tanggal yang sama"
+      // Kita cek range windowStart s/d nextScheduleIn (Window Absensi Hari Ini)
+      const existingToday = await client.query(
+        `
+          SELECT id FROM outlet_attendance
+          WHERE outlet_id = $1
+          AND user_id = $2
+          AND check_in_time >= $3
+          AND check_in_time < $4
+          LIMIT 1
+        `,
+        [
+          outletId,
+          user.id,
+          windowStart.toISOString(),
+          nextScheduleIn.toISOString(),
+        ]
+      );
+
+      if ((existingToday.rowCount ?? 0) > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Anda sudah melakukan check-in hari ini. Tidak diperbolehkan absen masuk dua kali dalam satu hari.",
           },
           { status: 409 }
         );

@@ -246,7 +246,12 @@ export default function ForecastPage() {
           usageFromMap !== undefined && usageFromMap !== null
             ? usageFromMap
             : usageFallback;
-        const sisaOpname = opnameQtyMap.get(itemId) ?? 0;
+
+        // Use opname_stock_qty (System Stock) and actual_opname_qty (Counted) from API
+        const sisaOpname = Number(wi.opname_stock_qty) || 0;
+        const countedStock = Number(wi.actual_opname_qty) || 0;
+        const selisih = countedStock - sisaOpname;
+
         const rawRekom = usage * multiplier - sisaOpname;
         const rekom = rawRekom > 0 ? rawRekom : 0;
 
@@ -255,6 +260,8 @@ export default function ForecastPage() {
           unit_name: wi.unit_name,
           _usage: usage,
           _sisaOpname: sisaOpname,
+          _countedStock: countedStock,
+          _selisih: selisih,
           _rekomendasi: rekom,
         });
       });
@@ -286,9 +293,11 @@ export default function ForecastPage() {
       const head = [[
         "No",
         "Bahan Baku",
-        "Usage Mingguan",
-        "Sisa Stok",
-        "Rekomendasi Kirim",
+        "Usage",
+        "Sisa (Sys)",
+        "SO (Count)",
+        "Selisih",
+        "Rekom",
         "Satuan",
       ]];
       const body = rows.map((r: any, idx: number) => [
@@ -296,6 +305,8 @@ export default function ForecastPage() {
         r.item_name || "",
         `${(Number(r._usage) || 0).toFixed(2)}`,
         `${(Number(r._sisaOpname) || 0).toFixed(2)}`,
+        `${(Number(r._countedStock) || 0).toFixed(2)}`,
+        `${(Number(r._selisih) || 0).toFixed(2)}`,
         `${(Number(r._rekomendasi) || 0).toFixed(2)}`,
         r.unit_name || "",
       ]);
@@ -459,7 +470,12 @@ export default function ForecastPage() {
             usageFromMap !== undefined && usageFromMap !== null
               ? usageFromMap
               : usageFallback;
-          const sisaOpname = opnameQtyMap.get(itemId) ?? 0;
+
+          // Use opname_stock_qty (System Stock) and actual_opname_qty (Counted) from API
+          const sisaOpname = Number(wi.opname_stock_qty) || 0;
+          const countedStock = Number(wi.actual_opname_qty) || 0;
+          const selisih = countedStock - sisaOpname;
+
           const rawRekom = usage * multiplier - sisaOpname;
           const rekom = rawRekom > 0 ? rawRekom : 0;
 
@@ -470,6 +486,8 @@ export default function ForecastPage() {
             _isFirstForOutlet: idx === 0,
             _usage: usage,
             _sisaOpname: sisaOpname,
+            _countedStock: countedStock,
+            _selisih: selisih,
             _rekomendasi: rekom,
           });
         });
@@ -502,9 +520,11 @@ export default function ForecastPage() {
         "No",
         "Outlet",
         "Bahan Baku",
-        "Usage Mingguan",
-        "Sisa Stok",
-        "Rekomendasi Kirim",
+        "Usage",
+        "Sisa (Sys)",
+        "SO (Count)",
+        "Selisih",
+        "Rekom",
         "Satuan",
       ]];
       const body = allRows.map((r: any, idx: number) => [
@@ -513,6 +533,8 @@ export default function ForecastPage() {
         r.item_name || "",
         `${(Number(r._usage) || 0).toFixed(2)}`,
         `${(Number(r._sisaOpname) || 0).toFixed(2)}`,
+        `${(Number(r._countedStock) || 0).toFixed(2)}`,
+        `${(Number(r._selisih) || 0).toFixed(2)}`,
         `${(Number(r._rekomendasi) || 0).toFixed(2)}`,
         r.unit_name || "",
       ]);
@@ -1008,18 +1030,17 @@ export default function ForecastPage() {
           usageFromMap !== undefined && usageFromMap !== null
             ? usageFromMap
             : usageFallback;
-        // Sisa stok opname harusnya = qty - rusak.
-        // Backend sudah menghitungnya sebagai outlet_qty (dan juga mencoba
-        // memetakan ke opname_stock_qty). Namun karena opname_stock_qty saat ini
-        // masih sama dengan qty mentah, prioritaskan outlet_qty terlebih dulu
-        // agar konsisten dengan tampilan Monitoring SO.
-        const sisaOpnameRaw =
-          wi.outlet_qty !== undefined && wi.outlet_qty !== null
-            ? wi.outlet_qty
-            : wi.opname_stock_qty !== undefined && wi.opname_stock_qty !== null
-              ? wi.opname_stock_qty
-              : 0;
-        const sisaOpname = Number(sisaOpnameRaw) || 0;
+
+        // Gunakan opname_stock_qty (dari API yang sudah handle logic remaining_stock)
+        // sebagai "Sisa Stok berdasarkan sistem".
+        const sisaOpname = Number(wi.opname_stock_qty) || 0;
+
+        // Stok Opname Mingguan (Qty Counted saat SO)
+        const countedStock = Number(wi.actual_opname_qty) || 0;
+
+        // Selisih = Stok opname mingguan - Sisa stok berdasarkan sistem
+        const selisih = countedStock - sisaOpname;
+
         const rawRekom = usage * multiplier - sisaOpname;
         const rekom = rawRekom > 0 ? rawRekom : 0;
 
@@ -1031,6 +1052,8 @@ export default function ForecastPage() {
           _opnameDate: out.opnameDate,
           _usage: usage,
           _sisaOpname: sisaOpname,
+          _countedStock: countedStock,
+          _selisih: selisih,
           _rekomendasi: rekom,
         });
       });
@@ -1368,7 +1391,17 @@ export default function ForecastPage() {
                       Penggunaan Mingguan
                     </th>
                     <th className="px-4 py-3 text-center font-semibold">
-                      Sisa Stok Opname
+                      Sisa Stok
+                      <br />
+                      <span className="text-[10px] font-normal">(Sistem)</span>
+                    </th>
+                    <th className="px-4 py-3 text-center font-semibold">
+                      Stok Opname
+                      <br />
+                      <span className="text-[10px] font-normal">(Mingguan)</span>
+                    </th>
+                    <th className="px-4 py-3 text-center font-semibold">
+                      Selisih
                     </th>
                     <th className="px-4 py-3 text-center font-semibold text-emerald-600">
                       Rekomendasi Kirim
@@ -1446,8 +1479,23 @@ export default function ForecastPage() {
                           </div>
                         </td>
                         <td className="px-4 py-3 align-top text-center">
-                          <div className="space-y-1 text-red-500 font-medium">
+                          <div className="space-y-1 text-gray-800 font-medium">
                             <p>{row._sisaOpname.toFixed(2)}</p>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 align-top text-center">
+                          <div className="space-y-1 text-blue-700 font-bold">
+                            <p>{row._countedStock.toFixed(2)}</p>
+                            {row._opnameDate && (
+                              <p className="text-[10px] text-gray-400 font-normal">
+                                {formatDateID(row._opnameDate)}
+                              </p>
+                            )}
+                          </div>
+                        </td>
+                        <td className={`px-4 py-3 align-top text-center font-bold ${row._selisih < 0 ? "text-red-600" : "text-gray-700"}`}>
+                          <div className="space-y-1">
+                            <p>{row._selisih.toFixed(2)}</p>
                           </div>
                         </td>
                         <td className="px-4 py-3 align-top text-center">

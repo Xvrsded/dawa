@@ -458,6 +458,7 @@ export async function POST(req: Request) {
       const qty = parseFloat(item.qty || 0);
       const damaged = parseFloat(item.damaged || 0);
       const description = item.description || "";
+      const remainingStock = Math.max(0, qty - damaged);
 
       const itemId = uuidv4();
       await client.query(
@@ -469,10 +470,11 @@ export async function POST(req: Request) {
           unit_id,
           qty,
           damaged,
+          remaining_stock,
           description,
           created_at
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, NOW());
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW());
         `,
         [
           itemId,
@@ -481,6 +483,7 @@ export async function POST(req: Request) {
           item.unit_id || null,
           qty,
           damaged,
+          remainingStock,
           description,
         ]
       );
@@ -724,6 +727,7 @@ export async function PUT(req: Request) {
       const qty = parseFloat(item.qty || 0);
       const damaged = parseFloat(item.damaged || 0);
       const description = item.description || "";
+      const remainingStock = Math.max(0, qty - damaged);
 
       const itemId = uuidv4();
       await client.query(
@@ -735,10 +739,11 @@ export async function PUT(req: Request) {
           unit_id,
           qty,
           damaged,
+          remaining_stock,
           description,
           created_at
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, NOW());
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW());
         `,
         [
           itemId,
@@ -747,6 +752,7 @@ export async function PUT(req: Request) {
           item.unit_id,
           qty,
           damaged,
+          remainingStock,
           description,
         ]
       );
@@ -1012,6 +1018,7 @@ export async function GET(req: Request) {
         u.name AS unit_name,
         soi.qty,
         soi.damaged,
+        soi.remaining_stock,
         soi.description AS item_description,
         soi.created_at AS item_created_at,
         soi.updated_at AS item_updated_at
@@ -1069,6 +1076,7 @@ export async function GET(req: Request) {
           unit_name: row.unit_name,
           qty: row.qty,
           damaged: row.damaged,
+          remaining_stock: row.remaining_stock,
           description: row.item_description,
           created_at: row.item_created_at,
           updated_at: row.item_updated_at,
