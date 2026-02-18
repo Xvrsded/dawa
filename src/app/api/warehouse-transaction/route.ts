@@ -120,26 +120,33 @@ export async function POST(req: Request) {
 
     // Status verifikasi awal default "pending".
     // Dapat diubah menjadi "diverifikasi" secara otomatis jika setting mengizinkan.
-    // Status verifikasi awal default "pending".
-    // Kita memaksa pending agar Outlet bisa melakukan pengecekan fisik dan complain jika perlu.
     let verificationStatus: "pending" | "diverifikasi" = "pending";
 
-    // DISABLED AUTO VERIFY:
-    // const AUTO_VERIFY_SETTING_KEY = "AUTO_VERIFIED_WAREHOUSE_SALE";
-    // const settingRes = await client.query(
-    //   `SELECT "value"
-    //      FROM setting
-    //     WHERE "key" = $1
-    //       AND COALESCE(archived, FALSE) = FALSE
-    //     LIMIT 1`,
-    //   [AUTO_VERIFY_SETTING_KEY]
-    // );
-    // const settingValueRaw = String(settingRes.rows[0]?.value ?? "false")
-    //   .trim()
-    //   .toLowerCase();
-    // if (settingValueRaw === "true") {
-    //   verificationStatus = "diverifikasi";
-    // }
+    // Check setting untuk auto-verify
+    const AUTO_VERIFY_SETTING_KEY = "AUTO_VERIFIED_WAREHOUSE_SALE";
+    const settingRes = await client.query(
+      `SELECT "value"
+         FROM setting
+        WHERE "key" = $1
+          AND COALESCE(archived, FALSE) = FALSE
+        LIMIT 1`,
+      [AUTO_VERIFY_SETTING_KEY]
+    );
+    
+    if (settingRes.rows.length > 0) {
+      const settingValueRaw = String(settingRes.rows[0]?.value ?? "false")
+        .trim()
+        .toLowerCase();
+      
+      if (settingValueRaw === "true") {
+        verificationStatus = "diverifikasi";
+        console.log(`[AUTO_VERIFY] Setting enabled, status set to: ${verificationStatus}`);
+      } else {
+        console.log(`[AUTO_VERIFY] Setting disabled, status remains: ${verificationStatus}`);
+      }
+    } else {
+      console.log(`[AUTO_VERIFY] Setting not found, using default: ${verificationStatus}`);
+    }
 
     // Tentukan / buat buyer di warehouse_buyer
     let buyerId: string | undefined;
@@ -590,7 +597,51 @@ export async function POST(req: Request) {
         continue;
       }
 
-      // Jika stok mencukupi, lanjut (saat ini stok gudang belum dikurangi di sini).
+      // Jika stok mencukupi, kurangi stok warehouse
+      const newWarehouseQty = currentQty - qty;
+      await client.query(
+        `UPDATE warehouse_stock
+         SET qty = $1, updated_at = NOW()
+         WHERE warehouse_id = $2 AND item_id = $3`,
+        [newWarehouseQty, warehouseId, item.item_id]
+      );
+      
+      console.log(`[STOCK] Warehouse stock reduced: item=${item.item_id}, old=${currentQty}, new=${newWarehouseQty}, qty_sold=${qty}`);
+
+      // Jika transaksi ke OUTLET, tambahkan stock di outlet
+      if (buyerType === "OUTLET" && normalizedOutletId) {
+        // Cek apakah outlet_stock sudah ada untuk item ini
+        const outletStockRes = await client.query(
+          `SELECT id, qty FROM outlet_stock
+           WHERE outlet_id = $1 AND item_id = $2
+           FOR UPDATE`,
+          [normalizedOutletId, item.item_id]
+        );
+
+        if (outletStockRes.rows.length === 0) {
+          // Belum ada stock di outlet, insert baru
+          await client.query(
+            `INSERT INTO outlet_stock (outlet_id, item_id, qty, created_at, updated_at, archived)
+             VALUES ($1, $2, $3, NOW(), NOW(), FALSE)`,
+            [normalizedOutletId, item.item_id, qty]
+          );
+          console.log(`[STOCK] Outlet stock created: outlet=${normalizedOutletId}, item=${item.item_id}, qty=${qty}`);
+        } else {
+          // Sudah ada stock, tambahkan qty
+          const currentOutletQty = Number(outletStockRes.rows[0]?.qty || 0);
+          const newOutletQty = currentOutletQty + qty;
+          await client.query(
+            `UPDATE outlet_stock
+             SET qty = $1, updated_at = NOW()
+             WHERE outlet_id = $2 AND item_id = $3`,
+            [newOutletQty, normalizedOutletId, item.item_id]
+          );
+          console.log(`[STOCK] Outlet stock increased: outlet=${normalizedOutletId}, item=${item.item_id}, old=${currentOutletQty}, new=${newOutletQty}, qty_added=${qty}`);
+        }
+      } else {
+        // Transaksi ke GENERAL, hanya kurangi warehouse stock (sudah dilakukan di atas)
+        console.log(`[STOCK] General buyer transaction, outlet stock not affected`);
+      }
     }
 
     // Jika ada error stok pada salah satu / beberapa item, batalkan transaksi dan kirim semua detail item error

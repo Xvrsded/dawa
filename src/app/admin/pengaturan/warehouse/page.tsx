@@ -49,7 +49,7 @@ export default function PengaturanWarehousePage() {
       const res = await fetch("/api/admin/warehouse-auto-verify", {
         method: "PUT",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ value: next }),
+        body: JSON.stringify({ enabled: next }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json?.success === false) {
