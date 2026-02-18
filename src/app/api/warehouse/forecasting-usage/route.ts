@@ -44,6 +44,8 @@ export async function POST(req: NextRequest) {
       }))
       .filter((m) => m.menu_id && Number.isFinite(m.qty) && m.qty > 0);
 
+    console.log(`[Forecasting Usage] Received ${menus.length} menus`);
+
     if (!menus.length) {
       return NextResponse.json(
         { success: false, message: "menus[] wajib diisi dengan qty > 0" },
