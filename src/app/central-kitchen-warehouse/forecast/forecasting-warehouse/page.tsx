@@ -62,7 +62,7 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
           <tr>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">No</th>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Bahan Baku</th>
-            <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Penggunaan Mingguan</th>
+            <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Penjualan Mingguan WH</th>
             <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Sisa Stok Opname</th>
             <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Rekomendasi Belanja</th>
           </tr>
@@ -127,7 +127,8 @@ export default function ForecastingWarehousePage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [exportMode, setExportMode] = useState<'current_view' | 'all_sku' | 'critical_only'>('current_view');
   const [multiplier, setMultiplier] = useState(1.2);
-  const unitsLabel = "";
+  const formatRupiah = (value: number) =>
+    new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
 
   const fetchData = useCallback(async () => {
     try {
@@ -210,7 +211,7 @@ export default function ForecastingWarehousePage() {
       return {
         "No": idx + 1,
         "SKU / Bahan Baku": item.bahanBaku,
-        "Penggunaan Mingguan": item.penggunaanMingguan,
+        "Penjualan Mingguan WH": item.penggunaanMingguan,
         "Sisa Stok Opname": item.sisaStokOpname,
         "Rekomendasi Belanja": item.rekomendasiKirim,
       };
@@ -261,8 +262,8 @@ export default function ForecastingWarehousePage() {
             <div className="col-span-full bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded"><strong className="font-bold">Error:</strong><span className="ml-2">{error}</span></div>
           ) : displayedData && (
             <>
-              <SummaryCard title="Total Kebutuhan Mingguan" value={displayedData.summary.totalKebutuhanMingguan.toLocaleString("id-ID")} unit={unitsLabel} />
-              <SummaryCard title="Total Rekomendasi Belanja" value={displayedData.summary.totalRekomendasiKirim.toLocaleString("id-ID")} unit={unitsLabel} />
+              <SummaryCard title="Total Kebutuhan Mingguan" value={formatRupiah(displayedData.summary.totalKebutuhanMingguan)} />
+              <SummaryCard title="Total Rekomendasi Belanja" value={formatRupiah(displayedData.summary.totalRekomendasiKirim)} />
             </>
           )}
         </div>
