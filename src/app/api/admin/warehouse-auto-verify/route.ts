@@ -1,118 +1,142 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getPool } from "@/lib/database";
-import { readAuthFromRequestPerUserAsync } from "@/lib/auth";
+import { NextRequest, NextResponse } from 'next/server';
+import pool from '@/lib/db';
+import { readAuthFromRequestPerUserAsync } from '@/lib/auth';
 
-const SETTING_KEY = "AUTO_VERIFIED_WAREHOUSE_SALE";
+const SETTING_KEY = 'AUTO_VERIFIED_WAREHOUSE_SALE';
 
-function normalizeBool(value: unknown): boolean | null {
-  if (typeof value === "boolean") return value;
-  if (typeof value === "string") {
-    const v = value.trim().toLowerCase();
-    if (v === "true") return true;
-    if (v === "false") return false;
-  }
-  return null;
-}
-
-async function requireAdmin(req: NextRequest) {
-  const { user, error } = await readAuthFromRequestPerUserAsync(req);
-  if (error || !user) {
-    return { ok: false as const, response: NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 }) };
-  }
-
-  const role = String(user.role || "").toLowerCase().trim();
-  const allowed = role === "super admin" || role === "superadmin" || role === "admin" || role === "management";
-  if (!allowed) {
-    return { ok: false as const, response: NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 }) };
-  }
-
-  return { ok: true as const, user };
-}
-
-export async function GET(req: NextRequest) {
+// GET - Ambil setting auto-verify
+export async function GET(request: NextRequest) {
   try {
-    const auth = await requireAdmin(req);
-    if (!auth.ok) return auth.response;
+    // @ts-ignore
+    const { user, error } = await readAuthFromRequestPerUserAsync(request);
+    if (error || !user) {
+      return NextResponse.json(
+        { success: false, message: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
 
-    const pool = getPool();
-    const result = await pool.query(
-      `SELECT id, "key", "value", "type", description, created_at, updated_at, archived
-       FROM setting
-       WHERE "key" = $1
-       LIMIT 1`,
-      [SETTING_KEY]
-    );
+    const query = `
+      SELECT 
+        id,
+        key,
+        value,
+        type,
+        description,
+        created_at,
+        updated_at
+      FROM setting
+      WHERE key = $1 AND archived = FALSE
+      LIMIT 1
+    `;
 
-    if (result.rowCount === 0) {
+    const result = await pool.query(query, [SETTING_KEY]);
+
+    if (result.rows.length === 0) {
+      // Setting belum ada, return default false
       return NextResponse.json({
         success: true,
         data: {
-          id: null,
           key: SETTING_KEY,
-          value: "false",
-          type: "BOOLEAN",
-          description: null,
-          created_at: null,
-          updated_at: null,
-          archived: false,
-          exists: false,
-        },
+          value: 'false',
+          enabled: false,
+          exists: false
+        }
       });
     }
 
-    const row = result.rows[0];
+    const setting = result.rows[0];
+    const enabled = setting.value?.toLowerCase() === 'true';
+
     return NextResponse.json({
       success: true,
       data: {
-        ...row,
-        exists: true,
-      },
+        ...setting,
+        enabled
+      }
     });
-  } catch (error: any) {
-    console.error("❌ GET /api/admin/warehouse-auto-verify error:", error);
+
+  } catch (error) {
+    console.error('Error fetching auto-verify setting:', error);
     return NextResponse.json(
-      { success: false, message: "Internal Server Error" },
+      { success: false, error: 'Failed to fetch setting' },
       { status: 500 }
     );
   }
 }
 
-export async function PUT(req: NextRequest) {
+// PUT - Update setting auto-verify
+export async function PUT(request: NextRequest) {
   try {
-    const auth = await requireAdmin(req);
-    if (!auth.ok) return auth.response;
-
-    const pool = getPool();
-    const payload = await req.json().catch(() => ({}));
-
-    const desired = normalizeBool(payload?.value);
-    if (desired === null) {
+    // @ts-ignore
+    const { user, error } = await readAuthFromRequestPerUserAsync(request);
+    if (error || !user) {
       return NextResponse.json(
-        { success: false, message: "value harus boolean (true/false)" },
+        { success: false, message: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json();
+    const { enabled } = body;
+
+    if (typeof enabled !== 'boolean') {
+      return NextResponse.json(
+        { success: false, error: 'enabled must be a boolean' },
         { status: 400 }
       );
     }
 
-    const valueStr = desired ? "true" : "false";
+    const value = enabled ? 'true' : 'false';
 
-    const saved = await pool.query(
-      `INSERT INTO setting ("key", "value", "type", description, archived, updated_at)
-       VALUES ($1, $2, 'BOOLEAN', $3, FALSE, NOW())
-       ON CONFLICT ("key")
-       DO UPDATE SET
-         "value" = EXCLUDED."value",
-         "type" = 'BOOLEAN',
-         archived = FALSE,
-         updated_at = NOW()
-       RETURNING id, "key", "value", "type", description, created_at, updated_at, archived`,
-      [SETTING_KEY, valueStr, "Auto verified warehouse sale"]
-    );
+    // Check if setting exists
+    const checkQuery = `
+      SELECT id FROM setting
+      WHERE key = $1 AND archived = FALSE
+      LIMIT 1
+    `;
+    const checkResult = await pool.query(checkQuery, [SETTING_KEY]);
 
-    return NextResponse.json({ success: true, data: saved.rows[0] });
-  } catch (error: any) {
-    console.error("❌ PUT /api/admin/warehouse-auto-verify error:", error);
+    let result;
+    if (checkResult.rows.length === 0) {
+      // Insert new setting
+      const insertQuery = `
+        INSERT INTO setting (key, value, type, description, created_at, updated_at, archived)
+        VALUES ($1, $2, $3, $4, NOW(), NOW(), FALSE)
+        RETURNING id, key, value, type, description, created_at, updated_at
+      `;
+      result = await pool.query(insertQuery, [
+        SETTING_KEY,
+        value,
+        'BOOLEAN',
+        'Auto-verify warehouse sale transactions. If true, new transactions will be automatically verified. If false, transactions require manual verification.'
+      ]);
+    } else {
+      // Update existing setting
+      const updateQuery = `
+        UPDATE setting
+        SET value = $1, updated_at = NOW()
+        WHERE key = $2 AND archived = FALSE
+        RETURNING id, key, value, type, description, created_at, updated_at
+      `;
+      result = await pool.query(updateQuery, [value, SETTING_KEY]);
+    }
+
+    const setting = result.rows[0];
+
+    return NextResponse.json({
+      success: true,
+      message: `Auto-verify ${enabled ? 'enabled' : 'disabled'} successfully`,
+      data: {
+        ...setting,
+        enabled
+      }
+    });
+
+  } catch (error) {
+    console.error('Error updating auto-verify setting:', error);
     return NextResponse.json(
-      { success: false, message: "Internal Server Error" },
+      { success: false, error: 'Failed to update setting' },
       { status: 500 }
     );
   }
