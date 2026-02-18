@@ -27,11 +27,11 @@ const TotalBebanGudangChart = ({ data, }: { data: { name: string; value: number 
       <ResponsiveContainer width="100%" height={Math.max(200, data.length * 32)}>
         <BarChart
           data={data}
-          layout="vertical"   
+          layout="vertical"
           margin={{ top: 5, right: 10, left: 10, bottom: 5 }}
         >
           <XAxis type="number" hide />
-          <YAxis  
+          <YAxis
             type="category"
             dataKey="name"
             width={90}
@@ -83,6 +83,22 @@ export default function ForecastPage() {
       year: "numeric",
     });
   };
+
+  // Hitung rentang minggu ini (Senin – Minggu) berdasarkan waktu lokal Jakarta
+  const currentWeekRange = (() => {
+    const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+    const day = now.getDay(); // 0=Sun, 1=Mon, ...
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() + diffToMonday);
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
+    return {
+      start: monday.toLocaleDateString('id-ID', opts),
+      end: sunday.toLocaleDateString('id-ID', opts),
+    };
+  })();
 
   const [forecastLoading, setForecastLoading] = useState(false);
   const [forecastError, setForecastError] = useState<string | null>(null);
@@ -1001,8 +1017,8 @@ export default function ForecastPage() {
           wi.outlet_qty !== undefined && wi.outlet_qty !== null
             ? wi.outlet_qty
             : wi.opname_stock_qty !== undefined && wi.opname_stock_qty !== null
-            ? wi.opname_stock_qty
-            : 0;
+              ? wi.opname_stock_qty
+              : 0;
         const sisaOpname = Number(sisaOpnameRaw) || 0;
         const rawRekom = usage * multiplier - sisaOpname;
         const rekom = rawRekom > 0 ? rawRekom : 0;
@@ -1062,7 +1078,15 @@ export default function ForecastPage() {
       <div className="max-w-full mx-auto px-4 py-6 space-y-4">
         {/* Judul halaman */}
         <div className="flex items-center justify-between mb-2">
-          <h1 className="text-xl font-semibold text-gray-900">Forecast Outlet</h1>
+          <div className="flex flex-col gap-0.5">
+            <h1 className="text-xl font-semibold text-gray-900">Forecast Outlet</h1>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full w-fit bg-blue-50 text-blue-700 border border-blue-200">
+              <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              {currentWeekRange.start} – {currentWeekRange.end}
+            </span>
+          </div>
         </div>
 
         {/* Panel ringkasan */}
@@ -1267,10 +1291,10 @@ export default function ForecastPage() {
                           const q = outletSearch.trim().toLowerCase();
                           const filtered = q
                             ? outletList.filter((o: any) => {
-                                const name = (o.name || "").toString().toLowerCase();
-                                const code = (o.code || o.outlet_code || "").toString().toLowerCase();
-                                return name.includes(q) || code.includes(q);
-                              })
+                              const name = (o.name || "").toString().toLowerCase();
+                              const code = (o.code || o.outlet_code || "").toString().toLowerCase();
+                              return name.includes(q) || code.includes(q);
+                            })
                             : outletList;
 
                           if (filtered.length === 0) {
@@ -1388,7 +1412,7 @@ export default function ForecastPage() {
                         <td className="px-4 py-3 align-top">
                           <div className="flex items-start gap-2">
                             {row._isFirstForOutlet && (
-                              <div className="w-0.5 h-10 bg-emerald-400 rounded-full"/>
+                              <div className="w-0.5 h-10 bg-emerald-400 rounded-full" />
                             )}
                             <div>
                               <p className="text-sm font-semibold text-gray-900">
@@ -1467,7 +1491,7 @@ export default function ForecastPage() {
                     <span>Konservatif (1.0x)</span>
                     <span>Agresif (3.0x)</span>
                   </div>
-                </div>  
+                </div>
 
                 {/* Panel Total Beban Gudang */}
                 <div className={clsx("bg-white border border-gray-200 rounded-xl shadow-sm p-4 flex flex-col gap-3 transition-all", hasBebanGudang ? "min-h-[260px]" : "min-h-[120px]")}>
@@ -1478,17 +1502,17 @@ export default function ForecastPage() {
 
                     {/* Chart beban gudang berbasis total rekomendasi kirim semua outlet */}
                     <div className="flex items-center justify-center text-gray-400 text-xs rounded-lg">
-                    <TotalBebanGudangChart data={totalBebanGudangData} />
+                      <TotalBebanGudangChart data={totalBebanGudangData} />
                     </div>
 
                   </div>
                 </div>
-              </div>        
+              </div>
 
             </div>
           </div>
-        </div> 
-      </div>  
+        </div>
+      </div>
       {confirmAllOutletExport && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-lg shadow-lg p-4 sm:p-5 max-w-sm w-full mx-4">
@@ -1555,7 +1579,7 @@ export default function ForecastPage() {
           <div className="bg-white rounded-lg shadow-lg p-4 sm:p-5 max-w-md w-full mx-4">
             <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
               Pilih Outlet untuk Export
-            </h3> 
+            </h3>
             <div className="border rounded-md max-h-64 overflow-auto mb-4">
               {outletList.length === 0 ? (
                 <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
