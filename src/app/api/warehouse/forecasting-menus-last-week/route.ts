@@ -24,15 +24,46 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const startDateParam = url.searchParams.get("start_date");
+    const endDateParam = url.searchParams.get("end_date");
+
     const pool = getPool();
+
+    const queryParams: any[] = [outletId];
+    let boundsCte = "";
+
+    console.log(`[Forecasting] Outlet: ${outletId}, Start: ${startDateParam}, End: ${endDateParam}`);
+
+    if (startDateParam && endDateParam) {
+      // Jika ada parameter tanggal, gunakan tanggal tersebut (inklusif di awal, eksklusif di akhir untuk range)
+      // Namun biasanya filter tanggal UI adalah inclusive start & end.
+      // Kita asumsikan input 'YYYY-MM-DD'.
+      // Start: YYYY-MM-DD 00:00:00
+      // End: YYYY-MM-DD 23:59:59 (atau next day 00:00:00)
+
+      // Kita setup supaya end date mencakup hari tersebut sepenuhnya.
+      boundsCte = `
+        bounds AS (
+          SELECT
+            $2::timestamp AS week_start,
+            ($3::date + INTERVAL '1 day')::timestamp AS week_end
+        )
+      `;
+      queryParams.push(startDateParam, endDateParam);
+    } else {
+      // Default: Current Week (Monday to next Monday)
+      boundsCte = `
+        bounds AS (
+          SELECT
+            DATE_TRUNC('week', (NOW() AT TIME ZONE 'Asia/Jakarta')) AS week_start,
+            DATE_TRUNC('week', (NOW() AT TIME ZONE 'Asia/Jakarta')) + INTERVAL '7 days' AS week_end
+        )
+      `;
+    }
 
     const result = await pool.query(
       `
-      WITH bounds AS (
-        SELECT
-          DATE_TRUNC('week', (NOW() AT TIME ZONE 'Asia/Jakarta')) AS week_start,
-          DATE_TRUNC('week', (NOW() AT TIME ZONE 'Asia/Jakarta')) + INTERVAL '7 days' AS week_end
-      )
+      WITH ${boundsCte}
       SELECT
         ti.menu_id,
         SUM(ti.qty) AS total_qty
@@ -47,8 +78,10 @@ export async function GET(req: NextRequest) {
       GROUP BY ti.menu_id
       ORDER BY ti.menu_id
       `,
-      [outletId]
+      queryParams
     );
+
+    console.log(`[Forecasting] Result rows: ${result.rowCount}`);
 
     const menus = (result.rows || []).map((row) => ({
       menu_id: String(row.menu_id),

@@ -84,21 +84,27 @@ export default function ForecastPage() {
     });
   };
 
-  // Hitung rentang minggu ini (Senin – Minggu) berdasarkan waktu lokal Jakarta
-  const currentWeekRange = (() => {
+  // State untuk filter tanggal (Sales history / Forecasting period)
+  // Default: Minggu ini (Senin - Minggu)
+  const [startDate, setStartDate] = useState(() => {
     const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
-    const day = now.getDay(); // 0=Sun, 1=Mon, ...
+    const day = now.getDay();
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() + diffToMonday);
+    return monday.toLocaleDateString('en-CA'); // YYYY-MM-DD
+  });
+
+  const [endDate, setEndDate] = useState(() => {
+    const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+    const day = now.getDay();
     const diffToMonday = day === 0 ? -6 : 1 - day;
     const monday = new Date(now);
     monday.setDate(now.getDate() + diffToMonday);
     const sunday = new Date(monday);
     sunday.setDate(monday.getDate() + 6);
-    const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
-    return {
-      start: monday.toLocaleDateString('id-ID', opts),
-      end: sunday.toLocaleDateString('id-ID', opts),
-    };
-  })();
+    return sunday.toLocaleDateString('en-CA'); // YYYY-MM-DD
+  });
 
   const [forecastLoading, setForecastLoading] = useState(false);
   const [forecastError, setForecastError] = useState<string | null>(null);
@@ -897,7 +903,7 @@ export default function ForecastPage() {
           let usageMap: Map<string, number> | null = null;
           try {
             const menusRes = await fetch(
-              `/api/warehouse/forecasting-menus-last-week?outlet_id=${outletId}`
+              `/api/warehouse/forecasting-menus-last-week?outlet_id=${outletId}&start_date=${startDate}&end_date=${endDate}`
             );
             const menusJson = await menusRes.json().catch(() => null);
 
@@ -996,7 +1002,7 @@ export default function ForecastPage() {
     };
 
     fetchForecasting();
-  }, [selectedOutletIds]);
+  }, [selectedOutletIds, startDate, endDate]);
 
   const recommendationRows = (() => {
     const rows: any[] = [];
@@ -1009,11 +1015,14 @@ export default function ForecastPage() {
           _outletId: out.outletId,
           _outletName: out.outletName,
           _isFirstForOutlet: true,
+          _isEmptyRow: true,
           _opnameDate: out.opnameDate,
           item_name: "(Belum ada data stock opname bahan baku minggu ini)",
           unit_name: "",
           _usage: 0,
           _sisaOpname: 0,
+          _countedStock: 0,
+          _selisih: 0,
           _rekomendasi: 0,
         });
         continue;
@@ -1103,12 +1112,6 @@ export default function ForecastPage() {
         <div className="flex items-center justify-between mb-2">
           <div className="flex flex-col gap-0.5">
             <h1 className="text-xl font-semibold text-gray-900">Forecast Outlet</h1>
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full w-fit bg-blue-50 text-blue-700 border border-blue-200">
-              <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              {currentWeekRange.start} – {currentWeekRange.end}
-            </span>
           </div>
         </div>
 
@@ -1133,9 +1136,9 @@ export default function ForecastPage() {
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="#000000"
-                  stroke-width="1"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
+                  strokeWidth="1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
                   <path d="M3 21l18 0" />
                   <path d="M3 7v1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1h-18l2 -4h14l2 4" />
@@ -1190,7 +1193,7 @@ export default function ForecastPage() {
 
         {/* Rekomendasi Pengiriman Per Outlet */}
         <div className="flex flex-col lg:flex-row gap-4 items-start">
-          <div className="flex-1 bg-white border border-gray-200 rounded-xl shadow-sm overflow-visible">
+          <div className="flex-1 min-w-0 bg-white border border-gray-200 rounded-xl shadow-sm overflow-visible">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between px-4 py-3 border-b border-gray-100 gap-3 lg:gap-4">
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 flex-1">
                 <h2 className="text-sm sm:text-base font-semibold text-gray-900">
@@ -1395,10 +1398,29 @@ export default function ForecastPage() {
                       <br />
                       <span className="text-[10px] font-normal">(Sistem)</span>
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold">
-                      Stok Opname
-                      <br />
-                      <span className="text-[10px] font-normal">(Mingguan)</span>
+                    <th className="px-4 py-3 text-center font-semibold min-w-[140px]">
+                      <div className="flex flex-col gap-1">
+                        <span>
+                          Stok Opname
+                          <br />
+                          <span className="text-[10px] font-normal">(Mingguan)</span>
+                        </span>
+                        {/* Filter Tanggal */}
+                        <div className="flex flex-col gap-1 mt-1">
+                          <input
+                            type="date"
+                            value={startDate}
+                            onChange={(e) => setStartDate(e.target.value)}
+                            className="w-full text-[10px] px-1 py-0.5 border border-gray-300 rounded"
+                          />
+                          <input
+                            type="date"
+                            value={endDate}
+                            onChange={(e) => setEndDate(e.target.value)}
+                            className="w-full text-[10px] px-1 py-0.5 border border-gray-300 rounded"
+                          />
+                        </div>
+                      </div>
                     </th>
                     <th className="px-4 py-3 text-center font-semibold">
                       Selisih
@@ -1461,48 +1483,62 @@ export default function ForecastPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3 align-top">
-                          <div className="space-y-1">
-                            <p className="text-sm text-gray-800">
-                              {row.item_name || "(Tanpa nama)"}
-                            </p>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 align-top text-center">
-                          <div className="space-y-1 text-gray-800">
-                            <p>{row.unit_name || ""}</p>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 align-top text-center">
-                          <div className="space-y-1 text-gray-800">
-                            <p>{row._usage.toFixed(2)}</p>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 align-top text-center">
-                          <div className="space-y-1 text-gray-800 font-medium">
-                            <p>{row._sisaOpname.toFixed(2)}</p>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 align-top text-center">
-                          <div className="space-y-1 text-blue-700 font-bold">
-                            <p>{row._countedStock.toFixed(2)}</p>
-                            {row._opnameDate && (
-                              <p className="text-[10px] text-gray-400 font-normal">
-                                {formatDateID(row._opnameDate)}
-                              </p>
-                            )}
-                          </div>
-                        </td>
-                        <td className={`px-4 py-3 align-top text-center font-bold ${row._selisih < 0 ? "text-red-600" : "text-gray-700"}`}>
-                          <div className="space-y-1">
-                            <p>{row._selisih.toFixed(2)}</p>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 align-top text-center">
-                          <div className="space-y-1 text-emerald-600 font-semibold">
-                            <p>{row._rekomendasi.toFixed(2)}</p>
-                          </div>
-                        </td>
+                        {row._isEmptyRow ? (
+                          <td
+                            colSpan={7}
+                            className="px-4 py-3 align-middle text-center text-gray-400 italic text-sm bg-gray-50/30"
+                          >
+                            (Belum ada data stock opname bahan baku minggu ini)
+                          </td>
+                        ) : (
+                          <>
+                            <td className="px-4 py-3 align-top">
+                              <div className="space-y-1">
+                                <p className="text-sm text-gray-800">
+                                  {row.item_name || "(Tanpa nama)"}
+                                </p>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 align-top text-center">
+                              <div className="space-y-1 text-gray-800">
+                                <p>{row.unit_name || ""}</p>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 align-top text-center">
+                              <div className="space-y-1 text-gray-800">
+                                <p>{row._usage.toFixed(2)}</p>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 align-top text-center">
+                              <div className="space-y-1 text-gray-800 font-medium">
+                                <p>{row._sisaOpname.toFixed(2)}</p>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 align-top text-center">
+                              <div className="space-y-1 text-blue-700 font-bold">
+                                <p>{row._countedStock.toFixed(2)}</p>
+                                {row._opnameDate && (
+                                  <p className="text-[10px] text-gray-400 font-normal">
+                                    {formatDateID(row._opnameDate)}
+                                  </p>
+                                )}
+                              </div>
+                            </td>
+                            <td
+                              className={`px-4 py-3 align-top text-center font-bold ${row._selisih < 0 ? "text-red-600" : "text-gray-700"
+                                }`}
+                            >
+                              <div className="space-y-1">
+                                <p>{row._selisih.toFixed(2)}</p>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 align-top text-center">
+                              <div className="space-y-1 text-emerald-600 font-semibold">
+                                <p>{row._rekomendasi.toFixed(2)}</p>
+                              </div>
+                            </td>
+                          </>
+                        )}
                       </tr>
                     ))
                   )}
@@ -1512,187 +1548,190 @@ export default function ForecastPage() {
           </div>
 
           {/* Panel Multiplier Factor & Total Beban Gudang (KANAN, hanya lg+) */}
-          <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
-            <div className="max-w-full mx-auto space-y-6">
-              <div className="hidden lg:flex w-full lg:w-80 flex-col gap-4">
-                <div className="bg-emerald-100 border border-emerald-200 h-30 rounded-xl px-4 py-4 flex flex-col gap-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-emerald-900">
-                      Multiplier Factor
-                    </span>
-                    <span className="text-lg font-bold text-emerald-700">
-                      {multiplier.toFixed(1)}x
-                    </span>
-                  </div>
-
-                  <input
-                    type="range"
-                    min={1}
-                    max={3}
-                    step={0.1}
-                    value={multiplier}
-                    onChange={(e) => setMultiplier(parseFloat(e.target.value))}
-                    className="w-full h-2 bg-emerald-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
-                  />
-
-                  <div className="flex justify-between text-xs text-emerald-700">
-                    <span>Konservatif (1.0x)</span>
-                    <span>Agresif (3.0x)</span>
-                  </div>
-                </div>
-
-                {/* Panel Total Beban Gudang */}
-                <div className={clsx("bg-white border border-gray-200 rounded-xl shadow-sm p-4 flex flex-col gap-3 transition-all", hasBebanGudang ? "min-h-[260px]" : "min-h-[120px]")}>
-                  <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4 flex flex-col gap-3">
-                    <h3 className="text-sm font-semibold text-gray-900">
-                      Total Beban Gudang
-                    </h3>
-
-                    {/* Chart beban gudang berbasis total rekomendasi kirim semua outlet */}
-                    <div className="flex items-center justify-center text-gray-400 text-xs rounded-lg">
-                      <TotalBebanGudangChart data={totalBebanGudangData} />
-                    </div>
-
-                  </div>
-                </div>
+          <div className="hidden lg:flex w-72 xl:w-80 flex-col gap-4 shrink-0">
+            <div className="bg-emerald-100 border border-emerald-200 rounded-xl px-4 py-4 flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-emerald-900">
+                  Multiplier Factor
+                </span>
+                <span className="text-lg font-bold text-emerald-700">
+                  {multiplier.toFixed(1)}x
+                </span>
               </div>
 
+              <input
+                type="range"
+                min={1}
+                max={3}
+                step={0.1}
+                value={multiplier}
+                onChange={(e) => setMultiplier(parseFloat(e.target.value))}
+                className="w-full h-2 bg-emerald-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
+              />
+
+              <div className="flex justify-between text-xs text-emerald-700">
+                <span>Konservatif (1.0x)</span>
+                <span>Agresif (3.0x)</span>
+              </div>
+            </div>
+
+            {/* Panel Total Beban Gudang */}
+            <div
+              className={clsx(
+                "bg-white border border-gray-200 rounded-xl shadow-sm p-4 flex flex-col gap-3 transition-all",
+                hasBebanGudang ? "min-h-[260px]" : "min-h-[120px]"
+              )}
+            >
+              <h3 className="text-sm font-semibold text-gray-900">
+                Total Beban Gudang
+              </h3>
+
+              {/* Chart beban gudang berbasis total rekomendasi kirim semua outlet */}
+              <div className="flex items-center justify-center text-gray-400 text-xs rounded-lg flex-1">
+                <TotalBebanGudangChart data={totalBebanGudangData} />
+              </div>
             </div>
           </div>
         </div>
       </div>
-      {confirmAllOutletExport && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-lg shadow-lg p-4 sm:p-5 max-w-sm w-full mx-4">
-            <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
-              Export Semua Outlet
-            </h3>
-            <p className="text-xs sm:text-sm text-gray-700 mb-4">
-              Apakah Anda yakin ingin melakukan eksport?
-            </p>
-            <div className="flex justify-end gap-2 text-xs sm:text-sm">
-              <button
-                type="button"
-                className="px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-100"
-                onClick={() => setConfirmAllOutletExport(false)}
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                className="px-3 py-1.5 rounded-md bg-indigo-600 text-white font-semibold hover:bg-indigo-700"
-                onClick={handleExportAllOutlet}
-              >
-                Iya, Export
-              </button>
+      {
+        confirmAllOutletExport && (
+          <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
+            <div className="bg-white rounded-lg shadow-lg p-4 sm:p-5 max-w-sm w-full mx-4">
+              <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
+                Export Semua Outlet
+              </h3>
+              <p className="text-xs sm:text-sm text-gray-700 mb-4">
+                Apakah Anda yakin ingin melakukan eksport?
+              </p>
+              <div className="flex justify-end gap-2 text-xs sm:text-sm">
+                <button
+                  type="button"
+                  className="px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-100"
+                  onClick={() => setConfirmAllOutletExport(false)}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  className="px-3 py-1.5 rounded-md bg-indigo-600 text-white font-semibold hover:bg-indigo-700"
+                  onClick={handleExportAllOutlet}
+                >
+                  Iya, Export
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
-      {confirmTotalBahanExport && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-lg shadow-lg p-4 sm:p-5 max-w-sm w-full mx-4">
-            <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
-              Export Total Bahan Baku Minggu Ini
-            </h3>
-            <p className="text-xs sm:text-sm text-gray-700 mb-4">
-              Apakah Anda yakin ingin melakukan eksport?
-            </p>
-            <div className="flex justify-end gap-2 text-xs sm:text-sm">
-              <button
-                type="button"
-                className="px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-100"
-                onClick={() => setConfirmTotalBahanExport(false)}
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                className="px-3 py-1.5 rounded-md bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
-                onClick={() => {
-                  handleExportTotalBahan();
-                  setConfirmTotalBahanExport(false);
-                }}
-              >
-                Iya, Export
-              </button>
+      {
+        confirmTotalBahanExport && (
+          <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
+            <div className="bg-white rounded-lg shadow-lg p-4 sm:p-5 max-w-sm w-full mx-4">
+              <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
+                Export Total Bahan Baku Minggu Ini
+              </h3>
+              <p className="text-xs sm:text-sm text-gray-700 mb-4">
+                Apakah Anda yakin ingin melakukan eksport?
+              </p>
+              <div className="flex justify-end gap-2 text-xs sm:text-sm">
+                <button
+                  type="button"
+                  className="px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-100"
+                  onClick={() => setConfirmTotalBahanExport(false)}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  className="px-3 py-1.5 rounded-md bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
+                  onClick={() => {
+                    handleExportTotalBahan();
+                    setConfirmTotalBahanExport(false);
+                  }}
+                >
+                  Iya, Export
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
-      {showPerOutletExportModal && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-lg shadow-lg p-4 sm:p-5 max-w-md w-full mx-4">
-            <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
-              Pilih Outlet untuk Export
-            </h3>
-            <div className="border rounded-md max-h-64 overflow-auto mb-4">
-              {outletList.length === 0 ? (
-                <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
-                  Tidak ada data outlet.
-                </div>
-              ) : (
-                <ul className="divide-y divide-gray-100">
-                  {outletList.map((o: any) => {
-                    const id = String(o.id);
-                    const checked = perOutletExportIds.includes(id);
-                    return (
-                      <li
-                        key={id}
-                        className="px-3 py-2 text-[11px] sm:text-xs flex items-center justify-between gap-2 hover:bg-gray-50"
-                      >
-                        <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => {
-                              setPerOutletExportIds((prev) =>
-                                prev.includes(id)
-                                  ? prev.filter((v) => v !== id)
-                                  : [...prev, id]
-                              );
-                            }}
-                            className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500 flex-shrink-0"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <div className="font-medium text-gray-800 truncate">
-                              {o.name || "(Tanpa nama)"}
+      {
+        showPerOutletExportModal && (
+          <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
+            <div className="bg-white rounded-lg shadow-lg p-4 sm:p-5 max-w-md w-full mx-4">
+              <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
+                Pilih Outlet untuk Export
+              </h3>
+              <div className="border rounded-md max-h-64 overflow-auto mb-4">
+                {outletList.length === 0 ? (
+                  <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
+                    Tidak ada data outlet.
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-gray-100">
+                    {outletList.map((o: any) => {
+                      const id = String(o.id);
+                      const checked = perOutletExportIds.includes(id);
+                      return (
+                        <li
+                          key={id}
+                          className="px-3 py-2 text-[11px] sm:text-xs flex items-center justify-between gap-2 hover:bg-gray-50"
+                        >
+                          <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => {
+                                setPerOutletExportIds((prev) =>
+                                  prev.includes(id)
+                                    ? prev.filter((v) => v !== id)
+                                    : [...prev, id]
+                                );
+                              }}
+                              className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500 flex-shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="font-medium text-gray-800 truncate">
+                                {o.name || "(Tanpa nama)"}
+                              </div>
+                              <div className="text-[10px] text-gray-500 truncate">
+                                Kode: {o.code || o.outlet_code || "-"}
+                              </div>
                             </div>
-                            <div className="text-[10px] text-gray-500 truncate">
-                              Kode: {o.code || o.outlet_code || "-"}
-                            </div>
-                          </div>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-            <div className="flex justify-end gap-2 text-xs sm:text-sm">
-              <button
-                type="button"
-                className="px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-100"
-                onClick={() => setShowPerOutletExportModal(false)}
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                className="px-3 py-1.5 rounded-md bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
-                onClick={async () => {
-                  await handleExportPerOutlet(perOutletExportIds);
-                  setShowPerOutletExportModal(false);
-                }}
-              >
-                Export
-              </button>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+              <div className="flex justify-end gap-2 text-xs sm:text-sm">
+                <button
+                  type="button"
+                  className="px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-100"
+                  onClick={() => setShowPerOutletExportModal(false)}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  className="px-3 py-1.5 rounded-md bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
+                  onClick={async () => {
+                    await handleExportPerOutlet(perOutletExportIds);
+                    setShowPerOutletExportModal(false);
+                  }}
+                >
+                  Export
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
-    </div>
+        )
+      }
+    </div >
   );
 }
