@@ -42,8 +42,8 @@ interface DetailItem {
 }
 
 interface ForecastData {
-  current: { summary: SummaryData; details: DetailItem[] };
-  last: { summary: SummaryData; details: DetailItem[] };
+  current: { summary: SummaryData; details: DetailItem[]; dateRange: { startDate: string; endDate: string } };
+  last: { summary: SummaryData; details: DetailItem[]; dateRange: { startDate: string; endDate: string } };
 }
 
 // --- HEAVY TABLE COMPONENT (MEMOIZED) ---
@@ -129,6 +129,13 @@ export default function ForecastingWarehousePage() {
   const [multiplier, setMultiplier] = useState(1.2);
   const formatRupiah = (value: number) =>
     new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+
+  const formatDateRange = (startIso: string, endIso: string) => {
+    const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' };
+    const start = new Date(startIso).toLocaleDateString('id-ID', opts);
+    const end = new Date(endIso).toLocaleDateString('id-ID', opts);
+    return `${start} – ${end}`;
+  };
 
   const fetchData = useCallback(async () => {
     try {
@@ -236,8 +243,21 @@ export default function ForecastingWarehousePage() {
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
       <div className="max-w-full mx-auto space-y-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-xl font-semibold text-gray-900 truncate">Forecast Warehouse</h1>
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-0.5">
+            <h1 className="text-xl font-semibold text-gray-900 truncate">Forecast Warehouse</h1>
+            {data && (
+              <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full w-fit ${view === 'current'
+                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                  : 'bg-gray-100 text-gray-600 border border-gray-200'
+                }`}>
+                <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                {formatDateRange(data[view].dateRange.startDate, data[view].dateRange.endDate)}
+              </span>
+            )}
+          </div>
           <div className="flex-shrink-0 max-[450px]:hidden">
             <div className="flex items-center border border-gray-300 rounded-lg p-0.5 bg-gray-100">
               <button onClick={() => setView('current')} className={`px-3 py-1 text-sm sm:px-3 sm:text-sm font-semibold rounded-md transition-colors ${view === 'current' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:bg-gray-200'}`}>

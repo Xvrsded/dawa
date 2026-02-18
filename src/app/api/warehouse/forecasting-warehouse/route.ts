@@ -304,10 +304,18 @@ export async function GET(req: NextRequest) {
         current: {
           summary: currentWeekData.summary,
           details: currentWeekData.detailedItems,
+          dateRange: {
+            startDate: startOfWeek.toISOString(),
+            endDate: new Date(endOfWeek.getTime() - 1).toISOString(),
+          },
         },
         last: {
           summary: lastWeekData.summary,
           details: lastWeekData.detailedItems,
+          dateRange: {
+            startDate: startOfLastWeek.toISOString(),
+            endDate: new Date(endOfLastWeek.getTime() - 1).toISOString(),
+          },
         },
       },
     });
