@@ -75,22 +75,132 @@ export default function MasterSettingSOPage() {
     return "";
   };
 
+  const fetchSchedules = async () => {
+    try {
+      // setPageLoading(true); // Optional: Loading state handled per UI feedback
+      const res = await fetch("/api/warehouse/so-date");
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !Array.isArray(json.data)) return;
+
+      const buildTanggalDisplay = (row: any): string => {
+        if (row.schedule_type === "harian" && row.day_of_week) return String(row.day_of_week);
+        if (row.schedule_type === "tanggal" && row.day_of_month) {
+          const d = Number(row.day_of_month);
+          return Number.isNaN(d) ? String(row.day_of_month) : String(d);
+        }
+        if (row.schedule_type === "akhir_bulan") {
+          return row.end_of_month_day ? String(row.end_of_month_day) : "Akhir Bulan";
+        }
+        return "-";
+      };
+
+      const mapped = (json.data as any[])
+        .map((row) => {
+          const code = String(row.so_category_code || row.so_category || "").toLowerCase();
+          const kategori = (() => {
+            if (code === "bahan_baku_harian" || code === "bahan_baku_mingguan") return "Bahan Baku";
+            if (code === "peralatan_bulanan") return "Peralatan";
+            if (code === "besar_rutin") return "Besar Rutin";
+            if (code === "besar_khusus") return "Besar Khusus";
+            return "";
+          })();
+
+          if (!kategori) return null;
+
+          const nama = (() => {
+            if (kategori === "Bahan Baku") return "SO Bahan Baku";
+            if (kategori === "Peralatan") return "SO Peralatan";
+            if (kategori === "Besar Rutin") return "SO Besar Rutin";
+            if (kategori === "Besar Khusus") return "SO Besar Khusus";
+            return "SO";
+          })();
+
+          return {
+            id: String(row.id),
+            nama,
+            kategori,
+            soCategoryCode: code,
+            tanggalDisplay: buildTanggalDisplay(row),
+            scheduleType: (row.schedule_type as "harian" | "tanggal" | "akhir_bulan") || "harian",
+            isActive: row.is_active === true,
+          };
+        })
+        .filter(Boolean) as any[];
+
+      // Inject Virtual Rows 1-31 for specific categories
+      const targets = ["peralatan_bulanan", "besar_rutin", "besar_khusus"];
+      targets.forEach((code) => {
+        const existingDays = new Set(
+          mapped
+            .filter((r) => r.soCategoryCode === code && r.scheduleType === 'tanggal') // Only check existing 'tanggal' types
+            .map((r) => r.tanggalDisplay)
+        );
+
+        const catLabel = code === "peralatan_bulanan" ? "Peralatan" : code === "besar_rutin" ? "Besar Rutin" : "Besar Khusus";
+        const soName = code === "peralatan_bulanan" ? "SO Peralatan" : code === "besar_rutin" ? "SO Besar Rutin" : "SO Besar Khusus";
+
+        for (let i = 1; i <= 31; i++) {
+          const day = String(i);
+          if (!existingDays.has(day)) {
+            mapped.push({
+              id: `virtual-${code}-${day}`,
+              nama: soName,
+              kategori: catLabel,
+              soCategoryCode: code,
+              tanggalDisplay: day,
+              scheduleType: "tanggal",
+              isActive: false,
+            });
+          }
+        }
+      });
+
+      setSoSchedules(mapped);
+    } catch (e) {
+      console.error("Error fetching schedules:", e);
+    } finally {
+      setPageLoading(false);
+    }
+  };
+
   const toggleScheduleActive = async (row: any) => {
     const newValue = !row.isActive;
+
+    // Optimistic Update
     setSoSchedules((prev) =>
       prev.map((r) => (r.id === row.id ? { ...r, isActive: newValue } : r))
     );
 
     setSaving(true);
     try {
-      await fetch("/api/warehouse/so-date", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({ id: row.id, is_active: newValue }),
-      });
+      if (row.id.startsWith("virtual-")) {
+        // Create new schedule
+        const dayOfMonth = parseInt(row.tanggalDisplay);
+        await fetch("/api/warehouse/so-date", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            so_category: row.soCategoryCode,
+            schedule_type: "tanggal",
+            day_of_month: dayOfMonth,
+          }),
+        });
+        // Reload to get real ID
+        await fetchSchedules();
+      } else {
+        // Update existing
+        await fetch("/api/warehouse/so-date", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({ id: row.id, is_active: newValue }),
+        });
+      }
     } catch (e) {
       console.error("Auto-save jadwal gagal:", e);
     } finally {
@@ -332,164 +442,7 @@ export default function MasterSettingSOPage() {
   }, []);
 
   useEffect(() => {
-    const loadInitialSchedules = async () => {
-      try {
-        const res = await fetch("/api/warehouse/so-date");
-        const json = await res.json().catch(() => null);
-        if (!res.ok || !json?.success || !Array.isArray(json.data)) return;
-
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = now.getMonth() + 1; // 1-12
-
-        const buildTanggalDisplay = (row: any): string => {
-          if (row.schedule_type === "harian" && row.day_of_week) {
-            return String(row.day_of_week);
-          }
-
-          if (row.schedule_type === "tanggal" && row.day_of_month) {
-            const d = Number(row.day_of_month);
-            return Number.isNaN(d) ? String(row.day_of_month) : String(d);
-          }
-
-          if (row.schedule_type === "akhir_bulan") {
-            if (row.end_of_month_day) {
-              const d = Number(row.end_of_month_day);
-              return Number.isNaN(d) ? String(row.end_of_month_day) : String(d);
-            }
-            return "Akhir Bulan";
-          }
-
-          return "-";
-        };
-
-        const mapped = (json.data as any[])
-          .map((row) => {
-            const code = String(row.so_category_code || row.so_category || "").toLowerCase();
-            const kategori = (() => {
-              if (code === "bahan_baku_harian" || code === "bahan_baku_mingguan") {
-                return "Bahan Baku" as const;
-              }
-              if (code === "peralatan_bulanan") return "Peralatan" as const;
-              if (code === "besar_rutin") return "Besar Rutin" as const;
-              if (code === "besar_khusus") return "Besar Khusus" as const;
-              return "";
-            })();
-
-            if (!kategori) return null;
-
-            const nama = (() => {
-              if (kategori === "Bahan Baku") return "SO Bahan Baku";
-              if (kategori === "Peralatan") return "SO Peralatan";
-              if (kategori === "Besar Rutin") return "SO Besar Rutin";
-              if (kategori === "Besar Khusus") return "SO Besar Khusus";
-              return "SO";
-            })();
-
-            return {
-              id: String(row.id),
-              nama,
-              kategori,
-              soCategoryCode: code,
-              tanggalDisplay: buildTanggalDisplay(row),
-              scheduleType: (row.schedule_type as "harian" | "tanggal" | "akhir_bulan") || "harian",
-              isActive: row.is_active === true,
-            };
-          })
-          .filter(Boolean) as {
-            id: string;
-            nama: string;
-            kategori: string;
-            tanggalDisplay: string;
-            scheduleType: "harian" | "tanggal" | "akhir_bulan";
-            isActive: boolean;
-            soCategoryCode: string;
-          }[];
-
-        let changed = false;
-        const next = mapped.map((row) => ({ ...row }));
-
-        const applyDefaultForKategori = (
-          kategori: string,
-          scheduleType: "harian" | "tanggal" | "akhir_bulan",
-          matcher: (row: { tanggalDisplay: string }) => boolean,
-          requireNoActive: boolean = true
-        ) => {
-          const rowsForKategori = next.filter(
-            (r) => r.kategori === kategori && r.scheduleType === scheduleType
-          );
-          if (!rowsForKategori.length) return;
-
-          if (requireNoActive) {
-            const hasActive = rowsForKategori.some((r) => r.isActive);
-            if (hasActive) return;
-          }
-
-          rowsForKategori.forEach((r) => {
-            if (matcher(r)) {
-              r.isActive = true;
-              changed = true;
-            }
-          });
-        };
-
-        const defaultHari = new Set(["Jumat", "Sabtu", "Minggu"]);
-        applyDefaultForKategori("Bahan Baku", "harian", (r) =>
-          defaultHari.has((r.tanggalDisplay || "").trim())
-        );
-        applyDefaultForKategori("Peralatan", "harian", (r) =>
-          defaultHari.has((r.tanggalDisplay || "").trim())
-        );
-
-        const defaultTanggalRutin = new Set(["28", "29", "30", "31", "1"]);
-        applyDefaultForKategori(
-          "Besar Rutin",
-          "tanggal",
-          (r) => defaultTanggalRutin.has((r.tanggalDisplay || "").trim()),
-          false
-        );
-
-        applyDefaultForKategori("Besar Khusus", "tanggal", (r) => {
-          const val = (r.tanggalDisplay || "").trim();
-          const n = Number(val);
-          return Number.isFinite(n) && n >= 1 && n <= 31;
-        });
-
-        setSoSchedules(next);
-
-        if (changed) {
-          try {
-            const uuidRegex = /^[0-9a-fA-F-]{36}$/;
-            const payloads = next
-              .filter((row) => uuidRegex.test(row.id))
-              .map((row) => ({ id: row.id, is_active: row.isActive }));
-
-            await Promise.all(
-              payloads.map((p) =>
-                fetch("/api/warehouse/so-date", {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/json",
-                    Accept: "application/json",
-                  },
-                  body: JSON.stringify(p),
-                }).catch(() => undefined)
-              )
-            );
-
-            setLeftScheduleDirty(false);
-          } catch (e) {
-            console.error("Auto-save default jadwal SO gagal:", e);
-          }
-        }
-      } catch (e) {
-        console.error("Error loading initial SO schedules from /api/warehouse/so-date:", e);
-      } finally {
-        setPageLoading(false);
-      }
-    };
-
-    loadInitialSchedules();
+    fetchSchedules();
   }, []);
 
   useEffect(() => {
@@ -659,15 +612,15 @@ export default function MasterSettingSOPage() {
 
     if (kategoriMain === "Peralatan") {
       setLeftKategoriFilter("Peralatan");
-      setLeftScheduleType("akhir_bulan");
-      if (activeCode) updateActiveScheduleType(activeCode, "akhir_bulan");
+      setLeftScheduleType("tanggal");
+      if (activeCode) updateActiveScheduleType(activeCode, "tanggal");
       return;
     }
 
     if (kategoriMain === "Besar" && kategoriSub === "Rutin") {
       setLeftKategoriFilter("Besar Rutin");
-      setLeftScheduleType("akhir_bulan");
-      if (activeCode) updateActiveScheduleType(activeCode, "akhir_bulan");
+      setLeftScheduleType("tanggal");
+      if (activeCode) updateActiveScheduleType(activeCode, "tanggal");
       return;
     }
 
@@ -815,7 +768,7 @@ export default function MasterSettingSOPage() {
                       SO Peralatan
                     </div>
                     {[
-                      { label: "Bulanan", value: "Peralatan", code: "peralatan_bulanan", type: "akhir_bulan" },
+                      { label: "Bulanan", value: "Peralatan", code: "peralatan_bulanan", type: "tanggal" },
                     ].map((item) => (
                       <button
                         key={item.value}
@@ -843,7 +796,7 @@ export default function MasterSettingSOPage() {
                       SO Besar
                     </div>
                     {[
-                      { label: "Laporan Rutin", value: "Besar Rutin", code: "besar_rutin", type: "akhir_bulan" },
+                      { label: "Laporan Rutin", value: "Besar Rutin", code: "besar_rutin", type: "tanggal" },
                       { label: "Laporan Khusus", value: "Besar Khusus", code: "besar_khusus", type: "tanggal" },
                     ].map((item) => (
                       <button

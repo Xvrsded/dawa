@@ -58,6 +58,7 @@ export default function ForecastPage() {
   const [outletList, setOutletList] = useState<any[]>([]);
   const [outletLoading, setOutletLoading] = useState(false);
   const [outletSearch, setOutletSearch] = useState("");
+  const autoFilteredSinceMount = useRef(false);
   const [selectedOutletIds, setSelectedOutletIds] = useState<string[]>([]);
   const [showOutletFilter, setShowOutletFilter] = useState(false);
   const outletFilterRef = useRef<HTMLDivElement | null>(null);
@@ -848,146 +849,148 @@ export default function ForecastPage() {
         setForecastOutlets([]);
 
         if (!selectedOutletIds.length) {
+          setForecastLoading(false);
           return;
         }
 
-        const results: {
-          outletId: string;
-          outletName: string;
-          items: any[];
-          opnameItems: any[];
-          totalOutletActive: number | null;
-          usageMap: Map<string, number> | null;
-          opnameDate: string | null;
-        }[] = [];
-
-        for (const outletId of selectedOutletIds) {
-          const params = new URLSearchParams();
-          params.append("outlet_id", outletId);
-          // Gunakan kode kategori spesifik untuk SO Bahan Baku Harian,
-          // agar stok opname tidak tercampur dengan SO Besar.
-          params.append("opname_type", "bahan_baku_harian");
-
-          const url = "/api/warehouse/forecasting" +
-            (params.toString() ? `?${params.toString()}` : "");
-
-          const res = await fetch(url);
-          const json = await res.json().catch(() => null);
-
-          if (!res.ok || json?.success === false) {
-            throw new Error(json?.message || json?.error || "Gagal mengambil data forecasting");
-          }
-
-          const data = json?.data || {};
-          const outletsData = data.outlets || {};
-          const itemsData = Array.isArray(data.warehouse_items) ? data.warehouse_items : [];
-          const latestOpname = data.latest_opname || null;
-
-          const totalActive =
-            typeof outletsData.total_active === "number"
-              ? outletsData.total_active
-              : null;
-
-          let outletName = "";
-          const list = Array.isArray(outletsData.list) ? outletsData.list : [];
-          const fromList = list.find((o: any) => String(o.id) === String(outletId));
-          if (fromList?.name) outletName = String(fromList.name);
-          if (!outletName && latestOpname?.outlet_name) {
-            outletName = String(latestOpname.outlet_name);
-          }
-
-          // Panggil API forecasting-menus-last-week untuk mengambil rata-rata
-          // penjualan (qty) per menu selama 7 hari terakhir di outlet ini,
-          // lalu gunakan data tersebut sebagai input ke forecasting-usage
-          // untuk menghitung usage per item.
-          let usageMap: Map<string, number> | null = null;
+        const promises = selectedOutletIds.map(async (outletId) => {
           try {
-            const menusRes = await fetch(
-              `/api/warehouse/forecasting-menus-last-week?outlet_id=${outletId}&start_date=${startDate}&end_date=${endDate}`
-            );
-            const menusJson = await menusRes.json().catch(() => null);
+            const params = new URLSearchParams();
+            params.append("outlet_id", outletId);
+            // Gunakan kode kategori spesifik untuk SO Bahan Baku Harian,
+            // agar stok opname tidak tercampur dengan SO Besar.
+            params.append("opname_type", "bahan_baku_harian");
 
-            const menusForecast =
-              menusRes.ok && menusJson?.success !== false && menusJson?.data?.menus
-                ? (menusJson.data.menus as { menu_id: string; qty: number }[])
-                : [];
+            const url = "/api/warehouse/forecasting" + (params.toString() ? `?${params.toString()}` : "");
 
-            if (Array.isArray(menusForecast) && menusForecast.length > 0) {
-              const normalizedMenus = menusForecast
-                .map((m) => ({
-                  menu_id: String(m.menu_id || ""),
-                  qty: Number(m.qty || 0),
-                }))
-                .filter((m) => m.menu_id && m.qty > 0);
+            const res = await fetch(url);
+            const json = await res.json().catch(() => null);
 
-              if (normalizedMenus.length > 0) {
-                const usageRes = await fetch(
-                  "/api/warehouse/forecasting-usage",
-                  {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ menus: normalizedMenus }),
-                  }
-                );
-                const usageJson = await usageRes.json().catch(() => null);
-                if (usageRes.ok && usageJson?.success !== false) {
-                  const usageData = Array.isArray(usageJson?.data)
-                    ? usageJson.data
-                    : [];
-                  usageMap = new Map<string, number>();
-                  for (const u of usageData) {
-                    if (!u || !u.item_id) continue;
-                    const key = String(u.item_id);
-                    const val =
-                      typeof u.usage === "number"
-                        ? u.usage
-                        : Number(u.usage) || 0;
-                    usageMap.set(key, val);
+            if (!res.ok || json?.success === false) {
+              console.error(`Gagal mengambil data forecasting outlet ${outletId}:`, json?.message);
+              return null;
+            }
+
+            const data = json?.data || {};
+            const outletsData = data.outlets || {};
+            const itemsData = Array.isArray(data.warehouse_items) ? data.warehouse_items : [];
+            const latestOpname = data.latest_opname || null;
+
+            const totalActive =
+              typeof outletsData.total_active === "number"
+                ? outletsData.total_active
+                : null;
+
+            let outletName = "";
+            const list = Array.isArray(outletsData.list) ? outletsData.list : [];
+            const fromList = list.find((o: any) => String(o.id) === String(outletId));
+            if (fromList?.name) outletName = String(fromList.name);
+            if (!outletName && latestOpname?.outlet_name) {
+              outletName = String(latestOpname.outlet_name);
+            }
+
+            // Usage Map Logic (same as before)
+            let usageMap: Map<string, number> | null = null;
+            try {
+              const menusRes = await fetch(
+                `/api/warehouse/forecasting-menus-last-week?outlet_id=${outletId}&start_date=${startDate}&end_date=${endDate}`
+              );
+              const menusJson = await menusRes.json().catch(() => null);
+
+              const menusForecast =
+                menusRes.ok && menusJson?.success !== false && menusJson?.data?.menus
+                  ? (menusJson.data.menus as { menu_id: string; qty: number }[])
+                  : [];
+
+              if (Array.isArray(menusForecast) && menusForecast.length > 0) {
+                const normalizedMenus = menusForecast
+                  .map((m) => ({
+                    menu_id: String(m.menu_id || ""),
+                    qty: Number(m.qty || 0),
+                  }))
+                  .filter((m) => m.menu_id && m.qty > 0);
+
+                if (normalizedMenus.length > 0) {
+                  const usageRes = await fetch(
+                    "/api/warehouse/forecasting-usage",
+                    {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ menus: normalizedMenus }),
+                    }
+                  );
+                  const usageJson = await usageRes.json().catch(() => null);
+                  if (usageRes.ok && usageJson?.success !== false) {
+                    const usageData = Array.isArray(usageJson?.data)
+                      ? usageJson.data
+                      : [];
+                    usageMap = new Map<string, number>();
+                    for (const u of usageData) {
+                      if (!u || !u.item_id) continue;
+                      const key = String(u.item_id);
+                      const val =
+                        typeof u.usage === "number"
+                          ? u.usage
+                          : Number(u.usage) || 0;
+                      usageMap.set(key, val);
+                    }
                   }
                 }
               }
+            } catch (e) {
+              console.error(
+                "Gagal memuat forecasting usage (rata-rata penjualan minggu lalu) untuk outlet",
+                outletId,
+                e
+              );
             }
-          } catch (e) {
-            console.error(
-              "Gagal memuat forecasting usage (rata-rata penjualan minggu lalu) untuk outlet",
-              outletId,
-              e
-            );
-          }
 
-          results.push({
-            outletId: String(outletId),
-            outletName,
-            items: itemsData,
-            opnameItems: Array.isArray(latestOpname?.items) ? latestOpname.items : [],
-            totalOutletActive: totalActive,
-            usageMap,
-            opnameDate: latestOpname?.opname_date || null,
-          });
+            return {
+              outletId: String(outletId),
+              outletName,
+              items: itemsData,
+              opnameItems: Array.isArray(latestOpname?.items) ? latestOpname.items : [],
+              totalOutletActive: totalActive,
+              usageMap,
+              opnameDate: latestOpname?.opname_date || null,
+            };
+          } catch (err) {
+            console.error(`Error fetching forecast for outlet ${outletId}`, err);
+            return null;
+          }
+        });
+
+        const allResults = await Promise.all(promises);
+        const results = allResults.filter((r): r is NonNullable<typeof r> => r !== null);
+
+        // Auto-Filter: Jika pertama kali load, hanya pilih outlet yang ADA data itemnya.
+        if (!autoFilteredSinceMount.current && results.length > 0) {
+          const nonEmptyResults = results.filter(r => r.items && r.items.length > 0);
+
+          // Jika ada outlet kosong (artinya hasil filter < hasil total)
+          if (nonEmptyResults.length < results.length) {
+            const validIds = nonEmptyResults.map(r => r.outletId);
+            // Update selected IDs -> akan mentrigger useEffect ini lagi dengan list baru
+            setSelectedOutletIds(validIds);
+
+            // Set forecast data SEMENTARA agar user langsung lihat data valid
+            // (walaupun nanti useEffect jalan lagi, UX lebih responsif)
+            if (nonEmptyResults.length > 0) {
+              setTotalOutletActive(nonEmptyResults[0].totalOutletActive);
+              setForecastOutlets(nonEmptyResults);
+            } else {
+              setForecastOutlets([]);
+            }
+            autoFilteredSinceMount.current = true;
+            return; // Stop here, let the next effect run
+          }
+          autoFilteredSinceMount.current = true;
         }
 
         if (results.length > 0) {
           const first = results[0];
           setTotalOutletActive(first.totalOutletActive);
-          setForecastOutlets(
-            results.map(
-              ({
-                outletId,
-                outletName,
-                items,
-                opnameItems,
-                usageMap,
-                opnameDate,
-              }) => ({
-                outletId,
-                outletName,
-                items,
-                opnameItems,
-                usageMap,
-                opnameDate,
-              })
-            )
-          );
+          setForecastOutlets(results);
         } else {
           setTotalOutletActive(null);
           setForecastOutlets([]);
@@ -1380,53 +1383,57 @@ export default function ForecastPage() {
             >
               <table className="min-w-full text-xs sm:text-sm">
                 <thead>
-                  <tr className="bg-gray-50 text-gray-500">
-                    <th className="px-4 py-3 text-center font-semibold">
+                  <tr className="bg-gray-50 text-gray-500 text-xs">
+                    <th className="px-2 py-3 text-left font-semibold w-32 min-w-[120px]">
                       Nama Outlet
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold">
+                    <th className="px-2 py-3 text-left font-semibold w-32 min-w-[120px]">
                       Bahan Baku
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold">
+                    <th className="px-2 py-3 text-center font-semibold w-12 min-w-[50px]">
                       Satuan
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold">
-                      Penggunaan Mingguan
+                    <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
+                      Penggunaan
+                      <br />
+                      Mingguan
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold">
+                    <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
                       Sisa Stok
                       <br />
                       <span className="text-[10px] font-normal">(Sistem)</span>
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold min-w-[140px]">
-                      <div className="flex flex-col gap-1">
+                    <th className="px-2 py-3 text-center font-semibold w-36 min-w-[140px]">
+                      <div className="flex flex-col gap-1 items-center">
                         <span>
                           Stok Opname
                           <br />
                           <span className="text-[10px] font-normal">(Mingguan)</span>
                         </span>
                         {/* Filter Tanggal */}
-                        <div className="flex flex-col gap-1 mt-1">
+                        <div className="flex flex-col gap-1 mt-1 w-full max-w-[130px]">
                           <input
                             type="date"
                             value={startDate}
                             onChange={(e) => setStartDate(e.target.value)}
-                            className="w-full text-[10px] px-1 py-0.5 border border-gray-300 rounded"
+                            className="w-full text-[9px] px-1 py-0.5 border border-gray-300 rounded"
                           />
                           <input
                             type="date"
                             value={endDate}
                             onChange={(e) => setEndDate(e.target.value)}
-                            className="w-full text-[10px] px-1 py-0.5 border border-gray-300 rounded"
+                            className="w-full text-[9px] px-1 py-0.5 border border-gray-300 rounded"
                           />
                         </div>
                       </div>
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold">
+                    <th className="px-2 py-3 text-center font-semibold w-16 min-w-[70px]">
                       Selisih
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold text-emerald-600">
-                      Rekomendasi Kirim
+                    <th className="px-2 py-3 text-center font-semibold text-emerald-600 w-20 min-w-[80px]">
+                      Rekomendasi
+                      <br />
+                      Kirim
                     </th>
                   </tr>
                 </thead>
@@ -1464,20 +1471,20 @@ export default function ForecastPage() {
                         key={`${row._outletId || "-"}-${row.item_id || row.warehouse_item_id || idx}`}
                         className="hover:bg-gray-50/60"
                       >
-                        <td className="px-4 py-3 align-top">
+                        <td className="px-2 py-2 align-top w-32 min-w-[120px]">
                           <div className="flex items-start gap-2">
                             {row._isFirstForOutlet && (
-                              <div className="w-0.5 h-10 bg-emerald-400 rounded-full" />
+                              <div className="w-0.5 h-10 bg-emerald-400 rounded-full shrink-0" />
                             )}
                             <div>
-                              <p className="text-sm font-semibold text-gray-900">
+                              <p className="text-xs font-semibold text-gray-900 break-words">
                                 {row._isFirstForOutlet
-                                  ? row._outletName || "(Tanpa nama outlet)"
+                                  ? row._outletName || "(Tanpa name)"
                                   : ""}
                               </p>
                               {row._isFirstForOutlet && row._opnameDate && (
-                                <p className="text-[12px] text-gray-500 mt-0.5">
-                                  Tanggal stok opname: {formatDateID(row._opnameDate)}
+                                <p className="text-[10px] text-gray-500 mt-0.5">
+                                  Tgl SO: {formatDateID(row._opnameDate)}
                                 </p>
                               )}
                             </div>
@@ -1486,54 +1493,54 @@ export default function ForecastPage() {
                         {row._isEmptyRow ? (
                           <td
                             colSpan={7}
-                            className="px-4 py-3 align-middle text-center text-gray-400 italic text-sm bg-gray-50/30"
+                            className="px-2 py-3 align-middle text-center text-gray-400 italic text-xs bg-gray-50/30"
                           >
-                            (Belum ada data stock opname bahan baku minggu ini)
+                            (Belum ada data SO minggu ini)
                           </td>
                         ) : (
                           <>
-                            <td className="px-4 py-3 align-top">
+                            <td className="px-2 py-2 align-top w-32 min-w-[120px]">
                               <div className="space-y-1">
-                                <p className="text-sm text-gray-800">
+                                <p className="text-xs text-gray-800 break-words">
                                   {row.item_name || "(Tanpa nama)"}
                                 </p>
                               </div>
                             </td>
-                            <td className="px-4 py-3 align-top text-center">
-                              <div className="space-y-1 text-gray-800">
+                            <td className="px-2 py-2 align-top text-center w-12 min-w-[50px]">
+                              <div className="space-y-1 text-gray-800 text-xs">
                                 <p>{row.unit_name || ""}</p>
                               </div>
                             </td>
-                            <td className="px-4 py-3 align-top text-center">
-                              <div className="space-y-1 text-gray-800">
+                            <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
+                              <div className="space-y-1 text-gray-800 text-xs">
                                 <p>{row._usage.toFixed(2)}</p>
                               </div>
                             </td>
-                            <td className="px-4 py-3 align-top text-center">
-                              <div className="space-y-1 text-gray-800 font-medium">
+                            <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
+                              <div className="space-y-1 text-gray-800 font-medium text-xs">
                                 <p>{row._sisaOpname.toFixed(2)}</p>
                               </div>
                             </td>
-                            <td className="px-4 py-3 align-top text-center">
-                              <div className="space-y-1 text-blue-700 font-bold">
+                            <td className="px-2 py-2 align-top text-center w-36 min-w-[140px]">
+                              <div className="space-y-1 text-blue-700 font-bold text-xs">
                                 <p>{row._countedStock.toFixed(2)}</p>
                                 {row._opnameDate && (
-                                  <p className="text-[10px] text-gray-400 font-normal">
+                                  <p className="text-[9px] text-gray-400 font-normal">
                                     {formatDateID(row._opnameDate)}
                                   </p>
                                 )}
                               </div>
                             </td>
                             <td
-                              className={`px-4 py-3 align-top text-center font-bold ${row._selisih < 0 ? "text-red-600" : "text-gray-700"
+                              className={`px-2 py-2 align-top text-center font-bold text-xs w-16 min-w-[70px] ${row._selisih < 0 ? "text-red-600" : "text-gray-700"
                                 }`}
                             >
                               <div className="space-y-1">
                                 <p>{row._selisih.toFixed(2)}</p>
                               </div>
                             </td>
-                            <td className="px-4 py-3 align-top text-center">
-                              <div className="space-y-1 text-emerald-600 font-semibold">
+                            <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
+                              <div className="space-y-1 text-emerald-600 font-semibold text-xs">
                                 <p>{row._rekomendasi.toFixed(2)}</p>
                               </div>
                             </td>

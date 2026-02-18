@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
         os.outlet_id,
         os.item_id,
         i.name AS item_name,
-        os.qty AS remaining_stock,
+        COALESCE(os.sisa_stok, os.qty) AS remaining_stock,
         u.id AS unit_id,
         u.name AS unit_name,
         ic.name AS item_category_name,
