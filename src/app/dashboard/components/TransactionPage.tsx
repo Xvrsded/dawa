@@ -276,6 +276,39 @@ export default function TransactionPage() {
       XLSX.utils.book_append_sheet(wb, wsTransactions, 'Data Transaksi');
       XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan');
 
+      // --- Sheet 3: Rekap Harian (New - Requested by User) ---
+      // Data diambil dari trendData (Grafik Harian)
+      const dailyRecapHeaders = ["No", "Tanggal", "Total Pendapatan"];
+      const dailyRecapRows = trendData.map((item, index) => [
+        index + 1,
+        new Date(item.date).toLocaleDateString("id-ID", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        }),
+        item.total,
+      ]);
+
+      const aoaDailyRecap: any[][] = [
+        ["REKAP TOTAL HARIAN"],
+        [`Periode: ${periodStr}`],
+        [`Filter Outlet: ${filterOutletStr}`],
+        [],
+        dailyRecapHeaders,
+        ...dailyRecapRows,
+      ];
+
+      const wsDailyRecap = XLSX.utils.aoa_to_sheet(aoaDailyRecap);
+
+      // Styling columns
+      wsDailyRecap['!cols'] = [
+        { wch: 5 },  // No
+        { wch: 25 }, // Tanggal
+        { wch: 20 }, // Total
+      ];
+
+      XLSX.utils.book_append_sheet(wb, wsDailyRecap, 'Rekap Harian');
+
       const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
       const fileName = `Laporan_Transaksi_${dateStr.replace(/ /g, "_")}.xlsx`;
       const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

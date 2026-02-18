@@ -23,6 +23,7 @@ type LatestSOItem = {
   qty: number;
   lost: number | null;
   damaged: number | null;
+  remaining_stock?: number | null;
   safety_stock_outlet?: number | null;
   description: string | null;
 };
@@ -297,6 +298,7 @@ export default function MonitoringSOOutletPage() {
             "Satuan",
             "Qty",
             "Rusak",
+            "Sisa Stok",
             "Qty Warning",
             "Status",
             "Keterangan",
@@ -311,7 +313,15 @@ export default function MonitoringSOOutletPage() {
           data.items.forEach((item, idx) => {
             const limit = Number(item.safety_stock_outlet ?? 0) || 0;
             const qty = Number(item.qty ?? 0) || 0;
-            const isNotSafe = qty <= limit;
+            const damaged = Number(item.damaged ?? 0);
+
+            // Prioritize database value for remaining_stock
+            const sisaStok = item.remaining_stock !== undefined
+              ? Number(item.remaining_stock)
+              : (qty - damaged);
+
+            // Safety logic: warning based on AVAILABLE stock (Sisa Stok)
+            const isNotSafe = sisaStok <= limit;
 
             const row = worksheet.addRow([
               idx + 1,
@@ -319,7 +329,8 @@ export default function MonitoringSOOutletPage() {
               item.item_category || "-",
               item.unit_name || "-",
               qty,
-              item.damaged ?? 0,
+              damaged,
+              sisaStok,
               limit,
               isNotSafe ? "Tidak Aman" : "Aman",
               item.description || "-",
@@ -345,6 +356,7 @@ export default function MonitoringSOOutletPage() {
             { key: "unit", width: 12 },
             { key: "qty", width: 10 },
             { key: "damaged", width: 10 },
+            { key: "sisa", width: 12 },
             { key: "warning", width: 13 },
             { key: "status", width: 13 },
             { key: "description", width: 30 },
@@ -736,6 +748,7 @@ export default function MonitoringSOOutletPage() {
                               <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Satuan</th>
                               <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Qty</th>
                               <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Rusak</th>
+                              <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Sisa Stok</th>
                               <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Safety Stock</th>
                               <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Status</th>
                               <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">Keterangan</th>
@@ -764,7 +777,14 @@ export default function MonitoringSOOutletPage() {
                               data.items.map((item, idx) => {
                                 const limit = Number(item.safety_stock_outlet ?? 0) || 0;
                                 const qty = Number(item.qty ?? 0) || 0;
-                                const isNotSafe = qty <= limit;
+                                const damaged = Number(item.damaged ?? 0);
+
+                                // Prioritize database value for remaining_stock
+                                const sisaStok = item.remaining_stock !== undefined
+                                  ? Number(item.remaining_stock)
+                                  : (qty - damaged);
+
+                                const isNotSafe = sisaStok <= limit; // Warning based on AVAILABLE stock
 
                                 return (
                                   <tr
@@ -776,7 +796,8 @@ export default function MonitoringSOOutletPage() {
                                     <td className="px-4 py-3 text-center text-gray-600">{item.item_category || "-"}</td>
                                     <td className="px-4 py-3 text-center text-gray-600">{item.unit_name || "-"}</td>
                                     <td className="px-4 py-3 text-center font-bold text-gray-900">{qty}</td>
-                                    <td className="px-4 py-3 text-center text-red-600 font-semibold">{item.damaged ?? 0}</td>
+                                    <td className="px-4 py-3 text-center text-red-600 font-semibold">{damaged}</td>
+                                    <td className="px-4 py-3 text-center font-bold text-blue-700">{sisaStok}</td>
                                     <td className="px-4 py-3 text-center text-gray-600">{limit}</td>
                                     <td className="px-4 py-3 text-center">
                                       <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${isNotSafe ? "bg-red-100 text-red-700 border border-red-200" : "bg-green-100 text-green-700 border border-green-200"}`}>
@@ -840,6 +861,7 @@ export default function MonitoringSOOutletPage() {
                           <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Satuan</th>
                           <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Qty</th>
                           <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Rusak</th>
+                          <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Sisa Stok</th>
                           <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Safety Stock</th>
                           <th className="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Status</th>
                           <th className="px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">Keterangan</th>
@@ -868,7 +890,14 @@ export default function MonitoringSOOutletPage() {
                           data.items.map((item, idx) => {
                             const limit = Number(item.safety_stock_outlet ?? 0) || 0;
                             const qty = Number(item.qty ?? 0) || 0;
-                            const isNotSafe = qty <= limit;
+                            const damaged = Number(item.damaged ?? 0);
+
+                            // Prioritize database value for remaining_stock
+                            const sisaStok = item.remaining_stock !== undefined
+                              ? Number(item.remaining_stock)
+                              : (qty - damaged);
+
+                            const isNotSafe = sisaStok <= limit; // Warning based on AVAILABLE stock
 
                             return (
                               <tr
@@ -880,7 +909,8 @@ export default function MonitoringSOOutletPage() {
                                 <td className="px-4 py-3 text-center text-gray-600">{item.item_category || "-"}</td>
                                 <td className="px-4 py-3 text-center text-gray-600">{item.unit_name || "-"}</td>
                                 <td className="px-4 py-3 text-center font-bold text-gray-900">{qty}</td>
-                                <td className="px-4 py-3 text-center text-red-600 font-semibold">{item.damaged ?? 0}</td>
+                                <td className="px-4 py-3 text-center text-red-600 font-semibold">{damaged}</td>
+                                <td className="px-4 py-3 text-center font-bold text-blue-700">{sisaStok}</td>
                                 <td className="px-4 py-3 text-center text-gray-600">{limit}</td>
                                 <td className="px-4 py-3 text-center">
                                   <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${isNotSafe ? "bg-red-100 text-red-700 border border-red-200" : "bg-green-100 text-green-700 border border-green-200"}`}>

@@ -46,7 +46,21 @@ export async function GET(req: Request) {
         msoc.archived,
         msoc.category_master_stock_opname_id,
         cmsoc.name as category_name,
-        cmsoc.code as category_code
+        cmsoc.code as category_code,
+        (
+          SELECT COUNT(*) > 0
+          FROM stock_opname_date sod 
+          WHERE sod.so_category = msoc.id 
+            AND sod.is_active = TRUE
+            AND (sod.archived IS FALSE OR sod.archived IS NULL)
+            AND sod.schedule_type = (
+              SELECT active_schedule_type 
+              FROM stock_opname_schedule_setting soss
+              WHERE soss.so_category = msoc.id 
+                AND COALESCE(soss.archived, FALSE) = FALSE
+              LIMIT 1
+            )
+        ) as has_active_schedule
       FROM master_stock_opname_category msoc
       LEFT JOIN category_master_stock_opname cmsoc ON msoc.category_master_stock_opname_id = cmsoc.id
       WHERE COALESCE(msoc.archived, FALSE) = FALSE
@@ -74,6 +88,7 @@ export async function GET(req: Request) {
       category_master_stock_opname_id: row.category_master_stock_opname_id,
       category_name: row.category_name,
       category_code: row.category_code,
+      has_active_schedule: row.has_active_schedule,
     }));
 
     return NextResponse.json({
@@ -192,7 +207,7 @@ export async function POST(req: Request) {
 
   } catch (error: any) {
     console.error("Error creating stock opname category:", error);
-    
+
     // Handle duplicate key error
     if (error.code === '23505') {
       return NextResponse.json(
@@ -333,7 +348,7 @@ export async function PUT(req: Request) {
 
   } catch (error: any) {
     console.error("Error updating stock opname category:", error);
-    
+
     // Handle duplicate key error
     if (error.code === '23505') {
       return NextResponse.json(
