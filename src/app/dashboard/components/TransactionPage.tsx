@@ -138,6 +138,9 @@ export default function TransactionPage() {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>("all");
   const [selectedMethodDetail, setSelectedMethodDetail] = useState<string | null>(null);
   const [pieIndex, setPieIndex] = useState<number | undefined>(undefined);
+  const [currentOutletPage, setCurrentOutletPage] = useState(1);
+  const [selectedOutletDetail, setSelectedOutletDetail] = useState<any | null>(null);
+  const outletsPerPage = 4;
   const router = useRouter();
 
   const formatRp = (n: number | string | null | undefined) =>
@@ -459,13 +462,50 @@ export default function TransactionPage() {
     return filteredData;
   }, [filteredData, selectedStatus]);
 
+  const topProductsByOutlet = useMemo(() => {
+    const stats: Record<string, { id: string; name: string; products: Record<string, number> }> = {};
+
+    validData.forEach((t) => {
+      const outletId = t.outlet?.id || "unknown";
+      const outletName = t.outlet?.name || "Tanpa Outlet";
+
+      if (!stats[outletId]) {
+        stats[outletId] = { id: outletId, name: outletName, products: {} };
+      }
+
+      if (t.items && Array.isArray(t.items)) {
+        t.items.forEach((item) => {
+          const pName = item.menu_name || "Item Tanpa Nama";
+          stats[outletId].products[pName] = (stats[outletId].products[pName] || 0) + (Number(item.qty) || 0);
+        });
+      }
+    });
+
+
+
+    return Object.values(stats)
+      .map((outlet) => {
+        const sortedProducts = Object.entries(outlet.products)
+          .map(([name, qty]) => ({ name, qty }))
+          .sort((a, b) => b.qty - a.qty);
+        
+        const top3 = sortedProducts.slice(0, 3);
+        const totalQty = Object.values(outlet.products).reduce((a, b) => a + b, 0);
+        return { ...outlet, allProducts: sortedProducts, top3, totalQty };
+      })
+      .sort((a, b) => b.totalQty - a.totalQty);
+  }, [validData]);
+
   const totalTransaksi = filteredData.length;
   const totalNominal = useMemo(
     () => validData.reduce((s, t) => s + Number(t.total_amount || 0), 0),
     [validData]
   );
   const totalItems = useMemo(
-    () => filteredData.reduce((s, t) => s + (t.items?.length || 0), 0),
+    () => filteredData.reduce((s, t) => {
+        const txQty = t.items?.reduce((ss, i) => ss + (Number(i.qty) || 0), 0) || 0;
+        return s + txQty;
+    }, 0),
     [filteredData]
   );
 
@@ -533,6 +573,17 @@ export default function TransactionPage() {
   return (
     <div className="flex flex-col">
       <style jsx global>{`
+        @keyframes modalFadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes modalSlideUp {
+          from { opacity: 0; transform: translateY(20px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: modalFadeIn 0.3s ease-out forwards; }
+        .animate-slide-up { animation: modalSlideUp 0.4s ease-out forwards; }
+
         .recharts-wrapper path { outline: none !important; }
         .recharts-surface:focus { outline: none !important; }
         .recharts-layer:focus { outline: none !important; }
@@ -769,6 +820,171 @@ export default function TransactionPage() {
           </div>
         </div>
       </div>
+
+      {/* Top 3 Menu per Outlet Section - Enhanced UI */}
+      {topProductsByOutlet.length > 0 && (
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-4">
+             <div className="text-base font-bold text-[#1d2430] flex items-center gap-2">
+              <span className="text-xl">🏆</span> Menu Terlaris per Outlet
+            </div>
+            {topProductsByOutlet.length > outletsPerPage && (
+              <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-lg p-0.5 shadow-sm">
+                <button
+                  onClick={() => setCurrentOutletPage(p => Math.max(1, p - 1))}
+                  disabled={currentOutletPage === 1}
+                  className="p-1.5 rounded hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed text-gray-600 transition-colors"
+                >
+                  ◀
+                </button>
+                <span className="text-xs text-gray-600 font-semibold px-2 min-w-[50px] text-center">
+                  Page {currentOutletPage}
+                </span>
+                <button
+                  onClick={() => setCurrentOutletPage(p => Math.min(Math.ceil(topProductsByOutlet.length / outletsPerPage), p + 1))}
+                  disabled={currentOutletPage === Math.ceil(topProductsByOutlet.length / outletsPerPage)}
+                  className="p-1.5 rounded hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed text-gray-600 transition-colors"
+                >
+                  ▶
+                </button>
+              </div>
+            )}
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {topProductsByOutlet
+              .slice((currentOutletPage - 1) * outletsPerPage, currentOutletPage * outletsPerPage)
+              .map((outlet) => (
+              <div 
+                key={outlet.id} 
+                onClick={() => setSelectedOutletDetail(outlet)}
+                className="group bg-white rounded-xl border border-gray-200 p-0 shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer relative overflow-hidden flex flex-col h-full ring-0 hover:ring-2 hover:ring-blue-500/50"
+              >
+                {/* Decorative top bar */}
+                <div className="h-1.5 w-full bg-gradient-to-r from-blue-500 to-indigo-500"></div>
+                
+                <div className="p-4 flex flex-col h-full">
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-bold text-gray-800 truncate text-base group-hover:text-blue-600 transition-colors" title={outlet.name}>
+                        {outlet.name}
+                      </h3>
+                      <p className="text-xs text-gray-500 mt-0.5">{outlet.totalQty} item terjual</p>
+                    </div>
+                    <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors flex-shrink-0">
+                      <span className="text-xs">➔</span>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 space-y-3">
+                    {outlet.top3.map((product, idx) => (
+                      <div key={idx} className="flex items-center justify-between text-sm">
+                        <div className="flex items-center gap-3 overflow-hidden">
+                          <div className={`
+                            flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold flex-shrink-0 border-2
+                            ${idx === 0 ? 'bg-yellow-50 text-yellow-700 border-yellow-200 shadow-sm' : 
+                              idx === 1 ? 'bg-gray-50 text-gray-700 border-gray-200' : 
+                              idx === 2 ? 'bg-amber-700/10 text-amber-800 border-amber-700/20' : // Bronze
+                              'bg-blue-50 text-blue-700 border-blue-100'}
+                          `}>
+                             {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1}
+                          </div>
+                          <span className="text-gray-700 font-medium truncate" title={product.name}>
+                            {product.name}
+                          </span>
+                        </div>
+                        <div className="flex items-center bg-gray-50 px-2 py-0.5 rounded text-xs font-semibold text-gray-600">
+                          {product.qty}
+                        </div>
+                      </div>
+                    ))}
+                    {outlet.top3.length === 0 && (
+                      <div className="text-gray-400 text-xs italic text-center py-4 bg-gray-50 rounded-lg">Coming Soon</div>
+                    )}
+                  </div>
+                  
+                  <div className="mt-4 pt-3 border-t border-dashed border-gray-100 text-center">
+                    <span className="text-[10px] text-gray-400 group-hover:text-blue-500 font-medium tracking-wide uppercase transition-colors">Klik untuk detail</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Outlet Detail Modal */}
+      {selectedOutletDetail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fade-in" onClick={() => setSelectedOutletDetail(null)}>
+          <div 
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden animate-slide-up"
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="p-5 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-gray-50 to-white">
+              <div>
+                <h3 className="font-bold text-lg text-gray-900">{selectedOutletDetail.name}</h3>
+                <p className="text-xs text-gray-500 mt-1">Total {selectedOutletDetail.totalQty} item terjual</p>
+              </div>
+              <button 
+                onClick={() => setSelectedOutletDetail(null)}
+                className="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center hover:bg-red-50 hover:border-red-100 hover:text-red-500 transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* List */}
+            <div className="overflow-y-auto p-0 custom-scrollbar">
+              <table className="w-full text-sm text-left">
+                <thead className="text-xs text-gray-500 uppercase bg-gray-50 sticky top-0 z-10 shadow-sm">
+                  <tr>
+                    <th className="px-5 py-3 w-16 text-center">#</th>
+                    <th className="px-5 py-3">Nama Menu</th>
+                    <th className="px-5 py-3 text-right">Terjual</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {selectedOutletDetail.allProducts.map((product: any, idx: number) => (
+                    <tr key={idx} className="hover:bg-blue-50/50 transition-colors">
+                      <td className="px-5 py-3 text-center">
+                        <span className={`
+                          inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold
+                          ${idx === 0 ? 'bg-yellow-100 text-yellow-700' : 
+                            idx === 1 ? 'bg-gray-200 text-gray-700' : 
+                            idx === 2 ? 'bg-orange-100 text-orange-800' : 
+                            'text-gray-500'}
+                        `}>
+                          {idx + 1}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3 font-medium text-gray-700">
+                        {product.name}
+                        {idx < 3 && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">TOP {idx+1}</span>}
+                      </td>
+                      <td className="px-5 py-3 text-right font-bold text-gray-800">
+                        {product.qty} <span className="text-[10px] font-normal text-gray-400">pcs</span>
+                      </td>
+                    </tr>
+                  ))}
+                  {selectedOutletDetail.allProducts.length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="px-5 py-8 text-center text-gray-400 italic">
+                        Belum ada data penjualan
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 border-t border-gray-100 bg-gray-50 text-center text-xs text-gray-400">
+              Menampilkan {selectedOutletDetail.allProducts.length} jenis menu
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="bg-white rounded-xl border border-[#e6eef7] p-5 mb-4 shadow-sm">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
