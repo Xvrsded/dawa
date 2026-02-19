@@ -160,7 +160,7 @@ export async function PUT(req: Request) {
 
             // Cek apakah outlet_stock sudah ada untuk kombinasi outlet_id dan item_id
             const existingStockRes = await client.query(
-              `SELECT id, qty 
+              `SELECT id, qty, sisa_stok 
                  FROM outlet_stock 
                 WHERE outlet_id = $1 AND item_id = $2 AND archived = FALSE`,
               [outlet_id, item_id]
@@ -169,13 +169,15 @@ export async function PUT(req: Request) {
             if ((existingStockRes.rowCount ?? 0) > 0) {
               // Update existing stock
               const currentQty = Number(existingStockRes.rows[0].qty) || 0;
+              const currentSisa = Number(existingStockRes.rows[0].sisa_stok) || 0;
               const newQty = currentQty + delta_qty;
+              const newSisa = currentSisa + delta_qty;
 
               await client.query(
                 `UPDATE outlet_stock 
-                   SET qty = $3, updated_at = NOW()
+                   SET qty = $3, sisa_stok = $4, updated_at = NOW()
                  WHERE outlet_id = $1 AND item_id = $2`,
-                [outlet_id, item_id, newQty]
+                [outlet_id, item_id, newQty, newSisa]
               );
 
               console.log('[WAREHOUSE VERIFY] Updated existing stock:', {
@@ -189,8 +191,8 @@ export async function PUT(req: Request) {
             } else {
               // Create new outlet_stock record
               await client.query(
-                `INSERT INTO outlet_stock (id, outlet_id, item_id, qty, created_at, updated_at)
-                 VALUES (uuid_generate_v4(), $1, $2, $3, NOW(), NOW())`,
+                `INSERT INTO outlet_stock (id, outlet_id, item_id, qty, sisa_stok, created_at, updated_at)
+                 VALUES (uuid_generate_v4(), $1, $2, $3, $3, NOW(), NOW())`,
                 [outlet_id, item_id, delta_qty]
               );
 

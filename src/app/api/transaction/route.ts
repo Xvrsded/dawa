@@ -1482,15 +1482,17 @@ export async function POST(request: NextRequest) {
             // Update
             await client.query(
               `UPDATE outlet_stock 
-               SET qty = qty - $1, updated_at = NOW() 
+               SET qty = qty - $1, 
+                   sisa_stok = COALESCE(sisa_stok, qty) - $1, 
+                   updated_at = NOW() 
                WHERE id = $2`,
               [totalDeduction, stockCheck.rows[0].id]
             );
           } else {
             // Insert baru (langsung minus)
             await client.query(
-              `INSERT INTO outlet_stock (id, outlet_id, item_id, qty, created_at, updated_at) 
-               VALUES ($1, $2, $3, $4, NOW(), NOW())`,
+              `INSERT INTO outlet_stock (id, outlet_id, item_id, qty, sisa_stok, created_at, updated_at) 
+               VALUES ($1, $2, $3, $4, $4, NOW(), NOW())`,
               [uuidv4(), outlet_id, rawItemId, -totalDeduction] // Negatif karena stok belum ada tapi sudah dipakai
             );
           }

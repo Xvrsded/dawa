@@ -183,6 +183,9 @@ async function updateOutletStockRealtime(client: any, outlet_id: string, items: 
   // console.log("🔄 Updating real-time outlet_stock from SO...");
   for (const item of items) {
     const qty = parseFloat(item.qty || 0);
+    const damaged = parseFloat(item.damaged || 0);
+    const sisa_stok = Math.max(0, qty - damaged);
+
     if (!item.item_id) continue;
 
     // Update or Insert
@@ -193,14 +196,18 @@ async function updateOutletStockRealtime(client: any, outlet_id: string, items: 
 
     if (check.rows.length > 0) {
       await client.query(
-        `UPDATE outlet_stock SET qty = $1, updated_at = NOW() WHERE id = $2`,
-        [qty, check.rows[0].id]
+        `UPDATE outlet_stock 
+           SET qty = $1, 
+               sisa_stok = $3, 
+               updated_at = NOW() 
+         WHERE id = $2`,
+        [qty, check.rows[0].id, sisa_stok]
       );
     } else {
       await client.query(
-        `INSERT INTO outlet_stock (id, outlet_id, item_id, qty, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, NOW(), NOW())`,
-        [uuidv4(), outlet_id, item.item_id, qty]
+        `INSERT INTO outlet_stock (id, outlet_id, item_id, qty, sisa_stok, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, NOW(), NOW())`,
+        [uuidv4(), outlet_id, item.item_id, qty, sisa_stok]
       );
     }
   }
