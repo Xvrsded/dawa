@@ -288,6 +288,13 @@ export async function GET(request: NextRequest) {
         o.schedule_out,
         o.created_at,
         o.updated_at,
+        (
+          SELECT MIN(t.created_at)
+          FROM transaction t
+          WHERE t.outlet_id = o.id
+            AND t.status <> 'draft'
+            AND (t.archived IS FALSE OR t.archived IS NULL)
+        ) AS first_transaction_at,
         t.full_name as technician_name,
         t.wa_number as technician_wa,
         COALESCE(string_agg(DISTINCT ok.full_name, ', ') FILTER (WHERE ok.full_name IS NOT NULL), '') AS keeper_names,

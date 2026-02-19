@@ -48,11 +48,25 @@ interface OutletData {
   scheduleOut: string;
   keeperUserId?: string | null;
   keeperIsActive?: boolean | null;
+  firstTransactionAt?: string | null;
 }
 
 export default function OutletCrudPage() {
   const [outlets, setOutlets] = useState<OutletData[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  const [sortKey, setSortKey] = useState<
+    | "code"
+    | "idUsername"
+    | "namaOutlet"
+    | "namaPenjaga"
+    | "nomorWa"
+    | "alamatOutlet"
+    | "firstTransactionAt"
+    | "keeperIsActive"
+    | null
+  >(null);
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLimitModalOpen, setIsLimitModalOpen] = useState(false);
@@ -1234,6 +1248,7 @@ export default function OutletCrudPage() {
                 : o.keeper_account_is_active === null
                   ? null
                   : Boolean(o.keeper_account_is_active),
+              firstTransactionAt: o.first_transaction_at ? String(o.first_transaction_at) : null,
             };
           });
           setOutlets(mapped);
@@ -2271,11 +2286,58 @@ export default function OutletCrudPage() {
     outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const handleSort = (key: NonNullable<typeof sortKey>) => {
+    if (sortKey === key) {
+      setSortDir(prev => (prev === "asc" ? "desc" : "asc"));
+      return;
+    }
+    setSortKey(key);
+    setSortDir("asc");
+  };
+
+  const SortIcon = ({ active, dir }: { active: boolean; dir: "asc" | "desc" }) => {
+    return (
+      <span
+        className={`inline-flex flex-col leading-none ${active ? "text-[#1283e3]" : "text-[#b8c0cf]"}`}
+        aria-hidden="true"
+      >
+        <span className={`${active && dir === "asc" ? "opacity-100" : "opacity-60"}`}>▲</span>
+        <span className={`${active && dir === "desc" ? "opacity-100" : "opacity-60"}`}>▼</span>
+      </span>
+    );
+  };
+
+  const sortedOutlets = (() => {
+    if (!sortKey) return filteredOutlets;
+    const dir = sortDir === "asc" ? 1 : -1;
+    const arr = [...filteredOutlets];
+    arr.sort((a, b) => {
+      const safe = (v: any) => (v ?? "").toString().toLowerCase();
+      if (sortKey === "keeperIsActive") {
+        const av = a.keeperIsActive !== false;
+        const bv = b.keeperIsActive !== false;
+        if (av === bv) return 0;
+        return (av ? 1 : 0) > (bv ? 1 : 0) ? dir : -dir;
+      }
+      if (sortKey === "firstTransactionAt") {
+        const at = a.firstTransactionAt ? new Date(a.firstTransactionAt).getTime() : 0;
+        const bt = b.firstTransactionAt ? new Date(b.firstTransactionAt).getTime() : 0;
+        if (at === bt) return 0;
+        return at > bt ? dir : -dir;
+      }
+      const av = safe((a as any)[sortKey]);
+      const bv = safe((b as any)[sortKey]);
+      if (av === bv) return 0;
+      return av > bv ? dir : -dir;
+    });
+    return arr;
+  })();
+
   // Pagination calculations
-  const totalPages = Math.ceil(filteredOutlets.length / itemsPerPage);
+  const totalPages = Math.ceil(sortedOutlets.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const paginatedOutlets = filteredOutlets.slice(startIndex, endIndex);
+  const paginatedOutlets = sortedOutlets.slice(startIndex, endIndex);
 
   // Reset to page 1 when search changes
   useEffect(() => {
@@ -2444,25 +2506,90 @@ export default function OutletCrudPage() {
                     className="w-4 h-4 text-[#1283e3] border-gray-300 rounded focus:ring-[#1283e3] cursor-pointer"
                   />
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">No Outlet</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">ID Username</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Nama Outlet</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Nama Penjaga</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">No. WhatsApp</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Alamat Outlet</th>
+                <th
+                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                  onClick={() => handleSort("code")}
+                >
+                  <div className="flex items-center gap-2">
+                    <span>No Outlet</span>
+                    <SortIcon active={sortKey === "code"} dir={sortDir} />
+                  </div>
+                </th>
+                <th
+                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                  onClick={() => handleSort("idUsername")}
+                >
+                  <div className="flex items-center gap-2">
+                    <span>ID Username</span>
+                    <SortIcon active={sortKey === "idUsername"} dir={sortDir} />
+                  </div>
+                </th>
+                <th
+                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                  onClick={() => handleSort("namaOutlet")}
+                >
+                  <div className="flex items-center gap-2">
+                    <span>Nama Outlet</span>
+                    <SortIcon active={sortKey === "namaOutlet"} dir={sortDir} />
+                  </div>
+                </th>
+                <th
+                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                  onClick={() => handleSort("namaPenjaga")}
+                >
+                  <div className="flex items-center gap-2">
+                    <span>Nama Penjaga</span>
+                    <SortIcon active={sortKey === "namaPenjaga"} dir={sortDir} />
+                  </div>
+                </th>
+                <th
+                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                  onClick={() => handleSort("nomorWa")}
+                >
+                  <div className="flex items-center gap-2">
+                    <span>No. WhatsApp</span>
+                    <SortIcon active={sortKey === "nomorWa"} dir={sortDir} />
+                  </div>
+                </th>
+                <th
+                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                  onClick={() => handleSort("alamatOutlet")}
+                >
+                  <div className="flex items-center gap-2">
+                    <span>Alamat Outlet</span>
+                    <SortIcon active={sortKey === "alamatOutlet"} dir={sortDir} />
+                  </div>
+                </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Pemilik</th>
-                <th className="px-6 py-3 text-center text-xs font-medium text-[#7a8190] uppercase tracking-wider">Status</th>
+                <th
+                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                  onClick={() => handleSort("firstTransactionAt")}
+                >
+                  <div className="flex items-center gap-2">
+                    <span>Transaksi Pertama</span>
+                    <SortIcon active={sortKey === "firstTransactionAt"} dir={sortDir} />
+                  </div>
+                </th>
+                <th
+                  className="px-6 py-3 text-center text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                  onClick={() => handleSort("keeperIsActive")}
+                >
+                  <div className="flex items-center justify-center gap-2">
+                    <span>Status</span>
+                    <SortIcon active={sortKey === "keeperIsActive"} dir={sortDir} />
+                  </div>
+                </th>
                 <th className="px-6 py-3 text-center text-xs font-medium text-[#7a8190] uppercase tracking-wider">Aksi</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-[#e6eef7]">
               {isLoading ? (
                 <tr>
-                  <td colSpan={10} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
+                  <td colSpan={11} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
                 </tr>
               ) : paginatedOutlets.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-6 py-6 text-center text-[#7a8190]">Tidak ada data outlet</td>
+                  <td colSpan={11} className="px-6 py-6 text-center text-[#7a8190]">Tidak ada data outlet</td>
                 </tr>
               ) : paginatedOutlets.map((outlet, index) => (
                 <tr key={outlet.id} className="hover:bg-[#f8fafc]">
@@ -2490,6 +2617,15 @@ export default function OutletCrudPage() {
                         <span key={index} className="inline-flex px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">{pemilik}</span>
                       ))}
                     </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1d2430]">
+                    {outlet.firstTransactionAt
+                      ? new Date(outlet.firstTransactionAt).toLocaleDateString("id-ID", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })
+                      : "-"}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-center text-sm">
                     <button
@@ -2527,6 +2663,16 @@ export default function OutletCrudPage() {
                   <div className="font-semibold text-[#1d2430]">{outlet.namaOutlet}</div>
                   <div className="text-sm text-[#7a8190]">Penjaga: {outlet.namaPenjaga}</div>
                   <div className="text-sm text-[#7a8190]">WA: {outlet.nomorWa}</div>
+                  <div className="text-sm text-[#7a8190]">
+                    Transaksi Pertama:{" "}
+                    {outlet.firstTransactionAt
+                      ? new Date(outlet.firstTransactionAt).toLocaleDateString("id-ID", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })
+                      : "-"}
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button onClick={() => handleEdit(outlet)} className="px-3 py-1.5 text-xs rounded bg-[#e7f3ff] text-[#1283e3]">Edit</button>
