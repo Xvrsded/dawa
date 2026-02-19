@@ -7,7 +7,7 @@ async function processInvestorData(client: any, processedOwners: any[], outletId
   const investorRoleQuery = `SELECT id FROM role WHERE LOWER(name) = LOWER('investor')`;
   const roleResult = await client.query(investorRoleQuery);
   const investorRoleId = roleResult.rows[0]?.id;
-  
+
   if (!investorRoleId) {
     throw new Error('Investor role not found');
   }
@@ -16,7 +16,7 @@ async function processInvestorData(client: any, processedOwners: any[], outletId
     if (owner.mode === 'create') {
       // Handle create logic
       let userId = null;
-      
+
       if (owner.action === 'create_new') {
         // Create new user
         const createUserQuery = `
@@ -58,7 +58,7 @@ async function processInvestorData(client: any, processedOwners: any[], outletId
         ]);
         userId = userResult.rows[0].id;
       }
-      
+
       // Create outlet_owner relation without using investor table
       if (userId) {
         const createOutletOwnerQuery = `
@@ -74,7 +74,7 @@ async function processInvestorData(client: any, processedOwners: any[], outletId
     } else if (owner.mode === 'relate_only') {
       // Handle relate_only logic - just create outlet_owner relation without updating user
       const existingUser = owner.userData;
-      
+
       // Validate existingUser
       if (!existingUser) {
         console.error('Error: existingUser is null for investor:', owner.investorCode);
@@ -113,7 +113,7 @@ async function processInvestorData(client: any, processedOwners: any[], outletId
     } else if (owner.mode === 'update') {
       // Handle update logic - just create/update outlet_owner relation
       const existingUser = owner.userData;
-      
+
       // Validate existingUser
       if (!existingUser) {
         console.error('Error: existingUser is null for investor:', owner.investorCode);
@@ -122,43 +122,43 @@ async function processInvestorData(client: any, processedOwners: any[], outletId
 
       const previousOwnerName = existingUser.full_name;
       const previousWaNumber = existingUser.phone;
-      
+
       // Check if there are actual changes to process
       if (owner.updatedData) {
         // Update user data if there are changes
         const { name, username, email, waNumber, password } = owner.updatedData;
-        
+
         // Build update query dynamically based on what changed
         const updateFields = [];
         const updateValues = [];
         let paramIndex = 1;
-        
+
         if (username && username !== existingUser.username) {
           updateFields.push(`username = $${paramIndex++}`);
           updateValues.push(username);
         }
-        
+
         if (name && name !== existingUser.full_name) {
           updateFields.push(`full_name = $${paramIndex++}`);
           updateValues.push(name);
         }
-        
+
         if (email && email !== existingUser.email) {
           updateFields.push(`email = $${paramIndex++}`);
           updateValues.push(email);
         }
-        
+
         if (waNumber && waNumber !== existingUser.phone) {
           updateFields.push(`phone = $${paramIndex++}`);
           updateValues.push(waNumber);
         }
-        
+
         if (password && password.trim() !== '') {
           updateFields.push(`password = $${paramIndex++}`);
           const hashedPassword = await bcrypt.hash(password, 12);
           updateValues.push(hashedPassword);
         }
-        
+
         // Execute update if there are fields to update
         if (updateFields.length > 0) {
           updateFields.push(`updated_at = NOW()`);
@@ -452,11 +452,11 @@ export async function POST(request: NextRequest) {
         const keeperRoleQuery = `SELECT id FROM role WHERE LOWER(name) = LOWER('penjaga outlet')`;
         const keeperRoleResult = await client.query(keeperRoleQuery);
         const keeperRoleId = keeperRoleResult.rows[0]?.id;
-        
+
         if (keeperRoleId) {
           // Hash password
           const hashedPassword = await bcrypt.hash(keeperPassword, 12);
-          
+
           // Create keeper user
           const createKeeperQuery = `
             INSERT INTO "user" (role_id, username, full_name, email, phone, password, is_active, created_at, updated_at)
@@ -472,9 +472,9 @@ export async function POST(request: NextRequest) {
             hashedPassword,
             true
           ]);
-          
+
           const keeperUserId = keeperResult.rows[0].id;
-          
+
           // Create outlet_keeper relation
           const createKeeperRelationQuery = `
             INSERT INTO outlet_keeper (outlet_id, user_id, full_name, wa_number, created_at, archived)
@@ -644,11 +644,11 @@ export async function PUT(request: NextRequest) {
         const keeperRoleQuery = `SELECT id FROM role WHERE LOWER(name) = LOWER('penjaga outlet')`;
         const keeperRoleResult = await client.query(keeperRoleQuery);
         const keeperRoleId = keeperRoleResult.rows[0]?.id;
-        
+
         if (keeperRoleId) {
           // Hash password
           const hashedPassword = await bcrypt.hash(keeperPassword, 12);
-          
+
           // Check if keeper user exists
           const existingKeeperQuery = `
             SELECT u.id FROM "user" u
@@ -657,7 +657,7 @@ export async function PUT(request: NextRequest) {
             LIMIT 1
           `;
           const existingKeeperResult = await client.query(existingKeeperQuery, [id]);
-          
+
           if (existingKeeperResult.rows.length > 0) {
             // Update existing keeper
             const updateKeeperQuery = `
@@ -689,9 +689,9 @@ export async function PUT(request: NextRequest) {
               hashedPassword,
               true
             ]);
-            
+
             const keeperUserId = keeperResult.rows[0].id;
-            
+
             // Create outlet_keeper relation
             const createKeeperRelationQuery = `
               INSERT INTO outlet_keeper (outlet_id, user_id, full_name, wa_number, created_at, archived)

@@ -42,6 +42,7 @@ export async function GET(req: NextRequest) {
          po.supplier_id,
          s.name AS supplier_name,
          po.order_date,
+         po.created_at,
          po.status,
          po.source_type,
          po.note,
@@ -261,14 +262,59 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const dd = String(now.getDate()).padStart(2, "0");
-    const hh = String(now.getHours()).padStart(2, "0");
-    const mi = String(now.getMinutes()).padStart(2, "0");
-    const ss = String(now.getSeconds()).padStart(2, "0");
-    const poNumber = `PO-${yyyy}${mm}${dd}-${hh}${mi}${ss}`;
+    // Format PO number: PO/WHXX/DDMMYY/0001
+    // - WHXX: ambil dari warehouse.code jika ada; fallback ke WH01/WH02 berdasarkan urutan created_at
+    // - DDMMYY: berdasarkan order_date (bukan created_at)
+    // - XXXX: nomor urut 4 digit, reset per warehouse per tanggal
+    const effectiveOrderDate = (order_date || new Date().toISOString().slice(0, 10))
+      .toString()
+      .slice(0, 10);
+    const orderDateObj = new Date(effectiveOrderDate);
+    const orderDay = String(orderDateObj.getDate()).padStart(2, "0");
+    const orderMonth = String(orderDateObj.getMonth() + 1).padStart(2, "0");
+    const orderYearShort = String(orderDateObj.getFullYear()).slice(-2);
+    const datePart = `${orderDay}${orderMonth}${orderYearShort}`;
+
+    let warehouseCode = "WH01";
+    try {
+      const whCodeRes = await pool.query(
+        `SELECT code FROM warehouse WHERE id = $1 AND COALESCE(archived, FALSE) = FALSE LIMIT 1`,
+        [effectiveWarehouseId]
+      );
+      const dbCode = String(whCodeRes.rows?.[0]?.code || "").trim();
+      if (dbCode) {
+        warehouseCode = dbCode;
+      } else {
+        const whIndexRes = await pool.query(
+          `SELECT idx FROM (
+             SELECT id, ROW_NUMBER() OVER (ORDER BY created_at, id) AS idx
+             FROM warehouse
+           ) w
+           WHERE w.id = $1`,
+          [effectiveWarehouseId]
+        );
+        const idx = Number(whIndexRes.rows?.[0]?.idx || 1) || 1;
+        warehouseCode = `WH${String(idx).padStart(2, "0")}`;
+      }
+    } catch (e) {
+      console.error("[purchase-orders][POST] Failed to resolve warehouse code:", e);
+    }
+
+    // Find last sequence for this warehouse + date
+    const seqRes = await pool.query(
+      `SELECT MAX(NULLIF(split_part(po_number, '/', 4), '')::int) AS last_seq
+         FROM purchase_order
+        WHERE COALESCE(archived, FALSE) = FALSE
+          AND warehouse_id = $1
+          AND order_date::date = $2::date
+          AND po_number LIKE $3`,
+      [effectiveWarehouseId, effectiveOrderDate, `PO/${warehouseCode}/${datePart}/%`]
+    );
+    const lastSeq = Number(seqRes.rows?.[0]?.last_seq || 0) || 0;
+    const nextSeq = lastSeq + 1;
+    const sequenceStr = String(nextSeq).padStart(4, "0");
+
+    const poNumber = `PO/${warehouseCode}/${datePart}/${sequenceStr}`;
 
     const normalizedStatus = (status || "draft").toString();
     const normalizedSourceType =
@@ -292,7 +338,7 @@ export async function POST(req: NextRequest) {
         poNumber,
         effectiveWarehouseId,
         supplier_id,
-        order_date || new Date().toISOString().slice(0, 10),
+        effectiveOrderDate,
         normalizedStatus,
         normalizedSourceType,
         note || null,

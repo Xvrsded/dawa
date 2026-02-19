@@ -1,5 +1,7 @@
 "use client";
 
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import { useEffect, useState, useRef } from "react";
 import { useCashierState } from "../../StateContext";
 
@@ -29,6 +31,7 @@ interface PoRow {
   supplier: string;
   supplierId: string;
   orderDate: string;
+  createdAt: string; // Tambah field untuk created_at
   totalQty: number;
   status: string;
   source: "manual" | "forecast";
@@ -126,6 +129,202 @@ export default function OrderSupplierListPage() {
     }
   };
 
+  // Helper untuk convert HEX ke RGB
+  const hexToRgb = (hex?: string): [number, number, number] | null => {
+    if (!hex) return null;
+    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    return result
+      ? [
+          parseInt(result[1], 16),
+          parseInt(result[2], 16),
+          parseInt(result[3], 16),
+        ]
+      : null;
+  };
+
+  // Generate PDF untuk Purchase Order
+  const generatePoPdf = async (po: PoRow) => {
+    try {
+      const doc = new jsPDF("p", "mm", "a4");
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      
+      // Header colors (biru seperti invoice)
+      const headerBgColor: [number, number, number] = [0, 112, 192];
+      const headerTextColor: [number, number, number] = [255, 255, 255];
+
+      // Load logo
+      let logoDataUrl: string | null = null;
+      try {
+        const logoResponse = await fetch("/images/dawa-logo-2.png");
+        const logoBlob = await logoResponse.blob();
+        logoDataUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.readAsDataURL(logoBlob);
+        });
+      } catch (err) {
+        console.warn("Failed to load logo:", err);
+      }
+
+      // Header band (biru) - tidak full width (biar area logo tetap putih)
+      const headerBandY = 0;
+      const headerBandH = 50;
+      const logoAreaRightEdge = 55;
+      const headerBandX = logoAreaRightEdge;
+      const headerBandW = pageWidth - headerBandX;
+
+      doc.setFillColor(...headerBgColor);
+      doc.rect(headerBandX, headerBandY, headerBandW, headerBandH, "F");
+
+      // Logo di kiri (jika berhasil di-load)
+      if (logoDataUrl) {
+        const logoX = 15;
+        const logoW = 24;
+        const logoH = 28;
+        const logoY = 10;
+        doc.addImage(logoDataUrl, "PNG", logoX, logoY, logoW, logoH);
+      }
+
+      // Teks ditempatkan di sisi kiri area biru, namun tetap center pada blok teksnya
+      const headerTextBlockW = Math.min(90, headerBandW);
+      const headerTextX = headerBandX + headerTextBlockW / 2;
+
+      // Title
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...headerTextColor);
+      doc.setFontSize(16);
+      doc.text("PURCHASE ORDER", headerTextX, 20, { align: "center" });
+
+      doc.setFontSize(12);
+      doc.text("DAWA MINUMAN REMPAH", headerTextX, 28, { align: "center" });
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.text(po.createdAt, headerTextX, 38, { align: "center" });
+
+      // Reset text color untuk konten
+      doc.setTextColor(0, 0, 0);
+
+      // Info PO
+      let yPos = 60;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.text("Informasi Purchase Order", 15, yPos);
+      
+      yPos += 7;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      
+      const infoLines = [
+        { label: "PO Number", value: po.poNumber },
+        { label: "Supplier", value: po.supplier },
+        { label: "Status", value: getStatusLabel(po.status) },
+        { label: "Source", value: po.source === "forecast" ? "Forecast" : "Manual" },
+        { label: "Total Qty", value: po.totalQty.toLocaleString("id-ID") },
+      ];
+
+      infoLines.forEach((line) => {
+        doc.setFont("helvetica", "bold");
+        doc.text(`${line.label}:`, 15, yPos);
+        doc.setFont("helvetica", "normal");
+        doc.text(line.value, 60, yPos);
+        yPos += 6;
+      });
+
+      // Catatan (jika ada)
+      if (po.note) {
+        yPos += 3;
+        doc.setFont("helvetica", "bold");
+        doc.text("Catatan:", 15, yPos);
+        yPos += 6;
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        const noteLines = doc.splitTextToSize(po.note, pageWidth - 30);
+        doc.text(noteLines, 15, yPos);
+        yPos += noteLines.length * 5 + 5;
+      }
+
+      // Tabel Items
+      yPos += 5;
+      const tableData = po.items.map((item, index) => {
+        const row: any[] = [
+          index + 1,
+          item.item_name,
+          item.qty_ordered.toLocaleString("id-ID"),
+        ];
+        
+        // Jika status partial_received, tambahkan kolom qty received
+        if (po.status === "partial_received" && item.qty_received !== undefined) {
+          row.push(item.qty_received.toLocaleString("id-ID"));
+        }
+        
+        return row;
+      });
+
+      const tableHeaders = ["No", "Nama Item", "Qty Order"];
+      if (po.status === "partial_received") {
+        tableHeaders.push("Qty Received");
+      }
+
+      (autoTable as any)(doc, {
+        startY: yPos,
+        head: [tableHeaders],
+        body: tableData,
+        theme: "grid",
+        headStyles: {
+          fillColor: headerBgColor,
+          textColor: headerTextColor,
+          fontSize: 10,
+          fontStyle: "bold",
+          halign: "center",
+        },
+        bodyStyles: {
+          fontSize: 9,
+        },
+        columnStyles: {
+          0: { halign: "center", cellWidth: 15 },
+          1: { halign: "left" },
+          2: { halign: "right", cellWidth: 30 },
+          ...(po.status === "partial_received" ? { 3: { halign: "right", cellWidth: 30 } } : {}),
+        },
+        margin: { left: 15, right: 15 },
+      });
+
+      // Footer
+      const finalY = (doc as any).lastAutoTable.finalY || yPos + 50;
+      const colWidth = pageWidth / 3;
+      const signGap = 25;
+      const lineHalfWidth = 20;
+      const minBottomPadding = 15;
+
+      let footerY = finalY + 20;
+      if (footerY + signGap + minBottomPadding > pageHeight) {
+        doc.addPage();
+        footerY = 40;
+      }
+
+      doc.setFontSize(9);
+      doc.setTextColor(0, 0, 0);
+      doc.text("Petugas Gudang", colWidth * 2.5, footerY, { align: "center" });
+
+      const lineOffsetY = footerY + signGap;
+      doc.line(
+        colWidth * 2.5 - lineHalfWidth,
+        lineOffsetY,
+        colWidth * 2.5 + lineHalfWidth,
+        lineOffsetY
+      );
+
+      // Save PDF
+      const safePoNumber = po.poNumber.replace(/[\\/:*?"<>|]/g, "-");
+      doc.save(`PO_${safePoNumber}.pdf`);
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      alert("Gagal membuat PDF. Silakan coba lagi.");
+    }
+  };
+
   const dropdownBtn =
   "h-9 min-w-[70px] rounded-full border border-gray-300 bg-white px-4 text-sm text-gray-800 " +
   "flex items-center justify-between gap-2 hover:border-gray-400 " +
@@ -166,6 +365,15 @@ export default function OrderSupplierListPage() {
             })
           : "-";
         const combinedDate = `${orderDateFormatted} - ${receivedAtFormatted}`;
+        
+        // Format created_at untuk PDF
+        const createdAtFormatted = po.created_at
+          ? new Date(po.created_at).toLocaleDateString("id-ID", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })
+          : "-";
 
         return {
           id: po.id as string,
@@ -173,6 +381,7 @@ export default function OrderSupplierListPage() {
           supplier: (po.supplier_name as string) || "-",
           supplierId: (po.supplier_id as string) || "",
           orderDate: combinedDate,
+          createdAt: createdAtFormatted,
           totalQty: Array.isArray(po.items)
             ? po.items.reduce(
                 (sum: number, it: any) => sum + Number(it.qty_ordered || 0),
@@ -873,13 +1082,23 @@ export default function OrderSupplierListPage() {
                       </div>
                     )}
                     {(po.status === "sent" || po.status === "partial_received" || po.status === "received") && (
-                      <button
-                        type="button"
-                        className="px-2 py-1 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 text-[10px] sm:text-xs font-semibold"
-                        onClick={() => setViewPo(po)}
-                      >
-                        View
-                      </button>
+                      <div className="flex items-center justify-center gap-1">
+                        <button
+                          type="button"
+                          className="px-2 py-1 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 text-[10px] sm:text-xs font-semibold"
+                          onClick={() => setViewPo(po)}
+                        >
+                          View
+                        </button>
+                        <button
+                          type="button"
+                          className="px-2 py-1 rounded-md border border-blue-500 text-blue-700 bg-blue-50 hover:bg-blue-100 text-[10px] sm:text-xs font-semibold"
+                          onClick={() => generatePoPdf(po)}
+                          title="Export PDF"
+                        >
+                          PDF
+                        </button>
+                      </div>
                     )}
                     {po.status !== "draft" &&
                       po.status !== "approved" &&
@@ -1146,7 +1365,14 @@ export default function OrderSupplierListPage() {
                 )}
               </div>
             </div>
-            <div className="px-4 py-3 border-t flex justify-end">
+            <div className="px-4 py-3 border-t flex justify-between items-center">
+              <button
+                type="button"
+                className="px-4 py-1.5 rounded-md border border-blue-500 text-blue-700 bg-blue-50 hover:bg-blue-100 text-xs sm:text-sm font-semibold"
+                onClick={() => generatePoPdf(viewPo)}
+              >
+                Export PDF
+              </button>
               <button
                 type="button"
                 className="px-4 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
