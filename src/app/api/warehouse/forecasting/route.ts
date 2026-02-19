@@ -97,10 +97,10 @@ export async function GET(req: NextRequest) {
       return [rawOpnameType];
     })();
 
+    const stockOpnameId = url.searchParams.get("stock_opname_id");
+
     if (outletId) {
-      const opnameRes = await pool.query(
-        `
-        WITH latest_so AS (
+      let soWaitQuery = `
           SELECT
             so.id AS stock_opname_id,
             cat.code AS opname_type,
@@ -112,8 +112,21 @@ export async function GET(req: NextRequest) {
           WHERE so.outlet_id = $1
             AND so.status = 'success'
             AND cat.code = ANY($2)
-          ORDER BY COALESCE(sos.opname_date, so.created_at) DESC, so.created_at DESC
-          LIMIT 1
+      `;
+
+      const queryParams: any[] = [outletId, opnameTypeCodes];
+
+      if (stockOpnameId) {
+        soWaitQuery += ` AND so.id = $3`;
+        queryParams.push(stockOpnameId);
+      }
+
+      soWaitQuery += ` ORDER BY COALESCE(sos.opname_date, so.created_at) DESC, so.created_at DESC LIMIT 1`;
+
+      const opnameRes = await pool.query(
+        `
+        WITH latest_so AS (
+          ${soWaitQuery}
         )
         SELECT 
           ls.stock_opname_id,
@@ -138,7 +151,7 @@ export async function GET(req: NextRequest) {
         LEFT JOIN unit u ON soi.unit_id = u.id
         ORDER BY soi.created_at ASC;
       `,
-        [outletId, opnameTypeCodes]
+        queryParams
       );
 
       const rows = opnameRes.rows;

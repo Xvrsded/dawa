@@ -126,6 +126,31 @@ export default function ForecastPage() {
   const [showPerOutletExportModal, setShowPerOutletExportModal] = useState(false);
   const [perOutletExportIds, setPerOutletExportIds] = useState<string[]>([]);
 
+  // State Filter Stock Opname (History)
+  const [soHistory, setSoHistory] = useState<any[]>([]);
+  const [selectedOpnameId, setSelectedOpnameId] = useState<string>("");
+
+  useEffect(() => {
+    // Reset selection if outlet changes
+    setSelectedOpnameId("");
+
+    if (selectedOutletIds.length === 1) {
+      const outletId = selectedOutletIds[0];
+      fetch(`/api/warehouse/so-history?outlet_id=${outletId}&opname_type=bahan_baku`)
+        .then((res) => res.json())
+        .then((json) => {
+          if (json.success && Array.isArray(json.data)) {
+            setSoHistory(json.data);
+          } else {
+            setSoHistory([]);
+          }
+        })
+        .catch(() => setSoHistory([]));
+    } else {
+      setSoHistory([]);
+    }
+  }, [selectedOutletIds]);
+
   // Export per outlet: berdasarkan daftar outlet yang dipilih di modal khusus,
   const handleExportPerOutlet = async (outletIds: string[]) => {
     if (!outletIds.length) {
@@ -857,9 +882,13 @@ export default function ForecastPage() {
           try {
             const params = new URLSearchParams();
             params.append("outlet_id", outletId);
-            // Gunakan kode kategori spesifik untuk SO Bahan Baku Harian,
-            // agar stok opname tidak tercampur dengan SO Besar.
-            params.append("opname_type", "bahan_baku_harian");
+            // Gunakan "bahan_baku" agar mencakup Harian, Besar Rutin, dan Besar Khusus
+            params.append("opname_type", "bahan_baku");
+
+            // Jika filter SO spesifik dipilih (hanya berlaku jika pilih 1 outlet)
+            if (selectedOpnameId && selectedOutletIds.length === 1) {
+              params.append("stock_opname_id", selectedOpnameId);
+            }
 
             const url = "/api/warehouse/forecasting" + (params.toString() ? `?${params.toString()}` : "");
 
@@ -1005,7 +1034,7 @@ export default function ForecastPage() {
     };
 
     fetchForecasting();
-  }, [selectedOutletIds, startDate, endDate]);
+  }, [selectedOutletIds, startDate, endDate, selectedOpnameId]);
 
   const recommendationRows = (() => {
     const rows: any[] = [];
@@ -1397,6 +1426,21 @@ export default function ForecastPage() {
                       Penggunaan
                       <br />
                       Mingguan
+                      {/* Filter Tanggal Pindah Sini */}
+                      <div className="flex flex-col gap-1 mt-1 w-full max-w-[100px] mx-auto">
+                        <input
+                          type="date"
+                          value={startDate}
+                          onChange={(e) => setStartDate(e.target.value)}
+                          className="w-full text-[9px] px-1 py-0.5 border border-gray-300 rounded text-gray-700 bg-white"
+                        />
+                        <input
+                          type="date"
+                          value={endDate}
+                          onChange={(e) => setEndDate(e.target.value)}
+                          className="w-full text-[9px] px-1 py-0.5 border border-gray-300 rounded text-gray-700 bg-white"
+                        />
+                      </div>
                     </th>
                     <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
                       Sisa Stok
@@ -1410,20 +1454,31 @@ export default function ForecastPage() {
                           <br />
                           <span className="text-[10px] font-normal">(Mingguan)</span>
                         </span>
-                        {/* Filter Tanggal */}
-                        <div className="flex flex-col gap-1 mt-1 w-full max-w-[130px]">
-                          <input
-                            type="date"
-                            value={startDate}
-                            onChange={(e) => setStartDate(e.target.value)}
-                            className="w-full text-[9px] px-1 py-0.5 border border-gray-300 rounded"
-                          />
-                          <input
-                            type="date"
-                            value={endDate}
-                            onChange={(e) => setEndDate(e.target.value)}
-                            className="w-full text-[9px] px-1 py-0.5 border border-gray-300 rounded"
-                          />
+
+                        {/* Filter List SO */}
+                        <div className="mt-1 w-full max-w-[130px]">
+                          {selectedOutletIds.length === 1 ? (
+                            <select
+                              value={selectedOpnameId}
+                              onChange={(e) => setSelectedOpnameId(e.target.value)}
+                              className="w-full text-[9px] px-1 py-1 border border-gray-300 rounded text-gray-700 bg-white"
+                            >
+                              <option value="">-- Terbaru --</option>
+                              {soHistory.map((h: any) => {
+                                const labelDate = h.opname_date || h.created_at;
+                                const dateStr = new Date(labelDate).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+                                return (
+                                  <option key={h.id} value={h.id}>
+                                    {dateStr}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          ) : (
+                            <span className="text-[9px] text-gray-400 italic">
+                              (Pilih 1 outlet utk filter history)
+                            </span>
+                          )}
                         </div>
                       </div>
                     </th>
