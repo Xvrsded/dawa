@@ -138,6 +138,29 @@ export default function OutletCrudPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
+  const HIDE_NO_FIRST_TX_KEY = "outletCrud.hideNoFirstTransaction";
+
+  const [hideNoFirstTransaction, setHideNoFirstTransaction] = useState(() => {
+    try {
+      const raw = localStorage.getItem(HIDE_NO_FIRST_TX_KEY);
+      if (raw === null) return false;
+      return raw === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        HIDE_NO_FIRST_TX_KEY,
+        hideNoFirstTransaction ? "true" : "false"
+      );
+    } catch {
+      // ignore
+    }
+  }, [hideNoFirstTransaction, HIDE_NO_FIRST_TX_KEY]);
+
   // State for tracking database investor codes vs generated codes
   const [databaseInvestorCodes, setDatabaseInvestorCodes] = useState<string[]>([]);
 
@@ -2281,10 +2304,15 @@ export default function OutletCrudPage() {
     resetForm();
   };
 
-  const filteredOutlets = outlets.filter(outlet =>
-    outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredOutlets = outlets
+    .filter((outlet) =>
+      outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
+    )
+    .filter((outlet) => {
+      if (!hideNoFirstTransaction) return true;
+      return !!outlet.firstTransactionAt;
+    });
 
   const handleSort = (key: NonNullable<typeof sortKey>) => {
     if (sortKey === key) {
@@ -2342,7 +2370,7 @@ export default function OutletCrudPage() {
   // Reset to page 1 when search changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery]);
+  }, [searchQuery, hideNoFirstTransaction]);
 
   // Generate page numbers to display
   const getPageNumbers = () => {
@@ -2467,15 +2495,41 @@ export default function OutletCrudPage() {
 
       {/* Search */}
       <div className="bg-white rounded-lg border border-[#e6eef7] p-4">
-        <div className="relative">
-          <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#7a8190]" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari outlet atau nama penjaga..."
-            className="w-full pl-10 pr-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-          />
+        <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+          <div className="relative flex-1">
+            <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#7a8190]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari outlet atau nama penjaga..."
+              className="w-full pl-10 pr-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setHideNoFirstTransaction((v) => !v)}
+            className={
+              "inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-sm font-semibold transition-colors w-full sm:w-auto " +
+              (hideNoFirstTransaction
+                ? "bg-[#1283e3] text-white border-[#1283e3] hover:bg-[#0f6bb8]"
+                : "bg-white text-[#1d2430] border-[#e6eef7] hover:bg-[#f8fafc]")
+            }
+            title="Sembunyikan outlet yang belum punya transaksi pertama"
+          >
+            {hideNoFirstTransaction ? (
+              <>
+                <EyeOff className="w-4 h-4" />
+                <span>Filter aktif</span>
+              </>
+            ) : (
+              <>
+                <Eye className="w-4 h-4" />
+                <span>Sembunyikan belum transaksi</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 
