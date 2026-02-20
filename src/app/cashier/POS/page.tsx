@@ -1131,6 +1131,16 @@ export default function POSPage() {
     [key: string]: boolean;
   }>({});
 
+  type AttendanceGateStatus =
+    | "ok"
+    | "needCheckIn"
+    | "alreadyCheckedOut"
+    | "unknown";
+  const [attendanceGateMessage, setAttendanceGateMessage] = useState<string>(
+    ""
+  );
+  const [showAttendanceGateModal, setShowAttendanceGateModal] = useState(false);
+
   // Reset modal image loading when product changes (now safe, after selectedProduct is declared)
   useEffect(() => {
     setSelectedImgLoaded(false);
@@ -1193,6 +1203,137 @@ export default function POSPage() {
 
     fetchOutletData();
   }, []);
+
+  const evaluateAttendanceGate = useCallback(async (): Promise<{
+    status: AttendanceGateStatus;
+    message: string;
+  }> => {
+    try {
+      const outletRes = await fetch("/api/outlet/current", {
+        cache: "no-store",
+      });
+      const outletJson = await outletRes.json();
+      const outlet = outletJson?.data || outletJson;
+      const scheduleIn: string | null = outlet?.schedule_in ?? null;
+      const scheduleOut: string | null = outlet?.schedule_out ?? null;
+
+      const attendanceRes = await fetch("/api/cashier-absence", {
+        cache: "no-store",
+      });
+      const attendanceJson = await attendanceRes.json();
+      const rows: any[] = Array.isArray(attendanceJson?.data)
+        ? attendanceJson.data
+        : [];
+
+      if (!scheduleIn || !scheduleOut) {
+        return {
+          status: "unknown",
+          message:
+            "Jadwal outlet belum disetel. Hubungi admin untuk mengatur jadwal.",
+        };
+      }
+
+      const now = new Date();
+      const parseScheduleTime = (base: Date, t: string) => {
+        const [h, m, s] = String(t).split(":");
+        const d = new Date(base);
+        d.setHours(Number(h) || 0, Number(m) || 0, Number(s) || 0, 0);
+        return d;
+      };
+
+      const [inH, inM] = scheduleIn.split(":").map((x: string) => Number(x) || 0);
+      const [outH, outM] = scheduleOut
+        .split(":")
+        .map((x: string) => Number(x) || 0);
+      const inMinutes = inH * 60 + inM;
+      const outMinutes = outH * 60 + outM;
+      const isCrossMidnight = outMinutes <= inMinutes;
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+      let baseDateForSchedule = new Date(now);
+      if (nowMinutes < inMinutes) {
+        baseDateForSchedule.setDate(baseDateForSchedule.getDate() - 1);
+      }
+
+      const scheduleInToday = parseScheduleTime(baseDateForSchedule, scheduleIn);
+      const scheduleOutTodayRaw = parseScheduleTime(
+        baseDateForSchedule,
+        scheduleOut
+      );
+      const scheduleOutToday = new Date(scheduleOutTodayRaw);
+      if (isCrossMidnight) {
+        scheduleOutToday.setDate(scheduleOutToday.getDate() + 1);
+      }
+
+      const nextScheduleIn = new Date(scheduleInToday);
+      nextScheduleIn.setDate(nextScheduleIn.getDate() + 1);
+
+      const windowStart = scheduleInToday;
+      const windowEnd = nextScheduleIn;
+
+      const ws = windowStart.getTime();
+      const we = windowEnd.getTime();
+
+      // Jika ada sesi absensi yang masih terbuka (belum checkout) tapi check-in-nya
+      // berada di luar window saat ini, maka dianggap sesi lama/nyangkut (mis. sampai besok)
+      // dan transaksi harus diblokir.
+      const openSession =
+        rows.find((r) => r?.check_in_time && !r?.check_out_time) || null;
+      if (openSession?.check_in_time) {
+        const openT = new Date(openSession.check_in_time).getTime();
+        const isInCurrentWindow = openT >= ws && openT <= we;
+        if (!isInCurrentWindow) {
+          return {
+            status: "alreadyCheckedOut",
+            message:
+              "Anda memiliki sesi absensi sebelumnya yang belum check-out (melewati hari/sesi). Silakan selesaikan absensi terlebih dahulu.",
+          };
+        }
+      }
+
+      const todayRecord =
+        rows.find((r) => {
+          if (!r?.check_in_time) return false;
+          const t = new Date(r.check_in_time).getTime();
+          return t >= ws && t <= we;
+        }) || null;
+
+      if (!todayRecord?.check_in_time) {
+        return {
+          status: "needCheckIn",
+          message:
+            "Transaksi hanya dapat digunakan setelah Anda absen masuk. Silakan absen terlebih dahulu.",
+        };
+      }
+
+      if (todayRecord?.check_out_time) {
+        return {
+          status: "alreadyCheckedOut",
+          message:
+            "Anda sudah absen keluar pada sesi ini. Transaksi tidak dapat dilakukan pada sesi yang sama.",
+        };
+      }
+
+      return { status: "ok", message: "" };
+    } catch {
+      return {
+        status: "unknown",
+        message:
+          "Gagal memeriksa status absensi. Coba refresh atau periksa koneksi.",
+      };
+    }
+  }, []);
+
+  const ensureAttendanceForTransaction = useCallback(async (): Promise<boolean> => {
+    const gate = await evaluateAttendanceGate();
+    setAttendanceGateMessage(gate.message);
+
+    if (gate.status !== "ok") {
+      setShowAttendanceGateModal(true);
+      return false;
+    }
+    return true;
+  }, [evaluateAttendanceGate]);
 
   // Auto-select mode based on previous selection
   useEffect(() => {
@@ -3338,7 +3479,10 @@ export default function POSPage() {
     }
   };
 
-  const openPaymentModal = () => {
+  const openPaymentModal = async () => {
+    const ok = await ensureAttendanceForTransaction();
+    if (!ok) return;
+
     // Create new draft when starting payment process
     if (!activeDraftId) {
       const newDraftId = Date.now().toString();
@@ -3506,6 +3650,9 @@ export default function POSPage() {
   };
 
   const processPayment = async (method: string) => {
+    const ok = await ensureAttendanceForTransaction();
+    if (!ok) return;
+
     setPromosRefreshFast(true);
     try {
       const promoOk = await forceRefreshPromosIfNeeded();
@@ -4376,6 +4523,9 @@ export default function POSPage() {
     setIsProcessingPayment(true);
 
     try {
+      const ok = await ensureAttendanceForTransaction();
+      if (!ok) return;
+
       const selectedPaymentMethodData = paymentMethods.find(pm => pm.code === cashPaymentMethod);
 
       if (selectedPaymentMethodData?.code === "CASH") {
@@ -6707,7 +6857,9 @@ export default function POSPage() {
                         Tambah
                       </button>
                       <button
-                        onClick={openPaymentModal}
+                        onClick={() => {
+                          void openPaymentModal();
+                        }}
                         className="flex-1 bg-[#1283e3] text-white py-2 px-4 font-semibold rounded-lg hover:bg-[#0f6bb8] transition-colors cursor-pointer"
                       >
                         Berikutnya
@@ -8463,6 +8615,40 @@ export default function POSPage() {
         onClose={closeDraftSaveModal}
         onRetry={retryDraftSave}
       />
+
+      {showAttendanceGateModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg w-full max-w-md overflow-hidden">
+            <div className="p-5">
+              <div className="text-lg font-bold text-gray-900 mb-2">
+                Wajib Absensi
+              </div>
+              <div className="text-sm text-gray-700 mb-4">
+                {attendanceGateMessage ||
+                  "Transaksi hanya dapat digunakan apabila Anda sudah absen masuk dan belum absen keluar pada sesi yang sama."}
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  onClick={() => setShowAttendanceGateModal(false)}
+                  className="flex-1 bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  onClick={() => {
+                    setShowAttendanceGateModal(false);
+                    router.push("/cashier/absensi");
+                  }}
+                  className="flex-1 bg-[#1283e3] text-white font-semibold py-2 px-4 rounded-lg hover:bg-[#0f6bb8] transition-colors cursor-pointer"
+                >
+                  Ke Menu Absensi
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
-} 
+}

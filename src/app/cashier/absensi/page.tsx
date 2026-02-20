@@ -802,8 +802,12 @@ export default function AbsensiPage() {
       await fetchAttendanceRecords();
       alert("Check-out berhasil!");
       setCheckoutStatus("success");
+      setShowConfirmOut(false);
+      setShowUpdateNoteConfirm(false);
+      setAttendanceChangedTick(Date.now());
     } finally {
       setSubmitting(false);
+      setTimeout(() => setCheckoutStatus("idle"), 1500);
     }
   };
 
