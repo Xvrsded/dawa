@@ -1306,7 +1306,20 @@ export default function POSPage() {
           return t >= ws && t <= we;
         }) || null;
 
-      if (!todayRecord?.check_in_time) {
+      // Fallback lintas device: jika window timestamp gagal (mis. perbedaan format/tz),
+      // gunakan perbandingan tanggal Jakarta dari check_in_time.
+      const todayRecordByJakartaDate =
+        todayRecord ||
+        rows.find((r) => {
+          if (!r?.check_in_time) return false;
+          const ymd = new Date(r.check_in_time).toLocaleDateString("en-CA", {
+            timeZone: "Asia/Jakarta",
+          });
+          return ymd === baseYMD;
+        }) ||
+        null;
+
+      if (!todayRecordByJakartaDate?.check_in_time) {
         return {
           status: "needCheckIn",
           message:
@@ -1314,7 +1327,7 @@ export default function POSPage() {
         };
       }
 
-      if (todayRecord?.check_out_time) {
+      if (todayRecordByJakartaDate?.check_out_time) {
         return {
           status: "alreadyCheckedOut",
           message:

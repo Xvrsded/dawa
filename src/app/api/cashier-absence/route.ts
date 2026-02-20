@@ -11,6 +11,8 @@ import {
 } from "@/lib/auth";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 function parseDataUrl(dataUrl: string) {
   const match = dataUrl.match(/^data:(.*?);base64,(.*)$/);
@@ -512,7 +514,14 @@ export async function GET(req: NextRequest) {
     if (error || !user) {
       return NextResponse.json(
         { success: false, message: "Unauthorized" },
-        { status: 401 }
+        {
+          status: 401,
+          headers: {
+            "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+            Pragma: "no-cache",
+            Expires: "0",
+          },
+        }
       );
     }
 
@@ -520,7 +529,14 @@ export async function GET(req: NextRequest) {
     if (!outletId) {
       return NextResponse.json(
         { success: false, message: "Outlet tidak ditemukan untuk user" },
-        { status: 404 }
+        {
+          status: 404,
+          headers: {
+            "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+            Pragma: "no-cache",
+            Expires: "0",
+          },
+        }
       );
     }
 
@@ -558,11 +574,20 @@ export async function GET(req: NextRequest) {
       [outletId, user.id]
     );
 
-    return NextResponse.json({
-      success: true,
-      total: result.rowCount,
-      data: result.rows,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        total: result.rowCount,
+        data: result.rows,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          Pragma: "no-cache",
+          Expires: "0",
+        },
+      }
+    );
   } catch (error: any) {
     console.error("Error fetching attendance:", error);
     return NextResponse.json(
@@ -571,7 +596,14 @@ export async function GET(req: NextRequest) {
         message: "Gagal mengambil data absensi",
         error: error.message,
       },
-      { status: 500 }
+      {
+        status: 500,
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          Pragma: "no-cache",
+          Expires: "0",
+        },
+      }
     );
   }
 }
