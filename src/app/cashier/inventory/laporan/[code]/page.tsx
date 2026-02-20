@@ -2900,7 +2900,7 @@ export default function DynamicLaporanPage() {
                           : (() => {
                             const apiCode = code.replace(/-/g, "_");
                             if (apiCode === "bahan_baku_harian") {
-                              return 'bg-yellow-500 text-gray-900 border-2 border-yellow-500 hover:bg-yellow-600 hover:border-yellow-600 focus:outline-none focus:ring-2 focus:ring-yellow-400 cursor-pointer';
+                              return 'bg-yellow-500 text-white border-2 border-yellow-500 hover:bg-yellow-600 hover:border-yellow-600 focus:outline-none focus:ring-2 focus:ring-yellow-400 cursor-pointer';
                             }
                             const themeConfig = inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig];
                             if (themeConfig) {
@@ -2911,10 +2911,19 @@ export default function DynamicLaporanPage() {
                           })()
                           }`}
                       >
-                        {isSavingDraft ? 'Menyimpan...' :
-                          isEditMode ? 'Update Draft' :
-                            isCheckingDraftLimit ? 'Mengecek Limit...' :
-                              draftLimitReached ? 'Limit Tercapai' : 'Simpan Draft'}
+                        {(() => {
+                          const label = isSavingDraft ? 'Menyimpan...' :
+                            isEditMode ? 'Update Draft' :
+                              isCheckingDraftLimit ? 'Mengecek Limit...' :
+                                draftLimitReached ? 'Limit Tercapai' : 'Simpan Draft';
+
+                          return (
+                            <span className="inline-flex items-center gap-2">
+                              {label === 'Simpan Draft' && <span className="text-white">!</span>}
+                              <span>{label}</span>
+                            </span>
+                          );
+                        })()}
                       </button>
                       {!isEditMode && draftLimitReached && (
                         <p className="mt-1 text-xs text-yellow-800">
