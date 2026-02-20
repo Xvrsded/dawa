@@ -1067,7 +1067,7 @@ export default function AbsensiPage() {
                         <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 sm:px-4 sm:py-3 text-blue-900">
                           <div className="text-sm sm:text-base font-semibold">Absen keluar</div>
                           <div className="text-xs sm:text-sm font-medium">
-                            Bisa dilakukan kapan saja selama kamu sudah absen masuk disesi pekerjaan itu, jika keluar sebelum waktunya maka anda wajib menuliskan alasan Jujur di catatannya.
+                            Bisa dilakukan kapan saja selama kamu sudah absen masuk disesi pekerjaan itu, jika keluar sebelum waktunya maka anda wajib menuliskan alasan Jujur di catatannya. <span className="font-bold">Setelah Absen Keluar Tidak Bisa Melakukan Transaksi POS</span>
                           </div>
                         </div>
                       </div>
