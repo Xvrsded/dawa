@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
-import { formatDateTimeLengkap } from "@/utils/datetime";
 
 // GET /api/outlet-attendance?start=YYYY-MM-DD&end=YYYY-MM-DD&q=nama&outlet_id=uuid
 export async function GET(req: NextRequest) {
@@ -41,9 +40,12 @@ export async function GET(req: NextRequest) {
         oa.outlet_keeper_id,
         oa.user_id,
         COALESCE(ok.full_name, u.full_name, '') AS nama,
-        -- Return Raw UTC Timestamps! Frontend handles conversion.
-        COALESCE(oa.check_in_time, oa.created_at) AS check_in_raw,
-        oa.check_out_time AS check_out_raw,
+        -- Return as TEXT exactly as stored in DB (no timezone conversion in Node).
+        to_char(COALESCE(oa.check_in_time, oa.created_at), 'YYYY-MM-DD HH24:MI:SS') AS check_in_raw,
+        CASE
+          WHEN oa.check_out_time IS NULL THEN NULL
+          ELSE to_char(oa.check_out_time, 'YYYY-MM-DD HH24:MI:SS')
+        END AS check_out_raw,
         oa.status,
         oa.note,
         oa.check_in_photo,
@@ -60,55 +62,27 @@ export async function GET(req: NextRequest) {
     const rows = await query(sql, params);
 
     const data = rows.map((r: any) => {
-      // Use Raw UTC from DB
-      const checkInUtc = r.check_in_raw ? new Date(r.check_in_raw) : null;
-      const checkOutUtc = r.check_out_raw ? new Date(r.check_out_raw) : null;
-
-      // Format tanggal untuk filtering (YYYY-MM-DD) -> Use CheckIn Date in Jakarta
       let tanggal = "";
       let timestamp = "";
       let jamMasuk = "";
       let jamPulang = "";
 
-      if (checkInUtc) {
-        // Adjust to Jakarta for "Tanggal" field (filtering)
-        const ONE_HOUR = 60 * 60 * 1000;
-        // Use 7 hours (Standard WIB)
-        const OFFSET_COMPENSATION = 7;
+      if (typeof r.check_in_raw === "string" && r.check_in_raw) {
+        const [datePart, timePart] = r.check_in_raw.split(" ");
+        tanggal = datePart || "";
+        jamMasuk = (timePart || "").slice(0, 8);
 
-        const jakartaDate = new Date(checkInUtc.getTime() + OFFSET_COMPENSATION * ONE_HOUR);
-        tanggal = jakartaDate.toISOString().split('T')[0];
-
-        const formatTimeManual = (dUtc: Date) => {
-          const dJak = new Date(dUtc.getTime() + OFFSET_COMPENSATION * ONE_HOUR);
-          const h = dJak.getUTCHours().toString().padStart(2, '0');
-          const m = dJak.getUTCMinutes().toString().padStart(2, '0');
-          const s = dJak.getUTCSeconds().toString().padStart(2, '0');
-          return `${h}:${m}:${s}`;
-        };
-
-        jamMasuk = formatTimeManual(checkInUtc);
-
-        const dJak = new Date(checkInUtc.getTime() + OFFSET_COMPENSATION * ONE_HOUR);
-        const day = dJak.getUTCDate().toString().padStart(2, '0');
-        const month = (dJak.getUTCMonth() + 1).toString().padStart(2, '0');
-        const year = dJak.getUTCFullYear();
-        // DD/MM/YYYY, HH.MM.SS WIB
-        timestamp = `${day}/${month}/${year}, ${jamMasuk.replace(/:/g, '.')} WIB`;
+        if (datePart && datePart.includes("-")) {
+          const [yyyy, mm, dd] = datePart.split("-");
+          if (yyyy && mm && dd && jamMasuk) {
+            timestamp = `${dd}/${mm}/${yyyy}, ${jamMasuk.replace(/:/g, ".")} WIB`;
+          }
+        }
       }
 
-      if (checkOutUtc) {
-        // format checkout time
-        const ONE_HOUR = 60 * 60 * 1000;
-        const OFFSET_COMPENSATION = 7;
-        const formatTimeManual = (dUtc: Date) => {
-          const dJak = new Date(dUtc.getTime() + OFFSET_COMPENSATION * ONE_HOUR);
-          const h = dJak.getUTCHours().toString().padStart(2, '0');
-          const m = dJak.getUTCMinutes().toString().padStart(2, '0');
-          const s = dJak.getUTCSeconds().toString().padStart(2, '0');
-          return `${h}:${m}:${s}`;
-        };
-        jamPulang = formatTimeManual(checkOutUtc);
+      if (typeof r.check_out_raw === "string" && r.check_out_raw) {
+        const timePart = r.check_out_raw.split(" ")[1];
+        jamPulang = (timePart || "").slice(0, 8);
       }
 
       return {
