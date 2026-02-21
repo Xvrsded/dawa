@@ -1140,6 +1140,7 @@ export default function POSPage() {
     ""
   );
   const [showAttendanceGateModal, setShowAttendanceGateModal] = useState(false);
+  const hasAutoShownAttendanceGateRef = useRef(false);
 
   // Reset modal image loading when product changes (now safe, after selectedProduct is declared)
   useEffect(() => {
@@ -1286,7 +1287,7 @@ export default function POSPage() {
           return {
             status: "alreadyCheckedOut",
             message:
-              "Anda memiliki sesi absensi sebelumnya yang belum check-out (melewati hari/sesi). Silakan selesaikan absensi terlebih dahulu.",
+              "Anda Tidak boleh Melukukan transaksi karena  belum melakukan absen masuk hari ini",
           };
         }
       }
@@ -1302,7 +1303,7 @@ export default function POSPage() {
         return {
           status: "needCheckIn",
           message:
-            "Transaksi hanya dapat digunakan setelah Anda absen masuk. Silakan absen terlebih dahulu.",
+            "Anda Tidak boleh Melukukan transaksi karena  belum melakukan absen masuk hari ini",
         };
       }
 
@@ -1334,6 +1335,23 @@ export default function POSPage() {
     }
     return true;
   }, [evaluateAttendanceGate]);
+
+  useEffect(() => {
+    if (!isClient) return;
+    if (activeTab !== "produk") return;
+    if (showAttendanceGateModal) return;
+    if (hasAutoShownAttendanceGateRef.current) return;
+
+    hasAutoShownAttendanceGateRef.current = true;
+
+    (async () => {
+      const gate = await evaluateAttendanceGate();
+      setAttendanceGateMessage(gate.message);
+      if (gate.status !== "ok") {
+        setShowAttendanceGateModal(true);
+      }
+    })();
+  }, [activeTab, evaluateAttendanceGate, isClient, showAttendanceGateModal]);
 
   // Auto-select mode based on previous selection
   useEffect(() => {
@@ -2353,6 +2371,8 @@ export default function POSPage() {
       remaining?: number;
     } | null
   ) => {
+    const ok = await ensureAttendanceForTransaction();
+    if (!ok) return;
     // Langsung buka modal tanpa menambah ke cart
     openProductModal(product, variant);
   };
@@ -6388,6 +6408,9 @@ export default function POSPage() {
                       return;
                     }
 
+                    const ok = await ensureAttendanceForTransaction();
+                    if (!ok) return;
+
                     try {
                       setIsAddingToCart(true);
                       if (!selectedProduct) {
@@ -8625,22 +8648,16 @@ export default function POSPage() {
               </div>
               <div className="text-sm text-gray-700 mb-4">
                 {attendanceGateMessage ||
-                  "Transaksi hanya dapat digunakan apabila Anda sudah absen masuk dan belum absen keluar pada sesi yang sama."}
+                  "Anda Tidak boleh Melukukan transaksi karena  belum melakukan absen masuk hari ini"}
               </div>
 
               <div className="flex flex-col sm:flex-row gap-2">
-                <button
-                  onClick={() => setShowAttendanceGateModal(false)}
-                  className="flex-1 bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer"
-                >
-                  Tutup
-                </button>
                 <button
                   onClick={() => {
                     setShowAttendanceGateModal(false);
                     router.push("/cashier/absensi");
                   }}
-                  className="flex-1 bg-[#1283e3] text-white font-semibold py-2 px-4 rounded-lg hover:bg-[#0f6bb8] transition-colors cursor-pointer"
+                  className="w-full bg-[#1283e3] text-white font-semibold py-2 px-4 rounded-lg hover:bg-[#0f6bb8] transition-colors cursor-pointer"
                 >
                   Ke Menu Absensi
                 </button>
