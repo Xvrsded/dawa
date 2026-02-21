@@ -480,18 +480,20 @@ export default function AbsensiPage() {
   const getJakartaDate = (dateStr: string | null | undefined) => {
     if (!dateStr) return null;
 
-    // 1. Parse as UTC
-    let d: Date;
+    // Jika string sudah memiliki timezone (Z atau +HH:MM), parse apa adanya.
+    // Jika tidak, anggap string dari DB adalah WIB (UTC+7) dan tambahkan offset +07:00
+    // agar menjadi timestamp yang benar tanpa penambahan jam manual.
     if (dateStr.endsWith("Z") || dateStr.includes("+")) {
-      d = new Date(dateStr);
-    } else {
-      // Force ISO
-      d = new Date(dateStr.replace(' ', 'T') + "Z");
+      const d = new Date(dateStr);
+      return Number.isNaN(d.getTime()) ? null : d;
     }
 
-    // 2. Add 7 hours (Standard WIB)
-    const OFFSET_COMPENSATION = 7 * 60 * 60 * 1000;
-    return new Date(d.getTime() + OFFSET_COMPENSATION);
+    // Umum dari Postgres: "YYYY-MM-DD HH:MM:SS" (tanpa timezone)
+    const normalized = dateStr.includes(" ")
+      ? dateStr.replace(" ", "T")
+      : dateStr;
+    const d = new Date(`${normalized}+07:00`);
+    return Number.isNaN(d.getTime()) ? null : d;
   };
 
   // Get today's attendance record berdasarkan window hari absensi per user & outlet
@@ -815,24 +817,43 @@ export default function AbsensiPage() {
 
 
 
-  const formatTime = (iso?: string | null) => {
-    if (!iso) return "-";
-    const d = getJakartaDate(iso);
-    if (!d) return "-";
+  const formatTime = (v?: string | null) => {
+    if (!v) return "-";
 
-    const h = d.getUTCHours().toString().padStart(2, '0');
-    const m = d.getUTCMinutes().toString().padStart(2, '0');
-    const s = d.getUTCSeconds().toString().padStart(2, '0');
-    return `${h}.${m}.${s}`;
+    // Tampilkan sesuai yang tersimpan di DB tanpa konversi timezone.
+    // Support format umum:
+    // - "YYYY-MM-DD HH:MM:SS"
+    // - ISO: "YYYY-MM-DDTHH:MM:SSZ" / "YYYY-MM-DDTHH:MM:SS+07:00"
+    const timePart = v.includes("T")
+      ? v.split("T")[1]
+      : v.includes(" ")
+        ? v.split(" ")[1]
+        : "";
+    if (!timePart) return "-";
+
+    const clean = timePart.replace("Z", "").split("+")[0];
+    const hhmmss = clean.slice(0, 8);
+    if (hhmmss.length < 5) return "-";
+    return hhmmss.replace(/:/g, ".");
   };
 
-  const formatDate = (iso?: string | null) => {
-    const d = getJakartaDate(iso);
-    if (!d) return "-";
-    const day = d.getUTCDate();
-    const month = d.getUTCMonth() + 1;
-    const year = d.getUTCFullYear();
-    return `${day}/${month}/${year}`;
+  const formatDate = (v?: string | null) => {
+    if (!v) return "-";
+
+    // Tampilkan sesuai yang tersimpan di DB tanpa konversi timezone.
+    const datePart = v.includes("T")
+      ? v.split("T")[0]
+      : v.includes(" ")
+        ? v.split(" ")[0]
+        : v;
+    const parts = datePart.split("-");
+    if (parts.length !== 3) return "-";
+
+    const yyyy = parts[0];
+    const mm = String(Number(parts[1] || 0));
+    const dd = String(Number(parts[2] || 0));
+    if (!yyyy || mm === "0" || dd === "0") return "-";
+    return `${dd}/${mm}/${yyyy}`;
   };
 
   // Format waktu jadwal (TIME dari DB) menjadi HH:MM
