@@ -467,7 +467,7 @@ export default function Navigation() {
   return (
     <>
       {/* Top Navigation Bar - selalu tampil untuk tombol hamburger; elemen lain hanya di POS */}
-      <div className={`fixed top-0 bg-[#1283e3] text-white shadow-lg z-40 transition-all duration-300 ease-smooth ${sidebarOpen ? 'left-60 lg:left-72' : 'sm:left-16 left-0'
+      <div className={`fixed top-0 bg-[#1283e3] text-white shadow-lg z-[300] transition-all duration-300 ease-smooth ${sidebarOpen ? 'left-60 lg:left-72' : 'sm:left-16 left-0'
         }`}
         style={{
           right: '0'
@@ -719,7 +719,7 @@ export default function Navigation() {
 
                 {/* Dropdown Menu */}
                 {showProfileDropdown && (
-                  <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                  <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-[210] animate-in fade-in slide-in-from-top-2 duration-200">
                     {/* Profile Option */}
                     <button
                       onClick={() => {
@@ -775,7 +775,7 @@ export default function Navigation() {
                 {/* Profile Detail Panel - Shows when showUserDetail is true */}
                 {showUserDetail && (
                   <div
-                    className="fixed inset-0 bg-black/50 z-[60] flex items-start justify-end pt-16 pr-4"
+                    className="fixed inset-0 bg-black/50 z-[210] flex items-start justify-end pt-16 pr-4"
                     onClick={() => setShowUserDetail(false)}
                   >
                     <div

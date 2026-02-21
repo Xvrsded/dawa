@@ -1142,6 +1142,11 @@ export default function POSPage() {
   const [showAttendanceGateModal, setShowAttendanceGateModal] = useState(false);
   const hasAutoShownAttendanceGateRef = useRef(false);
 
+  useEffect(() => {
+    if (!showAttendanceGateModal) return;
+    setShowCartPage(false);
+  }, [showAttendanceGateModal]);
+
   // Reset modal image loading when product changes (now safe, after selectedProduct is declared)
   useEffect(() => {
     setSelectedImgLoaded(false);
@@ -1235,11 +1240,12 @@ export default function POSPage() {
       }
 
       const now = new Date();
-      const parseScheduleTime = (base: Date, t: string) => {
-        const [h, m, s] = String(t).split(":");
-        const d = new Date(base);
-        d.setHours(Number(h) || 0, Number(m) || 0, Number(s) || 0, 0);
-        return d;
+      const getJakartaYMD = (d: Date) =>
+        d.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+
+      const makeJakartaDateTime = (ymd: string, t: string) => {
+        const tt = String(t).trim();
+        return new Date(`${ymd}T${tt}+07:00`);
       };
 
       const [inH, inM] = scheduleIn.split(":").map((x: string) => Number(x) || 0);
@@ -1249,25 +1255,26 @@ export default function POSPage() {
       const inMinutes = inH * 60 + inM;
       const outMinutes = outH * 60 + outM;
       const isCrossMidnight = outMinutes <= inMinutes;
-      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      const nowJakartaStr = now.toLocaleString("en-US", {
+        timeZone: "Asia/Jakarta",
+      });
+      const nowJakarta = new Date(nowJakartaStr);
+      const nowMinutes = nowJakarta.getHours() * 60 + nowJakarta.getMinutes();
 
-      let baseDateForSchedule = new Date(now);
+      let baseYMD = getJakartaYMD(now);
       if (nowMinutes < inMinutes) {
-        baseDateForSchedule.setDate(baseDateForSchedule.getDate() - 1);
+        const baseMidnightJakarta = new Date(`${baseYMD}T00:00:00+07:00`);
+        const prev = new Date(baseMidnightJakarta.getTime() - 24 * 60 * 60 * 1000);
+        baseYMD = getJakartaYMD(prev);
       }
 
-      const scheduleInToday = parseScheduleTime(baseDateForSchedule, scheduleIn);
-      const scheduleOutTodayRaw = parseScheduleTime(
-        baseDateForSchedule,
-        scheduleOut
-      );
-      const scheduleOutToday = new Date(scheduleOutTodayRaw);
-      if (isCrossMidnight) {
-        scheduleOutToday.setDate(scheduleOutToday.getDate() + 1);
-      }
+      const scheduleInToday = makeJakartaDateTime(baseYMD, scheduleIn);
+      const scheduleOutTodayRaw = makeJakartaDateTime(baseYMD, scheduleOut);
+      const scheduleOutToday = isCrossMidnight
+        ? new Date(scheduleOutTodayRaw.getTime() + 24 * 60 * 60 * 1000)
+        : scheduleOutTodayRaw;
 
-      const nextScheduleIn = new Date(scheduleInToday);
-      nextScheduleIn.setDate(nextScheduleIn.getDate() + 1);
+      const nextScheduleIn = new Date(scheduleInToday.getTime() + 24 * 60 * 60 * 1000);
 
       const windowStart = scheduleInToday;
       const windowEnd = nextScheduleIn;
@@ -1352,6 +1359,42 @@ export default function POSPage() {
       }
     })();
   }, [activeTab, evaluateAttendanceGate, isClient, showAttendanceGateModal]);
+
+  useEffect(() => {
+    if (!isClient) return;
+    if (!showAttendanceGateModal) return;
+
+    let cancelled = false;
+
+    const recheck = async () => {
+      const gate = await evaluateAttendanceGate();
+      if (cancelled) return;
+      setAttendanceGateMessage(gate.message);
+      if (gate.status === "ok") {
+        setShowAttendanceGateModal(false);
+      }
+    };
+
+    // Initial recheck immediately
+    recheck();
+
+    // Poll while modal is open (handles absensi done on another device)
+    const id = setInterval(recheck, 12_000);
+
+    // Also recheck when tab becomes visible
+    const onVis = () => {
+      if (document.visibilityState === "visible") {
+        recheck();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [evaluateAttendanceGate, isClient, showAttendanceGateModal]);
 
   // Auto-select mode based on previous selection
   useEffect(() => {
@@ -2241,15 +2284,75 @@ export default function POSPage() {
 
   // Lock background scroll when modals/pages are open
   useEffect(() => {
-    if (showDraftPage || showMergeModal || showProductModal) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
+    const html = document.documentElement;
+    const shouldLock =
+      showDraftPage ||
+      showMergeModal ||
+      showProductModal ||
+      showAttendanceGateModal;
+
+    const body = document.body;
+
+    const preventScroll = (e: Event) => {
+      e.preventDefault();
     };
-  }, [showDraftPage, showMergeModal, showProductModal]);
+
+    const preventKeys = (e: KeyboardEvent) => {
+      const keys = [
+        "ArrowUp",
+        "ArrowDown",
+        "PageUp",
+        "PageDown",
+        "Home",
+        "End",
+        " ",
+      ];
+      if (keys.includes(e.key)) {
+        e.preventDefault();
+      }
+    };
+
+    if (shouldLock) {
+      const scrollY = window.scrollY;
+
+      body.style.overflow = "hidden";
+      html.style.overflow = "hidden";
+      body.style.position = "fixed";
+      body.style.top = `-${scrollY}px`;
+      body.style.left = "0";
+      body.style.right = "0";
+      body.style.width = "100%";
+
+      window.addEventListener("wheel", preventScroll, { passive: false });
+      window.addEventListener("touchmove", preventScroll, { passive: false });
+      window.addEventListener("keydown", preventKeys, { passive: false });
+
+      return () => {
+        window.removeEventListener("wheel", preventScroll as any);
+        window.removeEventListener("touchmove", preventScroll as any);
+        window.removeEventListener("keydown", preventKeys as any);
+
+        body.style.overflow = "";
+        html.style.overflow = "";
+        body.style.position = "";
+        body.style.top = "";
+        body.style.left = "";
+        body.style.right = "";
+        body.style.width = "";
+
+        window.scrollTo(0, scrollY);
+      };
+    }
+
+    body.style.overflow = "";
+    html.style.overflow = "";
+    body.style.position = "";
+    body.style.top = "";
+    body.style.left = "";
+    body.style.right = "";
+    body.style.width = "";
+    return;
+  }, [showDraftPage, showMergeModal, showProductModal, showAttendanceGateModal]);
 
   // Check preserve cart data when cart items change from >0 to 0
   useEffect(() => {
@@ -3029,6 +3132,7 @@ export default function POSPage() {
 
   // Open cart page directly (no more order type selection)
   const openCartPage = () => {
+    if (showAttendanceGateModal) return;
     setShowCartPage(true);
   };
 
@@ -5357,7 +5461,7 @@ export default function POSPage() {
 
   return (
     <>
-      <div className="flex-1 bg-white w-full min-w-0 overflow-x-hidden min-h-screen" id="main-content">
+      <div className={`flex-1 bg-white w-full min-w-0 overflow-x-hidden min-h-screen relative ${showAttendanceGateModal ? "overflow-hidden" : ""}`} id="main-content">
         <style jsx global>{`
           /* Promo animations only */
           .promo-animated-bg {
@@ -5390,6 +5494,34 @@ export default function POSPage() {
             }
           }
         `}</style>
+
+        {showAttendanceGateModal && (
+          <div className="absolute inset-0 bg-black/50 z-[80] p-4">
+            <div className="absolute left-1/2 top-[50vh] -translate-x-1/2 -translate-y-1/2 bg-white rounded-lg w-full max-w-md overflow-hidden">
+              <div className="p-5">
+                <div className="text-lg font-bold text-gray-900 mb-2">
+                  Wajib Absensi
+                </div>
+                <div className="text-sm text-gray-700 mb-4">
+                  {attendanceGateMessage ||
+                    "Anda Tidak boleh Melukukan transaksi karena  belum melakukan absen masuk hari ini"}
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <button
+                    onClick={() => {
+                      setShowAttendanceGateModal(false);
+                      router.push("/cashier/absensi");
+                    }}
+                    className="w-full bg-[#1283e3] text-white font-semibold py-2 px-4 rounded-lg hover:bg-[#0f6bb8] transition-colors cursor-pointer"
+                  >
+                    Ke Menu Absensi
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Sections - render by activeTab */}
         <>
@@ -6514,6 +6646,7 @@ export default function POSPage() {
 
       {/* 2 Cart Page */}
       {showCartPage &&
+        !showAttendanceGateModal &&
         !showCancelModal &&
         !showPrePaymentForm &&
         !showPaymentModal &&
@@ -8638,34 +8771,6 @@ export default function POSPage() {
         onClose={closeDraftSaveModal}
         onRetry={retryDraftSave}
       />
-
-      {showAttendanceGateModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg w-full max-w-md overflow-hidden">
-            <div className="p-5">
-              <div className="text-lg font-bold text-gray-900 mb-2">
-                Wajib Absensi
-              </div>
-              <div className="text-sm text-gray-700 mb-4">
-                {attendanceGateMessage ||
-                  "Anda Tidak boleh Melukukan transaksi karena  belum melakukan absen masuk hari ini"}
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2">
-                <button
-                  onClick={() => {
-                    setShowAttendanceGateModal(false);
-                    router.push("/cashier/absensi");
-                  }}
-                  className="w-full bg-[#1283e3] text-white font-semibold py-2 px-4 rounded-lg hover:bg-[#0f6bb8] transition-colors cursor-pointer"
-                >
-                  Ke Menu Absensi
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

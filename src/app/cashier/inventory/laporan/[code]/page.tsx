@@ -2899,6 +2899,9 @@ export default function DynamicLaporanPage() {
                           ? 'bg-gray-400 text-gray-200 cursor-not-allowed border-2 border-gray-400'
                           : (() => {
                             const apiCode = code.replace(/-/g, "_");
+                            if (apiCode === "bahan_baku_harian") {
+                              return 'bg-yellow-500 text-gray-900 border-2 border-yellow-500 hover:bg-yellow-600 hover:border-yellow-600 focus:outline-none focus:ring-2 focus:ring-yellow-400 cursor-pointer';
+                            }
                             const themeConfig = inventoryThemeConfig[apiCode as keyof typeof inventoryThemeConfig];
                             if (themeConfig) {
                               const color = themeConfig.color;
@@ -2938,7 +2941,7 @@ export default function DynamicLaporanPage() {
                         {isCheckingStatus ? 'Memeriksa...' :
                           hasReportToday ? 'Sudah Laporan' :
                             !isSOTimeValid ? 'Belum Waktunya' :
-                              isSavingReport ? 'Menyimpan...' : 'Simpan Laporan'}
+                              isSavingReport ? 'Menyimpan...' : 'Kirim Laporan'}
                       </button>
                     </div>
                   </div>
