@@ -2620,6 +2620,7 @@ export default function POSPage() {
   };
 
   const closeProductModal = () => {
+    setShowProductModal(false);
     setSelectedProduct(null);
     setSelectedPromoVariant(null);
     setModalOverrideExistingQty(false);
