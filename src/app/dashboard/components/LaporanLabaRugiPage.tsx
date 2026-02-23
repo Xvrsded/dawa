@@ -41,15 +41,17 @@ interface WarehouseAdmin {
 
 type LaporanLabaRugiPageProps = {
   mode?: "both" | "management" | "warehouse";
+  forcedWarehouseId?: string;
 };
 
-export default function LaporanLabaRugiPage({ mode = "both" }: LaporanLabaRugiPageProps) {
+export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }: LaporanLabaRugiPageProps) {
   const [selectedOutlet, setSelectedOutlet] = useState("");
   const [selectedWarehouse, setSelectedWarehouse] = useState("");
   const [reportType, setReportType] = useState<"management" | "warehouse">(
     mode === "warehouse" ? "warehouse" : "management"
   );
   const [selectedAdmin, setSelectedAdmin] = useState("");
+  const [currentUserId, setCurrentUserId] = useState<string>("");
   const [selectedStartDate, setSelectedStartDate] = useState("");
   const [selectedEndDate, setSelectedEndDate] = useState("");
   const [dataWarningMessage, setDataWarningMessage] = useState("");
@@ -107,6 +109,27 @@ export default function LaporanLabaRugiPage({ mode = "both" }: LaporanLabaRugiPa
       setShowForm(false);
     }
   }, [mode, reportType]);
+
+  useEffect(() => {
+    if (reportType !== "warehouse") return;
+    if (!forcedWarehouseId) return;
+    if (String(selectedWarehouse) === String(forcedWarehouseId)) return;
+    handleWarehouseSelect(forcedWarehouseId);
+  }, [forcedWarehouseId, reportType]);
+
+  useEffect(() => {
+    const loadMe = async () => {
+      try {
+        const res = await fetch("/api/auth/me");
+        const json = await res.json().catch(() => null as any);
+        const uid = json?.user?.id ? String(json.user.id) : "";
+        setCurrentUserId(uid);
+      } catch {
+        setCurrentUserId("");
+      }
+    };
+    loadMe();
+  }, []);
 
   // Load admins from API
   useEffect(() => {
@@ -300,6 +323,21 @@ export default function LaporanLabaRugiPage({ mode = "both" }: LaporanLabaRugiPa
       }
     }
   };
+
+  useEffect(() => {
+    if (!showDataCheck) return;
+    if (!dataComplete) return;
+    if (selectedAdmin) return;
+    if (!currentUserId) return;
+
+    const candidates: any[] = reportType === "management"
+      ? admins
+      : warehouseAdmins.filter((wa) => String(wa.warehouse_id) === String(selectedWarehouse));
+
+    const match = candidates.find((a: any) => String(a.user_id) === String(currentUserId));
+    if (!match?.full_name) return;
+    handleAdminSelect(String(match.full_name));
+  }, [showDataCheck, dataComplete, selectedAdmin, currentUserId, reportType, selectedWarehouse, admins, warehouseAdmins]);
 
   // Helper untuk format tanggal YYYY-MM-DD
   const formatDate = (d: Date) => {
@@ -1067,9 +1105,15 @@ export default function LaporanLabaRugiPage({ mode = "both" }: LaporanLabaRugiPa
         )}
         {/* Step 1: Select Outlet / Warehouse */}
         <div className="mb-6">
-          <label className="block text-sm font-medium text-[#1d2430] mb-2">
-            {reportType === 'management' ? 'Pilih Outlet' : 'Pilih Warehouse'}
-          </label>
+          {reportType === 'management' ? (
+            <label className="block text-sm font-medium text-[#1d2430] mb-2">
+              Pilih Outlet
+            </label>
+          ) : forcedWarehouseId ? null : (
+            <label className="block text-sm font-medium text-[#1d2430] mb-2">
+              Pilih Warehouse
+            </label>
+          )}
           <div className="relative">
             {reportType === 'management' ? (
               <select
@@ -1089,22 +1133,28 @@ export default function LaporanLabaRugiPage({ mode = "both" }: LaporanLabaRugiPa
                 ))}
               </select>
             ) : (
-              <select
-                value={selectedWarehouse}
-                onChange={(e) => handleWarehouseSelect(e.target.value)}
-                className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none bg-white max-h-60 overflow-y-auto"
-                style={{
-                  maxHeight: '240px',
-                  overflowY: 'auto'
-                }}
-              >
-                <option value="">Pilih Warehouse...</option>
-                {warehouses.map((wh) => (
-                  <option key={wh.id} value={wh.id}>
-                    {wh.name}
-                  </option>
-                ))}
-              </select>
+              forcedWarehouseId ? (
+                <div className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg bg-[#f8fafc] text-[#1d2430]">
+                  {warehouses.find((w) => String(w.id) === String(forcedWarehouseId))?.name || "-"}
+                </div>
+              ) : (
+                <select
+                  value={selectedWarehouse}
+                  onChange={(e) => handleWarehouseSelect(e.target.value)}
+                  className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none bg-white max-h-60 overflow-y-auto"
+                  style={{
+                    maxHeight: '240px',
+                    overflowY: 'auto'
+                  }}
+                >
+                  <option value="">Pilih Warehouse...</option>
+                  {warehouses.map((wh) => (
+                    <option key={wh.id} value={wh.id}>
+                      {wh.name}
+                    </option>
+                  ))}
+                </select>
+              )
             )}
             <BuildingIcon className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#7a8190] pointer-events-none" />
           </div>

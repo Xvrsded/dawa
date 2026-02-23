@@ -100,6 +100,64 @@ export default function OutletCrudPage() {
   const [selectedOutlets, setSelectedOutlets] = useState<string[]>([]);
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
 
+  const reloadOutlets = async () => {
+    try {
+      const res = await fetch('/api/outlet?limit=9999', { cache: 'no-store' });
+      const json = await res.json().catch(() => null as any);
+      const rows: any[] = Array.isArray(json?.data)
+        ? json.data
+        : Array.isArray(json?.data?.data)
+          ? json.data.data
+          : Array.isArray(json)
+            ? json
+            : [];
+      if (!json?.success && rows.length === 0) {
+        return;
+      }
+      const mapped: OutletData[] = rows.map((o: any) => {
+        const ownerNamesRaw = (o.owner_names || "") as string;
+        const ownerWasRaw = (o.owner_was || "") as string;
+        const ownerNames = ownerNamesRaw
+          ? ownerNamesRaw.split(",").map((s) => s.trim()).filter(Boolean)
+          : [];
+        const ownerWas = ownerWasRaw
+          ? ownerWasRaw.split(",").map((s) => s.trim()).filter(Boolean)
+          : [];
+        return {
+          id: o.id,
+          code: o.code ?? "",
+          idUsername: o.keeper_usernames || "",
+          namaPenjaga: o.keeper_names || "",
+          namaOutlet: o.name ?? "",
+          nomorWa: o.phone ?? "",
+          latitude: o.latitude ? String(o.latitude) : "",
+          longitude: o.longitude ? String(o.longitude) : "",
+          lokasiGoogleMaps: "",
+          alamatOutlet: o.address ?? "",
+          alamatRumahPenjaga: o.mess_adress ?? "",
+          namaPemilik: ownerNames.length ? ownerNames : [],
+          waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
+          akunPenjagaFullName: o.keeper_account_full_name || "",
+          akunPenjagaPhone: o.keeper_account_phone || "",
+          akunPenjagaUsername: o.keeper_account_username || "",
+          akunPenjagaEmail: o.keeper_account_email || "",
+          akunPenjagaPassword: "",
+          scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0, 5) : "",
+          scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0, 5) : "",
+          keeperUserId: (o.keeper_account_user_id as string) || null,
+          keeperIsActive: typeof o.keeper_account_is_active === 'boolean'
+            ? o.keeper_account_is_active
+            : o.keeper_account_is_active === null
+              ? null
+              : Boolean(o.keeper_account_is_active),
+        };
+      });
+      setOutlets(mapped);
+    } catch (e) {
+      console.error('Error reloadOutlets', e);
+    }
+  };
+
   // Helpers: format WhatsApp number to always start with +62
   const formatWa = (raw: string) => {
     // keep only digits
@@ -458,50 +516,7 @@ export default function OutletCrudPage() {
         }
       }
 
-      // Refresh outlets list
-      const res = await fetch('/api/outlet');
-      const json = await res.json();
-      if (json.success) {
-        const mapped: OutletData[] = (json.data as any[]).map((o) => {
-          const ownerNamesRaw = (o.owner_names || "") as string;
-          const ownerWasRaw = (o.owner_was || "") as string;
-          const ownerNames = ownerNamesRaw
-            ? ownerNamesRaw.split(",").map((s) => s.trim()).filter(Boolean)
-            : [];
-          const ownerWas = ownerWasRaw
-            ? ownerWasRaw.split(",").map((s) => s.trim()).filter(Boolean)
-            : [];
-          return {
-            id: o.id,
-            code: o.code ?? "",
-            idUsername: o.keeper_usernames || "",
-            namaPenjaga: o.keeper_names || "",
-            namaOutlet: o.name ?? "",
-            nomorWa: o.phone ?? "",
-            latitude: o.latitude ? String(o.latitude) : "",
-            longitude: o.longitude ? String(o.longitude) : "",
-            lokasiGoogleMaps: "",
-            alamatOutlet: o.address ?? "",
-            alamatRumahPenjaga: o.mess_adress ?? "",
-            namaPemilik: ownerNames.length ? ownerNames : [],
-            waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
-            akunPenjagaFullName: o.keeper_account_full_name || "",
-            akunPenjagaPhone: o.keeper_account_phone || "",
-            akunPenjagaUsername: o.keeper_account_username || "",
-            akunPenjagaEmail: o.keeper_account_email || "",
-            akunPenjagaPassword: "",
-            scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0, 5) : "",
-            scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0, 5) : "",
-            keeperUserId: (o.keeper_account_user_id as string) || null,
-            keeperIsActive: typeof o.keeper_account_is_active === 'boolean'
-              ? o.keeper_account_is_active
-              : o.keeper_account_is_active === null
-                ? null
-                : Boolean(o.keeper_account_is_active),
-          };
-        });
-        setOutlets(mapped);
-      }
+      await reloadOutlets();
 
       if (failCount > 0) {
         showFeedback('error', `Import selesai: ${successCount} berhasil, ${failCount} gagal. Cek Console.`);
@@ -840,49 +855,7 @@ export default function OutletCrudPage() {
     const fetchOutlets = async () => {
       try {
         setIsLoading(true);
-        const res = await fetch('/api/outlet');
-        const json = await res.json();
-        if (json.success) {
-          const mapped: OutletData[] = (json.data as any[]).map((o) => {
-            const ownerNamesRaw = (o.owner_names || "") as string;
-            const ownerWasRaw = (o.owner_was || "") as string;
-            const ownerNames = ownerNamesRaw
-              ? ownerNamesRaw.split(",").map((s) => s.trim()).filter(Boolean)
-              : [];
-            const ownerWas = ownerWasRaw
-              ? ownerWasRaw.split(",").map((s) => s.trim()).filter(Boolean)
-              : [];
-            return {
-              id: o.id,
-              code: o.code ?? "",
-              idUsername: o.keeper_usernames || "",
-              namaPenjaga: o.keeper_names || "",
-              namaOutlet: o.name ?? "",
-              nomorWa: o.phone ?? "",
-              latitude: o.latitude ? String(o.latitude) : "",
-              longitude: o.longitude ? String(o.longitude) : "",
-              lokasiGoogleMaps: "",
-              alamatOutlet: o.address ?? "",
-              alamatRumahPenjaga: o.mess_adress ?? "",
-              namaPemilik: ownerNames.length ? ownerNames : [],
-              waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
-              akunPenjagaFullName: o.keeper_account_full_name || "",
-              akunPenjagaPhone: o.keeper_account_phone || "",
-              akunPenjagaUsername: o.keeper_account_username || "",
-              akunPenjagaEmail: o.keeper_account_email || "",
-              akunPenjagaPassword: "",
-              scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0, 5) : "",
-              scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0, 5) : "",
-              keeperUserId: (o.keeper_account_user_id as string) || null,
-              keeperIsActive: typeof o.keeper_account_is_active === 'boolean'
-                ? o.keeper_account_is_active
-                : o.keeper_account_is_active === null
-                  ? null
-                  : Boolean(o.keeper_account_is_active),
-            };
-          });
-          setOutlets(mapped);
-        }
+        await reloadOutlets();
       } catch (e) {
         console.error('Error fetching outlets', e);
       } finally {
@@ -891,6 +864,17 @@ export default function OutletCrudPage() {
     };
     fetchOutlets();
   }, []);
+
+  useEffect(() => {
+    if (isSubmitting) return;
+    if (isModalOpen) return;
+    if (outlets.length > 0) return;
+    (async () => {
+      setIsLoading(true);
+      await reloadOutlets();
+      setIsLoading(false);
+    })();
+  }, [isSubmitting, isModalOpen]);
 
   const handleAddPemilik = () => {
     setFormData(prev => ({
@@ -995,49 +979,8 @@ export default function OutletCrudPage() {
         const json = await res.json();
         if (!json.success) throw new Error(json.error || 'Gagal membuat outlet');
       }
-      const resList = await fetch('/api/outlet');
-      const jsonList = await resList.json();
-      if (jsonList.success) {
-        const mapped: OutletData[] = (jsonList.data as any[]).map((o) => {
-          const ownerNamesRaw = (o.owner_names || "") as string;
-          const ownerWasRaw = (o.owner_was || "") as string;
-          const ownerNames = ownerNamesRaw
-            ? ownerNamesRaw.split(",").map((s) => s.trim()).filter(Boolean)
-            : [];
-          const ownerWas = ownerWasRaw
-            ? ownerWasRaw.split(",").map((s) => s.trim()).filter(Boolean)
-            : [];
-          return {
-            id: o.id,
-            code: o.code ?? "",
-            idUsername: o.keeper_usernames || "",
-            namaPenjaga: o.keeper_names || "",
-            namaOutlet: o.name ?? "",
-            nomorWa: o.phone ?? "",
-            latitude: o.latitude ? String(o.latitude) : "",
-            longitude: o.longitude ? String(o.longitude) : "",
-            lokasiGoogleMaps: "",
-            alamatOutlet: o.address ?? "",
-            alamatRumahPenjaga: o.mess_adress ?? "",
-            namaPemilik: ownerNames.length ? ownerNames : [],
-            waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
-            akunPenjagaFullName: o.keeper_account_full_name || "",
-            akunPenjagaPhone: o.keeper_account_phone || "",
-            akunPenjagaUsername: o.keeper_account_username || "",
-            akunPenjagaEmail: o.keeper_account_email || "",
-            akunPenjagaPassword: "",
-            scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0, 5) : "",
-            scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0, 5) : "",
-            keeperUserId: (o.keeper_account_user_id as string) || null,
-            keeperIsActive: typeof o.keeper_account_is_active === 'boolean'
-              ? o.keeper_account_is_active
-              : o.keeper_account_is_active === null
-                ? null
-                : Boolean(o.keeper_account_is_active),
-          };
-        });
-        setOutlets(mapped);
-      }
+
+      await reloadOutlets();
     } catch (err) {
       console.error(err);
       alert('Terjadi kesalahan saat menyimpan outlet');
@@ -1045,6 +988,7 @@ export default function OutletCrudPage() {
       setIsSubmitting(false);
     }
 
+    setSearchQuery("");
     setIsModalOpen(false);
     setEditingOutlet(null);
     resetForm();

@@ -1783,7 +1783,7 @@ export default function OutletCrudPage() {
       }
 
       // Refresh data
-      const resList = await fetch('/api/outlet');
+      const resList = await fetch('/api/outlet?limit=9999');
       const jsonList = await resList.json();
       if (jsonList.success) {
         const mapped: OutletData[] = (jsonList.data as any[]).map((o) => {
@@ -1843,6 +1843,8 @@ export default function OutletCrudPage() {
 
         // Show detailed success message after successful data refresh
         showFeedback('success', successMessage);
+
+        setHideNoFirstTransaction(false);
 
         // Close modal and reset form after successful save/update
         stopAutoGenerateCodes();
@@ -2639,11 +2641,26 @@ export default function OutletCrudPage() {
             <tbody className="bg-white divide-y divide-[#e6eef7]">
               {isLoading ? (
                 <tr>
-                  <td colSpan={11} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
+                  <td colSpan={12} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
                 </tr>
-              ) : paginatedOutlets.length === 0 ? (
+              ) : filteredOutlets.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="px-6 py-6 text-center text-[#7a8190]">Tidak ada data outlet</td>
+                  <td colSpan={12} className="px-6 py-6 text-center text-[#7a8190]">
+                    {hideNoFirstTransaction ? (
+                      <div className="flex flex-col items-center gap-2">
+                        <div>Tidak ada outlet yang cocok dengan filter saat ini.</div>
+                        <button
+                          type="button"
+                          className="px-3 py-1.5 rounded-md bg-[#1283e3] text-white text-xs font-semibold hover:bg-[#0f6bb8]"
+                          onClick={() => setHideNoFirstTransaction(false)}
+                        >
+                          Tampilkan semua outlet
+                        </button>
+                      </div>
+                    ) : (
+                      "Tidak ada data outlet"
+                    )}
+                  </td>
                 </tr>
               ) : paginatedOutlets.map((outlet, index) => (
                 <tr key={outlet.id} className="hover:bg-[#f8fafc]">
