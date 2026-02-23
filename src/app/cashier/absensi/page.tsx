@@ -49,6 +49,8 @@ function buildOsmEmbed(lat: number, lon: number, deltaDeg = 0.01): string {
 export default function AbsensiPage() {
   const { setAttendanceChangedTick, sidebarOpen } = useCashierState();
 
+  const [showAbsensiInfo, setShowAbsensiInfo] = useState(true);
+
   const [now, setNow] = useState<Date>(() => new Date());
   useEffect(() => {
     const t = setInterval(() => {
@@ -719,7 +721,7 @@ export default function AbsensiPage() {
             status: "hadir",
             note: checkInNote || "-",
             photoDataUrl: capturedPhoto || null,
-            timestamp: now.toISOString(), // Send client time
+            timestamp: new Date().toISOString(), // Send absolute client time (ISO/UTC)
           }),
         });
         const json = await res.json();
@@ -785,7 +787,7 @@ export default function AbsensiPage() {
           longitude: currentLocation?.lng || null,
           note: note || checkInNote || "-",
           photoDataUrl: capturedPhoto || null,
-          timestamp: now.toISOString(), // Send client time
+          timestamp: new Date().toISOString(), // Send absolute client time (ISO/UTC)
         }),
       });
       const json = await res.json();
@@ -1033,6 +1035,56 @@ export default function AbsensiPage() {
             {/* TAB ABSEN */}
             {activeTab === "absen" && (
               <>
+                {showAbsensiInfo && (
+                  <div className="fixed inset-0 bg-black/50 z-[90] flex items-center justify-center p-4">
+                    <div className="bg-white rounded-lg w-full max-w-lg overflow-hidden shadow-xl">
+                      <div className="px-4 sm:px-5 py-4 border-b border-gray-200 flex items-start justify-between gap-3">
+                        <div>
+                          <div className="text-base sm:text-lg font-semibold text-gray-900">
+                            Informasi Absensi
+                          </div>
+                          <div className="text-xs sm:text-sm text-gray-600">
+                            Harap baca sebelum melakukan absensi
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="shrink-0 rounded-md px-2 py-1 text-sm font-bold text-gray-500 hover:text-gray-800 hover:bg-gray-100"
+                          onClick={() => setShowAbsensiInfo(false)}
+                          aria-label="Tutup informasi"
+                        >
+                          X
+                        </button>
+                      </div>
+
+                      <div className="px-4 sm:px-5 py-4 space-y-3">
+                        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 sm:px-4 sm:py-3 text-amber-900">
+                          <div className="text-sm sm:text-base font-semibold">Absen masuk</div>
+                          <div className="text-xs sm:text-sm font-medium">
+                            Absen masuk dimulai jam {formatScheduleTime(outlet?.schedule_in)}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 sm:px-4 sm:py-3 text-blue-900">
+                          <div className="text-sm sm:text-base font-semibold">Absen keluar</div>
+                          <div className="text-xs sm:text-sm font-medium">
+                            Bisa dilakukan kapan saja selama kamu sudah absen masuk disesi pekerjaan itu, jika keluar sebelum waktunya maka anda wajib menuliskan alasan Jujur di catatannya.
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="px-4 sm:px-5 py-4 border-t border-gray-200">
+                        <button
+                          type="button"
+                          className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+                          onClick={() => setShowAbsensiInfo(false)}
+                        >
+                          Mengerti
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 overflow-x-hidden">
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 sm:p-6 md:col-span-2 lg:col-span-3 w-full">
                     {/* Header / Judul */}

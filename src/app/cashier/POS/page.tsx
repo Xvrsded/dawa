@@ -1248,6 +1248,20 @@ export default function POSPage() {
         return new Date(`${ymd}T${tt}+07:00`);
       };
 
+      const parseDbWibDateTime = (v: any): Date | null => {
+        if (!v) return null;
+        if (v instanceof Date) return v;
+        const s = String(v).trim();
+        if (!s) return null;
+        // If DB stores timestamp without timezone as 'YYYY-MM-DD HH:mm:ss', treat as WIB.
+        if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(s)) {
+          const iso = s.replace(" ", "T");
+          return new Date(`${iso}+07:00`);
+        }
+        // ISO with timezone / Z
+        return new Date(s);
+      };
+
       const [inH, inM] = scheduleIn.split(":").map((x: string) => Number(x) || 0);
       const [outH, outM] = scheduleOut
         .split(":")
@@ -1288,21 +1302,23 @@ export default function POSPage() {
       const openSession =
         rows.find((r) => r?.check_in_time && !r?.check_out_time) || null;
       if (openSession?.check_in_time) {
-        const openT = new Date(openSession.check_in_time).getTime();
+        // Jika user sudah check-in dan belum check-out, izinkan transaksi
+        // SELAMA check-in tersebut masih berada pada window absensi saat ini.
+        // Ini mencegah kasus: sudah check-in kemarin, tapi window baru sudah mulai,
+        // namun gate tidak pernah muncul lagi.
+        const openD = parseDbWibDateTime(openSession.check_in_time);
+        const openT = openD ? openD.getTime() : NaN;
         const isInCurrentWindow = openT >= ws && openT <= we;
-        if (!isInCurrentWindow) {
-          return {
-            status: "alreadyCheckedOut",
-            message:
-              "Anda Tidak boleh Melukukan transaksi karena  belum melakukan absen masuk hari ini",
-          };
+        if (isInCurrentWindow) {
+          return { status: "ok", message: "" };
         }
       }
 
       const todayRecord =
         rows.find((r) => {
           if (!r?.check_in_time) return false;
-          const t = new Date(r.check_in_time).getTime();
+          const d = parseDbWibDateTime(r.check_in_time);
+          const t = d ? d.getTime() : NaN;
           return t >= ws && t <= we;
         }) || null;
 
@@ -1312,7 +1328,9 @@ export default function POSPage() {
         todayRecord ||
         rows.find((r) => {
           if (!r?.check_in_time) return false;
-          const ymd = new Date(r.check_in_time).toLocaleDateString("en-CA", {
+          const d = parseDbWibDateTime(r.check_in_time);
+          if (!d) return false;
+          const ymd = d.toLocaleDateString("en-CA", {
             timeZone: "Asia/Jakarta",
           });
           return ymd === baseYMD;
@@ -1327,14 +1345,9 @@ export default function POSPage() {
         };
       }
 
-      if (todayRecordByJakartaDate?.check_out_time) {
-        return {
-          status: "alreadyCheckedOut",
-          message:
-            "Anda sudah absen keluar pada sesi ini. Transaksi tidak dapat dilakukan pada sesi yang sama.",
-        };
-      }
-
+      // Rule baru: jika sudah ada check-in pada window absensi saat ini,
+      // maka transaksi boleh dilakukan dan gate tidak muncul lagi sampai window berikutnya,
+      // terlepas dari sudah check-out atau belum.
       return { status: "ok", message: "" };
     } catch {
       return {
@@ -2307,6 +2320,15 @@ export default function POSPage() {
     const body = document.body;
 
     const preventScroll = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (target && typeof (target as any).closest === "function") {
+        // Allow scroll interactions inside whitelisted modal containers.
+        // This prevents global scroll-lock from breaking modal internal scrolling.
+        const allowed = (target as any).closest(
+          "[data-scroll-lock-ignore='true']"
+        );
+        if (allowed) return;
+      }
       e.preventDefault();
     };
 
@@ -4743,11 +4765,17 @@ export default function POSPage() {
     setCartTotal(0);
     setOrderNotes("");
     setCashInput("");
+    setShowProductModal(false);
+    setShowAttendanceGateModal(false);
     setShowPaymentSuccess(false);
     setSuccessTransaction(null);
     setShowCashPayment(false);
     setShowPaymentModal(false);
     setShowPrePaymentForm(false);
+
+    // Pastikan modal/page dari context juga ditutup agar scroll-lock global dilepas
+    setShowDraftPage(false);
+    setShowMergeModal(false);
 
     // Reset WhatsApp and payer input after successful payment
     setPayerWhatsapp("");
@@ -7772,7 +7800,10 @@ export default function POSPage() {
       {/* 6.1 Payment Success Page */}
       {showPaymentSuccess && successTransaction && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg w-full sm:max-w-2xl h-[100vh] sm:h-auto max-h-[90vh] overflow-y-auto modal-enter">
+          <div
+            data-scroll-lock-ignore="true"
+            className="bg-white rounded-lg w-full sm:max-w-2xl h-[100vh] sm:h-auto max-h-[90vh] overflow-y-auto modal-enter"
+          >
             <div className="p-6">
               {/* Success Header */}
               <div className="text-center mb-4">

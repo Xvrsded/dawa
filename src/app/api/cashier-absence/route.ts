@@ -83,9 +83,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Use client timestamp if available, otherwise server time.
-    // Important: We assume client sends a proper ISO string (UTC-based or absolute).
-    const now = timestamp ? new Date(timestamp) : new Date();
+    // Use server time to avoid timezone skew from client.
+    const now = new Date();
+    const nowWib = now.toLocaleString("sv-SE", { timeZone: "Asia/Jakarta" });
 
     // Ambil jadwal outlet (schedule_in & schedule_out) sekaligus nama outlet untuk penamaan foto
     let outletName: string | null = null;
@@ -207,6 +207,13 @@ export async function POST(req: NextRequest) {
     const nextScheduleIn = new Date(scheduleInToday!);
     nextScheduleIn.setDate(nextScheduleIn.getDate() + 1);
 
+    const windowStartWib = windowStart.toLocaleString("sv-SE", {
+      timeZone: "Asia/Jakarta",
+    });
+    const nextScheduleInWib = nextScheduleIn.toLocaleString("sv-SE", {
+      timeZone: "Asia/Jakarta",
+    });
+
     // Batas terakhir untuk membuat check-in baru adalah 1 jam sebelum jadwal masuk berikutnya (S2)
     const lastCheckinTime = new Date(nextScheduleIn.getTime() - 60 * 60 * 1000);
 
@@ -237,26 +244,14 @@ export async function POST(req: NextRequest) {
         );
       }
     } else if (type === "checkout") {
-      // Check-out tidak boleh sebelum checkoutStart (SO)
-      if (now < checkoutStart) {
+      // Rule baru: check-out boleh dilakukan kapan saja setelah check-in
+      // selama masih berada dalam window absensi (dari schedule_in sampai sebelum schedule_in berikutnya).
+      if (now >= nextScheduleIn) {
         return NextResponse.json(
           {
             success: false,
             message:
-              "Belum waktunya check-out. Check-out baru bisa dilakukan mulai jam " +
-              (checkoutStart.toTimeString().slice(0, 5) || "jadwal pulang"),
-          },
-          { status: 403 }
-        );
-      }
-
-      // Check-out juga ditutup 1 jam sebelum S2 (lastCheckinTime)
-      if (now >= lastCheckinTime) {
-        return NextResponse.json(
-          {
-            success: false,
-            message:
-              "Waktu absensi hari ini sudah berakhir. Check-out hanya dapat dilakukan sebelum 1 jam terakhir menjelang jadwal masuk berikutnya.",
+              "Waktu check-out untuk sesi ini sudah berakhir. Silakan lakukan absen masuk untuk sesi berikutnya.",
           },
           { status: 403 }
         );
@@ -336,7 +331,7 @@ export async function POST(req: NextRequest) {
           AND outlet_keeper_id = $2
           AND user_id = $3
           AND check_out_time IS NULL
-          AND check_in_time > (NOW() - INTERVAL '24 hours')
+          AND check_in_time > ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta') - INTERVAL '24 hours')
           LIMIT 1
         `,
         [
@@ -374,8 +369,8 @@ export async function POST(req: NextRequest) {
         [
           outletId,
           user.id,
-          windowStart.toISOString(),
-          nextScheduleIn.toISOString(),
+          windowStartWib,
+          nextScheduleInWib,
         ]
       );
 
@@ -415,14 +410,14 @@ export async function POST(req: NextRequest) {
           outletId,
           outletKeeperId,
           user.id,
-          now.toISOString(), // Jakarta time
+          nowWib,
           savedPhotoUrl,
           latitude || null,
           longitude || null,
           status || "hadir",
           note || null,
-          now.toISOString(), // created_at in Jakarta time
-          now.toISOString(), // updated_at in Jakarta time
+          nowWib,
+          nowWib,
         ]
       );
     }
@@ -467,11 +462,11 @@ export async function POST(req: NextRequest) {
           WHERE id = $7
         `,
         [
-          now.toISOString(), // Jakarta time for check_out
+          nowWib,
           savedPhotoUrl,
           latitude || null,
           longitude || null,
-          now.toISOString(), // updated_at in Jakarta time
+          nowWib,
           note || null,
           attendanceId
         ]
@@ -568,7 +563,7 @@ export async function GET(req: NextRequest) {
       LEFT JOIN "user" u ON u.id = a.user_id
       WHERE a.outlet_id = $1
         AND a.user_id = $2
-        AND a.created_at >= NOW() - INTERVAL '14 weeks'
+        AND a.created_at >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta') - INTERVAL '14 weeks'
       ORDER BY a.created_at DESC;
     `,
       [outletId, user.id]

@@ -134,7 +134,21 @@ const SaveDraftOpnameModal: React.FC<SaveDraftOpnameModalProps> = ({
                   : "text-gray-900"
               }`}
             >
-              {title}
+              <span className="inline-flex items-center justify-center gap-2">
+                <span
+                  className={`inline-flex items-center justify-center w-6 h-6 rounded-full border text-sm font-extrabold ${
+                    showError
+                      ? "border-red-200 bg-red-50 text-red-600"
+                      : showSuccess
+                      ? "border-amber-200 bg-amber-50 text-amber-700"
+                      : "border-gray-200 bg-gray-50 text-gray-700"
+                  }`}
+                  aria-hidden="true"
+                >
+                  !
+                </span>
+                <span>{title}</span>
+              </span>
             </h3>
             <p className="text-sm text-gray-700 mt-1 mx-auto max-w-sm text-center whitespace-pre-line">
               {description}
