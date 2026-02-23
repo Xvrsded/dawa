@@ -913,6 +913,29 @@ export default function OutletCrudPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Validate email uniqueness (DB check)
+    const keeperEmail = formData.akunPenjagaEmail?.trim();
+    if (keeperEmail) {
+      const excludeUserId = formData.keeperUserId ? `&excludeUserId=${encodeURIComponent(formData.keeperUserId)}` : '';
+      const res = await fetch(`/api/user/check-email-unique?email=${encodeURIComponent(keeperEmail)}${excludeUserId}`);
+      const json = await res.json().catch(() => null as any);
+      if (json?.success && json?.exists) {
+        alert(`Email penjaga sudah digunakan oleh akun lain: ${keeperEmail}`);
+        return;
+      }
+    }
+
+    for (let i = 0; i < formData.namaPemilik.length; i++) {
+      const email = (formData as any).ownerEmail?.[i]?.trim();
+      if (!email) continue;
+      const res = await fetch(`/api/user/check-email-unique?email=${encodeURIComponent(email)}`);
+      const json = await res.json().catch(() => null as any);
+      if (json?.success && json?.exists) {
+        alert(`Email investor ${i + 1} sudah digunakan oleh akun lain: ${email}`);
+        return;
+      }
+    }
     if (formData.akunPenjagaPassword) {
       const confirm = (formData as any).akunPenjagaPasswordConfirm || "";
       if (formData.akunPenjagaPassword !== confirm) {

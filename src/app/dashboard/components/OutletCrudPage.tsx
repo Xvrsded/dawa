@@ -1623,6 +1623,54 @@ export default function OutletCrudPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // Validate email uniqueness (DB check)
+    const keeperEmail = formData.akunPenjagaEmail?.trim();
+    if (keeperEmail) {
+      const excludeUserId = formData.keeperUserId ? `&excludeUserId=${encodeURIComponent(formData.keeperUserId)}` : '';
+      const res = await fetch(`/api/user/check-email-unique?email=${encodeURIComponent(keeperEmail)}${excludeUserId}`);
+      const json = await res.json().catch(() => null as any);
+      if (json?.success && json?.exists) {
+        alert(`Email penjaga sudah digunakan oleh akun lain: ${keeperEmail}`);
+        return;
+      }
+    }
+
+    for (let i = 0; i < formData.ownerEmail.length; i++) {
+      const email = formData.ownerEmail[i]?.trim();
+      if (!email) continue;
+      const username = formData.ownerUsername[i]?.trim();
+      const ownerName = formData.namaPemilik[i]?.trim();
+      const waNumber = formData.waPemilik[i];
+
+      let excludeUserId = '';
+      try {
+        const params = new URLSearchParams();
+        params.append('email', email);
+        const checkRes = await fetch(`/api/user/check-existing-crud-outlet-management?${params.toString()}`);
+        const checkJson = await checkRes.json().catch(() => null as any);
+        const existingUser = checkJson?.data?.userCheck?.user;
+        const exists = Boolean(checkJson?.data?.userCheck?.exists) && Boolean(existingUser?.id);
+        const matchesSameUser = exists && (
+          (username && existingUser?.username === username) ||
+          (ownerName && existingUser?.full_name === ownerName) ||
+          (waNumber && existingUser?.phone === waNumber)
+        );
+        if (matchesSameUser) {
+          excludeUserId = existingUser.id;
+        }
+      } catch {
+        // ignore and fallback to strict unique check
+      }
+
+      const exclude = excludeUserId ? `&excludeUserId=${encodeURIComponent(excludeUserId)}` : '';
+      const res = await fetch(`/api/user/check-email-unique?email=${encodeURIComponent(email)}${exclude}`);
+      const json = await res.json().catch(() => null as any);
+      if (json?.success && json?.exists) {
+        alert(`Email investor ${i + 1} sudah digunakan oleh akun lain: ${email}`);
+        return;
+      }
+    }
+
     // Validate owner passwords
     for (let i = 0; i < formData.ownerUsername.length; i++) {
       const username = formData.ownerUsername[i]?.trim();
