@@ -56,6 +56,9 @@ export default function OrderSupplierListPage() {
   const [poNote, setPoNote] = useState<string>("");
   const [orderSource, setOrderSource] = useState<"manual" | "forecast">("forecast");
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
+  const [supplierSearch, setSupplierSearch] = useState<string>("");
+  const [supplierDropdownOpen, setSupplierDropdownOpen] = useState<boolean>(false);
+  const supplierDropdownRef = useRef<HTMLDivElement | null>(null);
   const [allowedItemIds, setAllowedItemIds] = useState<Set<string>>(new Set());
   const [supplierItems, setSupplierItems] = useState<{ id: string; name: string }[]>([]);
   const [warehouseItems, setWarehouseItems] = useState<{ item_id: string; qty: number }[]>([]);
@@ -544,6 +547,19 @@ export default function OrderSupplierListPage() {
   }, [activeWarehouseId]);
 
   useEffect(() => {
+    if (!supplierDropdownOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      const t = e.target as Node | null;
+      if (!t) return;
+      if (supplierDropdownRef.current && !supplierDropdownRef.current.contains(t)) {
+        setSupplierDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [supplierDropdownOpen]);
+
+  useEffect(() => {
     const loadSupplierItems = async () => {
       if (!headerSupplier) {
         setAllowedItemIds(new Set());
@@ -777,6 +793,7 @@ export default function OrderSupplierListPage() {
               if (next) {
                 // Buka panel Buat PO dalam keadaan kosong
                 setHeaderSupplier("");
+                setSupplierSearch("");
                 setSupplierError(null);
                 setPoNote("");
                 setOrderSource("manual");
@@ -806,27 +823,83 @@ export default function OrderSupplierListPage() {
             <div className="flex-1 space-y-3">
               <div>
                 <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Supplier</label>
-                <select
-                  className={`w-full px-2 py-2 border rounded-md bg-white text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 ${
-                    supplierError ? "border-red-400" : "border-gray-300"
-                  }`}
-                  value={headerSupplier}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setHeaderSupplier(value);
-                    if (value) {
-                      setSupplierError(null);
-                      setWarningSupplier(false);
-                    }
-                  }}
-                >
-                  <option value="">Pilih Supplier</option>
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative" ref={supplierDropdownRef}>
+                  <button
+                    type="button"
+                    className={`w-full px-2 py-2 border rounded-md bg-white text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-left ${
+                      supplierError ? "border-red-400" : "border-gray-300"
+                    }`}
+                    onClick={() => setSupplierDropdownOpen((v) => !v)}
+                  >
+                    {headerSupplier
+                      ? suppliers.find((s) => String(s.id) === String(headerSupplier))?.name || "Pilih Supplier"
+                      : "Pilih Supplier"}
+                  </button>
+                  {supplierDropdownOpen && (
+                    <div className="absolute z-20 mt-1 w-full rounded-md border border-gray-200 bg-white shadow-lg">
+                      <div className="p-2 border-b border-gray-100">
+                        <input
+                          type="text"
+                          value={supplierSearch}
+                          onChange={(e) => setSupplierSearch(e.target.value)}
+                          className="w-full px-2 py-2 border border-gray-300 rounded-md bg-white text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          placeholder="Cari supplier..."
+                          autoFocus
+                        />
+                      </div>
+                      <div className="max-h-56 overflow-auto">
+                        {(() => {
+                          const q = supplierSearch.trim().toLowerCase();
+                          const filtered = q
+                            ? suppliers.filter((s) =>
+                                (s.name || "")
+                                  .toString()
+                                  .toLowerCase()
+                                  .includes(q)
+                              )
+                            : suppliers;
+
+                          if (filtered.length === 0) {
+                            return (
+                              <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
+                                Tidak ada supplier yang cocok.
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <ul className="divide-y divide-gray-100">
+                              {filtered.map((s) => (
+                                <li key={s.id}>
+                                  <button
+                                    type="button"
+                                    className={`w-full px-3 py-2 text-left text-xs sm:text-sm hover:bg-emerald-50 ${
+                                      String(s.id) === String(headerSupplier)
+                                        ? "bg-emerald-100 text-emerald-700 font-medium"
+                                        : "text-gray-800"
+                                    }`}
+                                    onClick={() => {
+                                      const value = String(s.id);
+                                      setHeaderSupplier(value);
+                                      setSupplierDropdownOpen(false);
+                                      setSupplierSearch("");
+                                      if (value) {
+                                        setSupplierError(null);
+                                        setWarningSupplier(false);
+                                      }
+                                    }}
+                                  >
+                                    {s.name}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  )}
+                </div>
                 {supplierError && (
                   <p
                     className="mt-1 text-[11px] sm:text-xs text-red-500 inline-block"

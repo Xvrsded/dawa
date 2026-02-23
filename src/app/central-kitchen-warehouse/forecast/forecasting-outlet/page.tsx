@@ -63,6 +63,7 @@ export default function ForecastPage() {
   const [showOutletFilter, setShowOutletFilter] = useState(false);
   const outletFilterRef = useRef<HTMLDivElement | null>(null);
   const [totalOutletActive, setTotalOutletActive] = useState<number | null>(null);
+  const [perOutletExportSearch, setPerOutletExportSearch] = useState("");
 
   // Helper untuk toggle seleksi outlet agar konsisten dipakai di row & checkbox
   const toggleOutletSelection = (id: string) => {
@@ -1261,6 +1262,7 @@ export default function ForecastPage() {
                           // Buka modal khusus untuk memilih outlet mana saja
                           // yang akan di-export (tidak tergantung filter tabel).
                           setPerOutletExportIds([]);
+                          setPerOutletExportSearch("");
                           setShowPerOutletExportModal(true);
                         }}
                       >
@@ -1728,54 +1730,85 @@ export default function ForecastPage() {
               <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
                 Pilih Outlet untuk Export
               </h3>
+              <div className="mb-2">
+                <input
+                  type="text"
+                  value={perOutletExportSearch}
+                  onChange={(e) => setPerOutletExportSearch(e.target.value)}
+                  className="w-full px-3 py-2 border rounded-md text-xs sm:text-sm text-gray-800"
+                  placeholder="Cari outlet..."
+                />
+              </div>
               <div className="border rounded-md max-h-64 overflow-auto mb-4">
                 {outletList.length === 0 ? (
                   <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
                     Tidak ada data outlet.
                   </div>
-                ) : (
-                  <ul className="divide-y divide-gray-100">
-                    {outletList.map((o: any) => {
-                      const id = String(o.id);
-                      const checked = perOutletExportIds.includes(id);
-                      return (
-                        <li
-                          key={id}
-                          className="px-3 py-2 text-[11px] sm:text-xs flex items-center justify-between gap-2 hover:bg-gray-50"
-                        >
-                          <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => {
-                                setPerOutletExportIds((prev) =>
-                                  prev.includes(id)
-                                    ? prev.filter((v) => v !== id)
-                                    : [...prev, id]
-                                );
-                              }}
-                              className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500 flex-shrink-0"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <div className="font-medium text-gray-800 truncate">
-                                {o.name || "(Tanpa nama)"}
+                ) : (() => {
+                  const q = perOutletExportSearch.trim().toLowerCase();
+                  const filtered = q
+                    ? outletList.filter((o: any) => {
+                      const name = (o.name || "").toString().toLowerCase();
+                      const code = (o.code || o.outlet_code || "").toString().toLowerCase();
+                      return name.includes(q) || code.includes(q);
+                    })
+                    : outletList;
+
+                  if (filtered.length === 0) {
+                    return (
+                      <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
+                        Tidak ada outlet yang cocok dengan pencarian.
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <ul className="divide-y divide-gray-100">
+                      {filtered.map((o: any) => {
+                        const id = String(o.id);
+                        const checked = perOutletExportIds.includes(id);
+                        return (
+                          <li
+                            key={id}
+                            className="px-3 py-2 text-[11px] sm:text-xs flex items-center justify-between gap-2 hover:bg-gray-50"
+                          >
+                            <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => {
+                                  setPerOutletExportIds((prev) =>
+                                    prev.includes(id)
+                                      ? prev.filter((v) => v !== id)
+                                      : [...prev, id]
+                                  );
+                                }}
+                                className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500 flex-shrink-0"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <div className="font-medium text-gray-800 truncate">
+                                  {o.name || "(Tanpa nama)"}
+                                </div>
+                                <div className="text-[10px] text-gray-500 truncate">
+                                  Kode: {o.code || o.outlet_code || "-"}
+                                </div>
                               </div>
-                              <div className="text-[10px] text-gray-500 truncate">
-                                Kode: {o.code || o.outlet_code || "-"}
-                              </div>
-                            </div>
-                          </label>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  );
+                })()}
               </div>
               <div className="flex justify-end gap-2 text-xs sm:text-sm">
                 <button
                   type="button"
                   className="px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-100"
-                  onClick={() => setShowPerOutletExportModal(false)}
+                  onClick={() => {
+                    setShowPerOutletExportModal(false);
+                    setPerOutletExportSearch("");
+                  }}
                 >
                   Batal
                 </button>
