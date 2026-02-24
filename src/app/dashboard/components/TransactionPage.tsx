@@ -602,6 +602,114 @@ export default function TransactionPage() {
         }
       `}</style>
       <div className="text-xl font-semibold text-[#1d2430] mb-2">Transaksi</div>
+
+      <div className="bg-white rounded-xl border border-[#e6eef7] p-5 mb-4 shadow-sm relative z-40">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
+          {/* Search */}
+          <div className="lg:col-span-3">
+            <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Pencarian</label>
+            <div className="h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] flex items-center gap-2 focus-within:ring-2 focus-within:ring-[#1283e3]/20 focus-within:border-[#1283e3] transition-all">
+              <span className="text-[#94a3b8]">🔍</span>
+              <input
+                placeholder="Cari No. Order / Keterangan / Outlet"
+                className="bg-transparent outline-none flex-1 h-full text-sm text-[#1e293b] placeholder:text-[#94a3b8]"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onFocus={() => setIsSearchFocused(true)}
+                onBlur={() => setIsSearchFocused(false)}
+              />
+            </div>
+          </div>
+
+          {/* Date Range */}
+          <div className="lg:col-span-4">
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-medium text-[#7a8190]">Periode Transaksi</label>
+              {(startDate || endDate) && (
+                <button
+                  onClick={() => { setStartDate(""); setEndDate(""); }}
+                  className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-medium"
+                >
+                  Reset Tanggal
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+              <span className="text-[#94a3b8] text-sm">-</span>
+              <input
+                type="date"
+                className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Filters Row */}
+          <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {/* Outlet */}
+            <div className="relative z-50">
+              <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Outlet</label>
+              <SearchableSelect
+                options={outlets}
+                value={selectedOutlet}
+                onChange={setSelectedOutlet}
+                placeholder="Semua"
+              />
+            </div>
+
+            {/* Status */}
+            <div>
+              <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Status</label>
+              <select
+                className="w-full h-10 px-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+              >
+                <option value="all">Semua</option>
+                <option value="success">Sukses</option>
+                <option value="cancelled">Batal</option>
+                <option value="failed">Gagal</option>
+              </select>
+            </div>
+
+            {/* Payment Method */}
+            <div>
+              <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Metode Bayar</label>
+              <select
+                className="w-full h-10 px-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+                value={selectedPaymentMethod}
+                onChange={(e) => setSelectedPaymentMethod(e.target.value)}
+              >
+                <option value="all">Semua</option>
+                {paymentMethods.map((pm) => (
+                  <option key={pm} value={pm}>
+                    {pm}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Export Button */}
+            <div>
+              <label className="block text-xs font-medium text-transparent mb-1.5">.</label>
+              <button
+                onClick={handleExportExcel}
+                className="w-full h-10 px-2 rounded-lg bg-green-50 text-green-600 border border-green-200 text-sm font-semibold hover:bg-green-100 transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                title="Export Data ke Excel"
+              >
+                <span>📊 Excel</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <div className="bg-white rounded-lg border p-4">
           <div className="text-sm text-[#7a8190]">Total Transaksi</div>
@@ -986,113 +1094,7 @@ export default function TransactionPage() {
         </div>
       )}
 
-      <div className="bg-white rounded-xl border border-[#e6eef7] p-5 mb-4 shadow-sm">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
-          {/* Search */}
-          <div className="lg:col-span-3">
-            <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Pencarian</label>
-            <div className="h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] flex items-center gap-2 focus-within:ring-2 focus-within:ring-[#1283e3]/20 focus-within:border-[#1283e3] transition-all">
-              <span className="text-[#94a3b8]">🔍</span>
-              <input
-                placeholder="Cari No. Order / Keterangan / Outlet"
-                className="bg-transparent outline-none flex-1 h-full text-sm text-[#1e293b] placeholder:text-[#94a3b8]"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onFocus={() => setIsSearchFocused(true)}
-                onBlur={() => setIsSearchFocused(false)}
-              />
-            </div>
-          </div>
 
-          {/* Date Range */}
-          <div className="lg:col-span-4">
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-medium text-[#7a8190]">Periode Transaksi</label>
-              {(startDate || endDate) && (
-                <button
-                  onClick={() => { setStartDate(""); setEndDate(""); }}
-                  className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-medium"
-                >
-                  Reset Tanggal
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-              />
-              <span className="text-[#94a3b8] text-sm">-</span>
-              <input
-                type="date"
-                className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {/* Filters Row */}
-          <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {/* Outlet */}
-            <div className="relative z-50">
-              <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Outlet</label>
-              <SearchableSelect
-                options={outlets}
-                value={selectedOutlet}
-                onChange={setSelectedOutlet}
-                placeholder="Semua"
-              />
-            </div>
-
-            {/* Status */}
-            <div>
-              <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Status</label>
-              <select
-                className="w-full h-10 px-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
-                value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value)}
-              >
-                <option value="all">Semua</option>
-                <option value="success">Sukses</option>
-                <option value="cancelled">Batal</option>
-                <option value="failed">Gagal</option>
-              </select>
-            </div>
-
-            {/* Payment Method */}
-            <div>
-              <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Metode Bayar</label>
-              <select
-                className="w-full h-10 px-2 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
-                value={selectedPaymentMethod}
-                onChange={(e) => setSelectedPaymentMethod(e.target.value)}
-              >
-                <option value="all">Semua</option>
-                {paymentMethods.map((pm) => (
-                  <option key={pm} value={pm}>
-                    {pm}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Export Button */}
-            <div>
-              <label className="block text-xs font-medium text-transparent mb-1.5">.</label>
-              <button
-                onClick={handleExportExcel}
-                className="w-full h-10 px-2 rounded-lg bg-green-50 text-green-600 border border-green-200 text-sm font-semibold hover:bg-green-100 transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                title="Export Data ke Excel"
-              >
-                <span>📊 Excel</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
 
       <div className="rounded-xl border border-[#e6eef7] bg-white overflow-hidden">
         <div className="overflow-x-auto">

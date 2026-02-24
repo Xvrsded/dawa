@@ -214,7 +214,7 @@ export default function DashboardPage() {
     totalTransaksiSemua?: number;
     cabangTeramai: { name: string; code: string | null; omzet: number } | null;
     menuTerlaris: { name: string; totalQty: number } | null;
-    latestTransactions: { id: string; outlet: string; menu: string; qty: number; total: number }[];
+    latestTransactions: { id: string; created_at?: string | Date; outlet: string; menu: string; qty: number; total: number }[];
     outletRanking?: { id: string; name: string; code: string | null; omzet: number }[];
     menuRanking?: { id: string; name: string; totalQty: number }[];
   } | null>(null);
@@ -1624,6 +1624,7 @@ export default function DashboardPage() {
                   <table className="min-w-full text-xs">
                     <thead className="text-[#9ca3af] border-b border-[#eef2f7]">
                       <tr>
+                        <th className="py-1.5 pr-4 text-left font-medium">Timestamp</th>
                         <th className="py-1.5 pr-4 text-left font-medium">Outlet</th>
                         <th className="py-1.5 pr-4 text-left font-medium">Menu</th>
                         <th className="py-1.5 pr-4 text-right font-medium">Qty</th>
@@ -1633,20 +1634,29 @@ export default function DashboardPage() {
                     <tbody>
                       {dashboardMetricsLoading && (
                         <tr>
-                          <td colSpan={4} className="py-4 text-center text-[#9ca3af]">
+                          <td colSpan={5} className="py-4 text-center text-[#9ca3af]">
                             Memuat transaksi terbaru...
                           </td>
                         </tr>
                       )}
                       {!dashboardMetricsLoading && dashboardMetrics?.latestTransactions?.length === 0 && (
                         <tr>
-                          <td colSpan={4} className="py-4 text-center text-[#9ca3af]">
+                          <td colSpan={5} className="py-4 text-center text-[#9ca3af]">
                             Belum ada transaksi hari ini.
                           </td>
                         </tr>
                       )}
                       {!dashboardMetricsLoading && dashboardMetrics?.latestTransactions?.map((tx, idx) => (
                         <tr key={`${tx.id}-${idx}`} className="border-b border-[#f1f5f9]">
+                          <td className="py-1.5 pr-4 text-left text-[#4b5563]">
+                            {tx.created_at ? new Date(tx.created_at).toLocaleString("id-ID", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            }) : "-"}
+                          </td>
                           <td className="py-1.5 pr-4 text-left text-[#111827]">{tx.outlet}</td>
                           <td className="py-1.5 pr-4 text-left text-[#4b5563]">{tx.menu}</td>
                           <td className="py-1.5 pr-4 text-right text-[#111827]">{tx.qty}</td>

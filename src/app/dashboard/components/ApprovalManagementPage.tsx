@@ -17,6 +17,8 @@ interface DeletedItem {
   
   // Counts
   dependency_count?: number;
+  warehouse_name?: string;
+  items_detail?: { item_name: string; qty: number }[];
 }
 
 interface RecycleBinData {
@@ -29,6 +31,7 @@ export default function ApprovalManagementPage() {
   const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [selectedForDetail, setSelectedForDetail] = useState<DeletedItem | null>(null);
 
   // Filter only warehouse_sale
   const items = useMemo(() => {
@@ -158,6 +161,9 @@ export default function ApprovalManagementPage() {
                   <td className="px-6 py-4">
                     <div className="font-medium text-gray-800">{item.name}</div>
                     <div className="text-xs text-gray-400 font-mono mt-1">{item.id}</div>
+                    {item.warehouse_name && (
+                      <div className="text-xs text-blue-600 mt-1 font-semibold">Gudang: {item.warehouse_name}</div>
+                    )}
                   </td>
                   <td className="px-6 py-4">
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
@@ -169,6 +175,14 @@ export default function ApprovalManagementPage() {
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex items-center justify-end gap-2">
+                       <button
+                        onClick={() => setSelectedForDetail(item)}
+                        disabled={isProcessing}
+                        className="px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg text-sm font-semibold hover:bg-blue-200 transition-colors disabled:opacity-50 flex items-center gap-1"
+                        title="Lihat Detail Item"
+                      >
+                        <span>👁️ Detail</span>
+                      </button>
                        <button
                         onClick={() => handleAction(item, 'delete')}
                         disabled={isProcessing}
@@ -195,6 +209,52 @@ export default function ApprovalManagementPage() {
           </table>
         )}
       </div>
+
+      {/* Detail Modal */}
+      {selectedForDetail && (
+        <>
+          <div className="fixed inset-0 bg-black/40 z-40 backdrop-blur-sm" onClick={() => setSelectedForDetail(null)} />
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-hidden flex flex-col">
+              <div className="p-4 md:p-6 border-b border-gray-100 flex items-center justify-between bg-gray-50">
+                <h3 className="text-lg md:text-xl font-bold text-gray-800">Detail Penjualan WH</h3>
+                <button onClick={() => setSelectedForDetail(null)} className="text-gray-400 hover:text-gray-600">
+                  <XIcon className="w-6 h-6" />
+                </button>
+              </div>
+              <div className="p-4 md:p-6 overflow-y-auto space-y-4 flex-1">
+                <div className="space-y-2 text-sm text-gray-700">
+                  <p><span className="font-semibold">ID:</span> {selectedForDetail.id}</p>
+                  <p><span className="font-semibold">Nama:</span> {selectedForDetail.name}</p>
+                  <p><span className="font-semibold">Gudang:</span> {selectedForDetail.warehouse_name || '-'}</p>
+                  <p><span className="font-semibold">Dihapus Pada:</span> {new Date(selectedForDetail.updated_at || selectedForDetail.created_at).toLocaleString('id-ID')}</p>
+                </div>
+                
+                <div className="mt-4">
+                  <h4 className="font-bold text-gray-800 mb-2">Item Terkait ({selectedForDetail.dependency_count || 0})</h4>
+                  {selectedForDetail.items_detail && selectedForDetail.items_detail.length > 0 ? (
+                    <ul className="space-y-2">
+                      {selectedForDetail.items_detail.map((dt, idx) => (
+                        <li key={idx} className="bg-gray-50 border border-gray-100 p-3 rounded-lg flex justify-between items-center text-sm">
+                          <span className="font-medium">{dt.item_name}</span>
+                          <span className="bg-blue-100 text-blue-800 px-2 py-0.5 rounded text-xs font-semibold">{dt.qty} Qty</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                     <p className="text-gray-500 text-sm italic">Tidak ada detail item yang ditemukan.</p>
+                  )}
+                </div>
+              </div>
+              <div className="p-4 bg-gray-50 border-t border-gray-100 flex justify-end">
+                <button onClick={() => setSelectedForDetail(null)} className="px-4 py-2 bg-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-300 transition-colors">
+                  Tutup
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
