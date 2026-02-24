@@ -70,6 +70,7 @@ export default function CashierSidebar() {
     setIsPageLoading,
     attendanceChangedTick,
     navigateWithConfirmation,
+    isDarkMode,
   } = useCashierState();
   const router = useRouter();
 
@@ -505,13 +506,17 @@ export default function CashierSidebar() {
       const isParentLevel = level === 0;
 
       // Parent styling
-      const parentActiveBg = "bg-sky-50";
-      const parentActiveText = "text-sky-500 font-semibold";
-      const parentInactiveText = "text-slate-600 font-normal hover:bg-slate-50";
+      const parentActiveBg = isDarkMode ? "bg-[#0f2744]" : "bg-sky-50";
+      const parentActiveText = isDarkMode ? "text-sky-400 font-semibold" : "text-sky-500 font-semibold";
+      const parentInactiveText = isDarkMode
+        ? "text-slate-400 font-normal hover:bg-[#263548]"
+        : "text-slate-600 font-normal hover:bg-slate-50";
 
       // Child styling - no background, only text/icon color change
-      const childActiveText = "text-sky-500 font-normal";
-      const childInactiveText = "text-slate-600 font-normal hover:text-slate-800";
+      const childActiveText = isDarkMode ? "text-sky-400 font-normal" : "text-sky-500 font-normal";
+      const childInactiveText = isDarkMode
+        ? "text-slate-400 font-normal hover:text-slate-200"
+        : "text-slate-600 font-normal hover:text-slate-800";
 
       // Apply appropriate styles based on level
       const activeTextClass = isParentLevel ? parentActiveText : childActiveText;
@@ -519,7 +524,9 @@ export default function CashierSidebar() {
       const activeBgClass = isParentLevel ? parentActiveBg : "";
 
       // Icon coloring - should match the active state
-      const iconClass = isActive ? "text-sky-500" : "text-slate-500";
+      const iconClass = isActive
+        ? isDarkMode ? "text-sky-400" : "text-sky-500"
+        : isDarkMode ? "text-slate-400" : "text-slate-500";
 
       // Padding adjustments
       const paddingClass = sidebarOpen
@@ -529,7 +536,10 @@ export default function CashierSidebar() {
       const caret = hasChildren ? (
         <svg
           className={`w-4 h-4 transform transition-transform duration-300 ml-auto ${isOpen ? "rotate-180" : ""
-            } ${sidebarOpen ? "opacity-100" : "opacity-0"} ${isActive ? "text-sky-500" : "text-slate-400"}`}
+            } ${sidebarOpen ? "opacity-100" : "opacity-0"} ${isActive
+              ? isDarkMode ? "text-sky-400" : "text-sky-500"
+              : isDarkMode ? "text-slate-500" : "text-slate-400"
+            }`}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -598,7 +608,7 @@ export default function CashierSidebar() {
                 }`}
             >
               <div
-                className={`relative mt-1 space-y-1 ${!sidebarOpen ? "hidden" : "ml-5 pl-4 border-l-2 border-slate-100"}`}
+                className={`relative mt-1 space-y-1 ${!sidebarOpen ? "hidden" : `ml-5 pl-4 border-l-2 ${isDarkMode ? "border-slate-600" : "border-slate-100"}`}`}
               >
                 {renderMenuItems(item.children!, level + 1)}
               </div>
@@ -653,7 +663,10 @@ export default function CashierSidebar() {
   return (
     <div
       className={`${sidebarOpen ? "w-60 lg:w-72" : "w-16"
-        } fixed left-0 top-0 z-50 transition-all duration-300 ease-smooth bg-white shadow-lg lg:z-auto h-screen overflow-hidden ${!sidebarOpen ? "hidden sm:block" : ""
+        } fixed left-0 top-0 z-50 transition-all duration-300 ease-smooth shadow-lg lg:z-auto h-screen overflow-hidden ${!sidebarOpen ? "hidden sm:block" : ""
+        } ${isDarkMode
+          ? "bg-[#1e293b] border-r border-[#334155]"
+          : "bg-white"
         }`}
     >
       <div
@@ -695,13 +708,15 @@ export default function CashierSidebar() {
         <SidebarUser sidebarOpen={sidebarOpen} />
 
         {/* Sidebar Menu */}
-        <div className="flex-1 bg-white overflow-hidden flex flex-col min-h-0">
+        <div className={`flex-1 overflow-hidden flex flex-col min-h-0 ${isDarkMode ? "bg-[#1e293b]" : "bg-white"
+          }`}>
           <div className="flex-1 p-2 pt-0 lg:p-4 lg:pt-0 space-y-1 overflow-y-auto overflow-x-hidden scrollbar-hide scroll-smooth">
             {renderMenuItems(menuItems)}
           </div>
           {/* Bluetooth Status Indicator */}
           <div
-            className={`px-2 lg:px-4 py-2 border-t border-b border-gray-200 flex justify-center transition-all duration-300 ease-in-out`}
+            className={`px-2 lg:px-4 py-2 border-t border-b flex justify-center transition-all duration-300 ease-in-out ${isDarkMode ? "border-[#334155]" : "border-gray-200"
+              }`}
           >
             <div
               className={`flex items-center ${sidebarOpen ? "space-x-2" : "justify-center"
@@ -726,7 +741,8 @@ export default function CashierSidebar() {
               ></div>
 
               {sidebarOpen && (
-                <span className="text-xs text-gray-600 font-medium">
+                <span className={`text-xs font-medium ${isDarkMode ? "text-slate-400" : "text-gray-600"
+                  }`}>
                   {bluetoothStatus === "connected"
                     ? "Printer Terhubung"
                     : bluetoothStatus === "connecting" ||

@@ -27,12 +27,12 @@ export default function InfoBantuanPage({
   const waNumber = "6285119988170";
   const waMessage = `Halo Tim Support, saya ingin melaporkan kendala pada aplikasi Le Kasira Dawa. Berikut adalah detail akun saya:
 
-  - Nama Akun: ${user?.username || "-"}
-  - Nama Pemilik Akun: ${user?.full_name || "-"}
-  - Role: ${user?.role || "-"}
-  Kendala: 
+Nama Akun: ${user?.username || "-"}
+Nama Pemilik Akun: ${user?.full_name || "-"}
+Role: ${user?.role || "-"}
+Kendala:
 
-  Mohon bantuannya untuk pengecekan lebih lanjut. Terima kasih.`;
+Mohon bantuannya untuk pengecekan lebih lanjut. Terima kasih.`;
 
   const waLink = `https://api.whatsapp.com/send/?phone=${waNumber}&text=${encodeURIComponent(waMessage)}`;
 

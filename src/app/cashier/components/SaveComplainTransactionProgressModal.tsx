@@ -24,7 +24,7 @@ export default function SaveComplainTransactionProgressModal({
   if (!show) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 transition-opacity">
+    <div className="fixed inset-0 z-[400] flex items-center justify-center bg-black/50 p-4 transition-opacity">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-5">
         <div className="flex items-start gap-3">
           <div>

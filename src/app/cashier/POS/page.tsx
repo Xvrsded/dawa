@@ -44,7 +44,7 @@ interface ReceiptData {
 export default function POSPage() {
   const router = useRouter();
   const [showPrinterWarning, setShowPrinterWarning] = useState(false);
-  const { hasEverConnected } = useCashierState();
+  const { hasEverConnected, isDarkMode } = useCashierState();
   const [sessionHasEverConnected, setSessionHasEverConnected] =
     useState<boolean>(false);
   useEffect(() => {
@@ -906,56 +906,21 @@ export default function POSPage() {
 
       const style = document.createElement('style');
       style.textContent = `
-        /* Main page scrollbar - always visible */
-        html::-webkit-scrollbar { width: 8px !important; height: 8px !important; display: block !important; }
-        html::-webkit-scrollbar-track { background: #f1f1f1 !important; border-radius: 4px !important; display: block !important; }
-        html::-webkit-scrollbar-thumb { background: #c1c1c1 !important; border-radius: 4px !important; display: block !important; }
-        html::-webkit-scrollbar-thumb:hover { background: #a8a8a8 !important; }
-        html::-webkit-scrollbar-corner { background: #f1f1f1 !important; }
-        html { scrollbar-width: thin !important; scrollbar-color: #c1c1c1 #f1f1f1 !important; }
-        
-        /* Body scrollbar - always visible */
-        body::-webkit-scrollbar { width: 8px !important; height: 8px !important; display: block !important; }
-        body::-webkit-scrollbar-track { background: #f1f1f1 !important; border-radius: 4px !important; display: block !important; }
-        body::-webkit-scrollbar-thumb { background: #c1c1c1 !important; border-radius: 4px !important; display: block !important; }
-        body::-webkit-scrollbar-thumb:hover { background: #a8a8a8 !important; }
-        body::-webkit-scrollbar-corner { background: #f1f1f1 !important; }
-        body { scrollbar-width: thin !important; scrollbar-color: #c1c1c1 #f1f1f1 !important; }
-        
         /* Main content scrollbar - always visible */
-        #main-content::-webkit-scrollbar { width: 8px !important; height: 8px !important; display: block !important; }
-        #main-content::-webkit-scrollbar-track { background: #f1f1f1 !important; border-radius: 4px !important; display: block !important; }
-        #main-content::-webkit-scrollbar-thumb { background: #c1c1c1 !important; border-radius: 4px !important; display: block !important; }
+        #main-content::-webkit-scrollbar { width: 8px !important; height: 8px !important; }
+        #main-content::-webkit-scrollbar-track { background: #f1f1f1 !important; border-radius: 4px !important; }
+        #main-content::-webkit-scrollbar-thumb { background: #c1c1c1 !important; border-radius: 4px !important; }
         #main-content::-webkit-scrollbar-thumb:hover { background: #a8a8a8 !important; }
         #main-content::-webkit-scrollbar-corner { background: #f1f1f1 !important; }
         #main-content { scrollbar-width: thin !important; scrollbar-color: #c1c1c1 #f1f1f1 !important; }
         
         /* Modal scrollbar - always visible */
-        .overflow-y-auto::-webkit-scrollbar { width: 8px !important; height: 8px !important; display: block !important; }
-        .overflow-y-auto::-webkit-scrollbar-track { background: #f1f1f1 !important; border-radius: 4px !important; display: block !important; }
-        .overflow-y-auto::-webkit-scrollbar-thumb { background: #c1c1c1 !important; border-radius: 4px !important; display: block !important; }
+        .overflow-y-auto::-webkit-scrollbar { width: 8px !important; height: 8px !important; }
+        .overflow-y-auto::-webkit-scrollbar-track { background: #f1f1f1 !important; border-radius: 4px !important; }
+        .overflow-y-auto::-webkit-scrollbar-thumb { background: #c1c1c1 !important; border-radius: 4px !important; }
         .overflow-y-auto::-webkit-scrollbar-thumb:hover { background: #a8a8a8 !important; }
         .overflow-y-auto::-webkit-scrollbar-corner { background: #f1f1f1 !important; }
         .overflow-y-auto { scrollbar-width: thin !important; scrollbar-color: #c1c1c1 #f1f1f1 !important; }
-        
-        /* Force all scrollable elements */
-        * { scrollbar-width: thin !important; scrollbar-color: #c1c1c1 #f1f1f1 !important; }
-        
-        /* Force visibility for all */
-        ::-webkit-scrollbar { display: block !important; }
-        ::-webkit-scrollbar-track { display: block !important; }
-        ::-webkit-scrollbar-thumb { display: block !important; }
-        ::-webkit-scrollbar-corner { display: block !important; }
-        
-        /* Modal overlay fix - prevent scrollbar hiding */
-        .fixed.inset-0::-webkit-scrollbar { width: 8px !important; display: block !important; }
-        .fixed.inset-0::-webkit-scrollbar-track { background: #f1f1f1 !important; display: block !important; }
-        .fixed.inset-0::-webkit-scrollbar-thumb { background: #c1c1c1 !important; display: block !important; }
-        .fixed.inset-0 { scrollbar-width: thin !important; scrollbar-color: #c1c1c1 #f1f1f1 !important; }
-        
-        /* Ensure body doesn't get hidden when modal is open */
-        body { overflow: auto !important; }
-        html { overflow: auto !important; }
       `;
       style.id = 'force-scrollbar';
       document.head.appendChild(style);
@@ -1176,6 +1141,7 @@ export default function POSPage() {
     showDraftPage,
     setShowDraftPage,
     showMergeModal,
+    setShowMergeModal,
   } = useCashierState();
 
   const { user } = useAuth();
@@ -5503,7 +5469,7 @@ export default function POSPage() {
 
   return (
     <>
-      <div className={`flex-1 bg-white w-full min-w-0 overflow-x-hidden min-h-screen relative ${showAttendanceGateModal ? "overflow-hidden" : ""}`} id="main-content">
+      <div className={`flex-1 w-full min-w-0 overflow-x-hidden min-h-screen relative ${showAttendanceGateModal ? "overflow-hidden" : ""} ${isDarkMode ? "pos-dark bg-[#0f172a]" : "bg-white"}`} id="main-content">
         <style jsx global>{`
           /* Promo animations only */
           .promo-animated-bg {
@@ -5538,7 +5504,7 @@ export default function POSPage() {
         `}</style>
 
         {showAttendanceGateModal && (
-          <div className="absolute inset-0 bg-black/50 z-[80] p-4">
+          <div className={`absolute inset-0 bg-black/50 z-[400] p-4 `}>
             <div className="absolute left-1/2 top-[50vh] -translate-x-1/2 -translate-y-1/2 bg-white rounded-lg w-full max-w-md overflow-hidden">
               <div className="p-5">
                 <div className="text-lg font-bold text-gray-900 mb-2">
@@ -6134,13 +6100,13 @@ export default function POSPage() {
 
       {/* 1. Product Modal */}
       {showProductModal && selectedProduct && (
-        <div
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
           onClick={() => {
             setProductQuantity(1);
             closeProductModal();
           }}
           style={{
+            zIndex: 9999,
             scrollbarWidth: 'thin',
             scrollbarColor: '#c1c1c1 #f1f1f1'
           }}
@@ -6476,199 +6442,201 @@ export default function POSPage() {
                   ) : null;
                 })()} */}
 
-                <div className="border-t border-gray-400 pt-3 space-y-1">
-                  {(() => {
-                    const basePromo =
-                      promoByProduct[String(selectedProduct.id)];
-                    const variant = selectedPromoVariant;
-                    const normalPrice = Number(selectedProduct?.price ?? 0);
+                <div className="sticky bottom-0 bg-white border-t border-gray-300 pt-3 pb-3 -mb-3 sm:pb-4 sm:-mb-4 z-10 -mx-4 px-4 sm:-mx-5 sm:px-5 shadow-[0_-15px_15px_-15px_rgba(0,0,0,0.1)] ">
+                  <div className="space-y-1 mb-3">
+                    {(() => {
+                      const basePromo =
+                        promoByProduct[String(selectedProduct.id)];
+                      const variant = selectedPromoVariant;
+                      const normalPrice = Number(selectedProduct?.price ?? 0);
 
-                    const promoPrice =
-                      variant?.promo_price != null
-                        ? Number(variant.promo_price)
-                        : basePromo?.promo_price
-                          ? Number(basePromo.promo_price)
-                          : null;
+                      const promoPrice =
+                        variant?.promo_price != null
+                          ? Number(variant.promo_price)
+                          : basePromo?.promo_price
+                            ? Number(basePromo.promo_price)
+                            : null;
 
-                    const remFromVariant =
-                      variant?.remaining != null
-                        ? Number(variant.remaining)
-                        : undefined;
-                    const rem =
-                      remFromVariant !== undefined &&
-                        Number.isFinite(remFromVariant)
-                        ? remFromVariant
-                        : getRemainingPromoQty(String(selectedProduct.id));
+                      const remFromVariant =
+                        variant?.remaining != null
+                          ? Number(variant.remaining)
+                          : undefined;
+                      const rem =
+                        remFromVariant !== undefined &&
+                          Number.isFinite(remFromVariant)
+                          ? remFromVariant
+                          : getRemainingPromoQty(String(selectedProduct.id));
 
-                    const qty = (parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0);
-                    const totalNormal = normalPrice * qty;
+                      const qty = (parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0);
+                      const totalNormal = normalPrice * qty;
 
-                    if (promoPrice && rem > 0 && variant) {
-                      const promoQty = Math.min(rem, qty);
-                      const normalQty = Math.max(0, qty - promoQty);
-                      const totalPromo = promoPrice * promoQty;
-                      const totalAfterNormal = totalNormal - totalPromo;
+                      if (promoPrice && rem > 0 && variant) {
+                        const promoQty = Math.min(rem, qty);
+                        const normalQty = Math.max(0, qty - promoQty);
+                        const totalPromo = promoPrice * promoQty;
+                        const totalAfterNormal = totalNormal - totalPromo;
+
+                        return (
+                          <>
+                            {(parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0) >= rem && (
+                              <p className="text-xs text-gray-500">
+                                Batas Maksimal Pemesanan hanya sampai {rem} Produk!
+                              </p>
+                            )}
+                            {showPromoBreakdown && totalPromo > 0 && (
+                              <>
+                                <div className="flex justify-between text-sm sm:text-base text-red-600">
+                                  <span className="font-semibold">Diskon:</span>
+                                  <span className="font-medium">
+                                    -Rp {Number(totalPromo).toLocaleString("id-ID")}
+                                  </span>
+                                </div>
+                                <div className="flex justify-between text-sm sm:text-base text-gray-700">
+                                  <span className="font-semibold">Harga Normal:</span>
+                                  <span className="font-medium">
+                                    Rp {Number(totalNormal).toLocaleString("id-ID")}
+                                  </span>
+                                </div>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShowPromoBreakdown((prev) => !prev)
+                              }
+                              className="w-full mt-1 flex justify-between items-end text-left"
+                            >
+                              <span className="text-base sm:text-lg font-bold text-gray-900">
+                                Total
+                              </span>
+                              <div className="text-right">
+                                {showPromoBreakdown && (
+                                  <>
+                                    <hr className="border border-gray-400 mb-1" />
+                                    <div className="text-sm sm:text-base text-gray-400 line-through">
+                                      Rp {Number(totalNormal).toLocaleString("id-ID")}
+                                    </div>
+                                  </>
+                                )}
+                                <div className="text-lg font-bold text-[#1283e3]">
+                                  Rp{" "}
+                                  {Number(totalAfterNormal).toLocaleString(
+                                    "id-ID"
+                                  )}
+                                </div>
+                              </div>
+                            </button>
+                          </>
+                        );
+                      }
 
                       return (
-                        <>
-                          {(parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0) >= rem && (
-                            <p className="text-xs text-gray-500">
-                              Batas Maksimal Pemesanan hanya sampai {rem} Produk!
-                            </p>
-                          )}
-                          {showPromoBreakdown && totalPromo > 0 && (
-                            <>
-                              <div className="flex justify-between text-sm sm:text-base text-red-600">
-                                <span className="font-semibold">Diskon:</span>
-                                <span className="font-medium">
-                                  -Rp {Number(totalPromo).toLocaleString("id-ID")}
-                                </span>
-                              </div>
-                              <div className="flex justify-between text-sm sm:text-base text-gray-700">
-                                <span className="font-semibold">Harga Normal:</span>
-                                <span className="font-medium">
-                                  Rp {Number(totalNormal).toLocaleString("id-ID")}
-                                </span>
-                              </div>
-                            </>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setShowPromoBreakdown((prev) => !prev)
-                            }
-                            className="w-full mt-1 flex justify-between items-end text-left"
-                          >
-                            <span className="text-base sm:text-lg font-bold text-gray-900">
-                              Total
-                            </span>
-                            <div className="text-right">
-                              {showPromoBreakdown && (
-                                <>
-                                  <hr className="border border-gray-400 mb-1" />
-                                  <div className="text-sm sm:text-base text-gray-400 line-through">
-                                    Rp {Number(totalNormal).toLocaleString("id-ID")}
-                                  </div>
-                                </>
-                              )}
-                              <div className="text-lg font-bold text-[#1283e3]">
-                                Rp{" "}
-                                {Number(totalAfterNormal).toLocaleString(
-                                  "id-ID"
-                                )}
-                              </div>
-                            </div>
-                          </button>
-                        </>
+                        <div className="flex justify-between text-lg font-bold">
+                          <span className="text-gray-900">Total</span>
+                          <span className="text-[#1283e3]">
+                            Rp {Number(totalNormal).toLocaleString("id-ID")}
+                          </span>
+                        </div>
                       );
-                    }
+                    })()}
+                  </div>
 
-                    return (
-                      <div className="flex justify-between text-lg font-bold">
-                        <span className="text-gray-900">Total</span>
-                        <span className="text-[#1283e3]">
-                          Rp {Number(totalNormal).toLocaleString("id-ID")}
-                        </span>
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                <button
-                  disabled={isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)}
-                  onClick={async () => {
-                    // Early return jika disabled conditions terpenuhi
-                    if (isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)) {
-                      return;
-                    }
-
-                    const ok = await ensureAttendanceForTransaction();
-                    if (!ok) return;
-
-                    try {
-                      setIsAddingToCart(true);
-                      if (!selectedProduct) {
+                  <button
+                    disabled={isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)}
+                    onClick={async () => {
+                      // Early return jika disabled conditions terpenuhi
+                      if (isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)) {
                         return;
                       }
 
-                      const dineInQty = parseInt(dineInQuantity) || 0;
-                      const takeAwayQty = parseInt(takeAwayQuantity) || 0;
-                      const totalQuantity = dineInQty + takeAwayQty;
+                      const ok = await ensureAttendanceForTransaction();
+                      if (!ok) return;
 
-                      // Simpan nilai quantity asli untuk revert jika block
-                      // Logic smart: cek apakah user sudah mengubah nilai dari default
-                      const getOriginalQuantity = () => {
-                        const initialDineIn = initialQuantityRef.current.dineIn;
-                        const initialTakeAway = initialQuantityRef.current.takeAway;
-
-                        if (modalOverrideExistingQty) {
-                          // Edit mode: gunakan nilai dari cart (initialDineIn/initialTakeAway)
-                          return { originalDineIn: initialDineIn, originalTakeAway: initialTakeAway };
-                        } else {
-                          // New item: original quantity adalah empty string (belum ada input)
-                          const defaultDineIn = '';
-                          const defaultTakeAway = '';
-
-                          return {
-                            originalDineIn: defaultDineIn, // Selalu empty string untuk new item
-                            originalTakeAway: defaultTakeAway // Selalu empty string untuk new item
-                          };
+                      try {
+                        setIsAddingToCart(true);
+                        if (!selectedProduct) {
+                          return;
                         }
-                      };
 
-                      const { originalDineIn, originalTakeAway } = getOriginalQuantity();
+                        const dineInQty = parseInt(dineInQuantity) || 0;
+                        const takeAwayQty = parseInt(takeAwayQuantity) || 0;
+                        const totalQuantity = dineInQty + takeAwayQty;
 
-                      // console.log('DEBUG: Stock check logic:', {
-                      //   dineInQuantity,
-                      //   takeAwayQuantity,
-                      //   dineInQty,
-                      //   takeAwayQty,
-                      //   originalDineIn,
-                      //   originalTakeAway,
-                      //   modalOverrideExistingQty,
-                      //   totalQuantity
-                      // });
+                        // Simpan nilai quantity asli untuk revert jika block
+                        // Logic smart: cek apakah user sudah mengubah nilai dari default
+                        const getOriginalQuantity = () => {
+                          const initialDineIn = initialQuantityRef.current.dineIn;
+                          const initialTakeAway = initialQuantityRef.current.takeAway;
 
-                      if (totalQuantity <= 0) {
-                        return;
-                      }
+                          if (modalOverrideExistingQty) {
+                            // Edit mode: gunakan nilai dari cart (initialDineIn/initialTakeAway)
+                            return { originalDineIn: initialDineIn, originalTakeAway: initialTakeAway };
+                          } else {
+                            // New item: original quantity adalah empty string (belum ada input)
+                            const defaultDineIn = '';
+                            const defaultTakeAway = '';
 
-                      // Cek apakah ada perubahan quantity
-                      // Jika tidak ada perubahan, tidak perlu lakukan stock check
-                      const hasQuantityChanged =
-                        dineInQuantity !== originalDineIn ||
-                        takeAwayQuantity !== originalTakeAway;
+                            return {
+                              originalDineIn: defaultDineIn, // Selalu empty string untuk new item
+                              originalTakeAway: defaultTakeAway // Selalu empty string untuk new item
+                            };
+                          }
+                        };
 
-                      // Special case: untuk new item, jika dari kosong ke ada nilai, tetap lakukan stock check
-                      const isNewItemWithQuantity =
-                        !modalOverrideExistingQty && // New item mode
-                        ((originalDineIn === '' && dineInQty > 0) ||
-                          (originalTakeAway === '' && takeAwayQty > 0));
+                        const { originalDineIn, originalTakeAway } = getOriginalQuantity();
+
+                        // console.log('DEBUG: Stock check logic:', {
+                        //   dineInQuantity,
+                        //   takeAwayQuantity,
+                        //   dineInQty,
+                        //   takeAwayQty,
+                        //   originalDineIn,
+                        //   originalTakeAway,
+                        //   modalOverrideExistingQty,
+                        //   totalQuantity
+                        // });
+
+                        if (totalQuantity <= 0) {
+                          return;
+                        }
+
+                        // Cek apakah ada perubahan quantity
+                        // Jika tidak ada perubahan, tidak perlu lakukan stock check
+                        const hasQuantityChanged =
+                          dineInQuantity !== originalDineIn ||
+                          takeAwayQuantity !== originalTakeAway;
+
+                        // Special case: untuk new item, jika dari kosong ke ada nilai, tetap lakukan stock check
+                        const isNewItemWithQuantity =
+                          !modalOverrideExistingQty && // New item mode
+                          ((originalDineIn === '' && dineInQty > 0) ||
+                            (originalTakeAway === '' && takeAwayQty > 0));
 
 
-                      // Jika tidak ada perubahan quantity DAN bukan new item dengan quantity, langsung tambah ke cart tanpa stock check
-                      if (!hasQuantityChanged && !isNewItemWithQuantity) {
+                        // Jika tidak ada perubahan quantity DAN bukan new item dengan quantity, langsung tambah ke cart tanpa stock check
+                        if (!hasQuantityChanged && !isNewItemWithQuantity) {
+                          saveProductToCart();
+                          return;
+                        }
+
                         saveProductToCart();
-                        return;
+                      } finally {
+                        setIsAddingToCart(false);
                       }
-
-                      saveProductToCart();
-                    } finally {
-                      setIsAddingToCart(false);
-                    }
-                  }}
-                  className={`w-full text-[15px] py-3 px-4 rounded-lg font-semibold transition-colors ${isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)
-                    ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                    : "bg-[#1283e3] text-white hover:bg-[#0f6bb8] cursor-pointer"
-                    }`}
-                >
-                  {isAddingToCart
-                    ? (() => {
-                      const dots = ".".repeat(addToCartDots || 1);
-                      return `Memasukan ke keranjang${dots}`;
-                    })()
-                    : "Tambah ke Keranjang"}
-                </button>
+                    }}
+                    className={`w-full text-[15px] py-3 px-4 rounded-lg font-semibold transition-colors ${isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)
+                      ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                      : "bg-[#1283e3] text-white hover:bg-[#0f6bb8] cursor-pointer"
+                      }`}
+                  >
+                    {isAddingToCart
+                      ? (() => {
+                        const dots = ".".repeat(addToCartDots || 1);
+                        return `Memasukan ke keranjang${dots}`;
+                      })()
+                      : "Tambah ke Keranjang"}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -6693,8 +6661,7 @@ export default function POSPage() {
         !showPrePaymentForm &&
         !showPaymentModal &&
         !showCashPayment && (
-          <div
-            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 transition-opacity duration-200"
+          <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}
             onClick={() => {
               // Jika cart kosong dan preserveCartData false, langsung tutup
               if (cartItems.length === 0 && !preserveCartData) {
@@ -6983,7 +6950,7 @@ export default function POSPage() {
 
                 {/* Hitungan Semua Keranjang */}
                 {(cartItems.length > 0 || preserveCartData) && (
-                  <div className="border-t border-gray-600 pt-4 ">
+                  <div className="sticky bottom-0 bg-white border-t border-gray-300 pt-4 z-10 -mx-6 px-6 pb-6 -mb-6 shadow-[0_-15px_15px_-15px_rgba(0,0,0,0.1)]">
                     <div className="flex justify-between items-center border-b border-gray-600 pb-4 mb-4">
                       {(() => {
                         const {
@@ -7072,7 +7039,7 @@ export default function POSPage() {
 
       {/* 3.2 Cancel Modal */}
       {showCancelModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 transition-opacity duration-200">
+        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}>
           <div className="bg-white rounded-lg w-full sm:max-w-2xl h-[100vh] sm:h-auto max-h-[37vh] sm:max-h-[48vh] md:max-h-[90vh] overflow-y-auto modal-enter">
             <div className="p-4 sm:p-6">
               <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-8">
@@ -7120,7 +7087,7 @@ export default function POSPage() {
 
       {/* 3.1 Pre-Payment Form Modal */}
       {showPrePaymentForm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 sm:p-7 transition-opacity duration-200">
+        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 sm:p-7 transition-opacity duration-200`}>
           <div className="bg-white rounded-lg w-full sm:max-w-2xl max-h-[90vh] overflow-y-auto modal-enter">
             <div className="p-4 sm:p-6">
               <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-8">
@@ -7529,7 +7496,7 @@ export default function POSPage() {
 
       {/* 4. Payment Method Modal */}
       {showPaymentModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 transition-opacity duration-200">
+        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}>
           <div className="bg-white rounded-lg w-full sm:max-w-md max-h-[90vh] overflow-y-auto modal-enter">
             <div className="p-4 sm:p-6">
               <h3 className="text-md sm:text-lg font-semibold text-gray-900 mb-4">
@@ -7632,7 +7599,7 @@ export default function POSPage() {
 
       {/* 5. Cash Payment Method Page (Opsional) */}
       {showCashPayment && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 transition-opacity duration-200">
+        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}>
           <div className="bg-white rounded-lg w-full sm:max-w-md max-h-[90vh] overflow-y-auto modal-enter">
             <div className="p-4 sm:p-6">
               <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4">
@@ -7800,7 +7767,7 @@ export default function POSPage() {
 
       {/* 6.1 Payment Success Page */}
       {showPaymentSuccess && successTransaction && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}>
           <div
             data-scroll-lock-ignore="true"
             className="bg-white rounded-lg w-full sm:max-w-2xl h-[100vh] sm:h-auto max-h-[90vh] overflow-y-auto modal-enter"
@@ -8242,14 +8209,14 @@ export default function POSPage() {
 
       {/* Auto-save Notification */}
       {showAutoSaveNotification && (
-        <div className="fixed top-4 right-4 bg-blue-500 text-white px-3 py-2 sm:px-4 sm:py-2 rounded-lg shadow-lg pointer-events-none z-40 sm:z-50 text-sm sm:text-base">
+        <div className="fixed top-4 right-4 bg-blue-500 text-white px-3 py-2 sm:px-4 sm:py-2 rounded-lg shadow-lg pointer-events-none z-[400] text-sm sm:text-base">
           <span className="font-medium">Pesanan Berhasil di Cadangkan!</span>
         </div>
       )}
 
       {/* Promo removed notification */}
       {promoRemovedMessage && (
-        <div className="fixed top-4 right-4 bg-red-500 text-white px-3 py-2 sm:px-4 sm:py-2 rounded-lg shadow-lg z-40 sm:z-50 text-xs sm:text-sm">
+        <div className="fixed top-4 right-4 bg-red-500 text-white px-3 py-2 sm:px-4 sm:py-2 rounded-lg shadow-lg z-[400] text-xs sm:text-sm">
           <span className="font-semibold">{promoRemovedMessage}</span>
         </div>
       )}
@@ -8279,7 +8246,7 @@ export default function POSPage() {
 
       {/* 6.2 Promo Exhausted Modal */}
       {showPromoExhaustModal && promoExhaustData && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}>
           <div className="bg-white rounded-lg w-full sm:max-w-3xl max-h-[85vh] overflow-y-auto p-4 sm:p-6">
             <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-2">
               Promo yang Anda Pesan Sudah Habis!
@@ -8469,8 +8436,7 @@ export default function POSPage() {
 
       {/* Stock Warning Modal */}
       {showStockWarningModal && (
-        <div
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4"
+        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
           onClick={() => {
             // Klik overlay hanya menutup untuk mode block; untuk warning biarkan user pilih tombol
             if (stockWarningMode === "block") {
@@ -8612,8 +8578,7 @@ export default function POSPage() {
 
       {/* Draft Page */}
       {showDraftPage && (
-        <div
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
           onClick={() => setShowDraftPage(false)}
         >
           <div
@@ -8789,24 +8754,22 @@ export default function POSPage() {
       )}
 
       {/* Save Transaction Progress Modal */}
-      <Suspense fallback={null}>
-        <SaveTransactionProgressModal
-          show={showSaveTxModal}
-          status={saveTxStatus}
-          error={saveTxError}
-          mode={transactionMode}
-          onClose={() => setShowSaveTxModal(false)}
-          onRetry={transactionMode === "cancel" ? retryCancelOrder : undefined}
-          onBackToPayment={() => {
-            setShowSaveTxModal(false);
-            if (transactionMode === "cancel") {
-              setShowCancelModal(true);
-            } else {
-              setShowCashPayment(true);
-            }
-          }}
-        />
-      </Suspense>
+      <SaveTransactionProgressModal
+        show={showSaveTxModal}
+        status={saveTxStatus}
+        error={saveTxError}
+        mode={transactionMode}
+        onClose={() => setShowSaveTxModal(false)}
+        onRetry={transactionMode === "cancel" ? retryCancelOrder : undefined}
+        onBackToPayment={() => {
+          setShowSaveTxModal(false);
+          if (transactionMode === "cancel") {
+            setShowCancelModal(true);
+          } else {
+            backToPayment();
+          }
+        }}
+      />
 
       {/* Draft Save Modal */}
       <SaveDraftTransactionModal

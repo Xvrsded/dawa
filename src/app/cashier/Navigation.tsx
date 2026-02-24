@@ -40,10 +40,11 @@ export default function Navigation() {
     setDraftOpnameResults,
     showUserDetail,
     setShowUserDetail,
+    isDarkMode,
+    setIsDarkMode,
   } = useCashierState();
 
-  // State untuk dark mode, fullscreen, dan PWA detection
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  // State untuk fullscreen, dan PWA detection (state lokal)
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPWA, setIsPWA] = useState(false);
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
@@ -142,11 +143,9 @@ export default function Navigation() {
     };
   }, []);
 
-  // Handler untuk toggle dark mode (placeholder untuk implementasi nanti)
+  // Handler untuk toggle dark mode
   const handleToggleDarkMode = () => {
     setIsDarkMode(!isDarkMode);
-    // TODO: Implementasi dark mode logic nanti
-    console.log('Dark mode toggled:', !isDarkMode);
   };
 
   // Handler untuk refresh halaman
@@ -719,16 +718,20 @@ export default function Navigation() {
 
                 {/* Dropdown Menu */}
                 {showProfileDropdown && (
-                  <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-[210] animate-in fade-in slide-in-from-top-2 duration-200">
+                  <div className={`absolute right-0 top-full mt-2 w-56 rounded-lg shadow-lg border py-2 z-[210] animate-in fade-in slide-in-from-top-2 duration-200 ${isDarkMode
+                      ? "bg-[#1e293b] border-[#334155]"
+                      : "bg-white border-gray-200"
+                    }`}>
                     {/* Profile Option */}
                     <button
                       onClick={() => {
                         setShowUserDetail(true);
                       }}
-                      className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors text-left"
+                      className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left ${isDarkMode ? "hover:bg-[#263548]" : "hover:bg-gray-50"
+                        }`}
                     >
                       <svg
-                        className="w-5 h-5 text-gray-600"
+                        className={`w-5 h-5 ${isDarkMode ? "text-slate-400" : "text-gray-600"}`}
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -740,11 +743,11 @@ export default function Navigation() {
                           d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
                         />
                       </svg>
-                      <span className="text-gray-700 font-medium">Profile</span>
+                      <span className={`font-medium ${isDarkMode ? "text-slate-200" : "text-gray-700"}`}>Profile</span>
                     </button>
 
                     {/* Divider */}
-                    <div className="h-px bg-gray-200 my-1"></div>
+                    <div className={`h-px my-1 ${isDarkMode ? "bg-[#334155]" : "bg-gray-200"}`}></div>
 
                     {/* Logout Option */}
                     <button
@@ -752,7 +755,8 @@ export default function Navigation() {
                         setShowProfileDropdown(false);
                         handleLogout();
                       }}
-                      className="w-full flex items-center gap-3 px-4 py-3 hover:bg-red-50 transition-colors text-left"
+                      className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left ${isDarkMode ? "hover:bg-red-950/40" : "hover:bg-red-50"
+                        }`}
                     >
                       <svg
                         className="w-5 h-5 text-red-500"
@@ -779,7 +783,8 @@ export default function Navigation() {
                     onClick={() => setShowUserDetail(false)}
                   >
                     <div
-                      className="bg-white rounded-lg shadow-2xl w-full max-w-sm animate-in slide-in-from-right-5 duration-300 max-h-[calc(100vh-80px)] flex flex-col"
+                      className={`rounded-lg shadow-2xl w-full max-w-sm animate-in slide-in-from-right-5 duration-300 max-h-[calc(100vh-80px)] flex flex-col ${isDarkMode ? "bg-[#1e293b]" : "bg-white"
+                        }`}
                       onClick={(e) => e.stopPropagation()}
                     >
                       {/* Header with gradient background */}
@@ -835,83 +840,96 @@ export default function Navigation() {
                       <div className="p-3 overflow-y-auto flex-1">
                         {/* PROFIL Section */}
                         <div className="mb-3">
-                          <h3 className="text-gray-400 text-[10px] font-semibold uppercase mb-1.5">
+                          <h3 className={`text-[10px] font-semibold uppercase mb-1.5 ${isDarkMode ? "text-slate-500" : "text-gray-400"
+                            }`}>
                             PROFIL
                           </h3>
                           <div className="space-y-1">
                             <div className="text-xs">
-                              <span className="text-gray-900 font-semibold">Nama: </span>
-                              <span className="text-gray-700">{fullName || "-"}</span>
+                              <span className={`font-semibold ${isDarkMode ? "text-slate-200" : "text-gray-900"
+                                }`}>Nama: </span>
+                              <span className={isDarkMode ? "text-slate-400" : "text-gray-700"}>{fullName || "-"}</span>
                             </div>
                             <div className="text-xs">
-                              <span className="text-gray-900 font-semibold">Username: </span>
-                              <span className="text-gray-700">@{user?.username || "-"}</span>
+                              <span className={`font-semibold ${isDarkMode ? "text-slate-200" : "text-gray-900"
+                                }`}>Username: </span>
+                              <span className={isDarkMode ? "text-slate-400" : "text-gray-700"}>@{user?.username || "-"}</span>
                             </div>
                           </div>
                         </div>
 
                         {/* ROLE Section */}
                         <div className="mb-3">
-                          <h3 className="text-gray-400 text-[10px] font-semibold uppercase mb-1.5">
+                          <h3 className={`text-[10px] font-semibold uppercase mb-1.5 ${isDarkMode ? "text-slate-500" : "text-gray-400"
+                            }`}>
                             ROLE
                           </h3>
                           <div className="text-xs">
-                            <span className="text-gray-900 font-semibold">Role: </span>
-                            <span className="text-gray-700">{user?.role || "penjaga outlet"}</span>
+                            <span className={`font-semibold ${isDarkMode ? "text-slate-200" : "text-gray-900"
+                              }`}>Role: </span>
+                            <span className={isDarkMode ? "text-slate-400" : "text-gray-700"}>{user?.role || "penjaga outlet"}</span>
                           </div>
                         </div>
 
                         {/* KONTAK Section */}
                         <div className="mb-3">
-                          <h3 className="text-gray-400 text-[10px] font-semibold uppercase mb-1.5">
+                          <h3 className={`text-[10px] font-semibold uppercase mb-1.5 ${isDarkMode ? "text-slate-500" : "text-gray-400"
+                            }`}>
                             KONTAK
                           </h3>
                           <div className="space-y-1">
                             <div className="text-xs">
-                              <span className="text-gray-900 font-semibold">Whatsapp: </span>
-                              <span className="text-gray-700">{user?.phone || "-"}</span>
+                              <span className={`font-semibold ${isDarkMode ? "text-slate-200" : "text-gray-900"
+                                }`}>Whatsapp: </span>
+                              <span className={isDarkMode ? "text-slate-400" : "text-gray-700"}>{user?.phone || "-"}</span>
                             </div>
                             <div className="text-xs">
-                              <span className="text-gray-900 font-semibold">Email: </span>
-                              <span className="text-gray-700">{user?.email || "-"}</span>
+                              <span className={`font-semibold ${isDarkMode ? "text-slate-200" : "text-gray-900"
+                                }`}>Email: </span>
+                              <span className={isDarkMode ? "text-slate-400" : "text-gray-700"}>{user?.email || "-"}</span>
                             </div>
                           </div>
                         </div>
 
                         {/* OUTLET Section */}
                         <div>
-                          <h3 className="text-gray-400 text-[10px] font-semibold uppercase mb-1.5">
+                          <h3 className={`text-[10px] font-semibold uppercase mb-1.5 ${isDarkMode ? "text-slate-500" : "text-gray-400"
+                            }`}>
                             OUTLET
                           </h3>
                           {isLoadingOutlet ? (
-                            <p className="text-xs text-gray-500">Memuat data outlet...</p>
+                            <p className={`text-xs ${isDarkMode ? "text-slate-500" : "text-gray-500"}`}>Memuat data outlet...</p>
                           ) : outletInfo ? (
                             <div className="space-y-1">
                               <div className="text-xs">
-                                <span className="text-gray-900 font-semibold">Nama: </span>
-                                <span className="text-gray-700">{outletInfo?.name || "-"}</span>
+                                <span className={`font-semibold ${isDarkMode ? "text-slate-200" : "text-gray-900"
+                                  }`}>Nama: </span>
+                                <span className={isDarkMode ? "text-slate-400" : "text-gray-700"}>{outletInfo?.name || "-"}</span>
                               </div>
                               {outletInfo?.code && (
                                 <div className="text-xs">
-                                  <span className="text-gray-900 font-semibold">Kode: </span>
-                                  <span className="text-gray-700">{outletInfo.code}</span>
+                                  <span className={`font-semibold ${isDarkMode ? "text-slate-200" : "text-gray-900"
+                                    }`}>Kode: </span>
+                                  <span className={isDarkMode ? "text-slate-400" : "text-gray-700"}>{outletInfo.code}</span>
                                 </div>
                               )}
                               {outletInfo?.address && (
                                 <div className="text-xs">
-                                  <span className="text-gray-900 font-semibold">Alamat: </span>
-                                  <span className="text-gray-700">{outletInfo.address}</span>
+                                  <span className={`font-semibold ${isDarkMode ? "text-slate-200" : "text-gray-900"
+                                    }`}>Alamat: </span>
+                                  <span className={isDarkMode ? "text-slate-400" : "text-gray-700"}>{outletInfo.address}</span>
                                 </div>
                               )}
                               {outletInfo?.phone && (
                                 <div className="text-xs">
-                                  <span className="text-gray-900 font-semibold">Whatsapp: </span>
-                                  <span className="text-gray-700">{outletInfo.phone}</span>
+                                  <span className={`font-semibold ${isDarkMode ? "text-slate-200" : "text-gray-900"
+                                    }`}>Whatsapp: </span>
+                                  <span className={isDarkMode ? "text-slate-400" : "text-gray-700"}>{outletInfo.phone}</span>
                                 </div>
                               )}
                             </div>
                           ) : (
-                            <p className="text-xs text-gray-500">Data outlet tidak tersedia.</p>
+                            <p className={`text-xs ${isDarkMode ? "text-slate-500" : "text-gray-500"}`}>Data outlet tidak tersedia.</p>
                           )}
                         </div>
                       </div>
@@ -952,11 +970,12 @@ export default function Navigation() {
           onClick={closeLogoutModal}
         >
           <div
-            className={`bg-white rounded-lg p-6 max-w-sm w-full mx-4 transform transition-all duration-300 ${isLogoutClosing
-              ? "scale-95 opacity-0"
-              : isLogoutOpening
+            className={`rounded-lg p-6 max-w-sm w-full mx-4 transform transition-all duration-300 ${isLogoutClosing
                 ? "scale-95 opacity-0"
-                : "scale-100 opacity-100"
+                : isLogoutOpening
+                  ? "scale-95 opacity-0"
+                  : "scale-100 opacity-100"
+              } ${isDarkMode ? "bg-[#1e293b]" : "bg-white"
               }`}
             onClick={(e) => e.stopPropagation()}
           >
@@ -976,16 +995,21 @@ export default function Navigation() {
                   />
                 </svg>
               </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
+              <h3 className={`text-lg font-medium mb-2 ${isDarkMode ? "text-slate-100" : "text-gray-900"
+                }`}>
                 Konfirmasi Logout
               </h3>
-              <p className="text-sm text-gray-500 mb-6">
+              <p className={`text-sm mb-6 ${isDarkMode ? "text-slate-400" : "text-gray-500"
+                }`}>
                 Apakah Anda yakin ingin keluar dari sistem?
               </p>
               <div className="flex space-x-3">
                 <button
                   onClick={closeLogoutModal}
-                  className="flex-1 bg-gray-300 text-gray-700 py-2 px-4 rounded-md text-sm font-medium hover:bg-gray-400 transition-colors cursor-pointer"
+                  className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors cursor-pointer ${isDarkMode
+                      ? "bg-slate-700 text-slate-200 hover:bg-slate-600"
+                      : "bg-gray-300 text-gray-700 hover:bg-gray-400"
+                    }`}
                 >
                   Batal
                 </button>

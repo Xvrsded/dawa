@@ -17,7 +17,7 @@ type CurrentTimeParts = {
 // Payment method codes untuk transaction generator
 export const PAYMENT_METHOD_CODES = {
   CASH: 'CS',
-  QRIS: 'QS', 
+  QRIS: 'QS',
   GOFOOD: 'GF',
   DANA: 'DN',
   GOPAY: 'GPY'
@@ -112,6 +112,10 @@ type CashierStateContextValue = {
 
   // Navigation guard function
   navigateWithConfirmation: (url: string) => boolean;
+
+  // Dark mode
+  isDarkMode: boolean;
+  setIsDarkMode: (dark: boolean) => void;
 };
 
 const CashierStateContext = createContext<CashierStateContextValue | undefined>(
@@ -198,12 +202,29 @@ export function CashierStateProvider({
   const [showDraftPage, setShowDraftPage] = useState(false);
   const [selectedDrafts, setSelectedDrafts] = useState<string[]>([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
-  
+
+  // Dark mode - persisted to localStorage
+  const [isDarkMode, setIsDarkModeState] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return localStorage.getItem('cashier_dark_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const setIsDarkMode = (dark: boolean) => {
+    setIsDarkModeState(dark);
+    try {
+      localStorage.setItem('cashier_dark_mode', String(dark));
+    } catch { }
+  };
+
   // SO Draft/Result Modal states
   const [showSODraftResultModal, setShowSODraftResultModal] = useState(false);
   const [opnameResults, setOpnameResults] = useState<any[]>([]);
   const [draftOpnameResults, setDraftOpnameResults] = useState<any[]>([]);
-  
+
   const [currentTime, setCurrentTime] = useState<CurrentTimeParts>(() => {
     const now = new Date();
     return {
@@ -286,7 +307,7 @@ export function CashierStateProvider({
         printerProcessResult,
         user.id
       );
-    } catch {}
+    } catch { }
   }, [printerProcessResult, user?.id]);
 
   useEffect(() => {
@@ -296,7 +317,7 @@ export function CashierStateProvider({
       const s = raw ? JSON.parse(raw) : {};
       const merged = { ...s, hasEverConnected };
       setUserScopedStorage("printerSession", JSON.stringify(merged), user.id);
-    } catch {}
+    } catch { }
   }, [hasEverConnected, user?.id]);
 
   // Ticking clock for consumers that need seconds/minutes/hours/day breakdown
@@ -321,7 +342,7 @@ export function CashierStateProvider({
     if (!user?.id) return;
     try {
       setUserScopedStorage("drafts", JSON.stringify(drafts), user.id);
-    } catch {}
+    } catch { }
   }, [drafts, user?.id]);
 
   // Sinyal perubahan absensi (di-trigger dari halaman absensi setelah check-in / check-out)
@@ -331,7 +352,7 @@ export function CashierStateProvider({
   const navigateWithConfirmation = (url: string): boolean => {
     // Check if we're on a stock opname page with unsaved data
     const currentPath = window.location.pathname;
-    
+
     if (currentPath.startsWith('/cashier/inventory/laporan/')) {
       // Extract code from URL
       const code = currentPath.split('/').pop();
@@ -344,15 +365,15 @@ export function CashierStateProvider({
             const hasUnsavedData = (
               (parsed.catatan && parsed.catatan.trim() !== '') ||
               (parsed.selectedSpecialCategory && parsed.selectedSpecialCategory !== '') ||
-              (parsed.tableData && Object.values(parsed.tableData).some((items: any) => 
-                Array.isArray(items) && items.some((item: any) => 
-                  (item.qty && item.qty.trim() !== '') || 
-                  (item.rusak && item.rusak.trim() !== '') || 
+              (parsed.tableData && Object.values(parsed.tableData).some((items: any) =>
+                Array.isArray(items) && items.some((item: any) =>
+                  (item.qty && item.qty.trim() !== '') ||
+                  (item.rusak && item.rusak.trim() !== '') ||
                   (item.keterangan && item.keterangan.trim() !== '')
                 )
               ))
             );
-            
+
             if (hasUnsavedData) {
               const shouldNavigate = window.confirm('Apakah Anda yakin ingin pindah halaman? Data yang belum disimpan akan hilang.');
               if (shouldNavigate) {
@@ -373,7 +394,7 @@ export function CashierStateProvider({
         }
       }
     }
-    
+
     // Navigate normally if no unsaved data or not on stock opname page
     router.push(url);
     return true; // Navigation should proceed
@@ -472,7 +493,7 @@ export function CashierStateProvider({
     // Attendance refresh signal (untuk sidebar indicator absen)
     attendanceChangedTick,
     setAttendanceChangedTick,
-    
+
     // SO Draft/Result Modal state
     showSODraftResultModal,
     setShowSODraftResultModal,
@@ -480,9 +501,13 @@ export function CashierStateProvider({
     setOpnameResults,
     draftOpnameResults,
     setDraftOpnameResults,
-    
+
     // Navigation guard function
     navigateWithConfirmation,
+
+    // Dark mode
+    isDarkMode,
+    setIsDarkMode,
   };
 
   return (

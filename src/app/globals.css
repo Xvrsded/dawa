@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Tailwind v4 class-based dark mode */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -7,13 +10,187 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* Cashier Dark Mode Variables - Light defaults */
+  --cashier-bg: #f8fafc;
+  --cashier-sidebar-bg: #ffffff;
+  --cashier-sidebar-text: #475569;
+  --cashier-sidebar-text-active: #0ea5e9;
+  --cashier-sidebar-active-bg: #f0f9ff;
+  --cashier-sidebar-border: #e2e8f0;
+  --cashier-sidebar-hover: #f8fafc;
+  --cashier-card-bg: #ffffff;
+  --cashier-card-border: #e2e8f0;
+  --cashier-text-primary: #1e293b;
+  --cashier-text-secondary: #64748b;
+  --cashier-text-muted: #94a3b8;
+  --cashier-input-bg: #ffffff;
+  --cashier-input-border: #e2e8f0;
+  --cashier-input-text: #1e293b;
+  --cashier-input-placeholder: #94a3b8;
+  --cashier-dropdown-bg: #ffffff;
+  --cashier-dropdown-border: #e2e8f0;
+  --cashier-dropdown-hover: #f8fafc;
+  --cashier-table-header-bg: #f1f5f9;
+  --cashier-table-row-hover: #f8fafc;
+  --cashier-table-border: #e2e8f0;
+  --cashier-badge-bg: #f1f5f9;
+  --cashier-scrollbar-track: #f1f5f9;
+  --cashier-scrollbar-thumb: #cbd5e1;
+  --cashier-modal-bg: #ffffff;
+  --cashier-modal-overlay: rgba(0, 0, 0, 0.5);
+  --cashier-divider: #e2e8f0;
+}
+
+/* Dark mode CSS Variables */
+.dark {
+  --background: #0f172a;
+  --foreground: #e2e8f0;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  /* Cashier Dark Mode Variables */
+  --cashier-bg: #0f172a;
+  --cashier-sidebar-bg: #1e293b;
+  --cashier-sidebar-text: #94a3b8;
+  --cashier-sidebar-text-active: #38bdf8;
+  --cashier-sidebar-active-bg: #0f2744;
+  --cashier-sidebar-border: #334155;
+  --cashier-sidebar-hover: #1e3a5f22;
+  --cashier-card-bg: #1e293b;
+  --cashier-card-border: #334155;
+  --cashier-text-primary: #e2e8f0;
+  --cashier-text-secondary: #94a3b8;
+  --cashier-text-muted: #64748b;
+  --cashier-input-bg: #0f172a;
+  --cashier-input-border: #334155;
+  --cashier-input-text: #e2e8f0;
+  --cashier-input-placeholder: #64748b;
+  --cashier-dropdown-bg: #1e293b;
+  --cashier-dropdown-border: #334155;
+  --cashier-dropdown-hover: #263548;
+  --cashier-table-header-bg: #1e293b;
+  --cashier-table-row-hover: #263548;
+  --cashier-table-border: #334155;
+  --cashier-badge-bg: #263548;
+  --cashier-scrollbar-track: #1e293b;
+  --cashier-scrollbar-thumb: #475569;
+  --cashier-modal-bg: #1e293b;
+  --cashier-modal-overlay: rgba(0, 0, 0, 0.7);
+  --cashier-divider: #334155;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.dark):not(.light) {
     --background: #0a0a0a;
     --foreground: #ededed;
   }
+}
+
+/* Dark mode - Global body override */
+.dark body {
+  background-color: var(--cashier-bg);
+  color: var(--cashier-text-primary);
+}
+
+/* Dark mode - Gray backgrounds */
+.dark .bg-gray-50 {
+  background-color: #0f172a !important;
+}
+.dark .bg-gray-100 {
+  background-color: #1e293b !important;
+}
+.dark .bg-gray-200 {
+  background-color: #334155 !important;
+}
+.dark .bg-white {
+  background-color: #1e293b !important;
+}
+
+/* Dark mode - Text colors */
+.dark .text-gray-900 {
+  color: #f1f5f9 !important;
+}
+.dark .text-gray-800 {
+  color: #e2e8f0 !important;
+}
+.dark .text-gray-700 {
+  color: #cbd5e1 !important;
+}
+.dark .text-gray-600 {
+  color: #94a3b8 !important;
+}
+.dark .text-gray-500 {
+  color: #64748b !important;
+}
+.dark .text-gray-400 {
+  color: #475569 !important;
+}
+.dark .text-slate-600 {
+  color: #94a3b8 !important;
+}
+.dark .text-slate-500 {
+  color: #64748b !important;
+}
+
+/* Dark mode - Borders */
+.dark .border-gray-200 {
+  border-color: #334155 !important;
+}
+.dark .border-gray-100 {
+  border-color: #1e293b !important;
+}
+.dark .border-slate-100 {
+  border-color: #334155 !important;
+}
+
+/* Dark mode - Sidebar specific */
+.dark .bg-sky-50 {
+  background-color: #0f2744 !important;
+}
+.dark .hover\:bg-slate-50:hover {
+  background-color: #263548 !important;
+}
+.dark .hover\:bg-gray-50:hover {
+  background-color: #263548 !important;
+}
+
+/* Dark mode - Input fields */
+.dark input,
+.dark textarea,
+.dark select {
+  background-color: var(--cashier-input-bg);
+  border-color: var(--cashier-input-border);
+  color: var(--cashier-input-text);
+}
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: var(--cashier-input-placeholder);
+}
+
+/* Dark mode - Cards & panels */
+.dark .shadow-lg,
+.dark .shadow-md,
+.dark .shadow-sm {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Dark mode - Dropdown menus */
+.dark .bg-white.rounded-lg.shadow-lg {
+  background-color: var(--cashier-dropdown-bg) !important;
+  border-color: var(--cashier-dropdown-border) !important;
+}
+
+/* Dark mode - Scrollbar */
+.dark .search-results-container::-webkit-scrollbar-track {
+  background: var(--cashier-scrollbar-track);
+}
+.dark .search-results-container::-webkit-scrollbar-thumb {
+  background: var(--cashier-scrollbar-thumb);
+}
+.dark .dropdown-collapsed-box {
+  background-color: #263548;
+  border-color: #334155;
 }
 
 body {
@@ -581,4 +758,290 @@ body {
   100% {
     transform: translateX(200%) skewX(-12deg);
   }
+}
+
+/* ============================================
+   POS PAGE DARK MODE STYLES
+   Scoped under .pos-dark class
+   ============================================ */
+
+/* POS - Main wrapper */
+.pos-dark {
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
+
+/* POS - Search & Filter Bar */
+.pos-dark .border-b {
+  border-color: #334155 !important;
+}
+
+/* POS - Search input */
+.pos-dark input[type="text"],
+.pos-dark input[type="number"],
+.pos-dark input[type="search"],
+.pos-dark textarea {
+  background-color: #1e293b !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
+.pos-dark input[type="text"]::placeholder,
+.pos-dark textarea::placeholder {
+  color: #64748b !important;
+}
+.pos-dark input[type="text"]:focus,
+.pos-dark input[type="number"]:focus,
+.pos-dark input[type="search"]:focus,
+.pos-dark textarea:focus {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25) !important;
+}
+
+/* POS - Category select dropdown */
+.pos-dark select {
+  background-color: #1e293b !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
+.pos-dark select:focus {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25) !important;
+}
+.pos-dark .text-gray-400 {
+  color: #64748b !important;
+}
+
+/* POS - Search icon */
+.pos-dark svg.text-gray-400 {
+  color: #64748b !important;
+}
+
+/* POS - Product Grid background */
+.pos-dark .p-4,
+.pos-dark .p-6 {
+  color: inherit;
+}
+
+/* POS - Product Cards */
+.pos-dark .bg-white {
+  background-color: #1e293b !important;
+}
+.pos-dark .border-gray-200 {
+  border-color: #334155 !important;
+}
+.pos-dark .border-gray-100 {
+  border-color: #1e293b !important;
+}
+.pos-dark .border-gray-300 {
+  border-color: #475569 !important;
+}
+
+/* POS - Product image placeholder */
+.pos-dark .bg-gray-100 {
+  background-color: #1e3a5f !important;
+}
+.pos-dark .bg-gray-200 {
+  background-color: #334155 !important;
+}
+.pos-dark .bg-gray-50 {
+  background-color: #1e293b !important;
+}
+
+/* POS - Product card text */
+.pos-dark .text-gray-900 {
+  color: #f1f5f9 !important;
+}
+.pos-dark .text-gray-800 {
+  color: #e2e8f0 !important;
+}
+.pos-dark .text-gray-700 {
+  color: #cbd5e1 !important;
+}
+.pos-dark .text-gray-600 {
+  color: #94a3b8 !important;
+}
+.pos-dark .text-gray-500 {
+  color: #64748b !important;
+}
+
+/* POS - Product promo price (green text) stays green */
+.pos-dark .text-green-600 {
+  color: #4ade80 !important;
+}
+.pos-dark .text-green-500 {
+  color: #4ade80 !important;
+}
+
+/* POS - Promo card */
+.pos-dark .promo-animated-bg {
+  background: linear-gradient(120deg, #1e3a5f, #1e3466, #1a3a5c) !important;
+  background-size: 200% 200%;
+}
+.pos-dark .border-blue-400 {
+  border-color: #38bdf8 !important;
+}
+
+/* POS - Hover states for product cards */
+.pos-dark .hover\:shadow-md:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5) !important;
+}
+.pos-dark .hover\:scale-\[1\.02\]:hover {
+  transform: scale(1.02);
+}
+.pos-dark .hover\:bg-gray-50:hover {
+  background-color: #263548 !important;
+}
+.pos-dark .hover\:bg-gray-100:hover {
+  background-color: #263548 !important;
+}
+
+/* POS - Cart footer (bottom fixed bar) */
+.pos-dark .bg-green-600 {
+  background-color: #15803d !important;
+}
+.pos-dark .bg-green-500 {
+  background-color: #16a34a !important;
+}
+
+/* POS - Quantity buttons */
+.pos-dark .bg-gray-200.text-gray-400 {
+  background-color: #334155 !important;
+  color: #64748b !important;
+}
+.pos-dark .bg-gray-200.hover\:bg-gray-300 {
+  background-color: #334155 !important;
+}
+.pos-dark .bg-gray-200.hover\:bg-gray-300:hover {
+  background-color: #475569 !important;
+}
+
+/* POS - Cart page area */
+.pos-dark .border-t {
+  border-color: #334155 !important;
+}
+.pos-dark .divide-gray-200 > * + * {
+  border-color: #334155 !important;
+}
+
+/* POS - Cart item rows */
+.pos-dark .border-b-gray-100 {
+  border-color: #334155 !important;
+}
+
+/* POS - Modals & overlays */
+.pos-dark .bg-white.rounded-lg,
+.pos-dark .rounded-lg.bg-white {
+  background-color: #1e293b !important;
+}
+.pos-dark .rounded-xl.bg-white {
+  background-color: #1e293b !important;
+}
+
+/* POS - Modal text */
+.pos-dark .text-gray-900 {
+  color: #f1f5f9 !important;
+}
+
+/* POS - Loading state */
+.pos-dark .bg-gray-100.flex.items-center.justify-center {
+  background-color: #0f172a !important;
+}
+
+/* POS - Price text (blue/primary) stays */
+.pos-dark .text-blue-600,
+.pos-dark .text-\[\#1283e3\] {
+  color: #38bdf8 !important;
+}
+.pos-dark .text-blue-500 {
+  color: #60a5fa !important;
+}
+
+/* POS - Red/danger text stays */
+.pos-dark .text-red-500,
+.pos-dark .text-red-600 {
+  color: #f87171 !important;
+}
+
+/* POS - Info box blue */
+.pos-dark .bg-blue-50 {
+  background-color: #1e3a5f !important;
+}
+.pos-dark .border-blue-200 {
+  border-color: #1d4ed8 !important;
+}
+.pos-dark .text-blue-800 {
+  color: #93c5fd !important;
+}
+
+/* POS - Cart summary total area */
+.pos-dark .bg-gray-50.border.border-gray-100 {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+/* POS - Attendance gate modal */
+.pos-dark .absolute.left-1\/2.top-\[50vh\] {
+  background-color: #1e293b !important;
+}
+
+/* POS - Scrollbar in dark mode */
+.pos-dark ::-webkit-scrollbar {
+  width: 6px;
+}
+.pos-dark ::-webkit-scrollbar-track {
+  background: #1e293b;
+}
+.pos-dark ::-webkit-scrollbar-thumb {
+  background: #475569;
+  border-radius: 3px;
+}
+.pos-dark ::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* POS - Dividers and separators */
+.pos-dark hr {
+  border-color: #334155 !important;
+}
+
+/* POS - Payment method cards */
+.pos-dark .bg-gradient-to-r.from-blue-50.to-blue-100 {
+  background: linear-gradient(to right, #1e3a5f, #1e3466) !important;
+}
+.pos-dark .border-blue-200 {
+  border-color: #1e40af !important;
+}
+
+/* POS - Customer search dropdown */
+.pos-dark .text-\[\#1283e3\] {
+  color: #38bdf8 !important;
+}
+
+/* POS - Note/textarea area */
+.pos-dark .border.border-gray-300.rounded {
+  background-color: #1e293b !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
+
+/* POS - shadow override for dark */
+.pos-dark .shadow-lg {
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5) !important;
+}
+.pos-dark .shadow-md {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+}
+.pos-dark .shadow-sm {
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* POS - Gray button (Batal etc) */
+.pos-dark .bg-gray-300 {
+  background-color: #334155 !important;
+}
+.pos-dark .text-gray-700 {
+  color: #cbd5e1 !important;
+}
+.pos-dark .hover\:bg-gray-400:hover {
+  background-color: #475569 !important;
 }

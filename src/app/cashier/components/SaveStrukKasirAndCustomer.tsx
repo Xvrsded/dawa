@@ -25,7 +25,7 @@ export default function SaveStrukKasirAndCustomer({
     <>
       {/* Modal: Pilih Jenis Struk (Pelanggan/Kasir) */}
       {showReceiptTypeOverlay && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[400] p-4">
           <div 
             className="bg-white rounded-lg w-full sm:max-w-md max-h-[85vh] overflow-y-auto p-6" 
             onClick={(e) => e.stopPropagation()}
@@ -62,7 +62,7 @@ export default function SaveStrukKasirAndCustomer({
 
       {/* Modal: Lanjut Cetak Struk Versi Satunya */}
       {showFollowupReceiptOverlay && lastPrintedMode && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[400] p-4">
           <div 
             className="bg-white rounded-lg w-full sm:max-w-md max-h-[85vh] overflow-y-auto p-6" 
             onClick={(e) => e.stopPropagation()}
