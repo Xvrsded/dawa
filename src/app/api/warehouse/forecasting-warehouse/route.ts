@@ -202,7 +202,7 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
   }
 
   // 4. Calculate detailed items and summary metrics
-  const detailedItems: any[] = [];
+  const detailedItemsMap: Record<string, any> = {};
   let totalKebutuhanMingguan = 0; // now represents total NOMINAL kebutuhan mingguan (Rp)
   let totalRekomendasiKirim = 0; // now represents total NOMINAL rekomendasi kirim (Rp)
 
@@ -228,35 +228,46 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
     const warehouseKey = effectiveSku || itemId;
     const warehouseInfo = warehouseItemDetails[warehouseKey];
 
-    const rekomendasiKirim = itemData.penggunaan * multiplier - itemData.sisaStok;
+    if (!detailedItemsMap[warehouseKey]) {
+      detailedItemsMap[warehouseKey] = {
+        id: warehouseKey,
+        bahanBaku: `${effectiveSku || warehouseInfo?.sku || ''} / ${warehouseInfo?.name || masterInfo.name || ''}`.trim(),
+        penggunaanMingguan: 0,
+        sisaStokOpname: 0,
+        rekomendasiKirim: 0,
+        stokGudang: warehouseInfo ? warehouseInfo.stokGudang : 0,
+        unitCode: warehouseInfo?.unitCode || masterInfo.unitCode,
+        unitBasic: itemData.unitBasic,
+        baseCost: warehouseInfo ? warehouseInfo.baseCost : 0,
+      };
+    }
+
+    detailedItemsMap[warehouseKey].penggunaanMingguan += itemData.penggunaan;
+    detailedItemsMap[warehouseKey].sisaStokOpname += itemData.sisaStok;
+    if (!detailedItemsMap[warehouseKey].unitBasic && itemData.unitBasic) {
+      detailedItemsMap[warehouseKey].unitBasic = itemData.unitBasic;
+    }
+  }
+
+  const detailedItems = Object.values(detailedItemsMap).map((item: any) => {
+    const rekomendasiKirim = item.penggunaanMingguan * multiplier - item.sisaStokOpname;
     const finalRekomendasi = Math.max(0, rekomendasiKirim);
 
-    const stokGudang = warehouseInfo ? warehouseInfo.stokGudang : 0;
+    item.rekomendasiKirim = finalRekomendasi;
 
-    detailedItems.push({
-      id: itemId,
-      bahanBaku: `${effectiveSku || warehouseInfo?.sku || ''} / ${warehouseInfo?.name || masterInfo.name || ''}`.trim(),
-      penggunaanMingguan: itemData.penggunaan,
-      sisaStokOpname: itemData.sisaStok,
-      rekomendasiKirim: finalRekomendasi,
-      stokGudang,
-      unitCode: warehouseInfo?.unitCode || masterInfo.unitCode,
-      unitBasic: itemData.unitBasic,
-    });
-
-    // Update summary metrics
-    // totalKebutuhanMingguan: total nominal kebutuhan mingguan = base_cost * total penggunaan
-    // totalRekomendasiKirim: total nominal rekomendasi kirim = base_cost * qty rekomendasi kirim
-    const baseCost = warehouseInfo ? warehouseInfo.baseCost : 0;
+    const baseCost = item.baseCost;
     if (baseCost > 0) {
-      if (itemData.penggunaan > 0) {
-        totalKebutuhanMingguan += baseCost * itemData.penggunaan;
+      if (item.penggunaanMingguan > 0) {
+        totalKebutuhanMingguan += baseCost * item.penggunaanMingguan;
       }
       if (finalRekomendasi > 0) {
         totalRekomendasiKirim += baseCost * finalRekomendasi;
       }
     }
-  }
+
+    delete item.baseCost;
+    return item;
+  });
 
   return {
     summary: {
