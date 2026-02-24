@@ -4,207 +4,53 @@ import bcrypt from 'bcrypt';
 
 // Helper function to process investor data
 async function processInvestorData(client: any, processedOwners: any[], outletId: string) {
-  const investorRoleQuery = `SELECT id FROM role WHERE LOWER(name) = LOWER('investor')`;
-  const roleResult = await client.query(investorRoleQuery);
-  const investorRoleId = roleResult.rows[0]?.id;
-
-  if (!investorRoleId) {
-    throw new Error('Investor role not found');
-  }
-
   for (const owner of processedOwners) {
-    if (owner.mode === 'create') {
-      // Handle create logic
-      let userId = null;
+    const name =
+      (typeof owner?.ownerData?.name === 'string' && owner.ownerData.name.trim()) ||
+      (typeof owner?.updatedData?.name === 'string' && owner.updatedData.name.trim()) ||
+      (typeof owner?.userData?.full_name === 'string' && owner.userData.full_name.trim()) ||
+      (typeof owner?.userData?.name === 'string' && owner.userData.name.trim()) ||
+      '';
+    const wa =
+      (typeof owner?.ownerData?.waNumber === 'string' && owner.ownerData.waNumber.trim()) ||
+      (typeof owner?.updatedData?.waNumber === 'string' && owner.updatedData.waNumber.trim()) ||
+      (typeof owner?.userData?.phone === 'string' && owner.userData.phone.trim()) ||
+      (typeof owner?.userData?.waNumber === 'string' && owner.userData.waNumber.trim()) ||
+      '';
 
-      if (owner.action === 'create_new') {
-        // Create new user
-        const createUserQuery = `
-          INSERT INTO "user" (role_id, username, full_name, email, phone, password, is_active, created_at, updated_at)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
-          RETURNING id
-        `;
-        // Hash password using bcrypt
-        const hashedPassword = await bcrypt.hash(owner.ownerData.password, 12);
-        const userResult = await client.query(createUserQuery, [
-          investorRoleId,
-          owner.ownerData.username,
-          owner.ownerData.name,
-          owner.ownerData.email,
-          owner.ownerData.waNumber,
-          hashedPassword,
-          true
-        ]);
-        userId = userResult.rows[0].id;
-      } else if (owner.action === 'create_user_from_owner') {
-        // Create user from existing outlet_owner
-        const existingOwner = owner.existingData.owners[0];
-        const createUserQuery = `
-          INSERT INTO "user" (role_id, username, full_name, email, phone, password, is_active, created_at, updated_at)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
-          RETURNING id
-        `;
-        // Use default password and hash it
-        const defaultPassword = 'P@ssword!1';
-        const hashedPassword = await bcrypt.hash(defaultPassword, 12);
-        const userResult = await client.query(createUserQuery, [
-          investorRoleId,
-          existingOwner.owner_name.toLowerCase().replace(/\s+/g, '_'),
-          existingOwner.owner_name,
-          null,
-          existingOwner.wa_number,
-          hashedPassword,
-          true
-        ]);
-        userId = userResult.rows[0].id;
-      }
+    if (!name) continue;
 
-      // Create outlet_owner relation without using investor table
-      if (userId) {
-        const createOutletOwnerQuery = `
-          INSERT INTO outlet_owner (outlet_id, owner_name, wa_number, created_at, archived, updated_at)
-          VALUES ($1, $2, $3, NOW(), FALSE, NOW())
-        `;
-        await client.query(createOutletOwnerQuery, [
-          outletId,
-          owner.ownerData.name,
-          owner.ownerData.waNumber
-        ]);
-      }
-    } else if (owner.mode === 'relate_only') {
-      // Handle relate_only logic - just create outlet_owner relation without updating user
-      const existingUser = owner.userData;
+    const createOutletOwnerQuery = `
+      INSERT INTO outlet_owner (outlet_id, owner_name, wa_number, created_at, archived, updated_at)
+      VALUES ($1, $2, $3, NOW(), FALSE, NOW())
+    `;
+    await client.query(createOutletOwnerQuery, [outletId, name, wa || null]);
+  }
+}
 
-      // Validate existingUser
-      if (!existingUser) {
-        console.error('Error: existingUser is null for investor:', owner.investorCode);
-        throw new Error(`User data is required for investor ${owner.investorCode}`);
-      }
+async function upsertOutletOwnersFromForm(
+  client: any,
+  outletId: string,
+  ownerNames: any,
+  ownerWas: any
+) {
+  const names: string[] = Array.isArray(ownerNames)
+    ? ownerNames.map((x) => String(x ?? '').trim()).filter(Boolean)
+    : [];
+  const was: string[] = Array.isArray(ownerWas)
+    ? ownerWas.map((x) => String(x ?? '').trim())
+    : [];
 
-      // Update existing outlet_owner row if found (match by previous name/wa), otherwise insert
-      const updateOutletOwnerQuery = `
-        UPDATE outlet_owner
-        SET owner_name = $3,
-            wa_number = $4,
-            updated_at = NOW()
-        WHERE outlet_id = $1
-          AND archived = FALSE
-          AND (owner_name = $2 OR wa_number = $5)
-      `;
-      const updateResult = await client.query(updateOutletOwnerQuery, [
-        outletId,
-        existingUser.full_name,
-        existingUser.full_name,
-        existingUser.phone,
-        existingUser.phone,
-      ]);
+  if (names.length === 0) return;
 
-      if ((updateResult.rowCount || 0) === 0) {
-        const createOutletOwnerQuery = `
-          INSERT INTO outlet_owner (outlet_id, owner_name, wa_number, created_at, archived, updated_at)
-          VALUES ($1, $2, $3, NOW(), FALSE, NOW())
-        `;
-        await client.query(createOutletOwnerQuery, [
-          outletId,
-          existingUser.full_name,
-          existingUser.phone
-        ]);
-      }
-    } else if (owner.mode === 'update') {
-      // Handle update logic - just create/update outlet_owner relation
-      const existingUser = owner.userData;
-
-      // Validate existingUser
-      if (!existingUser) {
-        console.error('Error: existingUser is null for investor:', owner.investorCode);
-        throw new Error(`User data is required for investor ${owner.investorCode}`);
-      }
-
-      const previousOwnerName = existingUser.full_name;
-      const previousWaNumber = existingUser.phone;
-
-      // Check if there are actual changes to process
-      if (owner.updatedData) {
-        // Update user data if there are changes
-        const { name, username, email, waNumber, password } = owner.updatedData;
-
-        // Build update query dynamically based on what changed
-        const updateFields = [];
-        const updateValues = [];
-        let paramIndex = 1;
-
-        if (username && username !== existingUser.username) {
-          updateFields.push(`username = $${paramIndex++}`);
-          updateValues.push(username);
-        }
-
-        if (name && name !== existingUser.full_name) {
-          updateFields.push(`full_name = $${paramIndex++}`);
-          updateValues.push(name);
-        }
-
-        if (email && email !== existingUser.email) {
-          updateFields.push(`email = $${paramIndex++}`);
-          updateValues.push(email);
-        }
-
-        if (waNumber && waNumber !== existingUser.phone) {
-          updateFields.push(`phone = $${paramIndex++}`);
-          updateValues.push(waNumber);
-        }
-
-        if (password && password.trim() !== '') {
-          updateFields.push(`password = $${paramIndex++}`);
-          const hashedPassword = await bcrypt.hash(password, 12);
-          updateValues.push(hashedPassword);
-        }
-
-        // Execute update if there are fields to update
-        if (updateFields.length > 0) {
-          updateFields.push(`updated_at = NOW()`);
-          const updateUserQuery = `
-            UPDATE "user" 
-            SET ${updateFields.join(', ')}
-            WHERE id = $${paramIndex}
-          `;
-          updateValues.push(existingUser.id);
-          await client.query(updateUserQuery, updateValues);
-        }
-      }
-
-      const finalOwnerName = owner.updatedData?.name ?? previousOwnerName;
-      const finalWaNumber = owner.updatedData?.waNumber ?? previousWaNumber;
-
-      // Update existing outlet_owner row if found (match by previous name/wa), otherwise insert
-      const updateOutletOwnerQuery = `
-        UPDATE outlet_owner
-        SET owner_name = $3,
-            wa_number = $4,
-            updated_at = NOW()
-        WHERE outlet_id = $1
-          AND archived = FALSE
-          AND (owner_name = $2 OR wa_number = $5)
-      `;
-      const updateResult = await client.query(updateOutletOwnerQuery, [
-        outletId,
-        previousOwnerName,
-        finalOwnerName,
-        finalWaNumber,
-        previousWaNumber,
-      ]);
-
-      if ((updateResult.rowCount || 0) === 0) {
-        const createOutletOwnerQuery = `
-          INSERT INTO outlet_owner (outlet_id, owner_name, wa_number, created_at, archived, updated_at)
-          VALUES ($1, $2, $3, NOW(), FALSE, NOW())
-        `;
-        await client.query(createOutletOwnerQuery, [
-          outletId,
-          finalOwnerName,
-          finalWaNumber
-        ]);
-      }
-    }
+  for (let i = 0; i < names.length; i++) {
+    const n = names[i];
+    const wa = was[i] ? String(was[i]).trim() : '';
+    await client.query(
+      `INSERT INTO outlet_owner (outlet_id, owner_name, wa_number, created_at, archived, updated_at)
+       VALUES ($1, $2, $3, NOW(), FALSE, NOW())`,
+      [outletId, n, wa || null]
+    );
   }
 }
 
@@ -381,6 +227,8 @@ export async function POST(request: NextRequest) {
       scheduleIn,
       scheduleOut,
       // data tambahan dari UI untuk owner & keeper
+      ownerNames,
+      ownerWas,
       processedOwners,
       keeperDisplayName,
       keeperWa,
@@ -448,8 +296,10 @@ export async function POST(request: NextRequest) {
 
       const outletId = result.rows[0]?.id as string;
 
-      // 2) Process investor data using new helper function
-      if (processedOwners && processedOwners.length > 0) {
+      // 2) Simpan investor/pemilik hanya sebagai outlet_owner (tanpa membuat akun user investor)
+      if (ownerNames && Array.isArray(ownerNames) && ownerNames.length > 0) {
+        await upsertOutletOwnersFromForm(client, outletId, ownerNames, ownerWas);
+      } else if (processedOwners && processedOwners.length > 0) {
         await processInvestorData(client, processedOwners, outletId);
       }
 
@@ -562,6 +412,8 @@ export async function PUT(request: NextRequest) {
       schedule_in,
       schedule_out,
       // data tambahan dari UI untuk owner & keeper
+      ownerNames,
+      ownerWas,
       processedOwners,
       keeperDisplayName,
       keeperWa,
@@ -633,15 +485,17 @@ export async function PUT(request: NextRequest) {
       }
 
       // 2) Archive existing outlet_owner rows so edits/removals replace instead of duplicating
-      if (processedOwners !== undefined) {
+      if (ownerNames !== undefined || processedOwners !== undefined) {
         await client.query(
           'UPDATE outlet_owner SET archived = TRUE, updated_at = NOW() WHERE outlet_id = $1 AND archived = FALSE',
           [id]
         );
       }
 
-      // 3) Process investor data using new helper function
-      if (processedOwners && processedOwners.length > 0) {
+      // 3) Simpan investor/pemilik hanya sebagai outlet_owner (tanpa membuat akun user investor)
+      if (ownerNames && Array.isArray(ownerNames) && ownerNames.length > 0) {
+        await upsertOutletOwnersFromForm(client, id, ownerNames, ownerWas);
+      } else if (processedOwners && processedOwners.length > 0) {
         await processInvestorData(client, processedOwners, id);
       }
 
