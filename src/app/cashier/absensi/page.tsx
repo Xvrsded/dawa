@@ -678,14 +678,16 @@ export default function AbsensiPage() {
         return;
       }
     } else if (hasCheckedIn && !hasCheckedOut) {
-      // Checkout boleh dilakukan mulai 1 jam sebelum jadwal checkout.
-      const earliestCheckoutTime = new Date(scheduleOutRef.getTime() - 60 * 60 * 1000);
-      if (now < earliestCheckoutTime) {
+      // Checkout boleh dilakukan kapan saja setelah check-in.
+      // Jika checkout dilakukan sebelum jam schedule_out, maka wajib isi alasan (catatan).
+      const scheduledOutOffsetMinutes =
+        (outMinutes - inMinutes + 1440) % 1440;
+      const nowOffsetMinutes = (nowMinutes - inMinutes + 1440) % 1440;
+      const isEarlyCheckout = nowOffsetMinutes < scheduledOutOffsetMinutes;
+      const checkoutNote = (note || "").trim();
+      if (isEarlyCheckout && (!checkoutNote || checkoutNote === "-")) {
         alert(
-          `Belum waktunya check-out. Check-out baru bisa dilakukan mulai 1 jam sebelum jam ${outlet.schedule_out?.slice(
-            0,
-            5
-          )}.`
+          `Anda checkout sebelum jam ${outlet.schedule_out?.slice(0, 5)}. Alasan wajib diisi di Catatan.`
         );
         return;
       }
@@ -754,14 +756,21 @@ export default function AbsensiPage() {
       return;
     }
     if (hasCheckedIn && !hasCheckedOut) {
-      const checkoutNote = (note || checkInNote || "").trim();
-      if (!checkoutNote || checkoutNote === "-") {
-        alert("Catatan wajib diisi sebelum melakukan check-out.");
+      const scheduledOutOffsetMinutes =
+        (outMinutes - inMinutes + 1440) % 1440;
+      const nowOffsetMinutes = (nowMinutes - inMinutes + 1440) % 1440;
+      const isEarlyCheckout = nowOffsetMinutes < scheduledOutOffsetMinutes;
+      const checkoutNote = (note || "").trim();
+
+      if (isEarlyCheckout && (!checkoutNote || checkoutNote === "-")) {
+        alert(
+          `Anda checkout sebelum jam ${outlet.schedule_out?.slice(0, 5)}. Alasan wajib diisi di Catatan.`
+        );
         return;
       }
 
-      // If note was set during check-in, show confirmation to update
-      if (checkInNote && note !== checkInNote) {
+      // If note was set during check-in, only show confirmation to update when user actually types a new checkout note.
+      if (checkInNote && checkoutNote && checkoutNote !== checkInNote) {
         setShowUpdateNoteConfirm(true);
       } else {
         setShowConfirmOut(true);
@@ -790,7 +799,7 @@ export default function AbsensiPage() {
           type: "checkout",
           latitude: currentLocation?.lat || null,
           longitude: currentLocation?.lng || null,
-          note: note || checkInNote || "-",
+          note: (note || "").trim() || null,
           photoDataUrl: capturedPhoto || null,
           timestamp: new Date().toISOString(), // Send absolute client time (ISO/UTC)
         }),

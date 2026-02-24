@@ -83,16 +83,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (type === "checkout") {
-      const checkoutNote = typeof note === "string" ? note.trim() : "";
-      if (!checkoutNote || checkoutNote === "-") {
-        return NextResponse.json(
-          { success: false, message: "Catatan wajib diisi sebelum melakukan check-out." },
-          { status: 400 }
-        );
-      }
-    }
-
     // Use server time to avoid timezone skew from client.
     const now = new Date();
     const nowWib = now.toLocaleString("sv-SE", { timeZone: "Asia/Jakarta" });
@@ -253,16 +243,20 @@ export async function POST(req: NextRequest) {
         );
       }
     } else if (type === "checkout") {
-      // Checkout hanya boleh mulai 1 jam sebelum jadwal pulang.
-      const earliestCheckoutTime = new Date(scheduleOutToday!.getTime() - 60 * 60 * 1000);
-      if (now < earliestCheckoutTime) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Belum waktunya check-out. Check-out baru bisa dilakukan mulai 1 jam sebelum jadwal pulang.",
-          },
-          { status: 403 }
-        );
+      // Checkout boleh dilakukan kapan saja setelah check-in.
+      // Jika checkout dilakukan sebelum jam schedule_out, maka wajib isi alasan (catatan).
+      const isEarlyCheckout = now < scheduleOutToday!;
+      if (isEarlyCheckout) {
+        const checkoutNote = typeof note === "string" ? note.trim() : "";
+        if (!checkoutNote || checkoutNote === "-") {
+          return NextResponse.json(
+            {
+              success: false,
+              message: "Anda checkout sebelum jamnya. Catatan/alasan wajib diisi.",
+            },
+            { status: 400 }
+          );
+        }
       }
     }
 
