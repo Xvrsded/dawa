@@ -89,7 +89,6 @@ export default function RecycleBinPage() {
     { key: 'menu_category' as const, label: 'Kategori Produk', icon: '📂' },
     { key: 'topup_history' as const, label: 'Petty Cash', icon: '💸' },
     { key: 'goods_receipt' as const, label: 'Pembelian WH', icon: '📥' },
-    { key: 'warehouse_sale' as const, label: 'Penjualan WH', icon: '📤' },
     { key: 'cash_ledger' as const, label: 'Buku Kas', icon: '💸' },
     { key: 'profit_loss' as const, label: 'Laporan L/R', icon: '📊' },
     { key: 'attendance' as const, label: 'Absensi', icon: '👤' },

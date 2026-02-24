@@ -112,9 +112,21 @@ async function getDeletedData(type: string) {
         ws.updated_at, 
         ws.archived,
         'warehouse_sale' as data_type,
-        (SELECT COUNT(*) FROM warehouse_sale_item WHERE warehouse_sale_id = ws.id) as dependency_count
-      FROM warehouse_sale ws WHERE archived = TRUE
-      ORDER BY updated_at DESC
+        (SELECT COUNT(*) FROM warehouse_sale_item WHERE warehouse_sale_id = ws.id) as dependency_count,
+        w.name as warehouse_name,
+        COALESCE((
+          SELECT json_agg(json_build_object(
+            'item_name', i.name,
+            'qty', wsi.qty
+          ))
+          FROM warehouse_sale_item wsi
+          JOIN item i ON i.id = wsi.item_id
+          WHERE wsi.warehouse_sale_id = ws.id
+        ), '[]'::json) as items_detail
+      FROM warehouse_sale ws 
+      LEFT JOIN warehouse w ON ws.warehouse_id = w.id
+      WHERE ws.archived = TRUE
+      ORDER BY ws.updated_at DESC
     `,
     transaction: `
       SELECT 
