@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
+import { AlertTriangle } from "lucide-react";
 import { useAuth } from "../../../../contexts/AuthContext";
 import { useCashierState } from "../../../StateContext";
 import TableStockOpname from "../../../components/Inventory/TableStockOpname";
@@ -2919,7 +2920,9 @@ export default function DynamicLaporanPage() {
 
                           return (
                             <span className="inline-flex items-center gap-2">
-                              {label === 'Simpan Draft' && <span className="text-white">!</span>}
+                              {label === 'Simpan Draft' && (
+                                <AlertTriangle className="h-4 w-4 text-white" />
+                              )}
                               <span>{label}</span>
                             </span>
                           );
