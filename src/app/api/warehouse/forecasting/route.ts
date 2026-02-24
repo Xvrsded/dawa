@@ -371,6 +371,34 @@ export async function GET(req: NextRequest) {
       };
     });
 
+    // MERGE BY NAME LOGIC
+    // Menggabungkan item dengan nama yang sama (case-insensitive) dan satuan yang sama.
+    // Ini menangani kasus kotornya data master item (ada 2 ID berbeda untuk item bernama sama, misal dipakai beda di SO & Resep).
+    const mergedMap = new Map<string, any>();
+
+    for (const row of enrichedOutletItems) {
+      const nameNorm = (row.item_name || "").trim().toLowerCase();
+      const unitNorm = (row.unit_name || "").trim().toLowerCase();
+      const key = `${nameNorm}|${unitNorm}`;
+
+      if (!mergedMap.has(key)) {
+        mergedMap.set(key, { ...row });
+      } else {
+        const prev = mergedMap.get(key);
+        // Sum numeric fields
+        prev.usage_qty = (Number(prev.usage_qty) || 0) + (Number(row.usage_qty) || 0);
+        prev.opname_stock_qty = (Number(prev.opname_stock_qty) || 0) + (Number(row.opname_stock_qty) || 0);
+        prev.actual_opname_qty = (Number(prev.actual_opname_qty) || 0) + (Number(row.actual_opname_qty) || 0);
+        prev.rekomendasi_kirim = (Number(prev.rekomendasi_kirim) || 0) + (Number(row.rekomendasi_kirim) || 0);
+
+        // Prioritize non-zero fields if needed/attributes
+        if (!prev.image && row.image) prev.image = row.image;
+        if (!prev.sku && row.sku) prev.sku = row.sku;
+      }
+    }
+
+    const finalItems = Array.from(mergedMap.values());
+
     return NextResponse.json({
       success: true,
       data: {
@@ -378,7 +406,7 @@ export async function GET(req: NextRequest) {
           list: outletList,
           total_active: totalOutletAktif,
         },
-        warehouse_items: enrichedOutletItems,
+        warehouse_items: finalItems,
         latest_opname: latestOpname,
       },
     });
