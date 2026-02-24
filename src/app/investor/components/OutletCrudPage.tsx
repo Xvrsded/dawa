@@ -925,17 +925,6 @@ export default function OutletCrudPage() {
         return;
       }
     }
-
-    for (let i = 0; i < formData.namaPemilik.length; i++) {
-      const email = (formData as any).ownerEmail?.[i]?.trim();
-      if (!email) continue;
-      const res = await fetch(`/api/user/check-email-unique?email=${encodeURIComponent(email)}`);
-      const json = await res.json().catch(() => null as any);
-      if (json?.success && json?.exists) {
-        alert(`Email investor ${i + 1} sudah digunakan oleh akun lain: ${email}`);
-        return;
-      }
-    }
     if (formData.akunPenjagaPassword) {
       const confirm = (formData as any).akunPenjagaPasswordConfirm || "";
       if (formData.akunPenjagaPassword !== confirm) {

@@ -34,11 +34,6 @@ interface OutletData {
   alamatRumahPenjaga: string;
   namaPemilik: string[];
   waPemilik: string[];
-  ownerUsername: string[];
-  ownerEmail: string[];
-  ownerPassword: string[];
-  ownerPasswordConfirm: string[];
-  investorCodes: string[];
   akunPenjagaFullName: string;
   akunPenjagaPhone: string;
   akunPenjagaUsername: string;
@@ -75,13 +70,6 @@ export default function OutletCrudPage() {
   const [passwordError, setPasswordError] = useState<string>("");
   const [showKeeperPassword, setShowKeeperPassword] = useState(false);
   const [showKeeperPasswordConfirm, setShowKeeperPasswordConfirm] = useState(false);
-  // Owner password visibility states
-  const [showOwnerPasswords, setShowOwnerPasswords] = useState<boolean[]>([]);
-  const [showOwnerPasswordConfirms, setShowOwnerPasswordConfirms] = useState<boolean[]>([]);
-  // Investor code generation states
-  const [isGeneratingCode, setIsGeneratingCode] = useState(false);
-  const [codeGenerationInterval, setCodeGenerationInterval] = useState<NodeJS.Timeout | null>(null);
-  const [mode, setMode] = useState<'create' | 'update'>('create');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -99,12 +87,6 @@ export default function OutletCrudPage() {
     alamatRumahPenjaga: "",
     namaPemilik: [""],
     waPemilik: [""],
-    // User account data for each owner
-    ownerUsername: [""],
-    ownerEmail: [""],
-    ownerPassword: [""],
-    ownerPasswordConfirm: [""],
-    investorCodes: [""],
     akunPenjagaFullName: "",
     akunPenjagaPhone: "",
     akunPenjagaUsername: "",
@@ -160,16 +142,6 @@ export default function OutletCrudPage() {
       // ignore
     }
   }, [hideNoFirstTransaction, HIDE_NO_FIRST_TX_KEY]);
-
-  // State for tracking database investor codes vs generated codes
-  const [databaseInvestorCodes, setDatabaseInvestorCodes] = useState<string[]>([]);
-
-  // New states for investor selection
-  const [showAddOwnerOptionsModal, setShowAddOwnerOptionsModal] = useState(false);
-  const [showExistingInvestorModal, setShowExistingInvestorModal] = useState(false);
-  const [availableInvestors, setAvailableInvestors] = useState<any[]>([]);
-  const [isLoadingInvestors, setIsLoadingInvestors] = useState(false);
-  const [investorSearchQuery, setInvestorSearchQuery] = useState("");
 
   // Helpers: format WhatsApp number to always start with +62
   const formatWa = (raw: string) => {
@@ -243,16 +215,14 @@ export default function OutletCrudPage() {
   // Download Template function
   const handleDownloadTemplate = async () => {
     try {
-      // Hitung max owners dari data yang ada di form saat ini
       const currentFormOwners = formData.namaPemilik.length;
-      const maxOwners = Math.max(currentFormOwners, 3); // Minimal 3, sesuai form
-      const generatedCodes = new Array(maxOwners).fill("");
+      const maxOwners = Math.max(currentFormOwners, 3);
 
-      // 1. Prepare Data
       const title = [["TEMPLATE IMPORT AKUN OUTLET"]];
-      const instruction = [["PENTING: Isi semua kolom yang diperlukan. Kode Outlet digunakan sebagai ID untuk update data."]];
+      const instruction = [[
+        "PENTING: Isi semua kolom yang diperlukan. Kode Outlet digunakan sebagai ID untuk update data.",
+      ]];
 
-      // Build headers dynamically
       const baseHeaders = [
         "No",
         "Kode Outlet",
@@ -270,188 +240,82 @@ export default function OutletCrudPage() {
         "Nama Lengkap Akun Penjaga",
         "Email Akun Penjaga",
         "No. WA Akun Penjaga",
-        "Password Akun Penjaga"
+        "Password Akun Penjaga",
       ];
 
-      // Add owner columns dynamically
-      const ownerHeaders = [];
+      const ownerHeaders: string[] = [];
       for (let i = 1; i <= maxOwners; i++) {
-        ownerHeaders.push(
-          `Kode Investor ${i}`,
-          `Username Pemilik ${i}`,
-          `Nama Pemilik ${i}`,
-          `WA Pemilik ${i}`,
-          `Email Pemilik ${i}`,
-          `Password Pemilik ${i}`
-        );
+        ownerHeaders.push(`Nama Pemilik ${i}`, `WA Pemilik ${i}`);
       }
 
       const headers = [baseHeaders.concat(ownerHeaders)];
 
-      // Build column widths dynamically
-      const baseWidths = [
-        { wch: 5 },  // No
-        { wch: 12 }, // Kode Outlet
-        { wch: 25 }, // Nama Outlet
-        { wch: 20 }, // Nama Penjaga Outlet
-        { wch: 18 }, // No. WhatsApp Outlet
-        { wch: 30 }, // Alamat Outlet
-        { wch: 30 }, // Alamat Rumah Penjaga
-        { wch: 25 }, // Link Google Maps
-        { wch: 12 }, // Latitude
-        { wch: 12 }, // Longitude
-        { wch: 15 }, // Jam Masuk
-        { wch: 15 }, // Jam Pulang
-        { wch: 20 }, // Username Akun
-        { wch: 25 }, // Nama Lengkap Akun
-        { wch: 25 }, // Email Akun
-        { wch: 18 }, // No WA Akun
-        { wch: 20 }, // Password Akun
-      ];
-
-      // Add owner column widths dynamically
-      const ownerWidths = [];
-      for (let i = 1; i <= maxOwners; i++) {
-        ownerWidths.push(
-          { wch: 15 }, // Kode Investor
-          { wch: 18 }, // Username Pemilik
-          { wch: 20 }, // Nama Pemilik
-          { wch: 15 }, // WA Pemilik
-          { wch: 25 }, // Email Pemilik
-          { wch: 20 }  // Password Pemilik
-        );
-      }
-
-      const columnWidths = baseWidths.concat(ownerWidths);
-
-      // Generate 5 rows with first row filled with generated codes
-      const totalColumns = baseHeaders.length + (maxOwners * 6); // 6 columns per owner (1 kode + 5 data)
       const sampleRows = Array.from({ length: 5 }, (_, index) => {
-        const row = [index + 1, "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""];
+        const row: any[] = [
+          index + 1,
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "15:00",
+          "01:00",
+          "",
+          "",
+          "",
+          "",
+          "",
+        ];
 
-        // Add owner data (kode investor + owner fields)
         for (let i = 0; i < maxOwners; i++) {
-          // Add investor code + owner fields in one go
-          row.push(
-            index === 0 && i < generatedCodes.length ? generatedCodes[i] : "", // Kode Investor
-            "", // Username Pemilik
-            "", // Nama Pemilik
-            "", // WA Pemilik
-            "", // Email Pemilik
-            ""  // Password Pemilik
-          );
+          row.push("", "");
         }
-
         return row;
       });
 
-      // Combined Data (Array of Arrays)
       const data = [...title, ...instruction, ...headers, ...sampleRows];
-
-      // 2. Create Sheet
       const workbook = XLSX.utils.book_new();
       const worksheet = XLSX.utils.aoa_to_sheet(data);
 
-      // 3. Define Styles
-      const titleStyle = {
-        font: { bold: true, sz: 14, color: { rgb: "FFFFFF" } },
-        fill: { fgColor: { rgb: "4F81BD" } },
-        alignment: { horizontal: "center", vertical: "center" }
-      };
-
-      const instructionStyle = {
-        font: { italic: true, color: { rgb: "C00000" }, bold: true },
-        fill: { fgColor: { rgb: "FFFFCC" } },
-        alignment: { horizontal: "left", vertical: "center", wrapText: true },
-        border: {
-          top: { style: "thin", color: { rgb: "000000" } },
-          bottom: { style: "thin", color: { rgb: "000000" } },
-          left: { style: "thin", color: { rgb: "000000" } },
-          right: { style: "thin", color: { rgb: "000000" } }
-        }
-      };
-
-      const headerStyle = {
-        font: { bold: true, color: { rgb: "FFFFFF" } },
-        fill: { fgColor: { rgb: "2F75B5" } },
-        alignment: { horizontal: "center", vertical: "center", wrapText: true },
-        border: {
-          top: { style: "thin", color: { rgb: "000000" } },
-          bottom: { style: "thin", color: { rgb: "000000" } },
-          left: { style: "thin", color: { rgb: "000000" } },
-          right: { style: "thin", color: { rgb: "000000" } }
-        }
-      };
-
-      const cellStyle = {
-        border: {
-          top: { style: "thin", color: { rgb: "000000" } },
-          bottom: { style: "thin", color: { rgb: "000000" } },
-          left: { style: "thin", color: { rgb: "000000" } },
-          right: { style: "thin", color: { rgb: "000000" } }
-        },
-        alignment: { vertical: "center" }
-      };
-
-      const centerStyle = {
-        ...cellStyle,
-        alignment: { horizontal: "center", vertical: "center" }
-      };
-
-      // 4. Apply Styles
-      const range = XLSX.utils.decode_range(worksheet['!ref'] as string);
-
-      for (let R = range.s.r; R <= range.e.r; ++R) {
-        for (let C = range.s.c; C <= range.e.c; ++C) {
-          const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
-          if (!worksheet[cellAddress]) continue;
-
-          if (R === 0) {
-            // Title Row
-            worksheet[cellAddress].s = titleStyle;
-          } else if (R === 1) {
-            // Instruction Row
-            worksheet[cellAddress].s = instructionStyle;
-          } else if (R === 2) {
-            // Header Row
-            worksheet[cellAddress].s = headerStyle;
-          } else {
-            // Data Rows - Center "No" column (Column 0)
-            if (C === 0) {
-              worksheet[cellAddress].s = centerStyle;
-            } else {
-              worksheet[cellAddress].s = cellStyle;
-            }
-          }
-        }
-      }
-
-      // 5. Merge Cells
       worksheet["!merges"] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: totalColumns - 1 } }, // Title
-        { s: { r: 1, c: 0 }, e: { r: 1, c: totalColumns - 1 } }, // Instruction
+        { s: { r: 0, c: 0 }, e: { r: 0, c: baseHeaders.length + ownerHeaders.length - 1 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: baseHeaders.length + ownerHeaders.length - 1 } },
       ];
 
-      // 6. Column Widths
-      worksheet['!cols'] = columnWidths;
-
-      // Row Heights
-      worksheet['!rows'] = [
-        { hpt: 30 }, // Title height
-        { hpt: 40 }, // Instruction height (wrap text)
-        { hpt: 30 }, // Header height
+      const baseWidths = [
+        { wch: 5 },
+        { wch: 12 },
+        { wch: 22 },
+        { wch: 22 },
+        { wch: 18 },
+        { wch: 30 },
+        { wch: 30 },
+        { wch: 35 },
+        { wch: 14 },
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 16 },
+        { wch: 18 },
+        { wch: 22 },
+        { wch: 25 },
+        { wch: 18 },
+        { wch: 20 },
       ];
+      const ownerWidths = new Array(maxOwners).fill(null).flatMap(() => [{ wch: 20 }, { wch: 16 }]);
+      worksheet["!cols"] = baseWidths.concat(ownerWidths);
+      worksheet["!rows"] = [{ hpt: 30 }, { hpt: 40 }, { hpt: 30 }];
 
       XLSX.utils.book_append_sheet(workbook, worksheet, "Template Outlet");
-
-      // Save file
-      const date = new Date().toISOString().split('T')[0];
+      const date = new Date().toISOString().split("T")[0];
       XLSX.writeFile(workbook, `Template_Outlet_${date}.xlsx`);
-      showFeedback('success', 'Template berhasil didownload!');
-
+      showFeedback("success", "Template berhasil didownload!");
     } catch (error) {
-      console.error('Error downloading template:', error);
-      showFeedback('error', 'Gagal mendownload template. Silakan coba lagi.');
+      console.error("Error downloading template:", error);
+      showFeedback("error", "Gagal mendownload template. Silakan coba lagi.");
     }
   };
 
@@ -459,109 +323,62 @@ export default function OutletCrudPage() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     setIsImporting(true);
+    let successCount = 0;
+    let failCount = 0;
 
     try {
       const arrayBuffer = await file.arrayBuffer();
       const workbook = XLSX.read(arrayBuffer);
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
-      // Start reading from row 3 (index 2) because row 1 is Title and row 2 is Instruction
       const jsonData = XLSX.utils.sheet_to_json(worksheet, { range: 2 }) as any[];
 
       if (jsonData.length === 0) {
-        showFeedback('error', 'File Excel kosong atau format salah');
-        setIsImporting(false);
-        if (fileInputRef.current) fileInputRef.current.value = "";
+        showFeedback("error", "File Excel kosong atau format salah");
         return;
       }
 
-      let successCount = 0;
-      let failCount = 0;
-
       for (const row of jsonData) {
-        // Normalize keys
         const normalizedRow: any = {};
-        Object.keys(row).forEach(key => {
-          // Remove spaces, dots, and special characters, then lowercase
-          const normalizedKey = key.trim().toLowerCase().replace(/[.\s]/g, '');
-          normalizedRow[normalizedKey] = row[key];
+        Object.keys(row).forEach((key) => {
+          const normalizedKey = key.trim().toLowerCase().replace(/[.\s]/g, "");
+          normalizedRow[normalizedKey] = (row as any)[key];
         });
 
-        // Mapping based on new unified template
-        // 'namaoutlet'
-        const namaOutlet = normalizedRow['namaoutlet'];
+        const namaOutlet = normalizedRow["namaoutlet"];
         if (!namaOutlet) {
-          console.warn('Row skipped: Nama Outlet not found');
           failCount++;
           continue;
         }
 
-        // Owners mapping - Dynamic untuk support username, email, password
-        // Arrays untuk owner data
         const namaPemilikArray: string[] = [];
         const waPemilikArray: string[] = [];
-        const ownerUsernameArray: string[] = [];
-        const ownerEmailArray: string[] = [];
-        const ownerPasswordArray: string[] = [];
-        const investorCodesArray: string[] = [];
-
-        // Configuration untuk max owners (dinamis berdasarkan data)
-        // Cek apakah ada kolom Kode Investor
-        const investorCodeColumns = Object.keys(normalizedRow)
-          .filter(key => key.startsWith('kodeinvestor'))
-          .map(key => {
-            const match = key.match(/kodeinvestor(\d+)/);
-            return match ? parseInt(match[1]) : 0;
+        const ownerNameColumns = Object.keys(normalizedRow)
+          .filter((k) => k.startsWith("namapemilik"))
+          .map((k) => {
+            const m = k.match(/namapemilik(\d+)/);
+            return m ? parseInt(m[1]) : 0;
           })
-          .filter(num => num > 0);
+          .filter((n) => n > 0);
+        const maxOwners = ownerNameColumns.length > 0 ? Math.max(...ownerNameColumns) : 3;
 
-        let maxOwners: number;
-        if (investorCodeColumns.length > 0) {
-          // Jika ada kolom Kode Investor, gunakan jumlah kolom yang ada
-          maxOwners = Math.max(...investorCodeColumns);
-        } else {
-          // Jika tidak ada kolom Kode Investor, gunakan minimal 3 (fallback)
-          maxOwners = 3;
-        }
-
-        // Parse owner data secara dinamis (termasuk Kode Investor)
         for (let i = 1; i <= maxOwners; i++) {
-          const investorCode = normalizedRow[`kodeinvestor${i}`];
-          const username = normalizedRow[`usernamepemilik${i}`];
           const nama = normalizedRow[`namapemilik${i}`];
           const wa = normalizedRow[`wapemilik${i}`];
-          const email = normalizedRow[`emailpemilik${i}`];
-          const password = normalizedRow[`passwordpemilik${i}`];
-
-          // Jika ada kode investor, nama, atau username, tambahkan ke array
-          if (investorCode || nama || username) {
-            investorCodesArray.push(investorCode || "");
+          if (nama || wa) {
             namaPemilikArray.push(nama || "");
             waPemilikArray.push(wa || "");
-            ownerUsernameArray.push(username || "");
-            ownerEmailArray.push(email || "");
-            ownerPasswordArray.push(password || "");
           }
         }
-
-        // Fallback untuk format lama jika tidak ada format baru
-        if (namaPemilikArray.length === 0) {
-          if (normalizedRow['namapemilik']) {
-            namaPemilikArray.push(normalizedRow['namapemilik']);
-            waPemilikArray.push(normalizedRow['wapemilik'] || "");
-            ownerUsernameArray.push(normalizedRow['usernamepemilik'] || "");
-            ownerEmailArray.push(normalizedRow['emailpemilik'] || "");
-            ownerPasswordArray.push(normalizedRow['passwordpemilik'] || "");
-          }
+        if (namaPemilikArray.length === 0 && normalizedRow["namapemilik"]) {
+          namaPemilikArray.push(normalizedRow["namapemilik"]);
+          waPemilikArray.push(normalizedRow["wapemilik"] || "");
         }
 
-        // Coordinate parsing from Link or Text
-        let latitude = normalizedRow['latitude'];
-        let longitude = normalizedRow['longitude'];
-        const mapLink = normalizedRow['linkgooglemaps'];
-
+        let latitude = normalizedRow["latitude"];
+        let longitude = normalizedRow["longitude"];
+        const mapLink = normalizedRow["linkgooglemaps"];
         if ((!latitude || !longitude) && mapLink) {
           const parsed = parseLatLngFromUrl(mapLink);
           if (parsed) {
@@ -570,209 +387,61 @@ export default function OutletCrudPage() {
           }
         }
 
-        const payload = {
-          code: normalizedRow['kodeoutlet'] || undefined,
+        const payload: any = {
+          code: normalizedRow["kodeoutlet"] || undefined,
           name: namaOutlet,
-          address: normalizedRow['alamatoutlet'] || "",
-          phone: normalizedRow['nowhatsappoutlet'] || normalizedRow['whatsapp'] || "",
+          address: normalizedRow["alamatoutlet"] || "",
+          phone: normalizedRow["nowhatsappoutlet"] || normalizedRow["whatsapp"] || "",
           latitude: latitude || null,
           longitude: longitude || null,
-          mess_adress: normalizedRow['alamatrumahpenjaga'] || "",
-
+          mess_adress: normalizedRow["alamatrumahpenjaga"] || "",
           ownerNames: namaPemilikArray,
           ownerWas: waPemilikArray,
-          ownerUsernames: ownerUsernameArray,
-          ownerEmails: ownerEmailArray,
-          ownerPasswords: ownerPasswordArray,
-          investorCodes: investorCodesArray,
-
-          // Keeper Info
-          keeperDisplayName: normalizedRow['namapenjagaoutlet'] || normalizedRow['namapenjaga'] || "",
-          keeperWa: normalizedRow['nowhatsappoutlet'] || normalizedRow['whatsapp'] || "",
-
-          // Keeper Account Info
-          keeperUsername: normalizedRow['usernameakunpenjaga'] || "",
-          keeperFullName: normalizedRow['namalengkapakunpenjaga'] || normalizedRow['namapenjagaoutlet'] || "",
-          keeperEmail: normalizedRow['emailakunpenjaga'] || "",
-          keeperPhone: normalizedRow['nowaakunpenjaga'] || normalizedRow['nowhatsappoutlet'] || "",
-          keeperPassword: normalizedRow['passwordakunpenjaga'] || "",
-
-          schedule_in: normalizedRow['jammasukhhmm'] || "15:00",
-          schedule_out: normalizedRow['jampulanghhmm'] || "01:00",
+          keeperDisplayName: normalizedRow["namapenjagaoutlet"] || normalizedRow["namapenjaga"] || "",
+          keeperWa: normalizedRow["nowhatsappoutlet"] || normalizedRow["whatsapp"] || "",
+          keeperUsername: normalizedRow["usernameakunpenjaga"] || "",
+          keeperFullName:
+            normalizedRow["namalengkapakunpenjaga"] ||
+            normalizedRow["namapenjagaoutlet"] ||
+            "",
+          keeperEmail: normalizedRow["emailakunpenjaga"] || "",
+          keeperPhone:
+            normalizedRow["nowaakunpenjaga"] || normalizedRow["nowhatsappoutlet"] || "",
+          keeperPassword: normalizedRow["passwordakunpenjaga"] || "",
+          schedule_in: normalizedRow["jammasukhhmm"] || "15:00",
+          schedule_out: normalizedRow["jampulanghhmm"] || "01:00",
         };
 
-        try {
-          // Cek owner yang sudah ada di database untuk menghindari duplikasi
-          // Prioritaskan checking berdasarkan kode investor
-          const existingOwnersCheck = await Promise.all(
-            investorCodesArray.map(async (investorCode, index) => {
-              const username = ownerUsernameArray[index];
-              const ownerName = namaPemilikArray[index];
-              const ownerEmail = ownerEmailArray[index];
-              const ownerWa = waPemilikArray[index];
+        const existingOutlet = outlets.find((o) => o.code === payload.code && payload.code);
+        const method = existingOutlet ? "PUT" : "POST";
+        if (existingOutlet) payload.id = existingOutlet.id;
 
-              if (!investorCode && !username && !ownerEmail && !ownerName && !ownerWa) return null;
+        const res = await fetch("/api/outlet", {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
 
-              try {
-                // Prioritas 1: Cek berdasarkan kode investor
-                const params = new URLSearchParams();
-                if (investorCode) {
-                  params.append('code', investorCode);
-                } else {
-                  // Fallback: cek berdasarkan data lain jika tidak ada kode
-                  if (username) params.append('username', username);
-                  if (ownerEmail) params.append('email', ownerEmail);
-                  if (ownerName) params.append('ownerName', ownerName);
-                  if (ownerWa) params.append('waNumber', ownerWa);
-                }
-
-                const checkRes = await fetch(`/api/user/check-existing-crud-outlet-management?${params.toString()}`);
-                if (checkRes.ok) {
-                  const checkData = await checkRes.json();
-                  return {
-                    index,
-                    investorCode,
-                    username,
-                    email: ownerEmail,
-                    ownerName,
-                    waNumber: ownerWa,
-                    action: checkData.action,
-                    exists: checkData.success,
-                    data: checkData.data,
-                    existingData: checkData.existingData,
-                    message: checkData.message
-                  };
-                }
-              } catch (error) {
-                console.warn(`Failed to check existing owner for ${investorCode || username || ownerName}:`, error);
-              }
-              return null;
-            })
-          );
-
-          // Filter hasil yang tidak null
-          const existingOwnersResults = existingOwnersCheck.filter(result => result !== null);
-
-          // Log untuk tracking
-          if (existingOwnersResults.length > 0) {
-            existingOwnersResults.forEach(result => {
-              const identifier = result.investorCode || result.username || result.ownerName;
-            });
-          }
-
-          // Check if outlet exists by code
-          const existingOutlet = outlets.find(o => o.code === payload.code && payload.code);
-          const method = existingOutlet ? "PUT" : "POST";
-
-          if (existingOutlet) {
-            (payload as any).id = existingOutlet.id;
-          }
-
-          // Tambahkan informasi owner yang sudah ada ke payload
-          (payload as any).existingOwners = existingOwnersResults;
-
-          // Process owner data untuk backend (sama seperti handleSubmit)
-          const processedOwners = await Promise.all(
-            investorCodesArray.map(async (investorCode, index) => {
-              const username = ownerUsernameArray[index]?.trim();
-              const ownerName = namaPemilikArray[index]?.trim();
-              const ownerEmail = ownerEmailArray[index]?.trim();
-              const ownerWa = waPemilikArray[index]?.trim();
-              const ownerPassword = ownerPasswordArray[index]?.trim();
-
-              if (!investorCode && !username && !ownerName && !ownerWa) {
-                return null;
-              }
-
-              // Cari existing data dari existingOwnersResults
-              const existingOwnerData = existingOwnersResults.find(result => result.index === index);
-
-              // Jika tidak ada existing data atau existingData null, treat sebagai create
-              if (!existingOwnerData || !existingOwnerData.exists || !existingOwnerData.existingData) {
-                // Owner baru - create
-                const action = existingOwnerData?.action || 'create_new';
-                return {
-                  mode: 'create',
-                  action: action,
-                  investorCode,
-                  ownerData: {
-                    username: username || `investor_${Date.now()}_${index}`,
-                    name: ownerName || `Owner ${index + 1}`,
-                    email: ownerEmail || `investor${index + 1}@example.com`,
-                    waNumber: ownerWa || '',
-                    password: ownerPassword || 'password123'
-                  }
-                };
-              }
-
-              // Owner sudah ada
-              const hasChanges =
-                ownerPassword?.trim() !== '' ||
-                username !== existingOwnerData.existingData?.user?.username ||
-                ownerEmail !== existingOwnerData.existingData?.user?.email ||
-                ownerWa !== existingOwnerData.existingData?.user?.phone ||
-                ownerName !== existingOwnerData.existingData?.user?.full_name;
-
-              if (hasChanges) {
-                return {
-                  mode: 'update',
-                  investorCode,
-                  userData: existingOwnerData.existingData?.user,
-                  updatedData: {
-                    username: username || existingOwnerData.existingData?.user?.username,
-                    email: ownerEmail || existingOwnerData.existingData?.user?.email,
-                    phone: ownerWa || existingOwnerData.existingData?.user?.phone,
-                    full_name: ownerName || existingOwnerData.existingData?.user?.full_name,
-                    password: ownerPassword?.trim() || undefined
-                  }
-                };
-              } else if (existingOwnerData.existingData?.relations?.length === 0) {
-                return {
-                  mode: 'relate_only',
-                  investorCode,
-                  userData: existingOwnerData.existingData?.user, // Pastikan userData ada
-                  existingRelations: existingOwnerData.existingData?.relations
-                };
-              } else {
-                return null; // Tidak ada perubahan dan sudah ada relasi
-              }
-            })
-          );
-
-          // Tambahkan processedOwners ke payload
-          (payload as any).processedOwners = processedOwners.filter(Boolean);
-
-          const res = await fetch("/api/outlet", {
-            method,
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
-
-          if (res.ok) {
-            successCount++;
-          } else {
-            failCount++;
-            const errorBody = await res.json().catch(() => ({ error: "Unknown error" }));
-            console.error(`Failed to import outlet: ${namaOutlet}`, res.status, errorBody);
-          }
-        } catch (e: any) {
-          console.error(`Error importing outlet ${namaOutlet}:`, e);
+        if (res.ok) {
+          successCount++;
+        } else {
           failCount++;
+          const errorBody = await res.json().catch(() => ({ error: "Unknown error" }));
+          console.error(`Failed to import outlet: ${namaOutlet}`, res.status, errorBody);
         }
       }
 
-      // Refresh outlets list
-      const res = await fetch('/api/outlet?limit=9999');
+      const res = await fetch("/api/outlet?limit=9999");
       const json = await res.json();
       if (json.success) {
         const mapped: OutletData[] = (json.data as any[]).map((o) => {
           const ownerNamesRaw = (o.owner_names || "") as string;
           const ownerWasRaw = (o.owner_was || "") as string;
           const ownerNames = ownerNamesRaw
-            ? ownerNamesRaw.split(",").map((s) => s.trim()).filter(Boolean)
+            ? ownerNamesRaw.split(",").map((s: string) => s.trim()).filter(Boolean)
             : [];
           const ownerWas = ownerWasRaw
-            ? ownerWasRaw.split(",").map((s) => s.trim()).filter(Boolean)
+            ? ownerWasRaw.split(",").map((s: string) => s.trim()).filter(Boolean)
             : [];
           return {
             id: o.id,
@@ -781,28 +450,17 @@ export default function OutletCrudPage() {
             namaPenjaga: o.keeper_names || "",
             namaOutlet: o.name ?? "",
             nomorWa: o.phone ?? "",
+            lokasiGoogleMaps: "",
             latitude: o.latitude ? String(o.latitude) : "",
             longitude: o.longitude ? String(o.longitude) : "",
-            lokasiGoogleMaps: "",
             alamatOutlet: o.address ?? "",
             alamatRumahPenjaga: o.mess_adress ?? "",
             namaPemilik: ownerNames.length ? ownerNames : [],
-            waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
-            // Owner user account fields
-            ownerUsername: (() => {
-              const usernames = o.owner_usernames && o.owner_usernames.trim() ? o.owner_usernames.split(',').map((u: string) => u.trim()).filter(Boolean) : [];
-              return usernames;
-            })(),
-            ownerEmail: (() => {
-              const emails = o.owner_emails && o.owner_emails.trim() ? o.owner_emails.split(',').map((e: string) => e.trim()).filter(Boolean) : [];
-              return emails;
-            })(),
-            ownerPassword: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
-            ownerPasswordConfirm: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
-            investorCodes: (() => {
-              const codes = o.investor_codes && o.investor_codes.trim() ? o.investor_codes.split(',').map((c: string) => c.trim()).filter(Boolean) : [];
-              return codes.length ? codes : ownerNames.length ? new Array(ownerNames.length).fill("") : [];
-            })(),
+            waPemilik: ownerWas.length
+              ? ownerWas
+              : ownerNames.length
+                ? new Array(ownerNames.length).fill("")
+                : [],
             akunPenjagaFullName: o.keeper_account_full_name || "",
             akunPenjagaPhone: o.keeper_account_phone || "",
             akunPenjagaUsername: o.keeper_account_username || "",
@@ -811,24 +469,28 @@ export default function OutletCrudPage() {
             scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0, 5) : "",
             scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0, 5) : "",
             keeperUserId: (o.keeper_account_user_id as string) || null,
-            keeperIsActive: typeof o.keeper_account_is_active === 'boolean'
-              ? o.keeper_account_is_active
-              : o.keeper_account_is_active === null
-                ? null
-                : Boolean(o.keeper_account_is_active),
+            keeperIsActive:
+              typeof o.keeper_account_is_active === "boolean"
+                ? o.keeper_account_is_active
+                : o.keeper_account_is_active === null
+                  ? null
+                  : Boolean(o.keeper_account_is_active),
+            firstTransactionAt: o.first_transaction_at || null,
           };
         });
         setOutlets(mapped);
       }
 
       if (failCount > 0) {
-        showFeedback('error', `Import selesai: ${successCount} berhasil, ${failCount} gagal. Cek Console.`);
+        showFeedback(
+          "error",
+          `Import selesai: ${successCount} berhasil, ${failCount} gagal. Cek Console.`
+        );
       } else {
-        showFeedback('success', `Import selesai: ${successCount} berhasil.`);
+        showFeedback("success", `Import selesai: ${successCount} berhasil.`);
       }
-
     } catch (error: any) {
-      showFeedback('error', 'Gagal memproses file: ' + error.message);
+      showFeedback("error", "Gagal memproses file: " + error.message);
     } finally {
       setIsImporting(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -856,10 +518,7 @@ export default function OutletCrudPage() {
         // Hitung dari berbagai sumber data untuk akurasi
         const ownerCount = Math.max(
           Array.isArray(outlet.namaPemilik) ? outlet.namaPemilik.length : 0,
-          Array.isArray(outlet.waPemilik) ? outlet.waPemilik.length : 0,
-          Array.isArray(outlet.ownerUsername) ? outlet.ownerUsername.length : 0,
-          Array.isArray(outlet.ownerEmail) ? outlet.ownerEmail.length : 0,
-          Array.isArray(outlet.investorCodes) ? outlet.investorCodes.length : 0
+          Array.isArray(outlet.waPemilik) ? outlet.waPemilik.length : 0
         );
         return ownerCount;
       }),
@@ -895,12 +554,8 @@ export default function OutletCrudPage() {
     const ownerHeaders = [];
     for (let i = 1; i <= maxOwners; i++) {
       ownerHeaders.push(
-        `Kode Investor ${i}`,
-        `Username Pemilik ${i}`,
         `Nama Pemilik ${i}`,
-        `WA Pemilik ${i}`,
-        `Email Pemilik ${i}`,
-        `Password Pemilik ${i}`
+        `WA Pemilik ${i}`
       );
     }
 
@@ -911,13 +566,7 @@ export default function OutletCrudPage() {
       // Helper to safely get owner info
       const getOwnerName = (i: number) => outlet.namaPemilik[i] || "";
       const getOwnerWa = (i: number) => outlet.waPemilik[i] || "";
-      const getOwnerUsername = (i: number) => outlet.ownerUsername[i] || "";
-      const getOwnerEmail = (i: number) => outlet.ownerEmail[i] || "";
-      const getInvestorCode = (i: number) => {
-        // investorCodes is already an array, no need to split
-        const codes = outlet.investorCodes ? outlet.investorCodes.filter((code: string) => code !== '') : [];
-        return codes[i] || "";
-      };
+      void outlet;
 
       // Generate Maps Link if Lat/Lng exists
       let mapsLink = "";
@@ -950,12 +599,8 @@ export default function OutletCrudPage() {
       const ownerData = [];
       for (let i = 0; i < maxOwners; i++) {
         ownerData.push(
-          getInvestorCode(i), // Kode Investor
-          getOwnerUsername(i), // Username Pemilik
           getOwnerName(i),     // Nama Pemilik
-          getOwnerWa(i),       // WA Pemilik
-          getOwnerEmail(i),    // Email Pemilik
-          ""                   // Password kosong untuk keamanan
+          getOwnerWa(i)        // WA Pemilik
         );
       }
 
@@ -1017,7 +662,7 @@ export default function OutletCrudPage() {
 
     // 4. Apply Styles
     const range = XLSX.utils.decode_range(worksheet['!ref'] as string);
-    const totalColumns = baseHeaders.length + (maxOwners * 5);
+    const totalColumns = baseHeaders.length + (maxOwners * 2);
 
     for (let R = range.s.r; R <= range.e.r; ++R) {
       for (let C = range.s.c; C <= range.e.c; ++C) {
@@ -1072,12 +717,8 @@ export default function OutletCrudPage() {
     const ownerWidths = [];
     for (let i = 1; i <= maxOwners; i++) {
       ownerWidths.push(
-        { wch: 15 }, // Kode Investor
-        { wch: 18 }, // Username Pemilik
         { wch: 20 }, // Nama Pemilik
-        { wch: 15 }, // WA Pemilik
-        { wch: 25 }, // Email Pemilik
-        { wch: 20 }  // Password Pemilik
+        { wch: 15 }  // WA Pemilik
       );
     }
 
@@ -1239,25 +880,6 @@ export default function OutletCrudPage() {
               alamatRumahPenjaga: o.mess_adress ?? "",
               namaPemilik: ownerNames.length ? ownerNames : [],
               waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
-              // Owner user account fields
-              ownerUsername: (() => {
-                const usernames = o.owner_usernames && o.owner_usernames.trim() ? o.owner_usernames.split(',').map((u: string) => u.trim()).filter(Boolean) : [];
-                return ownerNames.length
-                  ? [...usernames, ...new Array(Math.max(0, ownerNames.length - usernames.length)).fill("")].slice(0, ownerNames.length)
-                  : usernames;
-              })(),
-              ownerEmail: (() => {
-                const emails = o.owner_emails && o.owner_emails.trim() ? o.owner_emails.split(',').map((e: string) => e.trim()).filter(Boolean) : [];
-                return ownerNames.length
-                  ? [...emails, ...new Array(Math.max(0, ownerNames.length - emails.length)).fill("")].slice(0, ownerNames.length)
-                  : emails;
-              })(),
-              ownerPassword: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
-              ownerPasswordConfirm: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
-              investorCodes: (() => {
-                const codes = o.investor_codes && o.investor_codes.trim() ? o.investor_codes.split(',').map((c: string) => c.trim()).filter(Boolean) : [];
-                return codes.length ? codes : ownerNames.length ? new Array(ownerNames.length).fill("") : [];
-              })(),
               akunPenjagaFullName: o.keeper_account_full_name || "",
               akunPenjagaPhone: o.keeper_account_phone || "",
               akunPenjagaUsername: o.keeper_account_username || "",
@@ -1286,200 +908,42 @@ export default function OutletCrudPage() {
     fetchOutlets();
   }, []);
 
-  // Cleanup interval on unmount
-  useEffect(() => {
-    return () => {
-      if (codeGenerationInterval) {
-        clearInterval(codeGenerationInterval);
-      }
-    };
-  }, [codeGenerationInterval]);
-
-  // Auto-generate codes when new owner added in create or update mode
-  useEffect(() => {
-    if ((mode === 'create' || mode === 'update') && formData.namaPemilik.length > 0) {
-      const emptyCodeCount = formData.investorCodes.filter((code, index) => {
-        const needsCode = formData.namaPemilik[index] !== '' && (!code || code === '');
-        return needsCode;
-      }).length;
-
-      if (emptyCodeCount > 0) {
-        // Get existing codes from form
-        const existingCodes: string[] = formData.investorCodes.filter(code => code && code !== '');
-
-        // Generate codes for empty owners only
-        (async () => {
-          const result = await generateInvestorCodes(emptyCodeCount, existingCodes);
-          if (result) {
-            // Update only the empty investor codes
-            const updatedCodes = [...formData.investorCodes];
-            let codeIndex = 0;
-
-            for (let i = 0; i < formData.namaPemilik.length; i++) {
-              if (!formData.investorCodes[i] || formData.investorCodes[i] === '') {
-                updatedCodes[i] = result.codes[codeIndex];
-                codeIndex++;
-              }
-            }
-
-            setFormData(prev => ({
-              ...prev,
-              investorCodes: updatedCodes
-            }));
-
-            // Start auto-refresh every 1 minute only for create mode
-            if (mode === 'create') {
-              const interval = setInterval(startAutoGenerateCodes, 60000);
-              setCodeGenerationInterval(interval);
-            }
-          }
-        })();
-      }
-    }
-  }, [formData.investorCodes, mode]); // Track actual investorCodes array changes
-
   const handleAddPemilik = () => {
     setFormData(prev => {
       const updated = {
         ...prev,
         namaPemilik: [...prev.namaPemilik, ""],
         waPemilik: [...prev.waPemilik, ""],
-        ownerUsername: [...prev.ownerUsername, ""],
-        ownerEmail: [...prev.ownerEmail, ""],
-        ownerPassword: [...prev.ownerPassword, ""],
-        ownerPasswordConfirm: [...prev.ownerPasswordConfirm, ""],
-        investorCodes: [...prev.investorCodes, ""],
       };
       return updated;
     });
-
-    // Initialize password visibility for new owner
-    setShowOwnerPasswords(prev => {
-      const updated = [...prev, false];
-      return updated;
-    });
-    setShowOwnerPasswordConfirms(prev => {
-      const updated = [...prev, false];
-      return updated;
-    });
-
-    // Manual trigger with longer delay for both create and update modes
-    if (mode === 'create' || mode === 'update') {
-      setTimeout(() => {
-        // Get fresh state by using a callback
-        setFormData(currentData => {
-          // Count owners that need codes
-          const createOwnerCount = currentData.namaPemilik.filter((name, index) => {
-            const needsCode = !currentData.investorCodes[index] || currentData.investorCodes[index] === '';
-            return needsCode;
-          }).length;
-
-          if (createOwnerCount > 0) {
-            // Trigger async code generation and update state separately
-            (async () => {
-              const result = await generateInvestorCodes(createOwnerCount, currentData.investorCodes);
-              if (result) {
-                const updatedCodes = [...currentData.investorCodes];
-                let codeIndex = 0;
-
-                for (let i = 0; i < currentData.namaPemilik.length; i++) {
-                  if (!currentData.investorCodes[i] || currentData.investorCodes[i] === '') {
-                    updatedCodes[i] = result.codes[codeIndex];
-                    codeIndex++;
-                  }
-                }
-
-                // Update state with new codes using separate setFormData call
-                setFormData({
-                  ...currentData,
-                  investorCodes: updatedCodes
-                });
-              }
-            })();
-          }
-
-          return currentData;
-        });
-      }, 500);
-    }
   };
 
-  // Functions for investor selection
-  const fetchInvestors = async () => {
-    setIsLoadingInvestors(true);
-    try {
-      const res = await fetch('/api/investor/list-investor-account');
-      const json = await res.json();
-      if (json.success) {
-        setAvailableInvestors(json.data);
-      } else {
-        showFeedback('error', 'Gagal memuat daftar investor');
-      }
-    } catch (error) {
-      console.error('Error fetching investors:', error);
-      showFeedback('error', 'Terjadi kesalahan saat memuat investor');
-    } finally {
-      setIsLoadingInvestors(false);
-    }
-  };
-
-  const handleSelectInvestor = (investor: any) => {
-    // Check if already in the list by username or email
-    const alreadyExists = formData.ownerUsername.includes(investor.username) ||
-      (investor.email && formData.ownerEmail.includes(investor.email));
-
-    if (alreadyExists) {
-      showFeedback('error', 'Investor ini sudah ada dalam daftar.');
-      return;
-    }
-
+  const handlePemilikChange = (index: number, value: string) => {
     setFormData(prev => {
-      // If the first owner is empty, replace it, otherwise add to list
-      const isEmptyFirst = prev.namaPemilik.length === 1 && !prev.namaPemilik[0] && !prev.ownerUsername[0];
+      const next = { ...prev };
+      const namaPemilik = [...next.namaPemilik];
+      namaPemilik[index] = value;
+      next.namaPemilik = namaPemilik;
 
-      let nextData;
-      if (isEmptyFirst) {
-        nextData = {
-          ...prev,
-          namaPemilik: [investor.full_name || investor.username || ""],
-          waPemilik: [investor.phone || ""],
-          ownerUsername: [investor.username || ""],
-          ownerEmail: [investor.email || ""],
-          ownerPassword: [""],
-          ownerPasswordConfirm: [""],
-          investorCodes: [""],
-        };
-      } else {
-        nextData = {
-          ...prev,
-          namaPemilik: [...prev.namaPemilik, investor.full_name || investor.username || ""],
-          waPemilik: [...prev.waPemilik, investor.phone || ""],
-          ownerUsername: [...prev.ownerUsername, investor.username || ""],
-          ownerEmail: [...prev.ownerEmail, investor.email || ""],
-          ownerPassword: [...prev.ownerPassword, ""],
-          ownerPasswordConfirm: [...prev.ownerPasswordConfirm, ""],
-          investorCodes: [...prev.investorCodes, ""],
-        };
+      if (!Array.isArray(next.waPemilik) || next.waPemilik.length < namaPemilik.length) {
+        const waPemilik = Array.isArray(next.waPemilik) ? [...next.waPemilik] : [];
+        while (waPemilik.length < namaPemilik.length) waPemilik.push("");
+        next.waPemilik = waPemilik;
       }
 
-      // Synchronize visibility arrays with newest count
-      const newCount = nextData.namaPemilik.length;
-      setShowOwnerPasswords(curr => {
-        const next = [...curr];
-        while (next.length < newCount) next.push(false);
-        return next.slice(0, newCount);
-      });
-      setShowOwnerPasswordConfirms(curr => {
-        const next = [...curr];
-        while (next.length < newCount) next.push(false);
-        return next.slice(0, newCount);
-      });
-
-      return nextData;
+      return next;
     });
+  };
 
-    setShowExistingInvestorModal(false);
-    showFeedback('success', `Investor ${investor.full_name || investor.username} ditambahkan.`);
+  const handlePemilikWaChange = (index: number, value: string) => {
+    setFormData(prev => {
+      const next = { ...prev };
+      const waPemilik = [...next.waPemilik];
+      waPemilik[index] = value;
+      next.waPemilik = waPemilik;
+      return next;
+    });
   };
 
   const handleRemovePemilik = (index: number) => {
@@ -1492,300 +956,18 @@ export default function OutletCrudPage() {
       ...prev,
       namaPemilik: prev.namaPemilik.filter((_, i) => i !== index),
       waPemilik: prev.waPemilik.filter((_, i) => i !== index),
-      ownerUsername: prev.ownerUsername.filter((_, i) => i !== index),
-      ownerEmail: prev.ownerEmail.filter((_, i) => i !== index),
-      ownerPassword: prev.ownerPassword.filter((_, i) => i !== index),
-      ownerPasswordConfirm: prev.ownerPasswordConfirm.filter((_, i) => i !== index),
-      investorCodes: prev.investorCodes.filter((_, i) => i !== index),
-    }));
-
-    // Remove password visibility for removed owner
-    setShowOwnerPasswords(prev => prev.filter((_, i) => i !== index));
-    setShowOwnerPasswordConfirms(prev => prev.filter((_, i) => i !== index));
-
-    // Regenerate ONLY Create codes, preserve Update codes
-    if (mode === 'create' || mode === 'update') {
-      setTimeout(() => {
-        setFormData(currentData => {
-          // Use databaseInvestorCodes to identify Update codes
-          const updateCodes: string[] = [...databaseInvestorCodes];
-          const createCodeIndices: number[] = [];
-
-          currentData.investorCodes.forEach((code, idx) => {
-            if (code && code !== '') {
-              // Check if this code is in databaseInvestorCodes (Update) vs generated (Create)
-              if (databaseInvestorCodes.includes(code)) {
-                // This is an Update code from database - preserve it
-                // Already in updateCodes array
-              } else {
-                // This is a Create code generated in form - regenerate it
-                createCodeIndices.push(idx);
-              }
-            } else {
-              // Empty code = Create code
-              createCodeIndices.push(idx);
-            }
-          });
-
-          // Only regenerate if there are Create codes
-          if (createCodeIndices.length > 0) {
-            // Generate new sequential codes for Create codes only, based on Update codes
-            (async () => {
-              const result: { codes: string[]; prefix?: string; generatedNumbers?: number[] } | null =
-                await generateInvestorCodes(createCodeIndices.length, updateCodes);
-              if (result) {
-                // Update only Create codes, preserve Update codes
-                const updatedCodes = [...currentData.investorCodes];
-                let codeIndex = 0;
-
-                createCodeIndices.forEach(createIndex => {
-                  updatedCodes[createIndex] = result.codes[codeIndex];
-                  codeIndex++;
-                });
-
-                // Update state with new codes
-                setFormData({
-                  ...currentData,
-                  investorCodes: updatedCodes
-                });
-              }
-            })();
-          }
-
-          return currentData;
-        });
-      }, 300);
-    }
-
-    // Stop auto-generate if no more owners in create or update mode
-    if (mode === 'create' || mode === 'update') {
-      const remainingOwners = formData.namaPemilik.filter((_, i) => i !== index).filter(name => name.trim() !== '');
-      if (remainingOwners.length === 0) {
-        stopAutoGenerateCodes();
-      }
-    }
-  };
-
-  const handlePemilikChange = (index: number, value: string) => {
-    setFormData(prev => ({
-      ...prev,
-      namaPemilik: prev.namaPemilik.map((name, i) => i === index ? value : name)
     }));
   };
 
-  const handlePemilikWaChange = (index: number, value: string) => {
-    setFormData(prev => ({
-      ...prev,
-      waPemilik: prev.waPemilik.map((wa, i) => i === index ? value : wa)
-    }));
-  };
-
-  const handleOwnerUsernameChange = (index: number, value: string) => {
-    setFormData(prev => ({
-      ...prev,
-      ownerUsername: prev.ownerUsername.map((username, i) => i === index ? value : username)
-    }));
-  };
-
-  const handleOwnerEmailChange = (index: number, value: string) => {
-    setFormData(prev => ({
-      ...prev,
-      ownerEmail: prev.ownerEmail.map((email, i) => i === index ? value : email)
-    }));
-  };
-
-  const handleOwnerPasswordChange = (index: number, value: string) => {
-    setFormData(prev => ({
-      ...prev,
-      ownerPassword: prev.ownerPassword.map((password, i) => i === index ? value : password)
-    }));
-  };
-
-  const handleOwnerPasswordConfirmChange = (index: number, value: string) => {
-    setFormData(prev => ({
-      ...prev,
-      ownerPasswordConfirm: prev.ownerPasswordConfirm.map((password, i) => i === index ? value : password)
-    }));
-  };
-
-  const toggleOwnerPasswordVisibility = (index: number) => {
-    setShowOwnerPasswords(prev =>
-      prev.map((visible, i) => i === index ? !visible : visible)
-    );
-  };
-
-  const toggleOwnerPasswordConfirmVisibility = (index: number) => {
-    setShowOwnerPasswordConfirms(prev =>
-      prev.map((visible, i) => i === index ? !visible : visible)
-    );
-  };
+  // ...
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validate email uniqueness (DB check)
-    const keeperEmail = formData.akunPenjagaEmail?.trim();
-    if (keeperEmail) {
-      const excludeUserId = formData.keeperUserId ? `&excludeUserId=${encodeURIComponent(formData.keeperUserId)}` : '';
-      const res = await fetch(`/api/user/check-email-unique?email=${encodeURIComponent(keeperEmail)}${excludeUserId}`);
-      const json = await res.json().catch(() => null as any);
-      if (json?.success && json?.exists) {
-        alert(`Email penjaga sudah digunakan oleh akun lain: ${keeperEmail}`);
-        return;
-      }
-    }
+    // ...
 
-    for (let i = 0; i < formData.ownerEmail.length; i++) {
-      const email = formData.ownerEmail[i]?.trim();
-      if (!email) continue;
-      const username = formData.ownerUsername[i]?.trim();
-      const ownerName = formData.namaPemilik[i]?.trim();
-      const waNumber = formData.waPemilik[i];
-
-      let excludeUserId = '';
-      try {
-        const params = new URLSearchParams();
-        params.append('email', email);
-        const checkRes = await fetch(`/api/user/check-existing-crud-outlet-management?${params.toString()}`);
-        const checkJson = await checkRes.json().catch(() => null as any);
-        const existingUser = checkJson?.data?.userCheck?.user;
-        const exists = Boolean(checkJson?.data?.userCheck?.exists) && Boolean(existingUser?.id);
-        const matchesSameUser = exists && (
-          (username && existingUser?.username === username) ||
-          (ownerName && existingUser?.full_name === ownerName) ||
-          (waNumber && existingUser?.phone === waNumber)
-        );
-        if (matchesSameUser) {
-          excludeUserId = existingUser.id;
-        }
-      } catch {
-        // ignore and fallback to strict unique check
-      }
-
-      const exclude = excludeUserId ? `&excludeUserId=${encodeURIComponent(excludeUserId)}` : '';
-      const res = await fetch(`/api/user/check-email-unique?email=${encodeURIComponent(email)}${exclude}`);
-      const json = await res.json().catch(() => null as any);
-      if (json?.success && json?.exists) {
-        alert(`Email investor ${i + 1} sudah digunakan oleh akun lain: ${email}`);
-        return;
-      }
-    }
-
-    // Validate owner passwords
-    for (let i = 0; i < formData.ownerUsername.length; i++) {
-      const username = formData.ownerUsername[i]?.trim();
-      const password = formData.ownerPassword[i];
-      const passwordConfirm = formData.ownerPasswordConfirm[i];
-
-      if (username && password) {
-        const complexityError = validateKeeperPassword(password);
-        if (complexityError) {
-          setPasswordError(`Password owner ${i + 1}: ${complexityError}`);
-          return;
-        }
-        if (password !== passwordConfirm) {
-          setPasswordError(`Password owner ${i + 1} dan konfirmasi password tidak sama.`);
-          return;
-        }
-      }
-    }
-
-    if (formData.akunPenjagaPassword) {
-      const complexityError = validateKeeperPassword(formData.akunPenjagaPassword);
-      if (complexityError) {
-        setPasswordError(complexityError);
-        return;
-      }
-      const confirm = (formData as any).akunPenjagaPasswordConfirm || "";
-      if (formData.akunPenjagaPassword !== confirm) {
-        setPasswordError("Password akun penjaga dan konfirmasi password tidak sama.");
-        return;
-      }
-    }
-    setPasswordError("");
     setIsSubmitting(true);
     try {
-      // Process each owner for Create/Update logic
-      const processedOwners = await Promise.all(
-        formData.namaPemilik.map(async (ownerName, index) => {
-          const username = formData.ownerUsername[index]?.trim();
-          const email = formData.ownerEmail[index]?.trim();
-          const waNumber = formData.waPemilik[index];
-
-          if (!ownerName.trim()) return null;
-
-          // Check if user already exists (by username/email/name/wa). Avoid calling API if no params.
-          const checkParams = new URLSearchParams();
-          if (username) checkParams.append('username', username);
-          if (email) checkParams.append('email', email);
-          if (ownerName) checkParams.append('ownerName', ownerName);
-          if (waNumber) checkParams.append('waNumber', waNumber);
-
-          let checkData = { success: false, action: 'create_new', existingData: null } as any;
-
-          if (checkParams.toString()) {
-            const checkUrl = `/api/user/check-existing-crud-outlet-management?${checkParams.toString()}`;
-            const checkRes = await fetch(checkUrl);
-            checkData = await checkRes.json();
-          }
-
-          if (checkData?.success && checkData?.action === 'relate_existing' && checkData?.existingData?.user) {
-            const existingUser = checkData.existingData.user;
-
-            const hasChanges =
-              formData.ownerPassword[index]?.trim() !== '' ||
-              username !== existingUser.username ||
-              email !== existingUser.email ||
-              waNumber !== existingUser.phone ||
-              ownerName !== existingUser.full_name;
-
-            const currentOutletId = editingOutlet?.id;
-            const hasRelation = checkData.existingData.relations?.some(
-              (relation: any) => relation.outlet_id === currentOutletId
-            );
-
-            if (hasChanges) {
-              return {
-                mode: 'update',
-                userData: existingUser,
-                existingRelations: checkData.existingData.relations,
-                updatedData: {
-                  name: ownerName,
-                  username,
-                  email,
-                  waNumber,
-                  password: formData.ownerPassword[index]
-                }
-              };
-            }
-
-            if (!hasRelation) {
-              return {
-                mode: 'relate_only',
-                userData: existingUser,
-                existingRelations: checkData.existingData.relations
-              };
-            }
-
-            return null;
-          }
-
-          return {
-            mode: 'create',
-            action: checkData?.success ? checkData.action : 'create_new',
-            existingData: checkData?.success ? checkData.existingData : null,
-            ownerData: {
-              name: ownerName,
-              username,
-              email,
-              waNumber,
-              password: formData.ownerPassword[index]
-            }
-          };
-        })
-      );
-
-      // Prepare payload with processed owner data
       const payload = {
         id: editingOutlet?.id,
         code: formData.code?.trim() || undefined,
@@ -1796,7 +978,8 @@ export default function OutletCrudPage() {
         longitude: formData.longitude ? formData.longitude : null,
         mess_adress: formData.alamatRumahPenjaga,
         technician_pic_id: undefined,
-        processedOwners: processedOwners.filter(Boolean),
+        ownerNames: formData.namaPemilik,
+        ownerWas: formData.waPemilik,
         keeperDisplayName: formData.namaPenjaga,
         keeperWa: formData.nomorWa,
         keeperUsername: formData.akunPenjagaUsername,
@@ -1808,40 +991,30 @@ export default function OutletCrudPage() {
         schedule_out: formData.scheduleOut || null,
       };
 
-      // Send to appropriate endpoint
-      const method = editingOutlet ? 'PUT' : 'POST';
+      const method = editingOutlet?.id ? 'PUT' : 'POST';
       const res = await fetch('/api/outlet', {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || 'Gagal menyimpan outlet');
-
-      // Success feedback based on processed owners
-      const createCount = processedOwners?.filter((o): o is NonNullable<typeof o> => o !== null && o.mode === 'create').length || 0;
-      const updateCount = processedOwners?.filter((o): o is NonNullable<typeof o> => o !== null && o.mode === 'update').length || 0;
-
-      let successMessage = editingOutlet ? 'Outlet berhasil diperbarui!' : 'Outlet berhasil ditambahkan!';
-      if (createCount > 0 || updateCount > 0) {
-        const messages = [];
-        if (createCount > 0) messages.push(`${createCount} investor baru dibuat`);
-        if (updateCount > 0) messages.push(`${updateCount} investor dihubungkan`);
-        successMessage += ` (${messages.join(', ')})`;
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || json?.message || 'Gagal menyimpan outlet');
       }
 
-      // Refresh data
-      const resList = await fetch('/api/outlet?limit=9999');
-      const jsonList = await resList.json();
-      if (jsonList.success) {
-        const mapped: OutletData[] = (jsonList.data as any[]).map((o) => {
+      showFeedback('success', editingOutlet?.id ? 'Outlet berhasil diupdate' : 'Outlet berhasil ditambahkan');
+
+      const listRes = await fetch('/api/outlet?limit=9999');
+      const listJson = await listRes.json().catch(() => null);
+      if (listRes.ok && listJson?.success) {
+        const mapped: OutletData[] = (listJson.data as any[]).map((o) => {
           const ownerNamesRaw = (o.owner_names || "") as string;
           const ownerWasRaw = (o.owner_was || "") as string;
           const ownerNames = ownerNamesRaw
-            ? ownerNamesRaw.split(",").map((s) => s.trim()).filter(Boolean)
+            ? ownerNamesRaw.split(",").map((s: string) => s.trim()).filter(Boolean)
             : [];
           const ownerWas = ownerWasRaw
-            ? ownerWasRaw.split(",").map((s) => s.trim()).filter(Boolean)
+            ? ownerWasRaw.split(",").map((s: string) => s.trim()).filter(Boolean)
             : [];
           return {
             id: o.id,
@@ -1850,28 +1023,17 @@ export default function OutletCrudPage() {
             namaPenjaga: o.keeper_names || "",
             namaOutlet: o.name ?? "",
             nomorWa: o.phone ?? "",
+            lokasiGoogleMaps: "",
             latitude: o.latitude ? String(o.latitude) : "",
             longitude: o.longitude ? String(o.longitude) : "",
-            lokasiGoogleMaps: "",
             alamatOutlet: o.address ?? "",
             alamatRumahPenjaga: o.mess_adress ?? "",
             namaPemilik: ownerNames.length ? ownerNames : [],
-            waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
-            // Owner user account fields
-            ownerUsername: (() => {
-              const usernames = o.owner_usernames && o.owner_usernames.trim() ? o.owner_usernames.split(',').map((u: string) => u.trim()).filter(Boolean) : [];
-              return usernames;
-            })(),
-            ownerEmail: (() => {
-              const emails = o.owner_emails && o.owner_emails.trim() ? o.owner_emails.split(',').map((e: string) => e.trim()).filter(Boolean) : [];
-              return emails;
-            })(),
-            ownerPassword: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
-            ownerPasswordConfirm: ownerNames.length ? new Array(ownerNames.length).fill("") : [],
-            investorCodes: (() => {
-              const codes = o.investor_codes && o.investor_codes.trim() ? o.investor_codes.split(',').map((c: string) => c.trim()).filter(Boolean) : [];
-              return codes.length ? codes : ownerNames.length ? new Array(ownerNames.length).fill("") : [];
-            })(),
+            waPemilik: ownerWas.length
+              ? ownerWas
+              : ownerNames.length
+                ? new Array(ownerNames.length).fill("")
+                : [],
             akunPenjagaFullName: o.keeper_account_full_name || "",
             akunPenjagaPhone: o.keeper_account_phone || "",
             akunPenjagaUsername: o.keeper_account_username || "",
@@ -1880,28 +1042,22 @@ export default function OutletCrudPage() {
             scheduleIn: o.schedule_in ? String(o.schedule_in).substring(0, 5) : "",
             scheduleOut: o.schedule_out ? String(o.schedule_out).substring(0, 5) : "",
             keeperUserId: (o.keeper_account_user_id as string) || null,
-            keeperIsActive: typeof o.keeper_account_is_active === 'boolean'
-              ? o.keeper_account_is_active
-              : o.keeper_account_is_active === null
-                ? null
-                : Boolean(o.keeper_account_is_active),
+            keeperIsActive:
+              typeof o.keeper_account_is_active === 'boolean'
+                ? o.keeper_account_is_active
+                : o.keeper_account_is_active === null
+                  ? null
+                  : Boolean(o.keeper_account_is_active),
+            firstTransactionAt: o.first_transaction_at ? String(o.first_transaction_at) : null,
           };
         });
         setOutlets(mapped);
-
-        // Show detailed success message after successful data refresh
-        showFeedback('success', successMessage);
-
-        setHideNoFirstTransaction(false);
-
-        // Close modal and reset form after successful save/update
-        stopAutoGenerateCodes();
-        // Use confirmCloseModal directly to avoid unsaved changes check
-        setShowUnsavedModal(false);
-        setIsModalOpen(false);
-        setEditingOutlet(null);
-        resetForm();
       }
+
+      setShowUnsavedModal(false);
+      setIsModalOpen(false);
+      setEditingOutlet(null);
+      resetForm();
     } catch (err) {
       console.error(err);
       alert(err instanceof Error ? err.message : 'Terjadi kesalahan');
@@ -1912,19 +1068,7 @@ export default function OutletCrudPage() {
 
   const handleEdit = (outlet: OutletData) => {
     setEditingOutlet(outlet);
-    setMode('update');
     setIsModalOpen(true);
-
-    // Initialize password visibility arrays based on number of owners
-    const ownerCount = outlet.namaPemilik?.length || 0;
-    setShowOwnerPasswords(new Array(ownerCount).fill(false));
-    setShowOwnerPasswordConfirms(new Array(ownerCount).fill(false));
-
-    // Parse investor codes from API response
-    const investorCodesArray = outlet.investorCodes || [];
-
-    // Store database codes for tracking Update vs Create codes
-    setDatabaseInvestorCodes([...investorCodesArray]);
 
     setFormData({
       id: outlet.id,
@@ -1940,12 +1084,6 @@ export default function OutletCrudPage() {
       alamatRumahPenjaga: outlet.alamatRumahPenjaga,
       namaPemilik: outlet.namaPemilik,
       waPemilik: outlet.waPemilik,
-      // Owner user account fields
-      ownerUsername: outlet.ownerUsername,
-      ownerEmail: outlet.ownerEmail,
-      ownerPassword: outlet.ownerPassword,
-      ownerPasswordConfirm: outlet.ownerPasswordConfirm,
-      investorCodes: investorCodesArray,
       akunPenjagaFullName: outlet.akunPenjagaFullName,
       akunPenjagaPhone: outlet.akunPenjagaPhone,
       akunPenjagaUsername: outlet.akunPenjagaUsername,
@@ -1981,111 +1119,6 @@ export default function OutletCrudPage() {
       alert('Terjadi kesalahan saat menghapus outlet');
     } finally {
       setDeletingId(null);
-    }
-  };
-
-  // Function to generate investor codes (manual trigger only)
-  const generateInvestorCodes = async (
-    count: number = 1,
-    existingCodes: string[] = []
-  ): Promise<{ codes: string[]; prefix?: string; generatedNumbers?: number[] } | null> => {
-    try {
-      setIsGeneratingCode(true);
-      void count;
-      void existingCodes;
-      return null;
-    } catch (error) {
-      console.error('Error generating investor codes:', error);
-      return null;
-    } finally {
-      setIsGeneratingCode(false);
-    }
-  };
-
-  // Function to start auto-generating codes
-  const startAutoGenerateCodes = async () => {
-    if (mode !== 'create') return;
-
-    // Count owners that need codes (empty codes)
-    const createOwnerCount = formData.namaPemilik.filter((name, index) => {
-      const needsCode = name.trim() !== '' && (!formData.investorCodes[index] || formData.investorCodes[index] === '');
-      return needsCode;
-    }).length;
-
-    if (createOwnerCount === 0) return;
-
-    // Get existing codes from form
-    const existingCodes: string[] = formData.investorCodes.filter(code => code && code !== '');
-    const result = await generateInvestorCodes(createOwnerCount, existingCodes);
-
-    if (result) {
-      // Update only the empty investor codes
-      const updatedCodes = [...formData.investorCodes];
-      let codeIndex = 0;
-
-      for (let i = 0; i < formData.namaPemilik.length; i++) {
-        if (!formData.investorCodes[i] || formData.investorCodes[i] === '') {
-          updatedCodes[i] = result.codes[codeIndex];
-          codeIndex++;
-        }
-      }
-
-      setFormData(prev => ({
-        ...prev,
-        investorCodes: updatedCodes
-      }));
-    }
-  };
-
-  // Function to stop auto-generating codes
-  const stopAutoGenerateCodes = () => {
-    if (codeGenerationInterval) {
-      clearInterval(codeGenerationInterval);
-      setCodeGenerationInterval(null);
-    }
-  };
-
-  // Function to manually trigger code generation and start auto-refresh
-  const triggerCodeGeneration = async () => {
-    // Allow code generation for both create and update modes
-    if (mode !== 'create' && mode !== 'update') return;
-
-    // Count how many owner inputs need codes (empty codes)
-    const createOwnerCount = formData.namaPemilik.filter((name, index) => {
-      const needsCode = (!formData.investorCodes[index] || formData.investorCodes[index] === '');
-      return needsCode;
-    }).length;
-
-    if (createOwnerCount === 0) return;
-
-    // Get existing codes from form (non-empty ones)
-    const existingCodes: string[] = formData.investorCodes.filter(code => code && code !== '');
-
-    // Generate codes for empty owner inputs
-    const result = await generateInvestorCodes(createOwnerCount, existingCodes);
-
-    if (result) {
-      // Update only the empty investor codes
-      const updatedCodes = [...formData.investorCodes];
-      let codeIndex = 0;
-
-      for (let i = 0; i < formData.namaPemilik.length; i++) {
-        if (!formData.investorCodes[i] || formData.investorCodes[i] === '') {
-          updatedCodes[i] = result.codes[codeIndex];
-          codeIndex++;
-        }
-      }
-
-      setFormData(prev => ({
-        ...prev,
-        investorCodes: updatedCodes
-      }));
-
-      // Start auto-refresh every 1 minute only for create mode
-      if (mode === 'create') {
-        const interval = setInterval(startAutoGenerateCodes, 60000);
-        setCodeGenerationInterval(interval);
-      }
     }
   };
 
@@ -2202,12 +1235,6 @@ export default function OutletCrudPage() {
       alamatRumahPenjaga: "",
       namaPemilik: [""],
       waPemilik: [""],
-      // Owner user account fields
-      ownerUsername: [""],
-      ownerEmail: [""],
-      ownerPassword: [""],
-      ownerPasswordConfirm: [""],
-      investorCodes: [""],
       akunPenjagaFullName: "",
       akunPenjagaPhone: "",
       akunPenjagaUsername: "",
@@ -2222,14 +1249,6 @@ export default function OutletCrudPage() {
     setPasswordError("");
     setShowKeeperPassword(false);
     setShowKeeperPasswordConfirm(false);
-    // Reset owner password visibility states - initialize with false for the default first owner
-    setShowOwnerPasswords([false]);
-    setShowOwnerPasswordConfirms([false]);
-    // Reset database investor codes tracking
-    setDatabaseInvestorCodes([]);
-    // Stop auto-generating codes
-    stopAutoGenerateCodes();
-    setMode('create');
   };
 
   const openAddModal = () => {
@@ -2239,26 +1258,13 @@ export default function OutletCrudPage() {
   };
 
   const handleSetDefaultKeeperPassword = () => {
+    const defaultPassword = "P@ssword!1";
     setFormData(prev => ({
-      ...prev,
-      akunPenjagaPassword: "P@ssword!1",
-      akunPenjagaPasswordConfirm: "P@ssword!1",
-    } as any));
+      ...(prev as any),
+      akunPenjagaPassword: defaultPassword,
+      akunPenjagaPasswordConfirm: defaultPassword,
+    }));
     setPasswordError("");
-  };
-
-  const handleSetDefaultOwnerPassword = (ownerIndex: number) => {
-    setFormData(prev => {
-      const next = { ...prev };
-      next.ownerPassword = next.ownerPassword.map((pwd, i) =>
-        i === ownerIndex ? "P@ssword!1" : pwd
-      );
-      next.ownerPasswordConfirm = next.ownerPasswordConfirm.map((pwd, i) =>
-        i === ownerIndex ? "P@ssword!1" : pwd
-      );
-      return next;
-    });
-
   };
 
   // Helper: cek apakah ada perubahan di form yang belum disimpan
@@ -2277,12 +1283,6 @@ export default function OutletCrudPage() {
       alamatRumahPenjaga: "",
       namaPemilik: [""],
       waPemilik: [""],
-      // Owner user account fields
-      ownerUsername: [""],
-      ownerEmail: [""],
-      ownerPassword: [""],
-      ownerPasswordConfirm: [""],
-      investorCodes: [""],
       akunPenjagaFullName: "",
       akunPenjagaPhone: "",
       akunPenjagaUsername: "",
@@ -2312,11 +1312,6 @@ export default function OutletCrudPage() {
       alamatRumahPenjaga: data.alamatRumahPenjaga.trim(),
       namaPemilik: data.namaPemilik.map((s) => s.trim()),
       waPemilik: data.waPemilik.map((s) => s.trim()),
-      ownerUsername: data.ownerUsername.map((s) => s.trim()),
-      ownerEmail: data.ownerEmail.map((s) => s.trim()),
-      ownerPassword: data.ownerPassword.map((s) => s.trim()),
-      ownerPasswordConfirm: data.ownerPasswordConfirm.map((s) => s.trim()),
-      investorCodes: data.investorCodes.map((s) => s.trim()),
       akunPenjagaFullName: data.akunPenjagaFullName.trim(),
       akunPenjagaPhone: data.akunPenjagaPhone.trim(),
       akunPenjagaUsername: data.akunPenjagaUsername.trim(),
@@ -2342,7 +1337,6 @@ export default function OutletCrudPage() {
 
     setIsModalOpen(false);
     setEditingOutlet(null);
-    stopAutoGenerateCodes();
     resetForm();
   };
 
@@ -2475,7 +1469,6 @@ export default function OutletCrudPage() {
           <button
             onClick={() => {
               openAddModal();
-              setTimeout(() => triggerCodeGeneration(), 100);
             }}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
           >
@@ -3140,7 +2133,7 @@ export default function OutletCrudPage() {
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-[#1d2430] mb-2">
                       <UserIcon className="w-4 h-4 inline mr-2" />
-                      Akun Investor / Pemilik Outlet * (Bisa lebih dari 1)
+                      Investor / Pemilik Outlet
                     </label>
                     <div className="space-y-3">
                       {formData.namaPemilik.map((pemilik, index) => (
@@ -3182,106 +2175,8 @@ export default function OutletCrudPage() {
                                     required={!editingOutlet}
                                   />
                                 </div>
-                              </div>
+                            </div>
 
-                              {/* User Account Fields */}
-                              <div className="border-t border-[#e6eef7] pt-3">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                                  <div>
-                                    <label className="block text-sm font-semibold text-gray-600 mb-1">Username</label>
-                                    <input
-                                      type="text"
-                                      value={formData.ownerUsername[index] || ""}
-                                      onChange={(e) => handleOwnerUsernameChange(index, e.target.value)}
-                                      placeholder={`Username owner ${index + 1}`}
-                                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="block text-sm font-semibold text-gray-600 mb-1">Email</label>
-                                    <input
-                                      type="email"
-                                      value={formData.ownerEmail[index] || ""}
-                                      onChange={(e) => handleOwnerEmailChange(index, e.target.value)}
-                                      placeholder={`Email owner ${index + 1}`}
-                                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-                                    />
-                                  </div>
-                                  <div>
-                                    <div className="relative">
-                                      <label className="block text-sm font-semibold text-gray-600 mb-1">Password</label>
-                                      <input
-                                        type={showOwnerPasswords[index] ? "text" : "password"}
-                                        value={formData.ownerPassword[index] || ""}
-                                        onChange={(e) => handleOwnerPasswordChange(index, e.target.value)}
-                                        placeholder={`Password owner ${index + 1}`}
-                                        className="w-full px-3 py-2 pr-10 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-                                      />
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          const newState = !showOwnerPasswords[index];
-                                          setShowOwnerPasswords(prev =>
-                                            prev.map((visible, i) => i === index ? newState : visible)
-                                          );
-                                          // Sinkronkan dengan konfirmasi password menggunakan state yang sama
-                                          setShowOwnerPasswordConfirms(prev => {
-                                            const next = [...prev];
-                                            next[index] = newState;
-                                            return next;
-                                          });
-                                        }}
-                                        className="absolute right-2 top-7 text-gray-500 hover:text-gray-700 hover:bg-gray-100 p-1 z-30 bg-white rounded border border-gray-200 transition-colors cursor-pointer"
-                                      >
-                                        {showOwnerPasswords[index] ? (
-                                          <EyeOff className="w-5 h-5" />
-                                        ) : (
-                                          <Eye className="w-5 h-5" />
-                                        )}
-                                      </button>
-                                    </div>
-                                    <div className="md:col-span-2">
-                                      <p className="mt-1 text-xs text-[#7a8190]">
-                                        Minimal 8 karakter, mengandung huruf kapital, angka, dan simbol.
-                                      </p>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleSetDefaultOwnerPassword(index)}
-                                        className="mt-1 text-[11px] font-bold text-[#1283e3] hover:text-[#0f6bb8] underline uppercase tracking-tight relative z-10"
-                                      >
-                                        Gunakan Password Default
-                                      </button>
-                                    </div>
-                                  </div>
-                                  <div className="relative">
-                                    <label className="block text-sm font-semibold text-gray-600 mb-1">Konfirmasi Password</label>
-                                    <input
-                                      type={showOwnerPasswordConfirms[index] ? "text" : "password"}
-                                      value={formData.ownerPasswordConfirm[index] || ""}
-                                      onChange={(e) => handleOwnerPasswordConfirmChange(index, e.target.value)}
-                                      placeholder={`Konfirmasi password owner ${index + 1}`}
-                                      className="w-full px-3 py-2 pr-10 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setShowOwnerPasswordConfirms(prev => {
-                                          const next = [...prev];
-                                          next[index] = !next[index];
-                                          return next;
-                                        });
-                                      }}
-                                      className="absolute right-2 top-7 text-gray-500 hover:text-gray-700 hover:bg-gray-100 p-1 z-30 bg-white rounded border border-gray-200 transition-colors cursor-pointer"
-                                    >
-                                      {showOwnerPasswordConfirms[index] ? (
-                                        <EyeOff className="w-5 h-5" />
-                                      ) : (
-                                        <Eye className="w-5 h-5" />
-                                      )}
-                                    </button>
-                                  </div>
-                                </div>
-                              </div>
                             </div>
 
                             {formData.namaPemilik.length > 1 && (
@@ -3299,7 +2194,7 @@ export default function OutletCrudPage() {
 
                       <button
                         type="button"
-                        onClick={() => setShowAddOwnerOptionsModal(true)}
+                        onClick={handleAddPemilik}
                         className="flex items-center gap-2 text-[#1283e3] hover:text-[#0f6bb8] text-sm"
                       >
                         <PlusIcon className="w-4 h-4" />
@@ -3768,178 +2663,6 @@ export default function OutletCrudPage() {
         </div>
       )}
 
-      {/* Modal Pilih Jenis Tambah Pemilik */}
-      {showAddOwnerOptionsModal && (
-        <>
-          <div className="fixed inset-0 z-[70] bg-black/30" onClick={() => setShowAddOwnerOptionsModal(false)} />
-          <div className="fixed z-[71] inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
-            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
-              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-[#1d2430]">
-                  Tambah Pemilik
-                </h3>
-                <button
-                  onClick={() => setShowAddOwnerOptionsModal(false)}
-                  className="text-[#7a8190] hover:text-[#1d2430]"
-                >
-                  <XIcon className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="p-6">
-                <p className="text-[#1d2430] mb-6">
-                  Pilih cara untuk menambahkan pemilik outlet:
-                </p>
-
-                <div className="grid grid-cols-1 gap-4">
-                  <button
-                    onClick={() => {
-                      setShowAddOwnerOptionsModal(false);
-                      setShowExistingInvestorModal(true);
-                      fetchInvestors();
-                    }}
-                    className="flex flex-col items-start p-4 border-2 border-[#e6eef7] rounded-xl hover:border-[#1283e3] hover:bg-[#f8fafc] transition-all group"
-                  >
-                    <div className="flex items-center gap-3 mb-1">
-                      <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-[#1283e3] group-hover:bg-[#1283e3] group-hover:text-white transition-colors">
-                        <UserIcon className="w-4 h-4" />
-                      </div>
-                      <span className="font-semibold text-[#1d2430]">Pilih Investor yang sudah ada</span>
-                    </div>
-                    <p className="text-xs text-[#7a8190] text-left">Pilih dari daftar akun investor yang telah terdaftar di sistem.</p>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setShowAddOwnerOptionsModal(false);
-                      handleAddPemilik();
-                    }}
-                    className="flex flex-col items-start p-4 border-2 border-[#e6eef7] rounded-xl hover:border-[#1283e3] hover:bg-[#f8fafc] transition-all group"
-                  >
-                    <div className="flex items-center gap-3 mb-1">
-                      <div className="w-8 h-8 rounded-full bg-green-50 flex items-center justify-center text-green-600 group-hover:bg-green-600 group-hover:text-white transition-colors">
-                        <PlusIcon className="w-4 h-4" />
-                      </div>
-                      <span className="font-semibold text-[#1d2430]">Tambah akun investor baru</span>
-                    </div>
-                    <p className="text-xs text-[#7a8190] text-left">Buat akun investor baru dan hubungkan ke outlet ini.</p>
-                  </button>
-                </div>
-
-                <div className="mt-6">
-                  <button
-                    onClick={() => setShowAddOwnerOptionsModal(false)}
-                    className="w-full px-6 py-2.5 text-[#7a8190] border-2 border-[#e6eef7] rounded-lg hover:bg-[#f8fafc] transition-colors font-medium"
-                  >
-                    Batal
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* Modal Daftar Investor Existing */}
-      {showExistingInvestorModal && (
-        <>
-          <div className="fixed inset-0 z-[70] bg-black/30" onClick={() => setShowExistingInvestorModal(false)} />
-          <div className="fixed z-[71] inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-2xl w-[95%]">
-            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden flex flex-col max-h-[85vh]">
-              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
-                <div>
-                  <h3 className="text-lg font-semibold text-[#1d2430]">
-                    Pilih Investor
-                  </h3>
-                  <p className="text-xs text-[#7a8190]">Daftar akun dengan role Investor</p>
-                </div>
-                <button
-                  onClick={() => setShowExistingInvestorModal(false)}
-                  className="text-[#7a8190] hover:text-[#1d2430]"
-                >
-                  <XIcon className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="p-4 border-b border-[#e6eef7] bg-[#f8fafc]">
-                <div className="relative">
-                  <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#7a8190]" />
-                  <input
-                    type="text"
-                    placeholder="Cari nama, email, atau username..."
-                    className="w-full pl-10 pr-4 py-2 bg-white border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent text-sm"
-                    value={investorSearchQuery}
-                    onChange={(e) => setInvestorSearchQuery(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-4">
-                {isLoadingInvestors ? (
-                  <div className="flex flex-col items-center justify-center py-12">
-                    <div className="w-10 h-10 border-4 border-[#e6eef7] border-t-[#1283e3] rounded-full animate-spin mb-4" />
-                    <p className="text-[#7a8190] text-sm font-medium">Memuat data investor...</p>
-                  </div>
-                ) : availableInvestors.length === 0 ? (
-                  <div className="text-center py-12">
-                    <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <UserIcon className="w-8 h-8 text-gray-300" />
-                    </div>
-                    <p className="text-[#7a8190] font-medium">Tidak ada investor yang ditemukan.</p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 gap-2">
-                    {availableInvestors
-                      .filter(inv =>
-                        (inv.full_name || "").toLowerCase().includes(investorSearchQuery.toLowerCase()) ||
-                        (inv.username || "").toLowerCase().includes(investorSearchQuery.toLowerCase()) ||
-                        (inv.email || "").toLowerCase().includes(investorSearchQuery.toLowerCase())
-                      )
-                      .map((investor) => (
-                        <button
-                          key={investor.user_id}
-                          onClick={() => handleSelectInvestor(investor)}
-                          className="flex items-center justify-between p-4 rounded-xl border border-[#e6eef7] hover:border-[#1283e3] hover:bg-blue-50/30 transition-all text-left group"
-                        >
-                          <div className="flex items-center gap-4">
-                            <div className="w-10 h-10 rounded-full bg-[#e6eef7] flex items-center justify-center text-[#1283e3] font-bold group-hover:bg-[#1283e3] group-hover:text-white transition-colors">
-                              {(investor.full_name || investor.username || "I").charAt(0).toUpperCase()}
-                            </div>
-                            <div>
-                              <h4 className="font-semibold text-[#1d2430]">
-                                {investor.full_name || investor.username}
-                              </h4>
-                              <div className="flex items-center gap-3 mt-0.5">
-                                <span className="text-xs text-[#7a8190] flex items-center gap-1">
-                                  <UserIcon className="w-3 h-3" /> {investor.username}
-                                </span>
-                                {investor.email && (
-                                  <span className="text-xs text-[#7a8190] flex items-center gap-1">
-                                    <div className="w-1 h-1 rounded-full bg-gray-300" /> {investor.email}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          <PlusIcon className="w-5 h-5 text-[#1283e3] opacity-0 group-hover:opacity-100 transition-opacity" />
-                        </button>
-                      ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="p-4 border-t border-[#e6eef7] bg-gray-50 flex justify-end">
-                <button
-                  onClick={() => setShowExistingInvestorModal(false)}
-                  className="px-6 py-2 text-sm font-semibold text-[#7a8190] hover:text-[#1d2430]"
-                >
-                  Tutup
-                </button>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
     </div>
   );
 }
