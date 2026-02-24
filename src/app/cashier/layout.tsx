@@ -15,11 +15,28 @@ import {
   ConnectionState,
 } from "./utils/bluetoothConnectionService";
 
+// Component to apply dark mode class to <html> element
+function DarkModeApplier() {
+  const { isDarkMode } = useCashierState();
+
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+      document.documentElement.classList.remove('light');
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.documentElement.classList.add('light');
+    }
+  }, [isDarkMode]);
+
+  return null;
+}
+
 export default function CashierLayout({ children }: { children: ReactNode }) {
   return (
     <CashierStateProvider>
       <SOWarningProvider>
-        <div className="min-h-screen bg-gray-50 flex">
+        <div className="min-h-screen bg-[var(--cashier-bg)] flex transition-colors duration-300">
           <CashierSidebar />
 
           <LayoutInner>{children}</LayoutInner>
@@ -232,6 +249,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
     <>
       <SessionWatcher />
       <CashierGuard />
+      <DarkModeApplier />
       {/* <LoadingOverlay /> */}
 
       <Suspense>
@@ -239,7 +257,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
       </Suspense>
       <div
         className={`${sidebarOpen ? "ml-60 lg:ml-72" : "ml-0 sm:ml-16 lg:ml-16"
-          } flex-1 flex flex-col transition-all duration-300 pt-12 sm:pt-16`}
+          } flex-1 flex flex-col transition-all duration-300 pt-12 sm:pt-16 bg-[var(--cashier-bg)]`}
       >
         <RouteChangeMonitor />
         {children}
