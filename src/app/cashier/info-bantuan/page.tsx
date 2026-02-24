@@ -14,6 +14,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { useAppVersion } from "../../hooks/useAppVersion";
+import { useAuth } from "../../contexts/AuthContext";
 
 export default function InfoBantuanPage({
   backHref,
@@ -21,10 +22,19 @@ export default function InfoBantuanPage({
   backHref?: string;
 }) {
   const { displayVersion, month, year } = useAppVersion();
+  const { user } = useAuth();
+
   const waNumber = "6285119988170";
-  const waMessage =
-    "Hallo+saya+hubungi+Tim+Support+karena+ada+kendala+di+aplikasi+Le+Kasira+Dawa...";
-  const waLink = `https://api.whatsapp.com/send/?phone=${waNumber}&text=${waMessage}`;
+  const waMessage = `Halo Tim Support, saya ingin melaporkan kendala pada aplikasi Le Kasira Dawa. Berikut adalah detail akun saya:
+
+  - Nama Akun: ${user?.username || "-"}
+  - Nama Pemilik Akun: ${user?.full_name || "-"}
+  - Role: ${user?.role || "-"}
+  Kendala: 
+
+  Mohon bantuannya untuk pengecekan lebih lanjut. Terima kasih.`;
+
+  const waLink = `https://api.whatsapp.com/send/?phone=${waNumber}&text=${encodeURIComponent(waMessage)}`;
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-800">
