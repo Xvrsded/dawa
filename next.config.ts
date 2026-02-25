@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: true,
   },
 
+  turbopack: {},
+
   images: {
     // Penting untuk hosting statis (tanpa image optimizer server)
     unoptimized: true,
