@@ -361,3 +361,53 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const { user, error } = await readAuthFromRequestPerUserAsync(req as any);
+    if (error || !user) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, message: "id purchase order wajib diisi" },
+        { status: 400 }
+      );
+    }
+
+    const pool = getPool();
+    const result = await pool.query(
+      `UPDATE purchase_order
+       SET archived = TRUE, updated_at = NOW()
+       WHERE id = $1 AND COALESCE(archived, FALSE) = FALSE
+       RETURNING id`,
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return NextResponse.json(
+        { success: false, message: "Purchase order tidak ditemukan atau sudah dihapus" },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({ success: true, message: "Purchase order berhasil dihapus dan masuk ke recycle bin" });
+  } catch (err: any) {
+    console.error("Error deleting purchase order:", err);
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Gagal menghapus purchase order",
+        error: err?.message || String(err),
+      },
+      { status: 500 }
+    );
+  }
+}

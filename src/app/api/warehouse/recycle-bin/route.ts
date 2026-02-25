@@ -42,6 +42,14 @@ async function getDeletedData(type: string) {
       FROM unit WHERE archived = TRUE
       ORDER BY updated_at DESC
     `,
+    purchase_order: `
+      SELECT
+        id, po_number as name, created_at, updated_at, archived,
+        'purchase_order' as data_type,
+        (SELECT COUNT(*) FROM purchase_order_item WHERE purchase_order_id = purchase_order.id) as item_count
+      FROM purchase_order WHERE archived = TRUE
+      ORDER BY updated_at DESC
+    `
   };
 
   if (!queries[type]) {
@@ -72,11 +80,13 @@ export async function GET(req: NextRequest) {
         suppliers,
         itemCategories,
         units,
+        purchaseOrders,
       ] = await Promise.all([
         getDeletedData('item'),
         getDeletedData('supplier'),
         getDeletedData('item_category'),
         getDeletedData('unit'),
+        getDeletedData('purchase_order'),
       ]);
 
       return NextResponse.json({
@@ -86,6 +96,7 @@ export async function GET(req: NextRequest) {
           supplier: suppliers,
           item_category: itemCategories,
           unit: units,
+          purchase_order: purchaseOrders,
         },
       });
     } else {
@@ -281,6 +292,13 @@ export async function DELETE(req: NextRequest) {
               `DELETE FROM unit WHERE id = $1`,
               [unitId]
           );
+      },
+      purchase_order: async (poId: string) => {
+        // Delete goods receipt first? If any. Usually archived purchase_order means it might have no active receipts or we just cascade delete. Wait, the user said "pastikan tidak ada permasalahan seperti cascade/table does not exist". We must be careful!
+        await client.query(`DELETE FROM goods_receipt_item WHERE goods_receipt_id IN (SELECT id FROM goods_receipt WHERE purchase_order_id = $1)`, [poId]);
+        await client.query(`DELETE FROM goods_receipt WHERE purchase_order_id = $1`, [poId]);
+        await client.query(`DELETE FROM purchase_order_item WHERE purchase_order_id = $1`, [poId]);
+        await client.query(`DELETE FROM purchase_order WHERE id = $1`, [poId]);
       }
     };
 
@@ -401,6 +419,12 @@ export async function PUT(req: NextRequest) {
         // But let's check consistent with category.
         // Usually we don't cascade archive from Unit -> Item.
         // So just restore unit.
+      },
+      purchase_order: async (poId: string) => {
+        await client.query(
+          `UPDATE purchase_order SET archived = FALSE, updated_at = NOW() WHERE id = $1`,
+          [poId]
+        );
       }
     };
 
