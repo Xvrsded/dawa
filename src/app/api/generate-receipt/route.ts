@@ -54,7 +54,7 @@ const INSTAGRAM_URL =
 
 // Konfigurasi ukuran dasar kertas struk
 const RECEIPT_WIDTH = 300;
-const RECEIPT_BASE_HEIGHT = 510; // dasarnya 500
+const RECEIPT_BASE_HEIGHT = 610; // dasarnya 500 + tambahan logo leeasy
 
 // Add height per product based on pattern analysis
 // 253 - 292 = 1 produk === 41
@@ -77,12 +77,12 @@ const calculateBaseHeightWithProducts = (itemsCount: number): number => {
 const calculateReceiptHeight = (payload: ReceiptPayload): number => {
   const itemsCount = payload.transaction?.items?.length || 0;
   let height = calculateBaseHeightWithProducts(itemsCount);
-  
+
   // Reduce height if no notes (notes section takes approximately 60-80px)
   if (!payload.notes) {
     height -= 60; // Kurangi height jika tidak ada notes
   }
-  
+
   // Tambah Height per order_type
   const orderTypeCategories = new Set();
   if (payload.transaction?.items) {
@@ -96,14 +96,14 @@ const calculateReceiptHeight = (payload: ReceiptPayload): number => {
       }
     });
   }
-  
+
   // Add height for order type categories
   if (orderTypeCategories.size === 1) {
     height += 105;
   } else if (orderTypeCategories.size === 2) {
     height += 100;
   }
-  
+
   // Tambah Height per item_category
   const itemTypeCategories = new Set();
   if (payload.transaction?.items) {
@@ -112,16 +112,16 @@ const calculateReceiptHeight = (payload: ReceiptPayload): number => {
       const priceType = item.item_type || 'NORMAL';
       const normalizedServiceType = String(serviceType).toUpperCase().trim();
       const normalizedPriceType = String(priceType).toUpperCase().trim();
-      
+
       // Create unique category key
       const categoryKey = `${normalizedServiceType}-${normalizedPriceType}`;
       itemTypeCategories.add(categoryKey);
     });
   }
-  
+
   // Calculate height based on specific combinations of item type categories
   const categories = Array.from(itemTypeCategories);
-  
+
   if (categories.length === 1) {
     // Kombinasi satuan:
     // 1️⃣ Normal Dine In → 185
@@ -129,7 +129,7 @@ const calculateReceiptHeight = (payload: ReceiptPayload): number => {
     // 3️⃣ Normal Take Away → 188
     // 4️⃣ Promo Take Away → 200
     const category = String(categories[0]);
-    
+
     if (category === 'DINE_IN-NORMAL') {
       height += 185; // Normal Dine In
     } else if (category === 'DINE_IN-PROMO') {
@@ -145,7 +145,7 @@ const calculateReceiptHeight = (payload: ReceiptPayload): number => {
     // Kombinasi Ber Dua - specific heights for each combination
     const category1 = String(categories[0]);
     const category2 = String(categories[1]);
-    
+
     // Map combinations to their specific heights
     const combinationHeights: Record<string, number> = {
       'DINE_IN-NORMAL,DINE_IN-PROMO': 213,  // sudah
@@ -161,7 +161,7 @@ const calculateReceiptHeight = (payload: ReceiptPayload): number => {
       'TAKE_AWAY-NORMAL,TAKE_AWAY-PROMO': 218, // sudah
       'TAKE_AWAY-PROMO,TAKE_AWAY-NORMAL': 218 // sudah
     };
-    
+
     const combinationKey = `${category1},${category2}`;
     height += combinationHeights[combinationKey] || 125; // Default fallback
   } else if (categories.length === 3) {
@@ -280,8 +280,8 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
   const promoSuffixRegex = /\s*\(Promo\)\s*$/i;
   const promoItemsCount = Array.isArray(payload.items)
     ? payload.items.filter((it) =>
-        promoSuffixRegex.test(String((it as any).name || ""))
-      ).length
+      promoSuffixRegex.test(String((it as any).name || ""))
+    ).length
     : 0;
   const extraPromoHeight = promoItemsCount * 14; // setiap label promo +12px kira-kira
 
@@ -319,7 +319,7 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
     });
     // Sedikit jarak di bawah logo sebelum judul
     cursorY -= logoDims.height - 1;
-  } catch {}
+  } catch { }
 
   cursorY += 15;
 
@@ -357,7 +357,7 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
       width: width - 40,
       align: "center",
     });
-  } catch {}
+  } catch { }
 
   const separator = () => {
     page.drawLine({
@@ -423,7 +423,7 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
   itemsToProcess.forEach((item: any, index: number) => {
     // Priority 1: Check order_type for service categorization (Dine In / Take Away)
     let serviceType = item.order_type || 'DINE_IN';
-    
+
     // Normalize service type values - handle uppercase format
     if (serviceType) {
       const normalizedType = String(serviceType).toUpperCase().trim();
@@ -440,10 +440,10 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
         serviceType = 'Dine In';
       }
     }
-    
+
     // Priority 2: Check item_type for price categorization (Normal / Promo)
     let priceType = item.item_type || 'NORMAL';
-    
+
     // Normalize price type values - handle uppercase format
     if (priceType) {
       const normalizedType = String(priceType).toUpperCase().trim();
@@ -453,31 +453,31 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
         priceType = 'Normal';
       }
     }
-    
+
     // Priority 3: Detect from product name patterns (fallback)
     if (!serviceType && item.name) {
       const productName = String(item.name).toLowerCase();
-      
+
       // Common patterns for Take Away items
       const takeAwayPatterns = [
         'takeaway', 'take away', 'bungkus', 'dibungkus',
         'dibawa', 'bawa', 'parcel', 'paket'
       ];
-      
+
       // Common patterns for Dine In items
       const dineInPatterns = [
         'makan di tempat', 'dine in', 'makan disini',
         'eat in', 'santap', 'duduk'
       ];
-      
-      const isTakeAway = takeAwayPatterns.some(pattern => 
+
+      const isTakeAway = takeAwayPatterns.some(pattern =>
         productName.includes(pattern)
       );
-      
-      const isDineIn = dineInPatterns.some(pattern => 
+
+      const isDineIn = dineInPatterns.some(pattern =>
         productName.includes(pattern)
       );
-      
+
       if (isTakeAway) {
         serviceType = 'Take Away';
       } else if (isDineIn) {
@@ -494,18 +494,18 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
         }
       }
     }
-    
+
     // Determine if it's a promo item based on price difference or name
     const normalUnitPrice = ensureNumber(item.normal_unit_price, ensureNumber(item.price));
     const promoUnitPrice = ensureNumber(item.promo_unit_price, ensureNumber(item.price));
     const unitDiscount = Math.max(0, normalUnitPrice - promoUnitPrice);
     const isPromo = unitDiscount > 0 || String(item.name || "").toLowerCase().includes('promo');
-    
+
     // Override priceType if promo detected
     if (isPromo) {
       priceType = 'Promo';
     }
-    
+
     if (groupedItems[serviceType] && groupedItems[serviceType][priceType]) {
       groupedItems[serviceType][priceType].push(item);
     }
@@ -514,7 +514,7 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
   // Render Ketanjang Belanjaan
   Object.entries(groupedItems).forEach(([serviceType, categories]) => {
     const hasItemsInCategory = Object.values(categories).some((items: ReceiptItem[]) => items.length > 0);
-    
+
     if (hasItemsInCategory) {
       // Category header Order Type
       cursorY -= 8;
@@ -535,7 +535,7 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
           });
           cursorY += 2;
 
-         // Render items in this category
+          // Render items in this category
           items.forEach((item: any) => {
             const qty = ensureNumber(item.qty);
             const unitPrice = ensureNumber(item.price);
@@ -549,10 +549,10 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
             // Check if this is a PROMO item type
             const isPromoItemType = String(item.item_type || '').toUpperCase() === 'PROMO';
             const posUnitDiscount = (item as any).unitDiscount;
-            
+
             // Use unitDiscount from POS for PROMO items, 0 for NORMAL items
             const unitDiscount = isPromoItemType ? (posUnitDiscount || 0) : 0;
-            
+
             // Calculate display price based on item_type
             let displayPrice;
             if (isPromoItemType) {
@@ -566,7 +566,7 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
             // total per-baris:
             // - NORMAL: qty x harga normal
             // - PROMO: qty x (harga normal - unitDiscount)
-            const lineTotal = isPromoItemType 
+            const lineTotal = isPromoItemType
               ? (normalUnitPrice - unitDiscount) * qty
               : normalUnitPrice * qty;
 
@@ -594,7 +594,7 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
             cursorY -= 8;
 
             const rawName = String(item.name || "");
-            const baseName = rawName; 
+            const baseName = rawName;
             page.drawText(baseName, {
               x: 20,
               y: cursorY,
@@ -710,7 +710,7 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
   const rawSubtotal = ensureNumber(transaction.subtotal || transaction.sub_total || payload.subtotal, 0);
   const rawDiscount = ensureNumber(transaction.discount || payload.discount, 0);
   const rawTotal = ensureNumber(transaction.total || payload.total, 0);
-  
+
   // Prioritize paid_amount which is correctly sent from POS
   const rawPaidAmount = ensureNumber(transaction.paid_amount || transaction.cashReceived || transaction.paidAmount || (payload as any).paid_amount || (payload as any).paidAmount, rawTotal);
   const rawChange = ensureNumber(transaction.change || payload.change, Math.max(0, rawPaidAmount - rawTotal));
@@ -720,7 +720,7 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
 
   // Diskon (opsional)
   if (rawDiscount > 0) {
-  cursorY -= 1;
+    cursorY -= 1;
 
     drawPaymentLine("Diskon:", formatter.format(rawDiscount));
   }
@@ -818,7 +818,7 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
   );
   cursorY -= 6;
   // Heading Payment dengan garis di atas dan bawah (mirip Produk)
-  separator();
+  // separator();
   cursorY -= 20;
 
   cursorY = drawTextBlock(
@@ -831,7 +831,39 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
     { width: width - 40, align: "center" }
   );
 
-  // separator();
+  separator();
+
+  try {
+    const easyLogoPath = path.join(
+      process.cwd(),
+      "public",
+      "images",
+      "le_easy_3.png"
+    );
+    const easyLogoBytes = await readFile(easyLogoPath);
+    const easyLogoImage = await pdfDoc.embedPng(easyLogoBytes);
+    const easyLogoScale = 0.4;
+    const easyLogoDims = easyLogoImage.scale(easyLogoScale);
+    page.drawImage(easyLogoImage, {
+      x: (width - easyLogoDims.width) / 2,
+      y: cursorY - easyLogoDims.height,
+      width: easyLogoDims.width,
+      height: easyLogoDims.height,
+    });
+    cursorY -= easyLogoDims.height + 14;
+
+    cursorY = drawTextBlock(
+      page,
+      "leeasy.id",
+      fontBold,
+      10,
+      20,
+      cursorY,
+      { width: width - 40, align: "center" }
+    );
+  } catch (error) {
+    console.error("Gagal meload logo leeasy:", error);
+  }
 
   const pdfBytes = await pdfDoc.save();
   const pdfBase64 = Buffer.from(pdfBytes).toString("base64");
@@ -841,7 +873,7 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
 export async function POST(request: NextRequest) {
   try {
     const raw = await request.json();
-    
+
     // Debug: Log the raw request body
     console.info("[PDF RECEIPT] Raw request body:", {
       hasTransaction: !!raw.transaction,
