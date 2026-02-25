@@ -8,6 +8,8 @@ import { CashierStateProvider, useCashierState } from "./StateContext";
 import { SOWarningProvider } from "./SOWarningContext";
 import WarningReportSO from "./components/Inventory/WarningReportSO";
 
+import OutletKeeperNightReportReminder from "./components/OutletKeeperNightReportReminder";
+
 import PrinterWarningModal from "./components/PrinterWarningModal";
 import { useAuth } from "../contexts/AuthContext";
 import {
@@ -42,6 +44,7 @@ export default function CashierLayout({ children }: { children: ReactNode }) {
           <LayoutInner>{children}</LayoutInner>
         </div>
         <WarningReportSO />
+        <OutletKeeperNightReportReminder />
       </SOWarningProvider>
     </CashierStateProvider>
   );
