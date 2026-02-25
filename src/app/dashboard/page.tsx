@@ -742,13 +742,13 @@ export default function DashboardPage() {
         key: "operasional",
         title: "Maintenance/Teknisi Ops",
         icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash", "Approval Management", "Reset Saldo Petty Cash"],
+        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash", "Reset Saldo Petty Cash"],
       },
       {
         key: "warehouse",
         title: "Warehouse",
         icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: ["Rekening Bank Penjualan Warehouse"],
+        items: ["Approval Management", "Rekening Bank Penjualan Warehouse"],
       },
       {
         key: "data-master",
@@ -905,6 +905,8 @@ export default function DashboardPage() {
           {currentPage === "warehouse" &&
             (currentSubPage === "Rekening Bank Penjualan Warehouse"
               ? "Warehouse / Rekening Bank Penjualan Warehouse"
+              : currentSubPage === "Approval Management"
+              ? "Warehouse / Approval Management"
               : "Warehouse")}
           {currentPage === "inventory" &&
             "Inventory Management"}
@@ -2167,8 +2169,6 @@ export default function DashboardPage() {
             <BankAccountsPage />
           ) : currentSubPage === "History Petty Cash" ? (
             <TopupHistoryPage />
-          ) : currentSubPage === "Approval Management" ? (
-            <ApprovalManagementPage />
           ) : currentSubPage === "Reset Saldo Petty Cash" ? (
             <HapusSaldoTeknisiPage />
           ) : (
@@ -2180,6 +2180,8 @@ export default function DashboardPage() {
         {currentPage === "warehouse" &&
           (currentSubPage === "Rekening Bank Penjualan Warehouse" ? (
             <WarehouseSaleBankAccountsPage />
+          ) : currentSubPage === "Approval Management" ? (
+            <ApprovalManagementPage />
           ) : (
             <div className="bg-white rounded-lg border border-[#e6eef7] p-6 text-sm text-[#6e7787]">
               Pilih menu di bagian Warehouse.
