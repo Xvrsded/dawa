@@ -93,26 +93,16 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
       [outlet.id, startDate, endDate]
     );
 
-    // Get latest stock opname for this outlet (all bahan baku categories)
-    const opnameRes = await pool.query(
-      `WITH latest_so AS (
-         SELECT so.id FROM stock_opname so
-         WHERE so.outlet_id = $1
-           AND so.status = 'success'
-           AND so.opname_type IN ('bahan_baku', 'besar_rutin', 'besar_khusus')
-         ORDER BY so.created_at DESC, so.created_at DESC
-         LIMIT 1
-       )
-       SELECT soi.item_id, soi.qty, soi.damaged FROM stock_opname_item soi
-       JOIN latest_so ls ON ls.id = soi.stock_opname_id`,
+    // Get latest real-time stock for this outlet
+    const outletStockRes = await pool.query(
+      `SELECT item_id, qty FROM outlet_stock
+       WHERE outlet_id = $1`,
       [outlet.id]
     );
-    const opnameStockMap = opnameRes.rows.reduce((acc, row) => {
+    const opnameStockMap = outletStockRes.rows.reduce((acc, row) => {
       const qty = Number(row.qty) || 0;
-      const damaged = Number(row.damaged) || 0;
-      // Filter out invalid item keys if any
       if (row.item_id) {
-        acc[row.item_id] = qty - damaged;
+        acc[row.item_id] = qty;
       }
       return acc;
     }, {} as Record<string, number>);
@@ -250,7 +240,7 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
   }
 
   const detailedItems = Object.values(detailedItemsMap).map((item: any) => {
-    const rekomendasiKirim = item.penggunaanMingguan * multiplier - item.sisaStokOpname;
+    const rekomendasiKirim = item.penggunaanMingguan * multiplier - item.stokGudang;
     const finalRekomendasi = Math.max(0, rekomendasiKirim);
 
     item.rekomendasiKirim = finalRekomendasi;
@@ -292,22 +282,40 @@ export async function GET(req: NextRequest) {
     const url = new URL(req.url);
     const multiplier = Number(url.searchParams.get("multiplier")) || 1.2;
 
-    // Define date ranges
-    const today = new Date();
-    const dayOfWeek = today.getDay();
-    const startOfWeek = new Date(today);
-    startOfWeek.setDate(today.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1));
-    startOfWeek.setHours(0, 0, 0, 0);
-    const endOfWeek = new Date(startOfWeek);
-    endOfWeek.setDate(startOfWeek.getDate() + 7);
+    const reqStartDate = url.searchParams.get("startDate");
+    const reqEndDate = url.searchParams.get("endDate");
 
-    const startOfLastWeek = new Date(startOfWeek);
-    startOfLastWeek.setDate(startOfWeek.getDate() - 7);
-    const endOfLastWeek = new Date(startOfWeek);
+    let startOfWeek: Date;
+    let endOfWeek: Date;
+    let startOfLastWeek: Date | null = null;
+    let endOfLastWeek: Date | null = null;
 
-    // Fetch data for both weeks
+    if (reqStartDate && reqEndDate) {
+      startOfWeek = new Date(reqStartDate);
+      startOfWeek.setHours(0, 0, 0, 0);
+      endOfWeek = new Date(reqEndDate);
+      endOfWeek.setHours(23, 59, 59, 999);
+    } else {
+      const today = new Date();
+      const dayOfWeek = today.getDay();
+      startOfWeek = new Date(today);
+      startOfWeek.setDate(today.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1));
+      startOfWeek.setHours(0, 0, 0, 0);
+      endOfWeek = new Date(startOfWeek);
+      endOfWeek.setDate(startOfWeek.getDate() + 7);
+
+      startOfLastWeek = new Date(startOfWeek);
+      startOfLastWeek.setDate(startOfWeek.getDate() - 7);
+      endOfLastWeek = new Date(startOfWeek);
+    }
+
+    // Fetch data for the requested period
     const currentWeekData = await calculateWarehouseForecast(startOfWeek, endOfWeek, primaryWarehouseId, multiplier);
-    const lastWeekData = await calculateWarehouseForecast(startOfLastWeek, endOfLastWeek, primaryWarehouseId, multiplier);
+
+    let lastWeekData = null;
+    if (startOfLastWeek && endOfLastWeek) {
+      lastWeekData = await calculateWarehouseForecast(startOfLastWeek, endOfLastWeek, primaryWarehouseId, multiplier);
+    }
 
     return NextResponse.json({
       success: true,
@@ -320,14 +328,16 @@ export async function GET(req: NextRequest) {
             endDate: new Date(endOfWeek.getTime() - 1).toISOString(),
           },
         },
-        last: {
-          summary: lastWeekData.summary,
-          details: lastWeekData.detailedItems,
-          dateRange: {
-            startDate: startOfLastWeek.toISOString(),
-            endDate: new Date(endOfLastWeek.getTime() - 1).toISOString(),
-          },
-        },
+        ...(lastWeekData && {
+          last: {
+            summary: lastWeekData.summary,
+            details: lastWeekData.detailedItems,
+            dateRange: {
+              startDate: startOfLastWeek!.toISOString(),
+              endDate: new Date(endOfLastWeek!.getTime() - 1).toISOString(),
+            },
+          }
+        }),
       },
     });
 

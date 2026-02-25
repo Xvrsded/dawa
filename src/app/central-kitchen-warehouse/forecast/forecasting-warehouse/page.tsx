@@ -36,7 +36,7 @@ interface DetailItem {
   id: string;
   bahanBaku: string;
   penggunaanMingguan: number;
-  sisaStokOpname: number;
+  stokGudang: number;
   rekomendasiKirim: number;
   unitBasic?: string | null;
 }
@@ -50,9 +50,11 @@ interface ForecastData {
 const ForecastDetailsTable = memo(function ForecastDetailsTable({
   loading,
   items,
+  isCustomDate,
 }: {
   loading: boolean;
   items: DetailItem[];
+  isCustomDate?: boolean;
 }) {
 
   return (
@@ -62,8 +64,12 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
           <tr>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">No</th>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Bahan Baku</th>
-            <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Penjualan Mingguan WH</th>
-            <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Sisa Stok Opname</th>
+            <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+              Total Penjualan WH
+              {isCustomDate && <span className="block text-[10px] text-emerald-600 mt-0.5">(Sesuai Tanggal)</span>}
+              {!isCustomDate && <span className="block text-[10px] text-blue-600 mt-0.5">(Mingguan)</span>}
+            </th>
+            <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Sisa Stok Realtime</th>
             <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Rekomendasi Belanja</th>
           </tr>
         </thead>
@@ -88,7 +94,7 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
                   )}
                 </td>
                 <td className="px-4 py-4 whitespace-nowrap text-sm text-center text-gray-600">
-                  {item.sisaStokOpname.toLocaleString('id-ID')}
+                  {item.stokGudang.toLocaleString('id-ID')}
                   {item.unitBasic && (
                     <span className="ml-1 text-gray-500">{item.unitBasic}</span>
                   )}
@@ -127,15 +133,10 @@ export default function ForecastingWarehousePage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [exportMode, setExportMode] = useState<'current_view' | 'all_sku' | 'critical_only'>('current_view');
   const [multiplier, setMultiplier] = useState(1.2);
+  const [customStartDate, setCustomStartDate] = useState("");
+  const [customEndDate, setCustomEndDate] = useState("");
   const formatRupiah = (value: number) =>
     new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
-
-  const formatDateRange = (startIso: string, endIso: string) => {
-    const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' };
-    const start = new Date(startIso).toLocaleDateString('id-ID', opts);
-    const end = new Date(endIso).toLocaleDateString('id-ID', opts);
-    return `${start} – ${end}`;
-  };
 
   const fetchData = useCallback(async () => {
     try {
@@ -143,6 +144,10 @@ export default function ForecastingWarehousePage() {
       setError(null);
       const params = new URLSearchParams();
       params.set('multiplier', String(multiplier));
+      if (customStartDate && customEndDate) {
+        params.set('startDate', customStartDate);
+        params.set('endDate', customEndDate);
+      }
       const res = await fetch(`/api/warehouse/forecasting-warehouse?${params.toString()}`);
       const json = await res.json();
       if (!res.ok || !json.success) {
@@ -154,7 +159,7 @@ export default function ForecastingWarehousePage() {
     } finally {
       setLoading(false);
     }
-  }, [multiplier]);
+  }, [multiplier, customStartDate, customEndDate]);
 
   useEffect(() => {
     fetchData();
@@ -190,6 +195,9 @@ export default function ForecastingWarehousePage() {
 
   const resetFilters = () => {
     setSearchTerm("");
+    setCustomStartDate("");
+    setCustomEndDate("");
+    setView("current");
   };
 
   const handleExportXlsx = () => {
@@ -218,8 +226,8 @@ export default function ForecastingWarehousePage() {
       return {
         "No": idx + 1,
         "SKU / Bahan Baku": item.bahanBaku,
-        "Penjualan Mingguan WH": item.penggunaanMingguan,
-        "Sisa Stok Opname": item.sisaStokOpname,
+        "Total Penjualan WH": item.penggunaanMingguan,
+        "Sisa Stok Realtime": item.stokGudang,
         "Rekomendasi Belanja": item.rekomendasiKirim,
       };
     });
@@ -244,31 +252,22 @@ export default function ForecastingWarehousePage() {
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
       <div className="max-w-full mx-auto space-y-6">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-0.5">
+          <div className="flex flex-col gap-0.5 mt-1 relative top-1">
             <h1 className="text-xl font-semibold text-gray-900 truncate">Forecast Warehouse</h1>
-            {data && (
-              <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full w-fit ${view === 'current'
-                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                  : 'bg-gray-100 text-gray-600 border border-gray-200'
-                }`}>
-                <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                {formatDateRange(data[view].dateRange.startDate, data[view].dateRange.endDate)}
-              </span>
-            )}
           </div>
-          <div className="flex-shrink-0 max-[450px]:hidden">
-            <div className="flex items-center border border-gray-300 rounded-lg p-0.5 bg-gray-100">
-              <button onClick={() => setView('current')} className={`px-3 py-1 text-sm sm:px-3 sm:text-sm font-semibold rounded-md transition-colors ${view === 'current' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:bg-gray-200'}`}>
-                <span className="sm:hidden">Ini</span>
-                <span className="hidden sm:inline truncate">Minggu Ini</span>
-              </button>
-              <button onClick={() => setView('last')} className={`px-3 py-1 text-sm sm:px-3 sm:text-sm font-semibold rounded-md transition-colors ${view === 'last' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:bg-gray-200'}`}>
-                <span className="sm:hidden">Lalu</span>
-                <span className="hidden sm:inline truncate">Minggu Lalu</span>
-              </button>
-            </div>
+          <div className="flex-shrink-0 flex items-center gap-2">
+            {!customStartDate && !customEndDate && (
+              <div className="flex items-center border border-gray-300 rounded-lg p-0.5 bg-gray-100 max-[450px]:hidden">
+                <button onClick={() => setView('current')} className={`px-3 py-1 text-sm sm:px-3 sm:text-sm font-semibold rounded-md transition-colors ${view === 'current' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:bg-gray-200'}`}>
+                  <span className="sm:hidden">Ini</span>
+                  <span className="hidden sm:inline truncate">Minggu Ini</span>
+                </button>
+                <button onClick={() => setView('last')} className={`px-3 py-1 text-sm sm:px-3 sm:text-sm font-semibold rounded-md transition-colors ${view === 'last' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:bg-gray-200'}`}>
+                  <span className="sm:hidden">Lalu</span>
+                  <span className="hidden sm:inline truncate">Minggu Lalu</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -284,6 +283,35 @@ export default function ForecastingWarehousePage() {
             <>
               <SummaryCard title="Total Kebutuhan Mingguan" value={formatRupiah(displayedData.summary.totalKebutuhanMingguan)} />
               <SummaryCard title="Total Rekomendasi Belanja" value={formatRupiah(displayedData.summary.totalRekomendasiKirim)} />
+
+              <div className="sm:col-span-2 lg:col-span-3 flex justify-start lg:justify-end">
+                <div className="flex flex-col items-start gap-1 bg-white p-3 rounded-lg border border-emerald-200 shadow-sm w-full lg:w-fit">
+                  <span className="text-[10px] sm:text-xs font-semibold text-emerald-700 px-1 uppercase tracking-wider">
+                    Atur Tanggal Penjualan Sendiri:
+                  </span>
+                  <div className="flex w-full items-center gap-2">
+                    <div className="flex flex-1 lg:flex-initial flex-col">
+                      <span className="text-[9px] text-gray-400 ml-1">Mulai Tanggal</span>
+                      <input
+                        type="date"
+                        value={customStartDate}
+                        onChange={e => { setCustomStartDate(e.target.value); setView('current'); }}
+                        className="px-2 py-1.5 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-gray-50 hover:bg-white transition-colors w-full"
+                      />
+                    </div>
+                    <span className="text-gray-400 text-sm mt-4">-</span>
+                    <div className="flex flex-1 lg:flex-initial flex-col">
+                      <span className="text-[9px] text-gray-400 ml-1">Sampai Tanggal</span>
+                      <input
+                        type="date"
+                        value={customEndDate}
+                        onChange={e => { setCustomEndDate(e.target.value); setView('current'); }}
+                        className="px-2 py-1.5 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-gray-50 hover:bg-white transition-colors w-full"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
             </>
           )}
         </div>
@@ -372,6 +400,7 @@ export default function ForecastingWarehousePage() {
             <ForecastDetailsTable
               loading={loading}
               items={filteredDetails}
+              isCustomDate={!!(customStartDate && customEndDate)}
             />
           </div>
 
