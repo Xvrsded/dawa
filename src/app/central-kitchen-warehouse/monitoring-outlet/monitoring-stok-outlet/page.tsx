@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 
 export default function MonitoringStokOutletPage() {
   const [rows, setRows] = useState<any[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
+  // Mulai dengan loading = true supaya loading tampil duluan sebelum data
+  const [loading, setLoading] = useState<boolean>(true);
+  const [isInitializing, setIsInitializing] = useState<boolean>(true);
   const [outletList, setOutletList] = useState<any[]>([]);
   const [selectedOutletIds, setSelectedOutletIds] = useState<string[]>([]);
   const [outletSearch, setOutletSearch] = useState("");
@@ -18,8 +20,6 @@ export default function MonitoringStokOutletPage() {
       if (!silent) setLoading(true);
 
       const params = new URLSearchParams();
-      // Jika hanya satu outlet dipilih, gunakan filter outlet_id di API.
-      // Jika 0 atau >1 outlet dipilih, ambil semua dari backend lalu filter di frontend.
       if (selectedOutletIds.length === 1) {
         params.set("outlet_id", selectedOutletIds[0]);
       }
@@ -42,10 +42,15 @@ export default function MonitoringStokOutletPage() {
     }
   };
 
-  // Fetch data estimate stok dari API
+  // Fetch data saat filter outlet berubah (bukan inisialisasi pertama)
+  const isFirstLoad = useRef(true);
   useEffect(() => {
-    // Jangan fetch sama sekali kalau belum ada outlet dipilih
     if (selectedOutletIds.length === 0) return;
+    // Skip fetch pertama kali karena data sudah di-set oleh detectOutletWithData
+    if (isFirstLoad.current) {
+      isFirstLoad.current = false;
+      return;
+    }
     fetchStock();
   }, [selectedOutletIds]);
 
@@ -58,19 +63,29 @@ export default function MonitoringStokOutletPage() {
 
     const detectOutletWithData = async () => {
       try {
+        setLoading(true);
         const res = await fetch("/api/warehouse/estimate-stok");
         if (!res.ok) return;
         const json = await res.json().catch(() => null);
         const data: any[] = Array.isArray(json?.data) ? json.data : [];
 
-        const outletIdsWithData = Array.from(
-          new Set(data.map((r: any) => String(r.outlet_id)).filter(id => id && id !== 'null'))
+        // Langsung set rows dari data ini — tidak perlu fetch kedua kali!
+        setRows(data);
+
+        // Hanya pilih outlet yang punya MINIMAL 1 item dengan sisa stok > 0
+        const outletIdsWithRealStock = Array.from(
+          new Set(
+            data
+              .filter((r: any) => {
+                const id = String(r.outlet_id);
+                const stock = Number(r.remaining_stock ?? 0);
+                return id && id !== 'null' && stock > 0;
+              })
+              .map((r: any) => String(r.outlet_id))
+          )
         );
 
-        if (outletIdsWithData.length === 0) return;
-
-        // Select SEMUA outlet yang terdaftar di outletList dan benar-benar punya data
-        const validIds = outletIdsWithData.filter(id =>
+        const validIds = outletIdsWithRealStock.filter(id =>
           outletList.some((o: any) => String(o.id) === id)
         );
 
@@ -79,13 +94,15 @@ export default function MonitoringStokOutletPage() {
           hasAutoSelected.current = true;
         }
       } catch {
-        // silent fail — user masih bisa pilih manual
+        // silent fail
+      } finally {
+        setIsInitializing(false);
+        setLoading(false);
       }
     };
 
     detectOutletWithData();
   }, [outletList]);
-
 
 
 
@@ -132,9 +149,7 @@ export default function MonitoringStokOutletPage() {
     fetchOutlets();
   }, []);
 
-
-
-  // Label tanggal sistem (hari ini) hanya untuk informasi tampilan, data tetap mengikuti backend
+  // Label tanggal sistem
   const systemDateLabel = new Date().toLocaleDateString("id-ID", {
     timeZone: "Asia/Jakarta",
     day: "2-digit",
@@ -167,6 +182,39 @@ export default function MonitoringStokOutletPage() {
     };
   }, [showOutletFilter]);
 
+  // ─── Loading Screen (saat inisialisasi pertama kali) ───────────────────────
+  const showFullPageLoading = isInitializing || (loading && rows.length === 0 && selectedOutletIds.length === 0);
+
+  if (showFullPageLoading) {
+    return (
+      <div className="p-4 sm:p-6 lg:p-8">
+        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6">
+          {/* Animated spinner */}
+          <div className="relative w-20 h-20">
+            <div className="absolute inset-0 rounded-full border-4 border-gray-100" />
+            <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-emerald-500 animate-spin" />
+            <div className="absolute inset-2 rounded-full border-4 border-transparent border-t-emerald-300 animate-spin" style={{ animationDuration: '1.5s', animationDirection: 'reverse' }} />
+          </div>
+
+          {/* Pulsing dots */}
+          <div className="flex items-center gap-2">
+            {[0, 1, 2].map((i) => (
+              <span
+                key={i}
+                className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-bounce"
+                style={{ animationDelay: `${i * 0.15}s` }}
+              />
+            ))}
+          </div>
+
+          <div className="text-center space-y-1">
+            <p className="text-base font-semibold text-gray-700">Memuat Estimate Stok BB</p>
+            <p className="text-sm text-gray-400">Sedang mengambil data dari semua outlet...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-4">
@@ -179,13 +227,11 @@ export default function MonitoringStokOutletPage() {
           <button
             type="button"
             onClick={() => {
-              // Saat membuka filter, sinkronkan pilihan sementara dengan pilihan aktif
               setTempSelectedOutletIds(selectedOutletIds);
               setShowOutletFilter((prev) => !prev);
             }}
             className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-[11px] sm:text-sm font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 whitespace-nowrap"
           >
-            {/* Label tombol: Filter Outlet + ringkasan pilihan */}
             <span className="mr-1">Filter Outlet</span>
             {selectedOutletIds.length === 0 ? (
               <span className="text-gray-500"></span>
@@ -211,7 +257,6 @@ export default function MonitoringStokOutletPage() {
                 Pilih Outlet
               </div>
               <div className="relative">
-                {/* Checkbox pilih semua di dalam search bar */}
                 <input
                   type="checkbox"
                   className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500 absolute left-2 top-1/2 -translate-y-1/2"
@@ -276,8 +321,8 @@ export default function MonitoringStokOutletPage() {
                                 type="checkbox"
                                 checked={checked}
                                 onClick={(e) => {
-                                  e.stopPropagation();      // ⛔ cegah bubble ke <li>
-                                  toggleTempOutlet(id);     // ✅ toggle DI SINI
+                                  e.stopPropagation();
+                                  toggleTempOutlet(id);
                                 }}
                                 readOnly
                                 className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500 flex-shrink-0"
@@ -303,7 +348,7 @@ export default function MonitoringStokOutletPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedOutletIds(tempSelectedOutletIds); // [] pun valid
+                    setSelectedOutletIds(tempSelectedOutletIds);
                     setShowOutletFilter(false);
                   }}
                   className="px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold shadow-sm border bg-emerald-500 border-emerald-600 text-white hover:bg-emerald-600"
@@ -323,10 +368,14 @@ export default function MonitoringStokOutletPage() {
           </div>
         </div>
 
-        {/* Panel stok per outlet */}
+        {/* Loading saat ganti filter outlet (bukan inisialisasi) */}
         {loading && selectedOutletIds.length > 0 ? (
-          <div className="mt-3 bg-neutral-primary-soft border border-neutral-200 rounded-lg p-4 text-center text-sm text-gray-500">
-            Memuat data stok outlet...
+          <div className="mt-3 flex flex-col items-center justify-center gap-3 py-10">
+            <div className="relative w-12 h-12">
+              <div className="absolute inset-0 rounded-full border-4 border-gray-100" />
+              <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-emerald-500 animate-spin" />
+            </div>
+            <p className="text-sm text-gray-500 animate-pulse">Memuat data stok...</p>
           </div>
         ) : selectedOutletIds.length === 0 ? (
           <div className="mt-3 bg-neutral-primary-soft border border-neutral-200 rounded-lg p-4 text-center text-sm text-gray-500">
@@ -344,17 +393,10 @@ export default function MonitoringStokOutletPage() {
             const outletName = outlet?.name || "(Tanpa nama)";
 
             const rawOutletRows = rows.filter((row: any) => {
-              if (String(row.outlet_id) !== String(outletId)) return false;
-
-              const cat = (row.item_category_name || "").toLowerCase();
-              const isBB =
-                cat.includes("bahan baku") ||
-                cat.includes("bb") ||
-                cat.includes("raw material") ||
-                cat === "ingredients"; // jaga-jaga bahasa inggris
-
-              return isBB;
+              // Hanya filter berdasarkan outlet_id, tampilkan semua item
+              return String(row.outlet_id) === String(outletId);
             });
+
 
             // Agregasi item yang duplikat (nama sama & satuan sama)
             const aggregatedMap = new Map();
@@ -362,7 +404,6 @@ export default function MonitoringStokOutletPage() {
               const name = (row.item_name || "(Tanpa nama)").trim();
               const unit = (row.unit_name || row.unit || "-").trim();
               const key = `${name.toLowerCase()}_${unit.toLowerCase()}`;
-
               const currentStock = Math.max(0, Number(row.remaining_stock ?? 0));
 
               if (aggregatedMap.has(key)) {
@@ -373,7 +414,6 @@ export default function MonitoringStokOutletPage() {
             });
 
             const outletRows = Array.from(aggregatedMap.values());
-            // Sort alphabet berdasarkan nama barang supaya rapi
             outletRows.sort((a: any, b: any) => a.item_name.localeCompare(b.item_name));
 
             return (
@@ -401,10 +441,7 @@ export default function MonitoringStokOutletPage() {
                     <tbody>
                       {outletRows.length === 0 ? (
                         <tr className="bg-white">
-                          <td
-                            colSpan={4}
-                            className="px-3 py-4 text-center text-gray-500"
-                          >
+                          <td colSpan={4} className="px-3 py-4 text-center text-gray-500">
                             Tidak ada data bahan baku stok untuk outlet ini.
                           </td>
                         </tr>
@@ -414,18 +451,10 @@ export default function MonitoringStokOutletPage() {
                             key={row.id || `${row.outlet_id || "-"}-${row.item_id || idx}`}
                             className="bg-white border-b last:border-b-0 border-neutral-200"
                           >
-                            <td className="px-3 py-2 text-center text-neutral-700">
-                              {idx + 1}
-                            </td>
-                            <td className="px-3 py-2 text-neutral-800">
-                              {row.item_name || "(Tanpa nama)"}
-                            </td>
-                            <td className="px-3 py-2 text-center text-neutral-800">
-                              {Number(row.remaining_stock ?? 0)}
-                            </td>
-                            <td className="px-3 py-2 text-center text-neutral-800">
-                              {row.unit_name || row.unit || "-"}
-                            </td>
+                            <td className="px-3 py-2 text-center text-neutral-700">{idx + 1}</td>
+                            <td className="px-3 py-2 text-neutral-800">{row.item_name || "(Tanpa nama)"}</td>
+                            <td className="px-3 py-2 text-center text-neutral-800">{Number(row.remaining_stock ?? 0)}</td>
+                            <td className="px-3 py-2 text-center text-neutral-800">{row.unit_name || row.unit || "-"}</td>
                           </tr>
                         ))
                       )}
