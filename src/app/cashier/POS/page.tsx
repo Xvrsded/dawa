@@ -26,10 +26,7 @@ import SaveStrukKasirAndCustomer from "../components/SaveStrukKasirAndCustomer";
 import PackagingUsedModal from "../components/PackagingUsedModal";
 import { loadPrinterSettings } from "../utils/printerUtilsUpdated";
 
-const SaveTransactionProgressModal = dynamic(
-  () => import("../components/SaveTransactionProgressModal"),
-  { ssr: false }
-);
+const SaveTransactionProgressModal = dynamic(() => import("../components/SaveTransactionProgressModal"), { ssr: false });
 
 interface ReceiptData {
   header: string;
