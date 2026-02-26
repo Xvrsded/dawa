@@ -88,7 +88,13 @@ export default function ResetStockOpnamePage() {
 
   const [scope, setScope] = useState<"all" | "outlet" | "warehouse">("all");
 
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [actionConfig, setActionConfig] = useState<{
+    type: "bulk" | "single";
+    id?: string;
+    name?: string;
+    scope: string;
+  } | null>(null);
+
   const [adminPassword, setAdminPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -142,16 +148,31 @@ export default function ResetStockOpnamePage() {
     fetchData();
   }, [scope]);
 
-  const openConfirm = () => {
+  const openBulkConfirm = () => {
     setAdminPassword("");
     setSubmitError(null);
     setSubmitSuccess(null);
-    setConfirmOpen(true);
+    setActionConfig({ type: "bulk", scope });
+  };
+
+  const openSingleConfirm = (row: AnyRow) => {
+    setAdminPassword("");
+    setSubmitError(null);
+    setSubmitSuccess(null);
+    const rowScope = row.scope || "outlet";
+    const name = rowScope === "outlet" ? row.outlet_name : row.warehouse_name;
+    const date = row.opname_date ? formatCell(row.opname_date) : formatCell(row.created_at);
+    setActionConfig({
+      type: "single",
+      id: row.id,
+      name: `${name} (${date})`,
+      scope: rowScope,
+    });
   };
 
   const closeConfirm = () => {
     if (submitting) return;
-    setConfirmOpen(false);
+    setActionConfig(null);
     setAdminPassword("");
     setSubmitError(null);
     setSubmitSuccess(null);
@@ -166,7 +187,11 @@ export default function ResetStockOpnamePage() {
       const res = await fetch("/api/admin/reset-stock-opname", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: adminPassword, scope }),
+        body: JSON.stringify({ 
+          password: adminPassword, 
+          scope: actionConfig?.scope || scope,
+          id: actionConfig?.type === "single" ? actionConfig.id : undefined
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) {
@@ -241,10 +266,11 @@ export default function ResetStockOpnamePage() {
                 {loading ? "Memuat..." : "Refresh"}
               </button>
               <button
-                onClick={openConfirm}
-                className="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-700 text-white cursor-pointer"
+                onClick={openBulkConfirm}
+                className="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-700 text-white cursor-pointer shadow-sm transition-colors flex items-center gap-2"
               >
-                Reset
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-trash-2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                Reset Bulk
               </button>
             </div>
           </div>
@@ -253,50 +279,70 @@ export default function ResetStockOpnamePage() {
         <div className="bg-white rounded-lg shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead className="bg-gray-50">
+              <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
                   {getColumns(rows.length > 0 ? rows[0] : null).map((k) => (
                     <th
                       key={k}
-                      className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500"
+                      className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider"
                     >
-                      {k}
+                      {k.replace(/_/g, " ")}
                     </th>
                   ))}
+                  {rows.length > 0 && (
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                      Aksi
+                    </th>
+                  )}
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white divide-y divide-gray-100">
                 {loading ? (
                   <tr>
                     <td
-                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length)}
-                      className="px-4 py-6 text-center text-sm font-semibold text-gray-800"
+                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length + 1)}
+                      className="px-4 py-12 text-center text-sm font-medium text-gray-500"
                     >
-                      Memuat data...
+                      <div className="flex flex-col items-center justify-center gap-2">
+                         <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                         Memuat data...
+                      </div>
                     </td>
                   </tr>
                 ) : rows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length)}
-                      className="px-4 py-6 text-center text-sm font-semibold text-gray-800"
+                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length + 1)}
+                      className="px-4 py-12 text-center text-sm font-medium text-gray-500"
                     >
-                      Tidak ada data
+                      <div className="flex flex-col items-center justify-center gap-2">
+                         <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-300"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" x2="15" y1="15" y2="15"/></svg>
+                         Tidak ada data
+                      </div>
                     </td>
                   </tr>
                 ) : (
                   rows.map((r, idx) => (
-                    <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                    <tr key={idx} className="hover:bg-blue-50/50 transition-colors">
                       {getColumns(rows[0]).map((k) => (
                         <td
                           key={k}
                           className={`px-4 py-3 whitespace-nowrap text-sm text-gray-700 ${
-                            k === "id" || k.endsWith("_id") ? "font-mono text-gray-500" : ""
+                            k === "id" || k.endsWith("_id") ? "font-mono text-gray-500 text-xs" : ""
                           }`}
                         >
                           {formatCell(r?.[k])}
                         </td>
                       ))}
+                      <td className="px-4 py-3 whitespace-nowrap text-right text-sm">
+                         <button
+                           onClick={() => openSingleConfirm(r)}
+                           className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors border border-red-200"
+                         >
+                           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                           Hapus
+                         </button>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -305,52 +351,79 @@ export default function ResetStockOpnamePage() {
           </div>
         </div>
 
-        {confirmOpen && (
-          <div className="fixed inset-0 z-[10005] flex items-center justify-center bg-black/60">
-            <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md text-gray-800">
-              <h3 className="text-lg font-semibold">Konfirmasi Reset Stock Opname</h3>
-              <p className="text-sm text-gray-600 mt-2">
-                Target reset: <span className="font-semibold">{scope}</span>
-                <br />
-                Total data yang akan dihapus: <span className="font-semibold">{String(targetCount)}</span>
-              </p>
+        {actionConfig && (
+          <div className="fixed inset-0 z-[10005] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+            <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-md text-gray-800 border border-gray-100">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-red-600"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold">Konfirmasi Reset</h3>
+                  <p className="text-sm text-gray-500 leading-tight">
+                    Tindakan ini tidak dapat dibatalkan
+                  </p>
+                </div>
+              </div>
 
-              <div className="mt-4">
+              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200 mb-4">
+                {actionConfig.type === "bulk" ? (
+                  <p className="text-sm text-gray-700">
+                    Target reset bulk: <span className="font-bold text-gray-900 uppercase">{actionConfig.scope}</span>
+                    <br />
+                    Total data yang akan dihapus: <span className="font-bold text-red-600">{String(targetCount)}</span>
+                  </p>
+                ) : (
+                  <p className="text-sm text-gray-700">
+                    Anda akan menghapus <span className="font-bold text-red-600">SATU</span> data Stock Opname permanen:
+                    <br/><br/>
+                    <span className="font-bold text-gray-900 bg-white px-2 py-1 rounded border shadow-sm block mt-1">
+                      {actionConfig.name} <span className="text-gray-400 text-xs font-mono">({actionConfig.id})</span>
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              <div>
                 <label className="text-sm font-semibold text-gray-800">Password Akun Login</label>
                 <input
                   type="password"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
-                  className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="mt-2 w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white transition-colors"
                   placeholder="Masukkan password akun yang sedang login..."
                 />
               </div>
 
               {submitError && (
-                <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                  {submitError}
+                <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 flex gap-2">
+                  <span className="font-bold">Error:</span> {submitError}
                 </div>
               )}
               {submitSuccess && (
-                <div className="mt-3 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
-                  {submitSuccess}
+                <div className="mt-3 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700 flex gap-2">
+                  <span className="font-bold">Sukses:</span> {submitSuccess}
                 </div>
               )}
 
-              <div className="mt-6 flex justify-end gap-3">
+              <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-gray-100">
                 <button
                   onClick={closeConfirm}
                   disabled={submitting}
-                  className="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-lg border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold disabled:opacity-50 transition-colors"
                 >
                   Batal
                 </button>
                 <button
                   onClick={doReset}
                   disabled={submitting || !adminPassword}
-                  className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 shadow-sm text-white text-sm font-bold disabled:opacity-50 transition-all flex items-center justify-center min-w-[120px]"
                 >
-                  {submitting ? "Memproses..." : "Ya, Reset"}
+                  {submitting ? (
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                  ) : (
+                    actionConfig.type === "bulk" ? "Ya, Reset Bulk" : "Ya, Hapus"
+                  )}
                 </button>
               </div>
             </div>
