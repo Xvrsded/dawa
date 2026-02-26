@@ -32,6 +32,7 @@ export async function GET(req: Request) {
         LEFT JOIN stock_opname_session sos ON so.stock_opname_session_id = sos.id
         WHERE so.outlet_id = $1
           AND so.status = 'success'
+          AND COALESCE(so.archived, FALSE) = FALSE
           AND cat.code = $2
         ORDER BY cat.code, sos.opname_date DESC, so.created_at DESC
       )
@@ -121,3 +122,30 @@ export async function GET(req: Request) {
   }
 }
 
+export async function DELETE(req: Request) {
+  try {
+    const url = new URL(req.url);
+    const stockOpnameId = url.searchParams.get("id");
+    
+    if (!stockOpnameId) {
+      return NextResponse.json(
+        { success: false, message: "ID stock opname wajib diisi" },
+        { status: 400 }
+      );
+    }
+
+    const pool = getPool();
+    await pool.query(
+      `UPDATE stock_opname SET archived = TRUE, updated_at = NOW() WHERE id = $1`,
+      [stockOpnameId]
+    );
+
+    return NextResponse.json({ success: true, message: "Berhasil memindahkan laporan SO ke Recycle Bin" });
+  } catch (error: any) {
+    console.error("Error in DELETE /api/warehouse/monitor-so-outlet:", error);
+    return NextResponse.json(
+      { success: false, message: "Gagal menghapus", error: error?.message },
+      { status: 500 }
+    );
+  }
+}
