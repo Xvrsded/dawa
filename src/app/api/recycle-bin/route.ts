@@ -117,7 +117,9 @@ async function getDeletedData(type: string) {
         COALESCE((
           SELECT json_agg(json_build_object(
             'item_name', i.name,
-            'qty', wsi.qty
+            'qty', wsi.qty,
+            'price', wsi.unit_price,
+            'total', wsi.total_price
           ))
           FROM warehouse_sale_item wsi
           JOIN item i ON i.id = wsi.item_id
