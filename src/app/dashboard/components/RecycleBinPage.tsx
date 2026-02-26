@@ -271,6 +271,12 @@ export default function RecycleBinPage() {
         items: [{ label: 'Variabel L/R', count: item.variable_count || 0 }],
         deleteOrder: '1. Variabel L/R → 2. Laporan',
       },
+      attendance: {
+        type: 'Absensi',
+        icon: '👤',
+        items: [],
+        deleteOrder: 'Langsung dihapus permanen',
+      },
 
       // item_category moved to warehouse recycle bin
     };

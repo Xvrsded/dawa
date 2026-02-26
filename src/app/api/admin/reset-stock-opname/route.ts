@@ -151,6 +151,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => ({}));
     const password = typeof body?.password === "string" ? body.password : "";
+    const idParam = typeof body?.id === "string" ? body.id : null;
     const scopeParam = String(body?.scope || "all").toLowerCase().trim();
     const scope =
       scopeParam === "outlet" || scopeParam === "warehouse" || scopeParam === "all"
@@ -187,15 +188,34 @@ export async function POST(req: NextRequest) {
       `
     );
 
-    if (scope === "outlet" || scope === "all") {
-      await client.query(`DELETE FROM stock_opname_item`);
-      await client.query(`DELETE FROM stock_opname`);
-      await client.query(`DELETE FROM stock_opname_session`);
-    }
+    if (idParam) {
+      if (scope === "outlet") {
+        await client.query(`DELETE FROM stock_opname_item WHERE stock_opname_id = $1`, [idParam]);
+        await client.query(`DELETE FROM stock_opname WHERE id = $1`, [idParam]);
+        // Clean up orphaned session if any
+        await client.query(`DELETE FROM stock_opname_session WHERE id NOT IN (SELECT stock_opname_session_id FROM stock_opname)`);
+      } else if (scope === "warehouse") {
+        await client.query(`DELETE FROM stock_opname_warehouse_item WHERE stock_opname_warehouse_id = $1`, [idParam]);
+        await client.query(`DELETE FROM stock_opname_warehouse WHERE id = $1`, [idParam]);
+      } else {
+        // try both
+        await client.query(`DELETE FROM stock_opname_item WHERE stock_opname_id = $1`, [idParam]);
+        await client.query(`DELETE FROM stock_opname WHERE id = $1`, [idParam]);
+        await client.query(`DELETE FROM stock_opname_warehouse_item WHERE stock_opname_warehouse_id = $1`, [idParam]);
+        await client.query(`DELETE FROM stock_opname_warehouse WHERE id = $1`, [idParam]);
+        await client.query(`DELETE FROM stock_opname_session WHERE id NOT IN (SELECT stock_opname_session_id FROM stock_opname)`);
+      }
+    } else {
+      if (scope === "outlet" || scope === "all") {
+        await client.query(`DELETE FROM stock_opname_item`);
+        await client.query(`DELETE FROM stock_opname`);
+        await client.query(`DELETE FROM stock_opname_session`);
+      }
 
-    if (scope === "warehouse" || scope === "all") {
-      await client.query(`DELETE FROM stock_opname_warehouse_item`);
-      await client.query(`DELETE FROM stock_opname_warehouse`);
+      if (scope === "warehouse" || scope === "all") {
+        await client.query(`DELETE FROM stock_opname_warehouse_item`);
+        await client.query(`DELETE FROM stock_opname_warehouse`);
+      }
     }
 
     await client.query("COMMIT");
