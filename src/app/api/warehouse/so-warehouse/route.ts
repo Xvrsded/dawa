@@ -31,19 +31,48 @@ export async function GET(req: NextRequest) {
       [user.id]
     );
 
-    if (!Array.isArray(waList) || waList.length === 0) {
-      return NextResponse.json(
-        {
-          success: false,
-          error:
-            "User belum dikonfigurasi di warehouse_admin, sehingga tidak ada gudang yang bisa digunakan untuk stock opname.",
-        },
-        { status: 400 }
-      );
-    }
+    const role = String((user as any)?.role || "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
 
-    const waRow = waList[0] as any;
-    const resolvedWarehouseId = String(waRow.warehouse_id);
+    // Default behavior: gunakan mapping warehouse_admin jika ada.
+    // Fallback: untuk kebutuhan halaman riwayat (read-only) di dashboard,
+    // izinkan user non-outlet tanpa mapping untuk melihat riwayat gudang default.
+    let resolvedWarehouseId = "";
+    if (Array.isArray(waList) && waList.length > 0) {
+      const waRow = waList[0] as any;
+      resolvedWarehouseId = String(waRow.warehouse_id);
+    } else {
+      const isOutletUser = role.includes("outlet") || role.includes("penjaga");
+      if (isOutletUser) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              "User belum dikonfigurasi di warehouse_admin, sehingga tidak ada gudang yang bisa digunakan untuk stock opname.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const wh = await query(
+        `SELECT id
+           FROM warehouse
+          WHERE COALESCE(archived, FALSE) = FALSE
+          ORDER BY created_at ASC NULLS LAST, id ASC
+          LIMIT 1`
+      );
+
+      if (!Array.isArray(wh) || wh.length === 0 || !(wh[0] as any).id) {
+        return NextResponse.json(
+          { success: false, error: "Gudang belum tersedia." },
+          { status: 400 }
+        );
+      }
+
+      resolvedWarehouseId = String((wh[0] as any).id);
+    }
 
     if (id) {
       const headers = await query(

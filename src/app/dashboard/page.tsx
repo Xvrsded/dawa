@@ -4,6 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { useAuth } from "../contexts/AuthContext";
 import { useRouter } from "next/navigation";
+import RiwayatOutletPage from "../central-kitchen-warehouse/transaksi-outlet/page";
+import { CashierStateProvider } from "../central-kitchen-warehouse/StateContext";
+import OrderSupplierListPage from "../central-kitchen-warehouse/inventory/order-supplier-list/page";
+import RiwayatStockOpnamePage from "../central-kitchen-warehouse/inventory/riwayat/page";
 import ProductListPage from "./components/ProductListPage";
 import CategoryPage from "./components/CategoryPage";
 import PackagePage from "./components/PackagePage";
@@ -308,8 +312,13 @@ export default function DashboardPage() {
 
       if (data.expanded) setExpanded(data.expanded);
       if (data.currentPage) setCurrentPage(data.currentPage);
-      if (typeof data.currentSubPage === "string")
-        setCurrentSubPage(data.currentSubPage);
+      if (typeof data.currentSubPage === "string") {
+        setCurrentSubPage(
+          data.currentSubPage === "Transaction"
+            ? "Transaksi Outlet"
+            : data.currentSubPage
+        );
+      }
       if (typeof data.activeTab === "string") setActiveTab(data.activeTab);
     } catch {
       // ignore corrupted storage
@@ -696,7 +705,9 @@ export default function DashboardPage() {
         title: "Transaksi & Pembayaran",
         icon: <ReceiptIcon className="w-5 h-5" />,
         items: [
-          "Transaction",
+          "Transaksi Outlet",
+          "Transaksi Warehouse",
+          "Transaksi Ke Supplier",
         ],
       },
       {
@@ -748,7 +759,11 @@ export default function DashboardPage() {
         key: "warehouse",
         title: "Warehouse",
         icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: ["Approval Management", "Rekening Bank Penjualan Warehouse"],
+        items: [
+          "Approval Management",
+          "Rekening Bank Penjualan Warehouse",
+          "Riwayat Stock Opname",
+        ],
       },
       {
         key: "data-master",
@@ -840,8 +855,14 @@ export default function DashboardPage() {
             currentSubPage?.startsWith("Pendapatan/Pengeluaran:") &&
             `Income & Expense / ${currentSubPage.split(":")[1]}`}
           {currentPage === "transaksi" &&
-            currentSubPage === "Transaction" &&
-            "Transaksi & Pembayaran / Transaction"}
+            currentSubPage === "Transaksi Outlet" &&
+            "Transaksi & Pembayaran / Transaksi Outlet"}
+          {currentPage === "transaksi" &&
+            currentSubPage === "Transaksi Warehouse" &&
+            "Transaksi & Pembayaran / Transaksi Warehouse"}
+          {currentPage === "transaksi" &&
+            currentSubPage === "Transaksi Ke Supplier" &&
+            "Transaksi & Pembayaran / Transaksi Ke Supplier"}
           {currentPage === "pelanggan" &&
             (currentSubPage === "Tipe Pelanggan"
               ? "Pelanggan / Tipe Pelanggan"
@@ -907,6 +928,8 @@ export default function DashboardPage() {
               ? "Warehouse / Rekening Bank Penjualan Warehouse"
               : currentSubPage === "Approval Management"
               ? "Warehouse / Approval Management"
+              : currentSubPage === "Riwayat Stock Opname"
+              ? "Warehouse / Riwayat Stock Opname"
               : "Warehouse")}
           {currentPage === "inventory" &&
             "Inventory Management"}
@@ -1616,7 +1639,7 @@ export default function DashboardPage() {
                     className="text-xs text-[#1283e3] hover:underline"
                     onClick={() => {
                       setCurrentPage("transaksi");
-                      setCurrentSubPage("Transaction");
+                      setCurrentSubPage("Transaksi Outlet");
                     }}
                   >
                     Lihat Semua
@@ -1976,8 +1999,25 @@ export default function DashboardPage() {
             />
           )}
         {currentPage === "transaksi" &&
-          currentSubPage === "Transaction" && (
+          currentSubPage === "Transaksi Outlet" && (
             <TransactionPage />
+          )}
+        {currentPage === "transaksi" &&
+          currentSubPage === "Transaksi Warehouse" && (
+            <div className="space-y-3">
+              <div className="bg-white rounded-lg border border-[#e6eef7] px-4 py-3">
+                <div className="text-base font-semibold text-[#111827]">
+                  Transaksi Warehouse
+                </div>
+              </div>
+              <RiwayatOutletPage />
+            </div>
+          )}
+        {currentPage === "transaksi" &&
+          currentSubPage === "Transaksi Ke Supplier" && (
+            <CashierStateProvider>
+              <OrderSupplierListPage />
+            </CashierStateProvider>
           )}
         {/* Laporan routes */}
         {currentPage === "laporan" &&
@@ -2182,6 +2222,8 @@ export default function DashboardPage() {
             <WarehouseSaleBankAccountsPage />
           ) : currentSubPage === "Approval Management" ? (
             <ApprovalManagementPage />
+          ) : currentSubPage === "Riwayat Stock Opname" ? (
+            <RiwayatStockOpnamePage />
           ) : (
             <div className="bg-white rounded-lg border border-[#e6eef7] p-6 text-sm text-[#6e7787]">
               Pilih menu di bagian Warehouse.

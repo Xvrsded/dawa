@@ -601,7 +601,7 @@ export default function TransactionPage() {
           background-color: #cbd5e1;
         }
       `}</style>
-      <div className="text-xl font-semibold text-[#1d2430] mb-2">Transaksi</div>
+      <div className="text-xl font-semibold text-[#1d2430] mb-2">Transaksi Outlet</div>
 
       <div className="bg-white rounded-xl border border-[#e6eef7] p-5 mb-4 shadow-sm relative z-40">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">

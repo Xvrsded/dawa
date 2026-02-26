@@ -782,7 +782,7 @@ export default function OrderSupplierListPage() {
     <div className="min-h-screen w-full bg-gray-100 p-4 sm:p-6 lg:p-8 flex flex-col">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
         <h1 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">
-          Order Supplier List
+          Transaksi Ke Supplier
         </h1>
         <button
           type="button"

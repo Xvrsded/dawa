@@ -291,7 +291,7 @@ export default function RiwayatOutletPage() {
   const fetchWarehouseSales = async () => {
     setWarehouseSalesLoading(true);
     try {
-      const resHist = await fetch("/api/warehouse-transaction-history");
+      const resHist = await fetch("/api/warehouse/admin-transaction-history");
       const jsonHist = await resHist.json().catch(() => ({}));
 
       if (resHist.ok && jsonHist.success && Array.isArray(jsonHist.data)) {
