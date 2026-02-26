@@ -41,6 +41,11 @@ export default function BulkImportPage() {
     const [isParsing, setIsParsing] = useState(false);
     const [isImporting, setIsImporting] = useState(false);
     const [progress, setProgress] = useState(0);
+    const [appAlert, setAppAlert] = useState<{
+        title: string;
+        message: string;
+        type: "success" | "error" | "warning";
+    } | null>(null);
 
     const [outlets, setOutlets] = useState<any[]>([]);
     const [dbItems, setDbItems] = useState<any[]>([]);
@@ -181,20 +186,25 @@ export default function BulkImportPage() {
 
     const parseExcelDate = (excelDate: string | number) => {
         if (!excelDate) return new Date().toISOString();
-        // Kalau angka (serial Excel format datetime)
+
+        let y: number, m: number, d: number;
+
         if (typeof excelDate === "number") {
             const parsed = XLSX.SSF.parse_date_code(excelDate);
-            return new Date(
-                parsed.y,
-                parsed.m - 1,
-                parsed.d,
-                parsed.H || 0,
-                parsed.M || 0,
-                parsed.S || 0
-            ).toISOString();
+            y = parsed.y;
+            m = parsed.m - 1;
+            d = parsed.d;
+        } else {
+            const date = new Date(excelDate);
+            y = date.getFullYear();
+            m = date.getMonth();
+            d = date.getDate();
         }
-        // Kalau text, misal "2-Feb-26"
-        return new Date(excelDate).toISOString();
+
+        // PERBAIKAN BUG TANGGAL MUNDUR:
+        // Set ke jam 1:00:00 UTC (Sama persis dengan jam 08:00 Pagi WIB)
+        // Memastikan record di Riwayat baik server Vercel (UTC) maupun User (WIB) membaca HARI YANG SAMA persis.
+        return new Date(Date.UTC(y, m, d, 1, 0, 0)).toISOString();
     };
 
     const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -310,9 +320,10 @@ export default function BulkImportPage() {
             const group = updatedGroups[i];
 
             // Lewati kalau item ada yang UNKNOWN
-            if (group.items.some((it) => it.item_id === "UNKNOWN")) {
+            const unknownItems = group.items.filter((it) => it.item_id === "UNKNOWN");
+            if (unknownItems.length > 0) {
                 group.status = "error";
-                group.errorMessage = "Ada barang yang tidak dikenali sistem";
+                group.errorMessage = `Barang tidak dikenal: ${unknownItems.map(it => it.name).join(", ")}. Solusi: Pastikan ejaan nama barang di file Excel dan Master Barang aplikasi sama persis.`;
                 setImportGroups([...updatedGroups]);
                 continue;
             }
@@ -341,13 +352,28 @@ export default function BulkImportPage() {
                     body: JSON.stringify(payload),
                 });
 
-                const json = await res.json().catch(() => ({}));
+                const textRes = await res.text();
+                let json: any = {};
+                try {
+                    json = JSON.parse(textRes);
+                } catch (e) {
+                    console.warn("Gagal parse respon server. Respon mentah:", textRes);
+                }
+
                 if (res.ok && json.success) {
                     group.status = "success";
                 } else {
                     group.status = "error";
-                    group.errorMessage = json.message || "Gagal import transaksi";
-                    console.error("Gagal import:", json);
+
+                    // Simple logic as requested by user for non-technical users
+                    if (json.errorCode === "STOCK_ZERO" || json.errorCode === "STOCK_INSUFFICIENT" || (json.message && json.message.toLowerCase().includes("stok"))) {
+                        group.errorMessage = "Ada stok yang tidak mencukupi, silahkan update stok terlebih dahulu";
+                    } else if (json.errorCode === "DUPLICATE_IMPORT" || (json.message && json.message.toLowerCase().includes("duplikat"))) {
+                        group.errorMessage = "File ini sudah diimport (Data Ganda). Sistem menolaknya untuk mencegah double stok.";
+                    } else {
+                        group.errorMessage = json.message || (res.status === 500 ? "Terjadi kesalahan internal pada server (500)" : "Gagal import transaksi");
+                    }
+                    console.warn("Detail Gagal import untuk debugging:", json.message ? json : textRes);
                 }
             } catch (err: any) {
                 group.status = "error";
@@ -359,7 +385,30 @@ export default function BulkImportPage() {
         }
 
         setIsImporting(false);
-        alert("Proses Import Selesai!");
+
+        // Pengecekan ada yang gagal / sukses semua
+        const hasError = updatedGroups.some((g) => g.status === "error");
+        const hasSuccess = updatedGroups.some((g) => g.status === "success");
+
+        if (hasError && hasSuccess) {
+            setAppAlert({
+                title: "Import Selesai dengan Beberapa Kendala",
+                message: "Proses Import Selesai, namun ada beberapa transaksi yang GAGAL. Silakan periksa pesan error bertanda merah sebelum mencoba lagi!",
+                type: "warning"
+            });
+        } else if (hasError && !hasSuccess) {
+            setAppAlert({
+                title: "Import Gagal Total",
+                message: "Semua transaksi GAGAL diimport. Silakan periksa pesan error bertanda merah.",
+                type: "error"
+            });
+        } else {
+            setAppAlert({
+                title: "Import Berhasil",
+                message: "Semua transaksi Berhasil diimport!",
+                type: "success"
+            });
+        }
     };
 
     return (
@@ -485,9 +534,16 @@ export default function BulkImportPage() {
                                                 <td className="px-4 py-3">
                                                     {group.items.length} Barang
                                                     {hasUnknownItem && (
-                                                        <div className="text-xs text-red-500 flex items-center mt-1">
-                                                            <AlertCircle className="w-3 h-3 mr-1" />
-                                                            Ada barang tidak valid
+                                                        <div className="text-[10px] text-red-600 flex flex-col mt-1.5 font-medium bg-red-50 p-1.5 rounded border border-red-100 shadow-sm w-full max-w-[200px]">
+                                                            <div className="flex items-center mb-1 font-semibold text-red-700">
+                                                                <AlertCircle className="w-3 h-3 mr-1" />
+                                                                <span>Barang tidak valid:</span>
+                                                            </div>
+                                                            <div className="pl-4 flex flex-col gap-0.5">
+                                                                {group.items.filter(it => it.item_id === "UNKNOWN").map((it, i) => (
+                                                                    <div key={i} className="truncate" title={it.name}>- {it.name}</div>
+                                                                ))}
+                                                            </div>
                                                         </div>
                                                     )}
                                                 </td>
@@ -507,13 +563,13 @@ export default function BulkImportPage() {
                                                             </span>
                                                         )}
                                                         {group.status === "error" && (
-                                                            <div className="group relative flex justify-center cursor-help">
-                                                                <span className="inline-flex items-center px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium">
+                                                            <div className="flex flex-col items-center justify-center">
+                                                                <span className="inline-flex items-center px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium mb-1">
                                                                     <AlertCircle className="w-3 h-3 mr-1" /> Gagal
                                                                 </span>
-                                                                <div className="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 hidden group-hover:block w-48 p-2 bg-gray-800 text-white text-xs rounded shadow-lg text-center z-10">
+                                                                <span className="text-[10px] text-red-500 text-center max-w-[150px] leading-tight">
                                                                     {group.errorMessage}
-                                                                </div>
+                                                                </span>
                                                             </div>
                                                         )}
                                                     </div>
@@ -527,6 +583,39 @@ export default function BulkImportPage() {
                     </div>
                 )}
             </div>
+
+            {/* Custom Modal Alert */}
+            {appAlert && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+                    <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 duration-200">
+                        <div className={`p-6 text-center ${appAlert.type === "success" ? "bg-green-50" :
+                            appAlert.type === "warning" ? "bg-yellow-50" : "bg-red-50"
+                            }`}>
+                            <div className={`mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-4 shadow-sm ${appAlert.type === "success" ? "bg-green-100 text-green-600" :
+                                appAlert.type === "warning" ? "bg-yellow-100 text-yellow-600" : "bg-red-100 text-red-600"
+                                }`}>
+                                {appAlert.type === "success" && <CheckCircle className="w-8 h-8" />}
+                                {appAlert.type === "warning" && <AlertCircle className="w-8 h-8" />}
+                                {appAlert.type === "error" && <AlertCircle className="w-8 h-8" />}
+                            </div>
+                            <h3 className="text-xl font-bold text-gray-900 mb-2">
+                                {appAlert.title}
+                            </h3>
+                            <p className="text-gray-600 leading-relaxed mb-6 text-sm">
+                                {appAlert.message}
+                            </p>
+                            <button
+                                onClick={() => setAppAlert(null)}
+                                className={`w-full py-3 px-4 rounded-xl font-semibold transition-all transform active:scale-[0.98] shadow-sm ${appAlert.type === "success" ? "bg-green-600 hover:bg-green-700 text-white" :
+                                    appAlert.type === "warning" ? "bg-yellow-500 hover:bg-yellow-600 text-white" : "bg-red-600 hover:bg-red-700 text-white"
+                                    }`}
+                            >
+                                Mengerti
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

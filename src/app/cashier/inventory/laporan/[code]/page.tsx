@@ -2506,21 +2506,12 @@ export default function DynamicLaporanPage() {
 
                 return (
                   <button
-                    key={category.id}
+                    key={category.code}
                     onClick={() => {
-                      // Check if there's unsaved data
-                      if (hasUnsavedData()) {
-                        // Show confirmation dialog
-                        if (window.confirm('Apakah Anda yakin ingin pindah halaman pada saat sedang mengedit laporan?')) {
-                          // Navigate to the specific stock opname category page
-                          router.push(`/cashier/inventory/laporan/${category.code.replace(/_/g, "-")}`);
-                          // Reset form data will happen automatically when new page loads
-                        }
-                        // If user cancels, do nothing
-                      } else {
-                        // No unsaved data, navigate directly
-                        router.push(`/cashier/inventory/laporan/${category.code.replace(/_/g, "-")}`);
-                      }
+                      if (category.code === currentUrlCode) return;
+
+                      // Navigate to the specific stock opname category page
+                      router.push(`/cashier/inventory/laporan/${category.code.replace(/_/g, "-")}`);
                     }}
                     className={`pt-4 pb-2 px-1 border-b-2 font-semibold text-sm sm:text-md ${isActive
                       ? "border-blue-500 text-blue-600"

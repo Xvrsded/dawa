@@ -20,7 +20,7 @@ interface Item {
 export async function GET() {
   try {
     console.log('Fetching menu items from database...');
-    
+
     // Cek apakah tabel menu ada terlebih dahulu
     try {
       const tableCheck = await query(`
@@ -33,7 +33,7 @@ export async function GET() {
     } catch (tableError) {
       console.error('Error checking menu table structure:', tableError);
     }
-    
+
     // Fetch data dari tabel menu dengan JOIN ke menu_category dan unit
     const menuItems = await query(`
       SELECT 
@@ -52,10 +52,10 @@ export async function GET() {
       LEFT JOIN unit u ON m.unit_id = u.id
       ORDER BY m.created_at DESC
     `);
-    
+
     console.log('Successfully fetched', menuItems.length, 'menu items');
     console.log('Menu sample:', menuItems[0]);
-    
+
     return NextResponse.json(menuItems);
   } catch (error) {
     console.error('Error fetching menu items:', error);
@@ -63,7 +63,7 @@ export async function GET() {
   }
 }
 
-async function saveImageFile(imageFile: File): Promise<string> {
+async function saveImageFile(imageFile: File): Promise<string | null> {
   const bytes = await imageFile.arrayBuffer();
   const buffer = Buffer.from(bytes);
 
@@ -74,7 +74,7 @@ async function saveImageFile(imageFile: File): Promise<string> {
       .resize({ width: 1280, withoutEnlargement: true })
       .webp({ quality: 82 })
       .toBuffer();
-  } catch {}
+  } catch { }
 
   const ext = '.webp';
   const baseName = path.basename(imageFile.name, path.extname(imageFile.name));
@@ -134,6 +134,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Menu category ID is required' }, { status: 400 });
     }
 
+    const finalName = name.trim();
+
+    // Cegah duplikat NAMA MENU
+    const dupNameCheck = await query(
+      `SELECT 1
+       FROM menu
+       WHERE LOWER(TRIM(name)) = LOWER($1)
+         AND COALESCE(archived, FALSE) = FALSE
+       LIMIT 1`,
+      [finalName]
+    );
+    if (dupNameCheck.length > 0) {
+      return NextResponse.json({ error: 'Nama menu sudah digunakan. Harap gunakan nama lain agar tidak terjadi kebingungan.' }, { status: 400 });
+    }
+
     let imagePath: string | null = existingImagePath;
 
     // Simpan file gambar ke folder lokal jika dikirim
@@ -144,9 +159,9 @@ export async function POST(request: Request) {
     console.log('Attempting to insert into menu table...');
     const result = await query(
       'INSERT INTO menu (unit_id, menu_category_id, name, description, image, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, NOW(), NOW()) RETURNING id, unit_id, menu_category_id, name, description, image, created_at, updated_at',
-      [unit_id || null, menu_category_id, name.trim(), description || null, imagePath]
+      [unit_id || null, menu_category_id, finalName, description || null, imagePath]
     );
-    
+
     console.log('Menu item created successfully:', result[0]);
     return NextResponse.json(result[0], { status: 201 });
   } catch (error) {
@@ -155,8 +170,8 @@ export async function POST(request: Request) {
       message: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined
     });
-    return NextResponse.json({ 
-      error: `Failed to create menu item: ${error instanceof Error ? error.message : 'Unknown error'}` 
+    return NextResponse.json({
+      error: `Failed to create menu item: ${error instanceof Error ? error.message : 'Unknown error'}`
     }, { status: 500 });
   }
 }
@@ -186,6 +201,22 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: 'ID and Name are required' }, { status: 400 });
     }
 
+    const finalName = name.trim();
+
+    // Cegah duplikat NAMA MENU saat update
+    const dupNameCheck = await query(
+      `SELECT 1
+       FROM menu
+       WHERE LOWER(TRIM(name)) = LOWER($1)
+         AND id != $2
+         AND COALESCE(archived, FALSE) = FALSE
+       LIMIT 1`,
+      [finalName, id]
+    );
+    if (dupNameCheck.length > 0) {
+      return NextResponse.json({ error: 'Nama menu sudah digunakan. Harap gunakan nama lain agar tidak terjadi kebingungan.' }, { status: 400 });
+    }
+
     let imagePath: string | null = existingImagePath;
 
     // Jika ada file baru, simpan ke folder lokal dan override path lama
@@ -195,19 +226,19 @@ export async function PUT(request: Request) {
 
     const result = await query(
       'UPDATE menu SET unit_id = $1, menu_category_id = $2, name = $3, description = $4, image = $5, updated_at = NOW() WHERE id = $6 RETURNING id, unit_id, menu_category_id, name, description, image, created_at, updated_at',
-      [unit_id || null, menu_category_id, name.trim(), description || null, imagePath, id]
+      [unit_id || null, menu_category_id, finalName, description || null, imagePath, id]
     );
-    
+
     if (result.length === 0) {
       return NextResponse.json({ error: 'Menu item not found' }, { status: 404 });
     }
-    
+
     console.log('Menu item updated successfully:', result[0]);
     return NextResponse.json(result[0]);
   } catch (error) {
     console.error('Error updating menu item:', error);
-    return NextResponse.json({ 
-      error: `Failed to update menu item: ${error instanceof Error ? error.message : 'Unknown error'}` 
+    return NextResponse.json({
+      error: `Failed to update menu item: ${error instanceof Error ? error.message : 'Unknown error'}`
     }, { status: 500 });
   }
 }
@@ -267,8 +298,8 @@ export async function DELETE(request: Request) {
     });
   } catch (error) {
     console.error('Error deleting menu item:', error);
-    return NextResponse.json({ 
-      error: `Failed to delete menu item: ${error instanceof Error ? error.message : 'Unknown error'}` 
+    return NextResponse.json({
+      error: `Failed to delete menu item: ${error instanceof Error ? error.message : 'Unknown error'}`
     }, { status: 500 });
   }
 }

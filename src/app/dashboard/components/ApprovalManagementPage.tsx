@@ -18,7 +18,7 @@ interface DeletedItem {
   // Counts
   dependency_count?: number;
   warehouse_name?: string;
-  items_detail?: { item_name: string; qty: number }[];
+  items_detail?: { item_name: string; qty: number; price?: number; total?: number }[];
 }
 
 interface RecycleBinData {
@@ -233,14 +233,44 @@ export default function ApprovalManagementPage() {
                 <div className="mt-4">
                   <h4 className="font-bold text-gray-800 mb-2">Item Terkait ({selectedForDetail.dependency_count || 0})</h4>
                   {selectedForDetail.items_detail && selectedForDetail.items_detail.length > 0 ? (
-                    <ul className="space-y-2">
-                      {selectedForDetail.items_detail.map((dt, idx) => (
-                        <li key={idx} className="bg-gray-50 border border-gray-100 p-3 rounded-lg flex justify-between items-center text-sm">
-                          <span className="font-medium">{dt.item_name}</span>
-                          <span className="bg-blue-100 text-blue-800 px-2 py-0.5 rounded text-xs font-semibold">{dt.qty} Qty</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="overflow-x-auto rounded-lg border border-gray-200">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-gray-50 text-gray-600 bg-gray-100">
+                          <tr>
+                            <th className="px-4 py-2 font-semibold">Nama Barang</th>
+                            <th className="px-4 py-2 font-semibold text-right">Harga</th>
+                            <th className="px-4 py-2 font-semibold text-center">Qty</th>
+                            <th className="px-4 py-2 font-semibold text-right">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {selectedForDetail.items_detail.map((dt, idx) => (
+                            <tr key={idx} className="hover:bg-gray-50">
+                              <td className="px-4 py-3 font-medium text-gray-800">{dt.item_name}</td>
+                              <td className="px-4 py-3 text-right text-gray-600">
+                                {dt.price ? `Rp ${Number(dt.price).toLocaleString('id-ID')}` : '-'}
+                              </td>
+                              <td className="px-4 py-3 text-center">
+                                <span className="bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                                  {dt.qty}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-right font-medium text-gray-800">
+                                {dt.total ? `Rp ${Number(dt.total).toLocaleString('id-ID')}` : '-'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot className="bg-gray-50 font-semibold text-gray-800 border-t border-gray-200">
+                          <tr>
+                            <td colSpan={3} className="px-4 py-3 text-right">Grand Total:</td>
+                            <td className="px-4 py-3 text-right">
+                              Rp {selectedForDetail.items_detail.reduce((sum, item) => sum + (Number(item.total) || 0), 0).toLocaleString('id-ID')}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
                   ) : (
                      <p className="text-gray-500 text-sm italic">Tidak ada detail item yang ditemukan.</p>
                   )}

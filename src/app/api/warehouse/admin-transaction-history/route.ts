@@ -38,7 +38,7 @@ export async function GET(req: Request) {
       SELECT 
         ws.id AS warehouse_sale_id,
         ws.warehouse_id,
-        ws.outlet_id,
+        wb.outlet_id,
         ws.sale_date,
         ws.total_amount,
         ws.note,
@@ -65,8 +65,9 @@ export async function GET(req: Request) {
 
       FROM warehouse_sale ws
       LEFT JOIN warehouse w ON w.id = ws.warehouse_id
-      LEFT JOIN outlet o ON o.id = ws.outlet_id
-      LEFT JOIN outlet_keeper ok ON ok.outlet_id = o.id AND COALESCE(ok.archived, FALSE) = FALSE
+      LEFT JOIN warehouse_buyer wb ON wb.id = ws.buyer_id
+      LEFT JOIN outlet o ON o.id = wb.outlet_id
+      LEFT JOIN outlet_keeper ok ON ok.outlet_id = wb.outlet_id AND COALESCE(ok.archived, FALSE) = FALSE
       LEFT JOIN "user" u_keeper ON u_keeper.id = ok.user_id
       LEFT JOIN warehouse_sale_item wsi ON wsi.warehouse_sale_id = ws.id
       LEFT JOIN item i ON i.id = wsi.item_id

@@ -487,6 +487,25 @@ export default function OrderSupplierListPage() {
     }
   };
 
+  const deletePo = async (poId: string) => {
+    if (!window.confirm("Apakah Anda yakin ingin menghapus PO ini? Data akan masuk ke Recycle Bin.")) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/warehouse/purchase-orders?id=${encodeURIComponent(poId)}`, {
+        method: "DELETE",
+      });
+      const json = await res.json().catch(() => null as any);
+      if (!res.ok || json?.success === false) {
+        throw new Error(json?.message || `Gagal menghapus PO (HTTP ${res.status})`);
+      }
+      await loadPoList();
+    } catch (e: any) {
+      console.error("Gagal menghapus PO:", e);
+      window.alert(e?.message || "Gagal menghapus PO. Coba lagi.");
+    }
+  };
+
   useEffect(() => {
     const loadSuppliers = async () => {
       try {
@@ -782,7 +801,7 @@ export default function OrderSupplierListPage() {
     <div className="min-h-screen w-full bg-gray-100 p-4 sm:p-6 lg:p-8 flex flex-col">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
         <h1 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">
-          Order Supplier List
+          Transaksi Ke Supplier
         </h1>
         <button
           type="button"
@@ -1178,8 +1197,36 @@ export default function OrderSupplierListPage() {
                       po.status !== "sent" &&
                       po.status !== "partial_received" &&
                       po.status !== "received" && (
-                        <span className="text-[10px] sm:text-xs text-gray-400">-</span>
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            className="px-2 py-1 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 text-[10px] sm:text-xs font-semibold"
+                            onClick={() => setViewPo(po)}
+                          >
+                            View
+                          </button>
+                          <button
+                            type="button"
+                            className="px-2 py-1 rounded-md border border-red-500 text-red-700 bg-red-50 hover:bg-red-100 text-[10px] sm:text-xs font-semibold"
+                            onClick={() => deletePo(po.id)}
+                          >
+                            Hapus
+                          </button>
+                        </div>
                       )}
+                    {/* Selalu tambahkan opsi Hapus untuk draft / cancel, atau jika mau tambahkan untuk semua bisa di luar block ini.
+                        Kita tambahkan Hapus juga untuk status lain jika dibutuhkan, misal sebagai icon tong sampah. */}
+                    {(po.status === "draft" || po.status === "approved" || po.status === "sent" || po.status === "partial_received" || po.status === "received") && (
+                      <div className="flex items-center justify-center gap-1 mt-1">
+                        <button
+                            type="button"
+                            className="px-2 py-1 w-full rounded-md border border-red-500 text-red-700 bg-red-50 hover:bg-red-100 text-[10px] sm:text-xs font-semibold"
+                            onClick={() => deletePo(po.id)}
+                          >
+                            Hapus (Recycle Bin)
+                        </button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}

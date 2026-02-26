@@ -261,6 +261,32 @@ export async function POST(req: Request) {
       );
     }
 
+    // PINTAR: Deteksi Duplikat Transaksi (Smart Import Protection)
+    // Cegah import jika data yang sama dengan pembeli yang sama dan nominal persis sudah ada untuk "Bulk Import"
+    if (note && note.includes("Bulk Import")) {
+      const duplicateCheckRes = await client.query(
+        `SELECT id FROM warehouse_sale 
+         WHERE buyer_id = $1 
+           AND total_amount = $2::numeric
+           AND DATE(sale_date) = DATE($3)
+           AND note = $4
+         LIMIT 1`,
+        [buyerId, totalAmount, txDate, note]
+      );
+
+      if ((duplicateCheckRes.rowCount ?? 0) > 0) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          {
+            success: false,
+            errorCode: "DUPLICATE_IMPORT",
+            message: "Data transaksi ini sepertinya sudah pernah diimport sebelumnya (Duplikat). Sistem menolak karena mencegah data ganda."
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     // Insert ke warehouse_sale (sumber utama tampilan transaksi)
     const saleInsert = await client.query(
       `INSERT INTO warehouse_sale (

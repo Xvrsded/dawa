@@ -42,10 +42,52 @@ export default function MonitoringStokOutletPage() {
     }
   };
 
-  // Fetch data estimate stok dari API baru dengan filter outlet (tanggal mengikuti sistem di backend)
+  // Fetch data estimate stok dari API
   useEffect(() => {
+    // Jangan fetch sama sekali kalau belum ada outlet dipilih
+    if (selectedOutletIds.length === 0) return;
     fetchStock();
   }, [selectedOutletIds]);
+
+
+  // Auto-select SEMUA outlet yang punya data stok
+  const hasAutoSelected = useRef(false);
+  useEffect(() => {
+    if (hasAutoSelected.current) return;
+    if (outletList.length === 0) return;
+
+    const detectOutletWithData = async () => {
+      try {
+        const res = await fetch("/api/warehouse/estimate-stok");
+        if (!res.ok) return;
+        const json = await res.json().catch(() => null);
+        const data: any[] = Array.isArray(json?.data) ? json.data : [];
+
+        const outletIdsWithData = Array.from(
+          new Set(data.map((r: any) => String(r.outlet_id)).filter(id => id && id !== 'null'))
+        );
+
+        if (outletIdsWithData.length === 0) return;
+
+        // Select SEMUA outlet yang terdaftar di outletList dan benar-benar punya data
+        const validIds = outletIdsWithData.filter(id =>
+          outletList.some((o: any) => String(o.id) === id)
+        );
+
+        if (validIds.length > 0) {
+          setSelectedOutletIds(validIds);
+          hasAutoSelected.current = true;
+        }
+      } catch {
+        // silent fail — user masih bisa pilih manual
+      }
+    };
+
+    detectOutletWithData();
+  }, [outletList]);
+
+
+
 
   useEffect(() => {
     let intervalId: number | undefined;
@@ -301,12 +343,9 @@ export default function MonitoringStokOutletPage() {
             );
             const outletName = outlet?.name || "(Tanpa nama)";
 
-            const outletRows = rows.filter((row: any) => {
+            const rawOutletRows = rows.filter((row: any) => {
               if (String(row.outlet_id) !== String(outletId)) return false;
 
-              // Filter kategori: Hanya tampilkan BB (Bahan Baku)
-              // Asumsi nama kategori mengandung "bahan baku" atau "bb"
-              // User request: "kategori selain BB jangan dimunculkan"
               const cat = (row.item_category_name || "").toLowerCase();
               const isBB =
                 cat.includes("bahan baku") ||
@@ -316,6 +355,26 @@ export default function MonitoringStokOutletPage() {
 
               return isBB;
             });
+
+            // Agregasi item yang duplikat (nama sama & satuan sama)
+            const aggregatedMap = new Map();
+            rawOutletRows.forEach((row: any) => {
+              const name = (row.item_name || "(Tanpa nama)").trim();
+              const unit = (row.unit_name || row.unit || "-").trim();
+              const key = `${name.toLowerCase()}_${unit.toLowerCase()}`;
+
+              const currentStock = Math.max(0, Number(row.remaining_stock ?? 0));
+
+              if (aggregatedMap.has(key)) {
+                aggregatedMap.get(key).remaining_stock += currentStock;
+              } else {
+                aggregatedMap.set(key, { ...row, item_name: name, unit_name: unit, remaining_stock: currentStock });
+              }
+            });
+
+            const outletRows = Array.from(aggregatedMap.values());
+            // Sort alphabet berdasarkan nama barang supaya rapi
+            outletRows.sort((a: any, b: any) => a.item_name.localeCompare(b.item_name));
 
             return (
               <div
@@ -362,8 +421,7 @@ export default function MonitoringStokOutletPage() {
                               {row.item_name || "(Tanpa nama)"}
                             </td>
                             <td className="px-3 py-2 text-center text-neutral-800">
-                              {/* Stok minimal 0, tidak boleh minus */}
-                              {Math.max(0, Number(row.remaining_stock ?? 0))}
+                              {Number(row.remaining_stock ?? 0)}
                             </td>
                             <td className="px-3 py-2 text-center text-neutral-800">
                               {row.unit_name || row.unit || "-"}
