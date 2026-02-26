@@ -812,9 +812,9 @@ export default function KelolaSupplierPage() {
         prev.map((it) =>
           it.id === targetId
             ? {
-                ...it,
-                status: willArchive ? "nonaktif" : "aktif",
-              }
+              ...it,
+              status: willArchive ? "nonaktif" : "aktif",
+            }
             : it
         )
       );
@@ -886,32 +886,28 @@ export default function KelolaSupplierPage() {
           <button
             type="button"
             onClick={() => setActiveTab("info")}
-            className={`relative group px-1 pb-3 text-xs sm:text-sm font-semibold text-gray-500 transition-colors hover:text-gray-700 ${
-              activeTab === "info" && "text-blue-600"
-            }`}
+            className={`relative group px-1 pb-3 text-xs sm:text-sm font-semibold text-gray-500 transition-colors hover:text-gray-700 ${activeTab === "info" && "text-blue-600"
+              }`}
           >
             Info
-            <span className={`pointer-events-none absolute left-1/2 -bottom-[1px] h-0.5 w-full -translate-x-1/2 transform rounded-full bg-blue-600 transition-transform duration-200 ${
-                  activeTab === "info"
-                    ? "scale-x-100"
-                    : "scale-x-0 group-hover:scale-x-100"
-                }
+            <span className={`pointer-events-none absolute left-1/2 -bottom-[1px] h-0.5 w-full -translate-x-1/2 transform rounded-full bg-blue-600 transition-transform duration-200 ${activeTab === "info"
+                ? "scale-x-100"
+                : "scale-x-0 group-hover:scale-x-100"
+              }
               `}
             />
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("items")}
-            className={`relative group px-1 pb-3 text-xs sm:text-sm font-semibold text-gray-500 transition-colors hover:text-gray-700 ${
-              activeTab === "items" && "text-blue-600"
-            }`}
+            className={`relative group px-1 pb-3 text-xs sm:text-sm font-semibold text-gray-500 transition-colors hover:text-gray-700 ${activeTab === "items" && "text-blue-600"
+              }`}
           >
             Items
-            <span className={`pointer-events-none absolute left-1/2 -bottom-[1px] h-0.5 w-full -translate-x-1/2 transform rounded-full bg-blue-600 transition-transform duration-200 ${
-                  activeTab === "items"
-                    ? "scale-x-100"
-                    : "scale-x-0 group-hover:scale-x-100"
-                }
+            <span className={`pointer-events-none absolute left-1/2 -bottom-[1px] h-0.5 w-full -translate-x-1/2 transform rounded-full bg-blue-600 transition-transform duration-200 ${activeTab === "items"
+                ? "scale-x-100"
+                : "scale-x-0 group-hover:scale-x-100"
+              }
               `}
             />
           </button>
@@ -1063,9 +1059,9 @@ export default function KelolaSupplierPage() {
                                   viewBox="0 0 24 24"
                                   fill="none"
                                   stroke="#000000"
-                                  stroke-width="1"
-                                  stroke-linecap="round"
-                                  stroke-linejoin="round"
+                                  strokeWidth="1"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
                                 >
                                   <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
                                   <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
@@ -1084,9 +1080,9 @@ export default function KelolaSupplierPage() {
                                   viewBox="0 0 24 24"
                                   fill="none"
                                   stroke="#000000"
-                                  stroke-width="1"
-                                  stroke-linecap="round"
-                                  stroke-linejoin="round"
+                                  strokeWidth="1"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
                                 >
                                   <path d="M4 7l16 0" />
                                   <path d="M10 11l0 6" />
@@ -1284,11 +1280,10 @@ export default function KelolaSupplierPage() {
                           Rp {row.purchasePrice.toLocaleString("id-ID")}
                         </td>
                         <td className="px-3 py-2 text-center whitespace-nowrap">
-                          <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                            row.status === "aktif"
+                          <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${row.status === "aktif"
                               ? "bg-green-100 text-green-700"
                               : "bg-gray-200 text-gray-700"
-                          }`}>
+                            }`}>
                             {row.status === "aktif" ? "Aktif" : "Nonaktif"}
                           </span>
                         </td>

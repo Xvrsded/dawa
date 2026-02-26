@@ -42,10 +42,52 @@ export default function MonitoringStokOutletPage() {
     }
   };
 
-  // Fetch data estimate stok dari API baru dengan filter outlet (tanggal mengikuti sistem di backend)
+  // Fetch data estimate stok dari API
   useEffect(() => {
+    // Jangan fetch sama sekali kalau belum ada outlet dipilih
+    if (selectedOutletIds.length === 0) return;
     fetchStock();
   }, [selectedOutletIds]);
+
+
+  // Auto-select SEMUA outlet yang punya data stok
+  const hasAutoSelected = useRef(false);
+  useEffect(() => {
+    if (hasAutoSelected.current) return;
+    if (outletList.length === 0) return;
+
+    const detectOutletWithData = async () => {
+      try {
+        const res = await fetch("/api/warehouse/estimate-stok");
+        if (!res.ok) return;
+        const json = await res.json().catch(() => null);
+        const data: any[] = Array.isArray(json?.data) ? json.data : [];
+
+        const outletIdsWithData = Array.from(
+          new Set(data.map((r: any) => String(r.outlet_id)).filter(id => id && id !== 'null'))
+        );
+
+        if (outletIdsWithData.length === 0) return;
+
+        // Select SEMUA outlet yang terdaftar di outletList dan benar-benar punya data
+        const validIds = outletIdsWithData.filter(id =>
+          outletList.some((o: any) => String(o.id) === id)
+        );
+
+        if (validIds.length > 0) {
+          setSelectedOutletIds(validIds);
+          hasAutoSelected.current = true;
+        }
+      } catch {
+        // silent fail — user masih bisa pilih manual
+      }
+    };
+
+    detectOutletWithData();
+  }, [outletList]);
+
+
+
 
   useEffect(() => {
     let intervalId: number | undefined;

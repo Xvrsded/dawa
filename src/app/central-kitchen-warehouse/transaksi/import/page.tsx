@@ -320,9 +320,10 @@ export default function BulkImportPage() {
             const group = updatedGroups[i];
 
             // Lewati kalau item ada yang UNKNOWN
-            if (group.items.some((it) => it.item_id === "UNKNOWN")) {
+            const unknownItems = group.items.filter((it) => it.item_id === "UNKNOWN");
+            if (unknownItems.length > 0) {
                 group.status = "error";
-                group.errorMessage = "Ada barang yang tidak dikenali sistem";
+                group.errorMessage = `Barang tidak dikenal: ${unknownItems.map(it => it.name).join(", ")}. Solusi: Pastikan ejaan nama barang di file Excel dan Master Barang aplikasi sama persis.`;
                 setImportGroups([...updatedGroups]);
                 continue;
             }
@@ -533,9 +534,16 @@ export default function BulkImportPage() {
                                                 <td className="px-4 py-3">
                                                     {group.items.length} Barang
                                                     {hasUnknownItem && (
-                                                        <div className="text-xs text-red-500 flex items-center mt-1">
-                                                            <AlertCircle className="w-3 h-3 mr-1" />
-                                                            Ada barang tidak valid
+                                                        <div className="text-[10px] text-red-600 flex flex-col mt-1.5 font-medium bg-red-50 p-1.5 rounded border border-red-100 shadow-sm w-full max-w-[200px]">
+                                                            <div className="flex items-center mb-1 font-semibold text-red-700">
+                                                                <AlertCircle className="w-3 h-3 mr-1" />
+                                                                <span>Barang tidak valid:</span>
+                                                            </div>
+                                                            <div className="pl-4 flex flex-col gap-0.5">
+                                                                {group.items.filter(it => it.item_id === "UNKNOWN").map((it, i) => (
+                                                                    <div key={i} className="truncate" title={it.name}>- {it.name}</div>
+                                                                ))}
+                                                            </div>
                                                         </div>
                                                     )}
                                                 </td>

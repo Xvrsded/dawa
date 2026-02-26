@@ -488,8 +488,8 @@ export default function MasterBarangPage() {
             normalizedRow.harga !== undefined && normalizedRow.harga !== null
               ? normalizedRow.harga
               : normalizedRow.hargabeli !== undefined && normalizedRow.hargabeli !== null
-              ? normalizedRow.hargabeli
-              : normalizedRow.hargajual || 0,
+                ? normalizedRow.hargabeli
+                : normalizedRow.hargajual || 0,
           satuan: normalizedRow.satuan || 'pcs',
           kategori: normalizedRow.kategori || '',
           stok: stokValue,
@@ -623,16 +623,16 @@ export default function MasterBarangPage() {
               normalizedRow.harga !== undefined && normalizedRow.harga !== null
                 ? normalizedRow.harga
                 : normalizedRow.hargabeli !== undefined && normalizedRow.hargabeli !== null
-                ? normalizedRow.hargabeli
-                : normalizedRow.hargajual
+                  ? normalizedRow.hargabeli
+                  : normalizedRow.hargajual
             ) || 0,
           satuan: String(normalizedRow.satuan || 'pcs'),
           kategori: String(normalizedRow.kategori || ''),
           stok: stokValue,
           stok_aman:
             normalizedRow.stokaman !== undefined &&
-            normalizedRow.stokaman !== null &&
-            normalizedRow.stokaman !== ''
+              normalizedRow.stokaman !== null &&
+              normalizedRow.stokaman !== ''
               ? Number(normalizedRow.stokaman) || 0
               : 0,
           keterangan: String(
@@ -820,14 +820,14 @@ export default function MasterBarangPage() {
               itemCategoryId !== null
                 ? itemCategoryId
                 : (existing.category_id !== undefined && existing.category_id !== null
-                    ? String(existing.category_id)
-                    : null),
+                  ? String(existing.category_id)
+                  : null),
             unit_id:
               itemUnitId !== null
                 ? itemUnitId
                 : (existing.unit_id !== undefined && existing.unit_id !== null
-                    ? String(existing.unit_id)
-                    : null),
+                  ? String(existing.unit_id)
+                  : null),
           };
 
           const res = await fetch('/api/warehouse/warehouse-item', {
@@ -1306,8 +1306,8 @@ export default function MasterBarangPage() {
             item.cost_per_qty !== undefined && item.cost_per_qty !== null
               ? Number(item.cost_per_qty) || 0
               : item.base_cost !== undefined && item.base_cost !== null
-              ? Number(item.base_cost) || 0
-              : 0;
+                ? Number(item.base_cost) || 0
+                : 0;
           if (
             !inRange(
               price,
@@ -1353,8 +1353,8 @@ export default function MasterBarangPage() {
           item.cost_per_qty !== undefined && item.cost_per_qty !== null
             ? Number(item.cost_per_qty) || 0
             : item.base_cost !== undefined && item.base_cost !== null
-            ? Number(item.base_cost) || 0
-            : 0;
+              ? Number(item.base_cost) || 0
+              : 0;
 
         const createdOrUpdated = item.updated_at ?? item.created_at;
         const tanggal = createdOrUpdated
@@ -1698,8 +1698,8 @@ export default function MasterBarangPage() {
           item.cost_per_qty !== undefined && item.cost_per_qty !== null
             ? Number(item.cost_per_qty) || 0
             : item.base_cost !== undefined && item.base_cost !== null
-            ? Number(item.base_cost) || 0
-            : 0;
+              ? Number(item.base_cost) || 0
+              : 0;
 
         const barangMasuk = totalMasukTo;
         const barangKeluar = totalKeluarTo;
@@ -1718,85 +1718,85 @@ export default function MasterBarangPage() {
           Keterangan: item.description || "",
         };
       })
-      .filter((row) => {
-        // Filter berdasarkan unit hanya jika kolom satuan aktif
-        if (exportColumnsMentah.satuan) {
-          const unitName = (row.Satuan || "").toString().trim().toLowerCase();
-          const activeUnits = (Object.keys(exportMentahUnitPills) as (keyof typeof exportMentahUnitPills)[]).filter(
-            (u) => exportMentahUnitPills[u]
-          );
-          if (activeUnits.length > 0) {
-            const matched = activeUnits.some((u) => unitName === u.toLowerCase());
-            if (!matched) return false;
+        .filter((row) => {
+          // Filter berdasarkan unit hanya jika kolom satuan aktif
+          if (exportColumnsMentah.satuan) {
+            const unitName = (row.Satuan || "").toString().trim().toLowerCase();
+            const activeUnits = (Object.keys(exportMentahUnitPills) as (keyof typeof exportMentahUnitPills)[]).filter(
+              (u) => exportMentahUnitPills[u]
+            );
+            if (activeUnits.length > 0) {
+              const matched = activeUnits.some((u) => unitName === u.toLowerCase());
+              if (!matched) return false;
+            }
           }
-        }
 
-        // Harga
-        if (exportColumnsMentah.harga) {
-          const hargaVal = Number((row as any).Harga ?? 0) || 0;
-          if (!inRange(hargaVal, exportMentahRanges.hargaAwal, exportMentahRanges.hargaAkhir)) {
-            return false;
+          // Harga
+          if (exportColumnsMentah.harga) {
+            const hargaVal = Number((row as any).Harga ?? 0) || 0;
+            if (!inRange(hargaVal, exportMentahRanges.hargaAwal, exportMentahRanges.hargaAkhir)) {
+              return false;
+            }
           }
-        }
 
-        // Barang Masuk
-        if (exportColumnsMentah.barangMasuk) {
-          const masukVal = Number((row as any)["Barang Masuk"] ?? 0) || 0;
-          if (
-            !inRange(
-              masukVal,
-              exportMentahRanges.barangMasukAwal,
-              exportMentahRanges.barangMasukAkhir
-            )
-          ) {
-            return false;
+          // Barang Masuk
+          if (exportColumnsMentah.barangMasuk) {
+            const masukVal = Number((row as any)["Barang Masuk"] ?? 0) || 0;
+            if (
+              !inRange(
+                masukVal,
+                exportMentahRanges.barangMasukAwal,
+                exportMentahRanges.barangMasukAkhir
+              )
+            ) {
+              return false;
+            }
           }
-        }
 
-        // Barang Keluar
-        if (exportColumnsMentah.barangKeluar) {
-          const keluarVal = Number((row as any)["Barang Keluar"] ?? 0) || 0;
-          if (
-            !inRange(
-              keluarVal,
-              exportMentahRanges.barangKeluarAwal,
-              exportMentahRanges.barangKeluarAkhir
-            )
-          ) {
-            return false;
+          // Barang Keluar
+          if (exportColumnsMentah.barangKeluar) {
+            const keluarVal = Number((row as any)["Barang Keluar"] ?? 0) || 0;
+            if (
+              !inRange(
+                keluarVal,
+                exportMentahRanges.barangKeluarAwal,
+                exportMentahRanges.barangKeluarAkhir
+              )
+            ) {
+              return false;
+            }
           }
-        }
 
-        // Stok Akhir
-        if (exportColumnsMentah.stokAkhir) {
-          const stokAkhirVal = Number((row as any)["Stok Akhir"] ?? 0) || 0;
-          if (
-            !inRange(
-              stokAkhirVal,
-              exportMentahRanges.stokAkhirAwal,
-              exportMentahRanges.stokAkhirAkhir
-            )
-          ) {
-            return false;
+          // Stok Akhir
+          if (exportColumnsMentah.stokAkhir) {
+            const stokAkhirVal = Number((row as any)["Stok Akhir"] ?? 0) || 0;
+            if (
+              !inRange(
+                stokAkhirVal,
+                exportMentahRanges.stokAkhirAwal,
+                exportMentahRanges.stokAkhirAkhir
+              )
+            ) {
+              return false;
+            }
           }
-        }
 
-        // Stok Aman
-        if (exportColumnsMentah.stokAman) {
-          const stokAmanVal = Number((row as any)["Stok Aman"] ?? 0) || 0;
-          if (
-            !inRange(
-              stokAmanVal,
-              exportMentahRanges.stokAmanAwal,
-              exportMentahRanges.stokAmanAkhir
-            )
-          ) {
-            return false;
+          // Stok Aman
+          if (exportColumnsMentah.stokAman) {
+            const stokAmanVal = Number((row as any)["Stok Aman"] ?? 0) || 0;
+            if (
+              !inRange(
+                stokAmanVal,
+                exportMentahRanges.stokAmanAwal,
+                exportMentahRanges.stokAmanAkhir
+              )
+            ) {
+              return false;
+            }
           }
-        }
 
-        return true;
-      });
+          return true;
+        });
 
       const selectedCols = exportColumnsMentah;
 
@@ -2173,7 +2173,7 @@ export default function MasterBarangPage() {
   };
 
   const createdOrUpdated =
-  detailItem?.updated_at ?? detailItem?.created_at;
+    detailItem?.updated_at ?? detailItem?.created_at;
 
   const handleEditItem = (item: any) => {
     setEditingItemId(item.item_id || item.id || null);
@@ -2195,10 +2195,10 @@ export default function MasterBarangPage() {
       item.transfer_price !== undefined && item.transfer_price !== null
         ? item.transfer_price
         : item.cost_per_qty !== undefined && item.cost_per_qty !== null
-        ? item.cost_per_qty
-        : item.base_cost !== undefined && item.base_cost !== null
-        ? item.base_cost
-        : "";
+          ? item.cost_per_qty
+          : item.base_cost !== undefined && item.base_cost !== null
+            ? item.base_cost
+            : "";
 
     setHargaBeli(
       item.base_cost !== undefined && item.base_cost !== null
@@ -2655,124 +2655,125 @@ export default function MasterBarangPage() {
                   const hasSafeStock = Number.isFinite(safeVal) && safeVal > 0;
                   const isLowStock = hasSafeStock ? qtyVal <= safeVal : false;
                   const createdOrUpdated = item.updated_at ?? item.created_at;
-              
+
                   return (
-                  <tr key={rowId} className={`align-top ${isLowStock ? "bg-red-200" : ""}`}>
-                    {/* Kode selalu tampil */}
-                    <td className="px-3 py-2 text-gray-800 text-xs sm:text-sm text-center whitespace-nowrap">
-                      {item.sku
-                        ? `WH-${(item.sku || "")
+                    <tr key={rowId} className={`align-top ${isLowStock ? "bg-red-200" : ""}`}>
+                      {/* Kode selalu tampil */}
+                      <td className="px-3 py-2 text-gray-800 text-xs sm:text-sm text-center whitespace-nowrap">
+                        {item.sku
+                          ? `WH-${(item.sku || "")
                             .toString()
                             .trim()
                             .replace(/^WH-/i, "")}`
-                        : "-"}
-                    </td>
+                          : "-"}
+                      </td>
 
-                    {/* Detail hanya di mobile (width < md) */}
-                    <td className="px-3 py-2 text-gray-800 text-xs md:hidden align-top">
-                      <span
-                        role="button"
-                        onClick={() => setDetailItem(item)}
-                        className="mb-1 flex items-center justify-center gap-1 text-blue-600 underline text-[11px] font-semibold cursor-pointer select-none"
-                      >
-                        Detail
-                      </span>
-                    </td>
+                      {/* Detail hanya di mobile (width < md) */}
+                      <td className="px-3 py-2 text-gray-800 text-xs md:hidden align-top">
+                        <span
+                          role="button"
+                          onClick={() => setDetailItem(item)}
+                          className="mb-1 flex items-center justify-center gap-1 text-blue-600 underline text-[11px] font-semibold cursor-pointer select-none"
+                        >
+                          Detail
+                        </span>
+                      </td>
 
-                    {/* Kolom-kolom detail versi desktop (muncul mulai md) */}
-                    <td className="px-3 py-2 text-gray-900 text-xs sm:text-sm hidden md:table-cell truncate">
-                      {item.item_name || item.name}
-                    </td>
-                    <td className="px-3 py-2 text-gray-800 text-xs sm:text-sm text-center hidden md:table-cell whitespace-nowrap">
-                      {item.unit_name || "-"}
-                    </td>
-                    <td className="px-3 py-2 text-gray-800 text-xs sm:text-sm hidden md:table-cell">
-                      {item.cost_per_qty ?? item.base_cost ?? 0}
-                    </td>
-                    <td className="px-3 py-2 text-gray-800 text-xs sm:text-sm hidden md:table-cell">
-                      {item.base_cost ?? 0}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap text-gray-800 text-xs sm:text-sm text-center hidden md:table-cell">
-                      {item.category_name || "-"}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap text-gray-800 text-xs sm:text-sm text-center hidden md:table-cell">
-                      {item.qty ?? 0}
-                    </td>
-                    <td className="px-3 py-2 text-xs sm:text-sm text-center hidden md:table-cell whitespace-nowrap text-gray-800">
-                      {hasSafeStock ? safeVal : "-"}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap text-xs sm:text-sm text-center hidden md:table-cell text-gray-800">
-                      {!hasSafeStock
-                        ? "Belum Disetting"
-                        : qtyVal > safeVal
-                        ? "Aman"
-                        : "Tidak Aman"}
-                    </td>
-                    <td className="px-3 py-2 text-gray-800 text-xs sm:text-sm text-center hidden md:table-cell">
-                      {item.description || "-"}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap text-gray-600 text-xs sm:text-sm text-center hidden md:table-cell">
-                      {formatDateID(createdOrUpdated)}
-                    </td>
+                      {/* Kolom-kolom detail versi desktop (muncul mulai md) */}
+                      <td className="px-3 py-2 text-gray-900 text-xs sm:text-sm hidden md:table-cell truncate">
+                        {item.item_name || item.name}
+                      </td>
+                      <td className="px-3 py-2 text-gray-800 text-xs sm:text-sm text-center hidden md:table-cell whitespace-nowrap">
+                        {item.unit_name || "-"}
+                      </td>
+                      <td className="px-3 py-2 text-gray-800 text-xs sm:text-sm hidden md:table-cell">
+                        {item.cost_per_qty ?? item.base_cost ?? 0}
+                      </td>
+                      <td className="px-3 py-2 text-gray-800 text-xs sm:text-sm hidden md:table-cell">
+                        {item.base_cost ?? 0}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-gray-800 text-xs sm:text-sm text-center hidden md:table-cell">
+                        {item.category_name || "-"}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-gray-800 text-xs sm:text-sm text-center hidden md:table-cell">
+                        {item.qty ?? 0}
+                      </td>
+                      <td className="px-3 py-2 text-xs sm:text-sm text-center hidden md:table-cell whitespace-nowrap text-gray-800">
+                        {hasSafeStock ? safeVal : "-"}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-xs sm:text-sm text-center hidden md:table-cell text-gray-800">
+                        {!hasSafeStock
+                          ? "Belum Disetting"
+                          : qtyVal > safeVal
+                            ? "Aman"
+                            : "Tidak Aman"}
+                      </td>
+                      <td className="px-3 py-2 text-gray-800 text-xs sm:text-sm text-center hidden md:table-cell">
+                        {item.description || "-"}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-gray-600 text-xs sm:text-sm text-center hidden md:table-cell">
+                        {formatDateID(createdOrUpdated)}
+                      </td>
 
-                    <td className="px-3 py-2 whitespace-nowrap text-center text-xs sm:text-sm text-center">
-                      <div className="inline-flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          className="h-4 w-4 text-blue-600 border-gray-300 rounded cursor-pointer"
-                          checked={selectedIds.includes(rowId)}
-                          onChange={(e) => handleToggleSelect(rowId, e.target.checked)}
-                        />
-                        <div className="inline-flex items-center">
-                          <button
-                            type="button"
-                            onClick={() => handleEditItem(item)}
-                            className="text-white font-bold py-2 px-2 rounded hover:bg-green-100"
-                          >
-                          <svg aria-hidden="true"
-                            xmlns="http://www.w3.org/2000/svg"
-                              width="28"
-                              height="28"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="#000000"
-                              stroke-width="1"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
+                      <td className="px-3 py-2 whitespace-nowrap text-center text-xs sm:text-sm text-center">
+                        <div className="inline-flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 text-blue-600 border-gray-300 rounded cursor-pointer"
+                            checked={selectedIds.includes(rowId)}
+                            onChange={(e) => handleToggleSelect(rowId, e.target.checked)}
+                          />
+                          <div className="inline-flex items-center">
+                            <button
+                              type="button"
+                              onClick={() => handleEditItem(item)}
+                              className="text-white font-bold py-2 px-2 rounded hover:bg-green-100"
                             >
-                              <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
-                              <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
-                              <path d="M16 5l3 3" />
-                            </svg>  
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRowDelete(item)}
-                            className="text-white font-bold py-2 px-2 rounded hover:bg-red-100"
-                          >
-                            <svg aria-hidden="true"
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="28"
-                              height="28"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="#000000"
-                              stroke-width="1"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
+                              <svg aria-hidden="true"
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="28"
+                                height="28"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="#000000"
+                                strokeWidth="1"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+                                <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+                                <path d="M16 5l3 3" />
+                              </svg>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRowDelete(item)}
+                              className="text-white font-bold py-2 px-2 rounded hover:bg-red-100"
                             >
-                              <path d="M4 7l16 0" />
-                              <path d="M10 11l0 6" />
-                              <path d="M14 11l0 6" />
-                              <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
-                              <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
-                            </svg>
-                          </button>
+                              <svg aria-hidden="true"
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="28"
+                                height="28"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="#000000"
+                                strokeWidth="1"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d="M4 7l16 0" />
+                                <path d="M10 11l0 6" />
+                                <path d="M14 11l0 6" />
+                                <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+                                <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+                              </svg>
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                  </tr>
-                );})}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -2935,7 +2936,7 @@ export default function MasterBarangPage() {
                 <label className="block text-gray-700 text-xs sm:text-sm">
                   Nama Barang
                 </label>
-                <input type="text" value={namaBarang} onChange={(e) => setNamaBarang(e.target.value)} required className="w-full rounded-md border px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-gray-600" placeholder="Masukkan nama barang"/>
+                <input type="text" value={namaBarang} onChange={(e) => setNamaBarang(e.target.value)} required className="w-full rounded-md border px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-gray-600" placeholder="Masukkan nama barang" />
               </div>
 
               <div className="space-y-1">
@@ -3153,9 +3154,9 @@ export default function MasterBarangPage() {
                 <span>
                   {detailItem.sku
                     ? `WH-${(detailItem.sku || "")
-                        .toString()
-                        .trim()
-                        .replace(/^WH-/i, "")}`
+                      .toString()
+                      .trim()
+                      .replace(/^WH-/i, "")}`
                     : "-"}
                 </span>
               </div>
@@ -3254,7 +3255,7 @@ export default function MasterBarangPage() {
               <div className="flex flex-col items-center gap-2">
                 <div className="text-sm font-medium text-gray-900">
                   {importFile ? importFile.name : "Drag & drop file di sini"}
-                </div>  
+                </div>
                 <div className="text-xs text-gray-500">
                   atau klik untuk pilih file (.xls, .xlsx)
                 </div>
@@ -3382,22 +3383,20 @@ export default function MasterBarangPage() {
                     <button
                       type="button"
                       onClick={() => setExportType("jadi")}
-                      className={`px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${
-                        exportType === "jadi"
+                      className={`px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${exportType === "jadi"
                           ? "bg-blue-600 text-white border-blue-600"
                           : "bg-white text-gray-800 hover:bg-gray-50"
-                      }`}
+                        }`}
                     >
                       Data Jadi
                     </button>
                     <button
                       type="button"
                       onClick={() => setExportType("mentah")}
-                      className={`px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${
-                        exportType === "mentah"
+                      className={`px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${exportType === "mentah"
                           ? "bg-purple-600 text-white border-purple-600"
                           : "bg-white text-gray-800 hover:bg-gray-50"
-                      }`}
+                        }`}
                     >
                       Data Mentah
                     </button>
@@ -3412,44 +3411,40 @@ export default function MasterBarangPage() {
                     <button
                       type="button"
                       onClick={() => setExportRangeType("all")}
-                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${
-                        exportRangeType === "all"
+                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${exportRangeType === "all"
                           ? "bg-gray-800 text-white border-gray-800"
                           : "bg-white text-gray-800 hover:bg-gray-50"
-                      }`}
+                        }`}
                     >
                       Semua Data
                     </button>
                     <button
                       type="button"
                       onClick={() => setExportRangeType("today")}
-                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${
-                        exportRangeType === "today"
+                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${exportRangeType === "today"
                           ? "bg-gray-800 text-white border-gray-800"
                           : "bg-white text-gray-800 hover:bg-gray-50"
-                      }`}
+                        }`}
                     >
                       Hari Ini
                     </button>
                     <button
                       type="button"
                       onClick={() => setExportRangeType("this_month")}
-                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${
-                        exportRangeType === "this_month"
+                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${exportRangeType === "this_month"
                           ? "bg-gray-800 text-white border-gray-800"
                           : "bg-white text-gray-800 hover:bg-gray-50"
-                      }`}
+                        }`}
                     >
                       Bulan Ini
                     </button>
                     <button
                       type="button"
                       onClick={() => setExportRangeType("custom")}
-                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${
-                        exportRangeType === "custom"
+                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${exportRangeType === "custom"
                           ? "bg-gray-800 text-white border-gray-800"
                           : "bg-white text-gray-800 hover:bg-gray-50"
-                      }`}
+                        }`}
                     >
                       Custom
                     </button>
@@ -3530,37 +3525,37 @@ export default function MasterBarangPage() {
                     {/* Logika: Kita mapping array konfigurasi agar kode lebih bersih 
                         dan menghindari pengulangan elemen UI yang sama 
                     */}
-                    {(exportType === "jadi" 
+                    {(exportType === "jadi"
                       ? [
-                          { id: 'kode', label: 'Kode Barang', locked: true },
-                          { id: 'nama', label: 'Nama Barang' },
-                          { id: 'satuan', label: 'Satuan', hasPills: true },
-                          { id: 'harga', label: 'Harga Barang', hasRange: true, rangeKey: 'harga' },
-                          { id: 'kategori', label: 'Kategori' },
-                          { id: 'stok', label: 'Stok', hasRange: true, rangeKey: 'stok' },
-                          { id: 'stokAman', label: 'Stok Aman', hasRange: true, rangeKey: 'stokAman' },
-                          { id: 'keterangan', label: 'Keterangan' },
-                        ]
+                        { id: 'kode', label: 'Kode Barang', locked: true },
+                        { id: 'nama', label: 'Nama Barang' },
+                        { id: 'satuan', label: 'Satuan', hasPills: true },
+                        { id: 'harga', label: 'Harga Barang', hasRange: true, rangeKey: 'harga' },
+                        { id: 'kategori', label: 'Kategori' },
+                        { id: 'stok', label: 'Stok', hasRange: true, rangeKey: 'stok' },
+                        { id: 'stokAman', label: 'Stok Aman', hasRange: true, rangeKey: 'stokAman' },
+                        { id: 'keterangan', label: 'Keterangan' },
+                      ]
                       : [
-                          { id: 'kode', label: 'Kode Barang', locked: true },
-                          { id: 'nama', label: 'Nama Barang' },
-                          { id: 'satuan', label: 'Satuan', hasPills: true },
-                          { id: 'modal', label: 'Harga Modal', hasRange: true, rangeKey: 'modal' },
-                          { id: 'kategori', label: 'Kategori' },
-                          { id: 'stok', label: 'Stok', hasRange: true, rangeKey: 'stok' },
-                          { id: 'stokAman', label: 'Stok Aman', hasRange: true, rangeKey: 'stokAman' },
-                          { id: 'keterangan', label: 'Keterangan' },
-                        ]
+                        { id: 'kode', label: 'Kode Barang', locked: true },
+                        { id: 'nama', label: 'Nama Barang' },
+                        { id: 'satuan', label: 'Satuan', hasPills: true },
+                        { id: 'modal', label: 'Harga Modal', hasRange: true, rangeKey: 'modal' },
+                        { id: 'kategori', label: 'Kategori' },
+                        { id: 'stok', label: 'Stok', hasRange: true, rangeKey: 'stok' },
+                        { id: 'stokAman', label: 'Stok Aman', hasRange: true, rangeKey: 'stokAman' },
+                        { id: 'keterangan', label: 'Keterangan' },
+                      ]
                     ).map((item) => {
                       // Ambil state yang sesuai berdasarkan tipe export
-                      const isActive = exportType === "jadi" 
+                      const isActive = exportType === "jadi"
                         ? exportColumnsJadi[item.id as keyof typeof exportColumnsJadi]
                         : exportColumnsMentah[item.id as keyof typeof exportColumnsMentah];
 
                       return (
                         <div key={item.id} className="grid grid-cols-[140px_1fr] items-center gap-4 border-b border-gray-50 pb-3">
                           <span className="font-medium text-gray-700">{item.label}</span>
-                          
+
                           {/* Container Flex Row agar Toggle dan Input sejajar ke kanan */}
                           <div className="flex items-center gap-4">
                             {/* Toggle Switch */}
@@ -3574,9 +3569,8 @@ export default function MasterBarangPage() {
                                   setExportColumnsMentah(prev => ({ ...prev, [item.id]: !prev[item.id as keyof typeof prev] }));
                                 }
                               }}
-                              className={`relative flex-shrink-0 inline-flex h-5 w-10 items-center rounded-full transition-colors focus:outline-none ${
-                                isActive ? "bg-blue-600" : "bg-gray-300"
-                              } ${item.locked ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+                              className={`relative flex-shrink-0 inline-flex h-5 w-10 items-center rounded-full transition-colors focus:outline-none ${isActive ? "bg-blue-600" : "bg-gray-300"
+                                } ${item.locked ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
                             >
                               <span className={`${isActive ? "translate-x-5" : "translate-x-1"} inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform duration-200`} />
                             </button>
@@ -3584,7 +3578,7 @@ export default function MasterBarangPage() {
                             {/* Konten Tambahan di Sebelah Kanan Toggle */}
                             {isActive && (
                               <div className="flex items-center gap-3 animate-in slide-in-from-left-2 duration-300">
-                                
+
                                 {/* Pill Satuan */}
                                 {item.id === 'satuan' && (
                                   <div className="flex flex-wrap gap-1.5">
@@ -3600,9 +3594,8 @@ export default function MasterBarangPage() {
                                               setExportMentahUnitPills(prev => ({ ...prev, [u]: !prev[u] }));
                                             }
                                           }}
-                                          className={`px-2 py-0.5 rounded text-[13px] border transition-all ${
-                                            isPillActive ? "bg-blue-600 border-blue-600 text-white" : "bg-white text-gray-500 hover:border-blue-300"
-                                          }`}
+                                          className={`px-2 py-0.5 rounded text-[13px] border transition-all ${isPillActive ? "bg-blue-600 border-blue-600 text-white" : "bg-white text-gray-500 hover:border-blue-300"
+                                            }`}
                                         >
                                           {u}
                                         </button>
@@ -3618,7 +3611,7 @@ export default function MasterBarangPage() {
                                       type="number"
                                       placeholder="Min"
                                       className="w-20 px-2 py-1 border text-black rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none shadow-sm"
-                                      value={exportType === "jadi" 
+                                      value={exportType === "jadi"
                                         ? exportJadiRanges[`${item.rangeKey}Awal` as keyof typeof exportJadiRanges]
                                         : exportMentahRanges[`${item.rangeKey}Awal` as keyof typeof exportMentahRanges]
                                       }
@@ -3633,7 +3626,7 @@ export default function MasterBarangPage() {
                                       type="number"
                                       placeholder="Max"
                                       className="w-20 px-2 py-1 border text-black rounded text-xs focus:ring-1 focus:ring-blue-500 outline-none shadow-sm"
-                                      value={exportType === "jadi" 
+                                      value={exportType === "jadi"
                                         ? exportJadiRanges[`${item.rangeKey}Akhir` as keyof typeof exportJadiRanges]
                                         : exportMentahRanges[`${item.rangeKey}Akhir` as keyof typeof exportMentahRanges]
                                       }
@@ -3654,7 +3647,7 @@ export default function MasterBarangPage() {
                   </div>
                 </div>
               )}
-              
+
               {exportStep === 3 && (
                 <div className="space-y-2">
                   <p className="font-medium text-gray-800">
@@ -3664,33 +3657,30 @@ export default function MasterBarangPage() {
                     <button
                       type="button"
                       onClick={() => setExportFormat("xlsx")}
-                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${
-                        exportFormat === "xlsx"
+                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${exportFormat === "xlsx"
                           ? "bg-green-600 text-white border-green-600"
                           : "bg-white text-gray-800 hover:bg-gray-50"
-                      }`}
+                        }`}
                     >
                       XLSX
                     </button>
                     <button
                       type="button"
                       onClick={() => setExportFormat("csv")}
-                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${
-                        exportFormat === "csv"
+                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${exportFormat === "csv"
                           ? "bg-green-600 text-white border-green-600"
                           : "bg-white text-gray-800 hover:bg-gray-50"
-                      }`}
+                        }`}
                     >
                       CSV
                     </button>
                     <button
                       type="button"
                       onClick={() => setExportFormat("pdf")}
-                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${
-                        exportFormat === "pdf"
+                      className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium cursor-pointer ${exportFormat === "pdf"
                           ? "bg-green-600 text-white border-green-600"
                           : "bg-white text-gray-800 hover:bg-gray-50"
-                      }`}
+                        }`}
                     >
                       PDF
                     </button>
