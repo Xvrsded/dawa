@@ -619,7 +619,7 @@ export async function POST(req: Request) {
       );
       const itemName: string = itemNameRes.rows[0]?.name || "";
 
-      // Jika belum ada stok sama sekali ATAU stok 0 -> anggap stok 0 (barang belum tersedia di gudang).
+      // Jika stok gudang 0 atau belum ada → skip item ini (jangan rollback semua)
       if (stockRes.rows.length === 0 || currentQty <= 0) {
         stockZeroItems.push({
           item_id: item.item_id,
@@ -627,10 +627,11 @@ export async function POST(req: Request) {
           requested_qty: qty,
           current_qty: currentQty,
         });
-        continue;
+        continue; // skip item ini, lanjut item berikutnya
       }
 
-      // Jika stok ada tetapi kurang dari qty yang diminta -> stok tidak mencukupi.
+      // Jika stok ada tetapi kurang dari qty yang diminta → pakai semua stok yang ada (partial)
+      let actualQty = qty;
       if (qty > currentQty) {
         stockInsufficientItems.push({
           item_id: item.item_id,
@@ -638,11 +639,11 @@ export async function POST(req: Request) {
           requested_qty: qty,
           current_qty: currentQty,
         });
-        continue;
+        actualQty = currentQty; // pakai stok yang ada (partial fill)
       }
 
-      // Jika stok mencukupi, kurangi stok warehouse
-      const newWarehouseQty = currentQty - qty;
+      // Kurangi stok warehouse sesuai qty yang bisa dipenuhi
+      const newWarehouseQty = currentQty - actualQty;
       await client.query(
         `UPDATE warehouse_stock
          SET qty = $1, updated_at = $4
@@ -650,7 +651,7 @@ export async function POST(req: Request) {
         [newWarehouseQty, warehouseId, item.item_id, txDate]
       );
 
-      console.log(`[STOCK] Warehouse stock reduced: item=${item.item_id}, old=${currentQty}, new=${newWarehouseQty}, qty_sold=${qty}`);
+      console.log(`[STOCK] Warehouse stock reduced: item=${item.item_id}, old=${currentQty}, new=${newWarehouseQty}, qty_sold=${actualQty}`);
 
       // Jika transaksi ke OUTLET, tambahkan stock di outlet
       if (buyerType === "OUTLET" && normalizedOutletId) {
@@ -667,20 +668,20 @@ export async function POST(req: Request) {
           await client.query(
             `INSERT INTO outlet_stock (outlet_id, item_id, qty, created_at, updated_at, archived)
              VALUES ($1, $2, $3, $4, $5, FALSE)`,
-            [normalizedOutletId, item.item_id, qty, txDate, txDate]
+            [normalizedOutletId, item.item_id, actualQty, txDate, txDate]
           );
-          console.log(`[STOCK] Outlet stock created: outlet=${normalizedOutletId}, item=${item.item_id}, qty=${qty}`);
+          console.log(`[STOCK] Outlet stock created: outlet=${normalizedOutletId}, item=${item.item_id}, qty=${actualQty}`);
         } else {
           // Sudah ada stock, tambahkan qty
           const currentOutletQty = Number(outletStockRes.rows[0]?.qty || 0);
-          const newOutletQty = currentOutletQty + qty;
+          const newOutletQty = currentOutletQty + actualQty;
           await client.query(
             `UPDATE outlet_stock
              SET qty = $1, updated_at = $4
              WHERE outlet_id = $2 AND item_id = $3`,
             [newOutletQty, normalizedOutletId, item.item_id, txDate]
           );
-          console.log(`[STOCK] Outlet stock increased: outlet=${normalizedOutletId}, item=${item.item_id}, old=${currentOutletQty}, new=${newOutletQty}, qty_added=${qty}`);
+          console.log(`[STOCK] Outlet stock increased: outlet=${normalizedOutletId}, item=${item.item_id}, old=${currentOutletQty}, new=${newOutletQty}, qty_added=${actualQty}`);
         }
       } else {
         // Transaksi ke GENERAL, hanya kurangi warehouse stock (sudah dilakukan di atas)
@@ -688,40 +689,20 @@ export async function POST(req: Request) {
       }
     }
 
-    // Jika ada error stok pada salah satu / beberapa item, batalkan transaksi dan kirim semua detail item error
-    if (stockZeroItems.length > 0 || stockInsufficientItems.length > 0) {
-      await client.query("ROLLBACK");
-
-      const itemsError = [...stockZeroItems, ...stockInsufficientItems];
-      const hasZero = stockZeroItems.length > 0;
-      const hasInsufficient = stockInsufficientItems.length > 0;
-
-      const errorCode: "STOCK_ZERO" | "STOCK_INSUFFICIENT" = hasZero
-        ? "STOCK_ZERO"
-        : "STOCK_INSUFFICIENT";
-
-      const message = hasZero && hasInsufficient
-        ? "Ada barang yang mempunyai stok 0 dan ada yang melebihi stok tersedia. Kurangi jumlah atau lakukan stok masuk / stock opname."
-        : hasZero
-          ? "Ada barang yang mempunyai stok 0. Silakan lakukan stok masuk atau stock opname terlebih dahulu."
-          : "Ada barang yang melebihi stok tersedia. Kurangi jumlah atau lakukan stok masuk / stock opname.";
-
-      return NextResponse.json(
-        {
-          success: false,
-          errorCode,
-          message,
-          items: itemsError,
-        },
-        { status: 400 }
-      );
-    }
-
+    // Transaksi COMMIT meskipun ada item yang di-skip (stok 0 / kurang)
+    // Frontend diberi tahu item mana yang di-skip sebagai WARNING, bukan error fatal
     await client.query("COMMIT");
+
+    const hasSkipped = stockZeroItems.length > 0 || stockInsufficientItems.length > 0;
 
     // Kembalikan juga order_number dan invoice_number yang baru saja digenerate
     return NextResponse.json({
       success: true,
+      hasWarnings: hasSkipped,
+      skippedItems: hasSkipped ? [...stockZeroItems, ...stockInsufficientItems] : [],
+      skippedMessage: hasSkipped
+        ? `${stockZeroItems.length + stockInsufficientItems.length} item di-skip karena stok gudang tidak mencukupi. Item lainnya berhasil diproses.`
+        : undefined,
       data: {
         id: warehouseSaleId,
         warehouse_id: warehouseId,
