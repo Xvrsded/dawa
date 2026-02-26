@@ -24,6 +24,7 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   output: "standalone",
+  turbopack: {},
 };
 
 export default withPWA(nextConfig);

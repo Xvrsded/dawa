@@ -190,7 +190,7 @@ export const formatEnhancedReceipt = async (
       parts.push(ESC_POS_COMMANDS.CENTER);
       parts.push(stringToUint8Array(ts));
       parts.push(ESC_POS_COMMANDS.LF);
-    } catch {}
+    } catch { }
 
     // Separator line
     parts.push(stringToUint8Array(repeat("=", columns)));
@@ -203,7 +203,7 @@ export const formatEnhancedReceipt = async (
 
     parts.push(stringToUint8Array(`Kasir: ${data.kasir}`));
     parts.push(ESC_POS_COMMANDS.LF);
-    
+
     parts.push(
       stringToUint8Array(`Pelanggan: ${data.buyerName || "-"}`)
     );
@@ -278,17 +278,17 @@ export const formatEnhancedReceipt = async (
           const normalPrice = Number(
             (item as any).normal_unit_price ?? item.normalPrice ?? item.price ?? 0
           );
-          
+
           // Gunakan line_total / qty untuk promo price
           const promoPrice = (() => {
             const qty = Number(item.qty || 1);
             const lineTotal = Number((item as any).line_total || 0);
-            
+
             // Hanya gunakan line_total / qty
             if (lineTotal > 0 && qty > 0) {
               return lineTotal / qty;
             }
-            
+
             // Fallback: gunakan normal price jika tidak ada line_total
             return normalPrice;
           })();
@@ -364,17 +364,17 @@ export const formatEnhancedReceipt = async (
           const normalPrice = Number(
             (item as any).normal_unit_price ?? item.normalPrice ?? item.price ?? 0
           );
-          
+
           // Gunakan line_total / qty untuk promo price
           const promoPrice = (() => {
             const qty = Number(item.qty || 1);
             const lineTotal = Number((item as any).line_total || 0);
-            
+
             // Hanya gunakan line_total / qty
             if (lineTotal > 0 && qty > 0) {
               return lineTotal / qty;
             }
-            
+
             // Fallback: gunakan normal price jika tidak ada line_total
             return normalPrice;
           })();
@@ -498,64 +498,47 @@ export const formatEnhancedReceipt = async (
     parts.push(stringToUint8Array(repeat("=", columns)));
     parts.push(ESC_POS_COMMANDS.LF);
 
-    // Generate and print QR code Instagram DAWA menggunakan bitmap image
-    // hanya jika opsi cetak QR diaktifkan pada pengaturan printer.
-    if (shouldPrintQr) {
-      try {
-        const qrData =
-          "https://www.instagram.com/dawaminumanrempah?igsh=MTlsejF4ZTFncmVyZA==";
-        const qrDataUrl = await QRCode.toDataURL(qrData, {
-          width: 160, // Sedikit lebih kecil agar tidak terlalu besar di struk
-          margin: 2,
-          color: {
-            dark: "#000000",
-            light: "#FFFFFF",
-          },
-          errorCorrectionLevel: "H", // High error correction
-        });
-
-        const qrBitmap = await convertQrToBitmap(qrDataUrl);
-        parts.push(ESC_POS_COMMANDS.CENTER);
-        parts.push(qrBitmap);
-      } catch (bitmapError) {
-        const qrPlaceholder = createQrPlaceholder();
-        parts.push(ESC_POS_COMMANDS.CENTER);
-        parts.push(qrPlaceholder);
-      }
-    }
-
-    if (shouldPrintQr) {
-      // Sedikit jarak sebelum teks deskripsi QR
-      parts.push(ESC_POS_COMMANDS.LF);
-
-      // QR description
-      parts.push(ESC_POS_COMMANDS.CENTER);
-      parts.push(
-        stringToUint8Array(
-          "Scan QR ini untuk Info Menarik  Seputar DAWA"
-        )
-      );
-      parts.push(ESC_POS_COMMANDS.LF);
-    }
-
-    if (shouldPrintQr) {
-    // Final separator & footer
-    parts.push(stringToUint8Array(repeat("=", columns)));
+    // Follow IG Text (selalu dicetak, menggantikan QR yang dihapus)
     parts.push(ESC_POS_COMMANDS.LF);
-    }
+    parts.push(ESC_POS_COMMANDS.CENTER);
+    parts.push(stringToUint8Array("Follow IG:"));
+    parts.push(ESC_POS_COMMANDS.LF);
+
+    parts.push(ESC_POS_COMMANDS.CENTER);
+    parts.push(stringToUint8Array("@dawaminumanrempahofficial"));
+    parts.push(ESC_POS_COMMANDS.LF);
 
     // Thank you footer
     parts.push(ESC_POS_COMMANDS.LF);
 
     parts.push(ESC_POS_COMMANDS.CENTER);
     parts.push(
-      stringToUint8Array("Terima Kasih Telah berbelanja")
+      stringToUint8Array("Terima Kasih Telah Berbelanja,")
     );
     parts.push(ESC_POS_COMMANDS.LF);
-    parts.push(stringToUint8Array("Selamat Datang Kembali"));
-    // Hapus 1 LF ekstra di bawah footer untuk mengurangi ruang kosong
+    parts.push(stringToUint8Array("selamat datang kembali."));
 
-    // Feed sedikit (1 baris) lalu cut untuk meminimalkan ruang kosong bawah
+    // Tambahkan bagian logo leeasy dan watermarknya agar sama dengan E-Struk PDF
+    parts.push(ESC_POS_COMMANDS.LF);
+    parts.push(ESC_POS_COMMANDS.CENTER);
+
+    // Cetak Logo le-easy mini menggunakan width ~70 px 
+    if (shouldPrintLogo) {
+      try {
+        const leeasyLogoPath = "/images/le_easy_3.png";
+        const leeasyBitmap = await convertPngToBitmap(leeasyLogoPath, { width: 70 });
+        parts.push(leeasyBitmap);
+      } catch (e) {
+        // Fallback jika file logo leeasy gagal di-load
+      }
+    }
+
+    // Teks Powered by digabung dalam 1 baris
+    parts.push(ESC_POS_COMMANDS.LF);
+    parts.push(stringToUint8Array("Powered by leeasy.id"));
+
+    // Feed sedikit lalu cut kertas
+    parts.push(ESC_POS_COMMANDS.LF);
     parts.push(ESC_POS_COMMANDS.LF);
     parts.push(ESC_POS_COMMANDS.CUT);
 
@@ -634,9 +617,13 @@ export const formatSimpleReceipt = (data: EnhancedReceiptData): Uint8Array => {
   // Footer
   parts.push(ESC_POS_COMMANDS.CENTER);
   parts.push(stringToUint8Array("Terima kasih atas kunjungan Anda"));
-  // Tidak menambah LF ekstra di sini untuk mengurangi ruang kosong bawah
 
-  // Feed sedikit (1 baris) lalu cut untuk meminimalkan ruang kosong bawah
+  parts.push(ESC_POS_COMMANDS.LF);
+  parts.push(ESC_POS_COMMANDS.LF);
+  parts.push(stringToUint8Array("Powered by leeasy.id"));
+
+  // Feed sedikit lalu cut 
+  parts.push(ESC_POS_COMMANDS.LF);
   parts.push(ESC_POS_COMMANDS.LF);
   parts.push(ESC_POS_COMMANDS.CUT);
 

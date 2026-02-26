@@ -10,19 +10,19 @@ const pngBitmapCache: Record<string, Promise<Uint8Array> | undefined> = {};
 const qrBitmapCache: Record<string, Promise<Uint8Array> | undefined> = {};
 
 // Convert PNG to bitmap for thermal printer with improved quality
-export const convertPngToBitmap = async (imagePath: string): Promise<Uint8Array> => {
+export const convertPngToBitmap = async (imagePath: string, options?: { width?: number }): Promise<Uint8Array> => {
   try {
     // Return cached bitmap command if available for this imagePath
     if (pngBitmapCache[imagePath]) {
       return await pngBitmapCache[imagePath];
     }
-    
+
     // Lazily create and cache the processing promise so concurrent callers
     // share the same work instead of duplicating heavy Jimp operations.
     const processingPromise = (async () => {
       // Load image with Jimp - handle both browser and server paths
       let image;
-    const isBrowser = typeof window !== 'undefined';
+      const isBrowser = typeof window !== 'undefined';
 
       if (isBrowser) {
         // Di browser: gunakan URL HTTP ke folder public Next.js (/images/..)
@@ -38,17 +38,20 @@ export const convertPngToBitmap = async (imagePath: string): Promise<Uint8Array>
           image = await Jimp.read(imagePath);
         }
       }
-      
+
       // Bersihkan border transparan/benar-benar kosong di sekeliling logo
       // (termasuk bawah) supaya tinggi bitmap sesuai konten gambar aslinya.
       try {
         image.autocrop();
-      } catch {}
+      } catch { }
 
-      // Resize logo ke ukuran besar (mendekati standar penuh lebar 58mm ~ 384-396 dot)
-      // supaya tampilan logo maksimal, dengan tetap mengandalkan optimasi chunk Bluetooth.
-      const targetSize = 360;
-      image.resize({ w: targetSize, h: targetSize });
+      const targetW = options?.width || 360;
+      let targetH = 360;
+      if (options?.width && image.bitmap?.width && image.bitmap?.height) {
+        // Hitung proporsi tinggi secara manual jika lebar diubah (mencegah error dari parameter AUTO / -1)
+        targetH = Math.round((image.bitmap.height / image.bitmap.width) * targetW);
+      }
+      image.resize({ w: targetW, h: targetH });
 
       // Konversi ke grayscale untuk kestabilan
       image.greyscale();
@@ -83,10 +86,10 @@ export const convertQrToBitmap = async (qrDataUrl: string): Promise<Uint8Array> 
       // Extract base64 data from data URL
       const base64Data = qrDataUrl.split(',')[1];
       const buffer = Buffer.from(base64Data, 'base64');
-      
+
       // Load with Jimp
       const image = await Jimp.read(buffer);
-      
+
       // Resize QR code to ukuran yang cukup besar agar mudah discan
       const qrSize = 200;
       image.resize({ w: qrSize, h: qrSize });
@@ -122,7 +125,7 @@ export const createAsciiLogo = (): Uint8Array => {
     Telp: 0812-3456-7890    
 ================================
   `;
-  
+
   const encoder = new TextEncoder();
   return encoder.encode(logo);
 };
@@ -136,7 +139,7 @@ export const createQrPlaceholder = (): Uint8Array => {
 | transaksi                |
 +---------------------------+
   `;
-  
+
   const encoder = new TextEncoder();
   return encoder.encode(qrPlaceholder);
 };
