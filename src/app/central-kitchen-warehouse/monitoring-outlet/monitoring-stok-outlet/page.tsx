@@ -301,12 +301,9 @@ export default function MonitoringStokOutletPage() {
             );
             const outletName = outlet?.name || "(Tanpa nama)";
 
-            const outletRows = rows.filter((row: any) => {
+            const rawOutletRows = rows.filter((row: any) => {
               if (String(row.outlet_id) !== String(outletId)) return false;
 
-              // Filter kategori: Hanya tampilkan BB (Bahan Baku)
-              // Asumsi nama kategori mengandung "bahan baku" atau "bb"
-              // User request: "kategori selain BB jangan dimunculkan"
               const cat = (row.item_category_name || "").toLowerCase();
               const isBB =
                 cat.includes("bahan baku") ||
@@ -316,6 +313,26 @@ export default function MonitoringStokOutletPage() {
 
               return isBB;
             });
+
+            // Agregasi item yang duplikat (nama sama & satuan sama)
+            const aggregatedMap = new Map();
+            rawOutletRows.forEach((row: any) => {
+              const name = (row.item_name || "(Tanpa nama)").trim();
+              const unit = (row.unit_name || row.unit || "-").trim();
+              const key = `${name.toLowerCase()}_${unit.toLowerCase()}`;
+
+              const currentStock = Math.max(0, Number(row.remaining_stock ?? 0));
+
+              if (aggregatedMap.has(key)) {
+                aggregatedMap.get(key).remaining_stock += currentStock;
+              } else {
+                aggregatedMap.set(key, { ...row, item_name: name, unit_name: unit, remaining_stock: currentStock });
+              }
+            });
+
+            const outletRows = Array.from(aggregatedMap.values());
+            // Sort alphabet berdasarkan nama barang supaya rapi
+            outletRows.sort((a: any, b: any) => a.item_name.localeCompare(b.item_name));
 
             return (
               <div
@@ -362,8 +379,7 @@ export default function MonitoringStokOutletPage() {
                               {row.item_name || "(Tanpa nama)"}
                             </td>
                             <td className="px-3 py-2 text-center text-neutral-800">
-                              {/* Stok minimal 0, tidak boleh minus */}
-                              {Math.max(0, Number(row.remaining_stock ?? 0))}
+                              {Number(row.remaining_stock ?? 0)}
                             </td>
                             <td className="px-3 py-2 text-center text-neutral-800">
                               {row.unit_name || row.unit || "-"}

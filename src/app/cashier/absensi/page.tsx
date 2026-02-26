@@ -79,6 +79,7 @@ export default function AbsensiPage() {
 
   const [activeTab, setActiveTab] = useState<string>("absen");
   const [hasNewHistory, setHasNewHistory] = useState(false);
+  const [appAlert, setAppAlert] = useState<{ title: string; message: string } | null>(null);
   const [lastActionType, setLastActionType] = useState<"checkin" | "checkout" | null>(null);
 
   // Dokumentasi (preview foto check-in & check-out)
@@ -587,9 +588,10 @@ export default function AbsensiPage() {
     if (submitting) return; // cegah double-click cepat
 
     if (!outlet || !outlet.schedule_in || !outlet.schedule_out) {
-      alert(
-        "Jadwal absensi outlet belum disetel. Hubungi admin untuk mengatur jadwal terlebih dahulu."
-      );
+      setAppAlert({
+        title: "Peringatan Jadwal",
+        message: "Jadwal absensi outlet belum disetel. Hubungi admin untuk mengatur jadwal terlebih dahulu."
+      });
       return;
     }
 
@@ -663,18 +665,17 @@ export default function AbsensiPage() {
     if (!hasCheckedIn) {
       // Check-in hanya boleh dari earliestCheckinTime sampai sebelum lastCheckinTime
       if (now < earliestCheckinTime) {
-        alert(
-          `Belum waktunya check-in. Check-in baru bisa dilakukan mulai 2 jam sebelum jadwal masuk (${outlet.schedule_in?.slice(
-            0,
-            5
-          )}).`
-        );
+        setAppAlert({
+          title: "Belum Waktunya Absen",
+          message: `Belum waktunya check-in. Check-in baru bisa dilakukan mulai 2 jam sebelum jadwal masuk (${outlet.schedule_in?.slice(0, 5)}).`
+        });
         return;
       }
       if (now >= lastCheckinTime) {
-        alert(
-          "Waktu check-in untuk hari ini sudah berakhir. Check-in hanya dapat dilakukan sampai 1 jam sebelum jadwal masuk berikutnya."
-        );
+        setAppAlert({
+          title: "Batas Waktu Habis",
+          message: "Waktu check-in untuk hari ini sudah berakhir. Check-in hanya dapat dilakukan sampai 1 jam sebelum jadwal masuk berikutnya."
+        });
         return;
       }
     } else if (hasCheckedIn && !hasCheckedOut) {
@@ -686,9 +687,10 @@ export default function AbsensiPage() {
       const isEarlyCheckout = nowOffsetMinutes < scheduledOutOffsetMinutes;
       const checkoutNote = (note || "").trim();
       if (isEarlyCheckout && (!checkoutNote || checkoutNote === "-")) {
-        alert(
-          `Anda checkout sebelum jam ${outlet.schedule_out?.slice(0, 5)}. Alasan wajib diisi di Catatan.`
-        );
+        setAppAlert({
+          title: "Check Out Lebih Awal",
+          message: `Anda checkout sebelum jam ${outlet.schedule_out?.slice(0, 5)}. Alasan wajib diisi di Catatan.`
+        });
         return;
       }
     }
@@ -696,14 +698,18 @@ export default function AbsensiPage() {
     // Validate location radius first
     const { ok, reason } = isWithinRadius();
     if (!ok) {
-      alert(
-        reason || "Tidak dapat melakukan absensi karena lokasi tidak valid."
-      );
+      setAppAlert({
+        title: "Peringatan Lokasi",
+        message: reason || "Tidak dapat melakukan absensi karena lokasi tidak valid."
+      });
       return;
     }
 
     if (!capturedPhoto) {
-      alert("Ambil foto terlebih dahulu sebelum melakukan absensi.");
+      setAppAlert({
+        title: "Peringatan Foto",
+        message: "Ambil foto terlebih dahulu sebelum melakukan absensi."
+      });
       return;
     }
 
@@ -727,7 +733,10 @@ export default function AbsensiPage() {
         });
         const json = await res.json();
         if (!res.ok || !json.success) {
-          alert(json.message || "Gagal melakukan check-in");
+          setAppAlert({
+            title: "Check-in Gagal",
+            message: json.message || "Gagal melakukan check-in"
+          });
           setCheckoutStatus("error");
           setTimeout(() => setCheckoutStatus("retry"), 4000);
           return;
@@ -739,14 +748,20 @@ export default function AbsensiPage() {
         // Refresh records from API
         await fetchAttendanceRecords();
         setHasNewHistory(true);
-        alert("Check-in berhasil!");
+        setAppAlert({
+          title: "Berhasil",
+          message: "Check-in berhasil disimpan di sistem!"
+        });
         setCheckoutStatus("success");
         // Reset kamera, foto, dan lokasi setelah check-in berhasil
         resetUiAfterSubmit("checkin");
         // Sinyalkan ke sidebar bahwa status absensi berubah
         setAttendanceChangedTick(Date.now());
       } catch (e: any) {
-        alert("Gagal melakukan check-in: " + (e?.message || e));
+        setAppAlert({
+          title: "Check-in Gagal",
+          message: "Gagal melakukan check-in: " + (e?.message || e)
+        });
         setCheckoutStatus("error");
         setTimeout(() => setCheckoutStatus("retry"), 4000);
       } finally {
@@ -763,9 +778,10 @@ export default function AbsensiPage() {
       const checkoutNote = (note || "").trim();
 
       if (isEarlyCheckout && (!checkoutNote || checkoutNote === "-")) {
-        alert(
-          `Anda checkout sebelum jam ${outlet.schedule_out?.slice(0, 5)}. Alasan wajib diisi di Catatan.`
-        );
+        setAppAlert({
+          title: "Check Out Lebih Awal",
+          message: `Anda checkout sebelum jam ${outlet.schedule_out?.slice(0, 5)}. Alasan wajib diisi di Catatan.`
+        });
         return;
       }
 
@@ -806,7 +822,10 @@ export default function AbsensiPage() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        alert(json.message || "Gagal melakukan check-out");
+        setAppAlert({
+          title: "Check-out Gagal",
+          message: json.message || "Gagal melakukan check-out"
+        });
         setCheckoutStatus("error");
         // Setelah beberapa detik, ubah menjadi mode coba lagi
         setTimeout(() => {
@@ -816,7 +835,10 @@ export default function AbsensiPage() {
       }
       // Refresh records from API
       await fetchAttendanceRecords();
-      alert("Check-out berhasil!");
+      setAppAlert({
+        title: "Berhasil",
+        message: "Check-out berhasil disimpan di sistem!"
+      });
       setCheckoutStatus("success");
       setShowConfirmOut(false);
       setShowUpdateNoteConfirm(false);
@@ -1678,6 +1700,38 @@ export default function AbsensiPage() {
                 className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-lg hover:bg-gray-300"
               >
                 Batal
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Universal Alert Modal */}
+      {appAlert && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[100] p-4">
+          <div className="bg-white rounded-xl p-0 w-full max-w-sm relative overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200">
+            <div className="absolute top-0 left-0 w-full h-1.5 bg-red-500"></div>
+            <div className="p-6">
+              <div className="flex flex-col items-center text-center gap-4">
+                <div className="shrink-0 w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 shadow-sm border border-red-200">
+                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                </div>
+                <div>
+                  <h4 className="text-xl font-bold text-gray-900 mb-2">{appAlert.title}</h4>
+                  <p className="text-sm text-gray-700 leading-relaxed max-w-[280px] mx-auto">
+                    {appAlert.message}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="bg-gray-50 p-4 border-t border-gray-100 flex justify-center">
+              <button
+                onClick={() => setAppAlert(null)}
+                className="w-full sm:w-auto px-10 py-2.5 bg-white border border-gray-300 font-semibold text-gray-800 rounded-lg hover:bg-gray-100 transition-colors shadow-sm active:scale-95"
+              >
+                Tutup
               </button>
             </div>
           </div>
