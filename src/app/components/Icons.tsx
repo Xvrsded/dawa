@@ -203,6 +203,22 @@ export const SettingsIcon = ({ className = "w-5 h-5", size }: IconProps) => (
   </svg>
 );
 
+export const MaintenanceToolIcon = ({ className = "w-5 h-5", size }: IconProps) => (
+  <svg
+    width={size || 20}
+    height={size || 20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <path d="M14.7 6.3a5 5 0 0 0-6.9 6.9l-4.3 4.3a2 2 0 0 0 2.8 2.8l4.3-4.3a5 5 0 0 0 6.9-6.9l-2.6 2.6-2.8-2.8 2.6-2.6z" />
+  </svg>
+);
+
 export const SearchIcon = ({ className = "w-5 h-5", size }: IconProps) => (
   <svg 
     width={size || 20} 

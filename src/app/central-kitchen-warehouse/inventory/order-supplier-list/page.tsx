@@ -803,35 +803,6 @@ export default function OrderSupplierListPage() {
         <h1 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">
           Transaksi Ke Supplier
         </h1>
-        <button
-          type="button"
-          className="px-3 sm:px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
-          onClick={() => {
-            setShowCreatePanel((prev) => {
-              const next = !prev;
-              if (next) {
-                // Buka panel Buat PO dalam keadaan kosong
-                setHeaderSupplier("");
-                setSupplierSearch("");
-                setSupplierError(null);
-                setPoNote("");
-                setOrderSource("manual");
-                setSuccessStatus(null);
-                setPendingAction(null);
-                setEditingPoId(null);
-                setRows((prevRows) =>
-                  prevRows.map((r) => ({
-                    ...r,
-                    qtyOrder: 0,
-                  }))
-                );
-              }
-              return next;
-            });
-          }}
-        >
-          Buat PO
-        </button>
       </div>
 
       {/* Panel 1: Buat / Edit PO */}

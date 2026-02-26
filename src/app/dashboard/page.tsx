@@ -8,6 +8,8 @@ import RiwayatOutletPage from "../central-kitchen-warehouse/transaksi-outlet/pag
 import { CashierStateProvider } from "../central-kitchen-warehouse/StateContext";
 import OrderSupplierListPage from "../central-kitchen-warehouse/inventory/order-supplier-list/page";
 import RiwayatStockOpnamePage from "../central-kitchen-warehouse/inventory/riwayat/page";
+import MonitoringStokOutletPage from "../central-kitchen-warehouse/monitoring-outlet/monitoring-stok-outlet/page";
+import MonitoringSOOutletPage from "../central-kitchen-warehouse/monitoring-outlet/monitoring-so/page";
 import ProductListPage from "./components/ProductListPage";
 import CategoryPage from "./components/CategoryPage";
 import PackagePage from "./components/PackagePage";
@@ -57,6 +59,7 @@ import {
   BalloonIcon,
   BuildingIcon,
   SettingsIcon,
+  MaintenanceToolIcon,
   SearchIcon,
   GiftIcon,
   BellIcon,
@@ -750,9 +753,15 @@ export default function DashboardPage() {
         ],
       },
       {
+        key: "monitoring-outlet",
+        title: "Monitoring Outlet",
+        icon: <TrendingUpIcon className="w-5 h-5" />,
+        items: ["Estimasi Stock BB", "Monitoring SO"],
+      },
+      {
         key: "operasional",
         title: "Maintenance/Teknisi Ops",
-        icon: <ShoppingBagIcon className="w-5 h-5" />,
+        icon: <MaintenanceToolIcon className="w-5 h-5" />,
         items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash", "Reset Saldo Petty Cash"],
       },
       {
@@ -923,6 +932,12 @@ export default function DashboardPage() {
               : currentSubPage === "Rekening Bank Petty Cash"
               ? "Maintenance/Teknisi Ops / Rekening Bank Petty Cash"
               : "Maintenance/Teknisi Ops")}
+          {currentPage === "monitoring-outlet" &&
+            (currentSubPage === "Estimasi Stock BB"
+              ? "Monitoring Outlet / Estimasi Stock BB"
+              : currentSubPage === "Monitoring SO"
+              ? "Monitoring Outlet / Monitoring SO"
+              : "Monitoring Outlet")}
           {currentPage === "warehouse" &&
             (currentSubPage === "Rekening Bank Penjualan Warehouse"
               ? "Warehouse / Rekening Bank Penjualan Warehouse"
@@ -2043,6 +2058,15 @@ export default function DashboardPage() {
         {currentPage === "laporan" &&
           currentSubPage === "Riwayat Laporan L/R Bulanan" && (
             <RiwayatLaporanLRBulananPage />
+          )}
+
+        {currentPage === "monitoring-outlet" &&
+          currentSubPage === "Estimasi Stock BB" && (
+            <MonitoringStokOutletPage />
+          )}
+        {currentPage === "monitoring-outlet" &&
+          currentSubPage === "Monitoring SO" && (
+            <MonitoringSOOutletPage />
           )}
         {currentPage === "kepegawaian" &&
           currentSubPage === "Absensi Karyawan" && <AbsensiKaryawanPage />}
