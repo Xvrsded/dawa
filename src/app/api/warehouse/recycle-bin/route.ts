@@ -49,6 +49,21 @@ async function getDeletedData(type: string) {
         (SELECT COUNT(*) FROM purchase_order_item WHERE purchase_order_id = purchase_order.id) as item_count
       FROM purchase_order WHERE archived = TRUE
       ORDER BY updated_at DESC
+    `,
+    stock_opname: `
+      SELECT 
+        so.id, 
+        ('Stock Opname: ' || COALESCE(o.name, 'Gudang') || ' (' || UPPER(cat.code) || ')') as name, 
+        so.created_at, 
+        so.updated_at, 
+        so.archived,
+        'stock_opname' as data_type,
+        (SELECT COUNT(*) FROM stock_opname_item WHERE stock_opname_id = so.id) as item_count
+      FROM stock_opname so 
+      LEFT JOIN outlet o ON so.outlet_id = o.id
+      LEFT JOIN master_stock_opname_category cat ON so.so_category = cat.id
+      WHERE so.archived = TRUE
+      ORDER BY so.updated_at DESC
     `
   };
 
@@ -81,12 +96,14 @@ export async function GET(req: NextRequest) {
         itemCategories,
         units,
         purchaseOrders,
+        stockOpnames,
       ] = await Promise.all([
         getDeletedData('item'),
         getDeletedData('supplier'),
         getDeletedData('item_category'),
         getDeletedData('unit'),
         getDeletedData('purchase_order'),
+        getDeletedData('stock_opname'),
       ]);
 
       return NextResponse.json({
@@ -97,6 +114,7 @@ export async function GET(req: NextRequest) {
           item_category: itemCategories,
           unit: units,
           purchase_order: purchaseOrders,
+          stock_opname: stockOpnames,
         },
       });
     } else {
@@ -299,6 +317,10 @@ export async function DELETE(req: NextRequest) {
         await client.query(`DELETE FROM goods_receipt WHERE purchase_order_id = $1`, [poId]);
         await client.query(`DELETE FROM purchase_order_item WHERE purchase_order_id = $1`, [poId]);
         await client.query(`DELETE FROM purchase_order WHERE id = $1`, [poId]);
+      },
+      stock_opname: async (soId: string) => {
+        await client.query(`DELETE FROM stock_opname_item WHERE stock_opname_id = $1`, [soId]);
+        await client.query(`DELETE FROM stock_opname WHERE id = $1`, [soId]);
       }
     };
 
@@ -424,6 +446,12 @@ export async function PUT(req: NextRequest) {
         await client.query(
           `UPDATE purchase_order SET archived = FALSE, updated_at = NOW() WHERE id = $1`,
           [poId]
+        );
+      },
+      stock_opname: async (soId: string) => {
+        await client.query(
+          `UPDATE stock_opname SET archived = FALSE, updated_at = NOW() WHERE id = $1`,
+          [soId]
         );
       }
     };

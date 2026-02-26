@@ -33,6 +33,7 @@ interface RecycleBinData {
   item_category: DeletedItem[];
   unit: DeletedItem[];
   purchase_order: DeletedItem[];
+  stock_opname: DeletedItem[];
 }
 
 interface DependencyDetail {
@@ -78,6 +79,7 @@ export default function WarehouseRecycleBinPage() {
     { key: 'item_category' as const, label: 'Kategori Barang', icon: '📂' },
     { key: 'unit' as const, label: 'Satuan', icon: '📏' },
     { key: 'purchase_order' as const, label: 'Purchase Order', icon: '📝' },
+    { key: 'stock_opname' as const, label: 'Stock Opname', icon: '📦' },
   ];
 
   useEffect(() => {
@@ -170,6 +172,14 @@ export default function WarehouseRecycleBinPage() {
           { label: 'Purchase Order Items', count: item.item_count || 0 },
         ],
         deleteOrder: '1. Goods Receipt → 2. PO Items → 3. Purchase Order',
+      },
+      stock_opname: {
+        type: 'Stock Opname',
+        icon: '📦',
+        items: [
+           { label: 'Item SO', count: item.item_count || 0 },
+        ],
+        deleteOrder: '1. Item SO → 2. Stock Opname',
       },
     };
 
