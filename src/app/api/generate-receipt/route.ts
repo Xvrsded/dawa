@@ -54,7 +54,7 @@ const INSTAGRAM_URL =
 
 // Konfigurasi ukuran dasar kertas struk
 const RECEIPT_WIDTH = 300;
-const RECEIPT_BASE_HEIGHT = 610; // dasarnya 500 + tambahan logo leeasy
+const RECEIPT_BASE_HEIGHT = 400; // Disesuaikan ulang secara efisien karena barcode QR Code telah dihapus
 
 // Add height per product based on pattern analysis
 // 253 - 292 = 1 produk === 41
@@ -212,7 +212,7 @@ function drawTextBlock(
   size: number,
   x: number,
   y: number,
-  options: { width?: number; align?: "left" | "center" } = {}
+  options: { width?: number; align?: "left" | "center"; color?: any } = {}
 ) {
   const lines = text.split("\n");
   const lineHeight = size + 2;
@@ -227,7 +227,7 @@ function drawTextBlock(
       y: y - idx * lineHeight,
       size,
       font,
-      color: rgb(0, 0, 0),
+      color: options.color || rgb(0, 0, 0),
     });
   });
   return y - lines.length * lineHeight;
@@ -795,37 +795,29 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
   cursorY -= 10;
   separator();
 
-  const qrDataUrl = await QRCode.toDataURL(INSTAGRAM_URL, { width: 320 });
-  const qrBase64 = qrDataUrl.split(",")[1];
-  const qrImage = await pdfDoc.embedPng(Buffer.from(qrBase64, "base64"));
-  const qrDims = qrImage.scale(0.4);
-  page.drawImage(qrImage, {
-    x: (width - qrDims.width) / 2,
-    y: cursorY - qrDims.height,
-    width: qrDims.width,
-    height: qrDims.height,
-  });
-  cursorY -= qrDims.height + 10;
+  // QR Code dan perhitungannya dihapus sesuai permintaan
+
+  // Berikan sedikit jarak setelah garis sebelum teks follow IG
+  cursorY -= 16;
 
   cursorY = drawTextBlock(
     page,
-    "Scan QR ini untuk Info Menarik Seputar DAWA",
+    "Follow IG : @dawaminumanrempahofficial",
     fontRegular,
     10,
     20,
     cursorY,
     { width: width - 40, align: "center" }
   );
-  cursorY -= 6;
-  // Heading Payment dengan garis di atas dan bawah (mirip Produk)
-  // separator();
-  cursorY -= 20;
+
+  // Kurangi jarak antara QR Code instructions dan "Terima Kasih"
+  cursorY -= 15;
 
   cursorY = drawTextBlock(
     page,
-    "Terima Kasih Telah berbelanja\nSelamat Datang Kembali",
-    fontBold,
-    11,
+    "Terima Kasih Telah Berbelanja,\nselamat datang kembali.",
+    fontRegular,
+    10,
     20,
     cursorY,
     { width: width - 40, align: "center" }
@@ -842,25 +834,57 @@ async function generateReceiptPdf(payload: ReceiptPayload) {
     );
     const easyLogoBytes = await readFile(easyLogoPath);
     const easyLogoImage = await pdfDoc.embedPng(easyLogoBytes);
-    const easyLogoScale = 0.4;
+
+    // Paksa lebar (width) logo maksimal 35 agar benar-benar kecil dan rapi
+    const targetLogoWidth = 35;
+    const easyLogoScale = targetLogoWidth / easyLogoImage.width;
     const easyLogoDims = easyLogoImage.scale(easyLogoScale);
+
+    // 1. Spasi "jarak atas logo" dikurasi 2px (sebelumnya - 14)
+    cursorY -= 12;
+
+    // Gambar logo
     page.drawImage(easyLogoImage, {
       x: (width - easyLogoDims.width) / 2,
       y: cursorY - easyLogoDims.height,
       width: easyLogoDims.width,
       height: easyLogoDims.height,
     });
-    cursorY -= easyLogoDims.height + 14;
 
-    cursorY = drawTextBlock(
-      page,
-      "leeasy.id",
-      fontBold,
-      10,
-      20,
-      cursorY,
-      { width: width - 40, align: "center" }
-    );
+    // 2. Sangat dekat ke teks di bawahnya (jarak bawah Logo ditambah 2px)
+    // sebelumnya cursorY -= easyLogoDims.height + 6
+    cursorY -= easyLogoDims.height + 8;
+
+    // 3. Teks "Powered by leeasy.id" dalam satu baris
+    const poweredText = "Powered by ";
+    const brandText = "leeasy.id";
+    const textSize = 9;
+
+    const poweredWidth = fontItalic.widthOfTextAtSize(poweredText, textSize);
+    const brandWidth = fontBold.widthOfTextAtSize(brandText, textSize);
+    const totalTextWidth = poweredWidth + brandWidth;
+
+    // Titik awal X agar keseluruhan text tersebut terpusat
+    const startX = (width - totalTextWidth) / 2;
+
+    page.drawText(poweredText, {
+      x: startX,
+      y: cursorY,
+      size: textSize,
+      font: fontItalic,
+      color: rgb(0.5, 0.5, 0.5),
+    });
+    page.drawText(brandText, {
+      x: startX + poweredWidth,
+      y: cursorY,
+      size: textSize,
+      font: fontBold,
+      color: rgb(0.2, 0.2, 0.2), // Sedikit lebih gelap agar terlihat jelas sebagai brand
+    });
+
+    // Menambah margin/spacing terakhir sebelum kertas abis (diwakili margin minimum bawah)
+    cursorY -= 25;
+
   } catch (error) {
     console.error("Gagal meload logo leeasy:", error);
   }
