@@ -41,13 +41,13 @@ export default function SaveStrukKasirAndCustomer({
               >
                 Struk Pelanggan
               </button>
-              <button
+              {/* <button
                 type="button"
                 className="w-full bg-green-600 text-white text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg hover:bg-green-700 transition-colors cursor-pointer"
                 onClick={onSelectKasir}
               >
                 Struk Kasir
-              </button>
+              </button> */}
               <button
                 type="button"
                 className="w-full bg-gray-200 text-gray-800 text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer"

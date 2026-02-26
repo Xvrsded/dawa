@@ -4,6 +4,7 @@ import "./globals.css";
 import { AuthProvider } from "./contexts/AuthContext";
 import { GlobalTimeoutOverlay } from "./components/GlobalTimeoutOverlay";
 import ToastProvider from "./components/ToastProvider";
+import PwaUpdater from "./components/PwaUpdater";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -58,6 +59,7 @@ export default function RootLayout({
           <AuthProvider>
             {children}
             <GlobalTimeoutOverlay />
+            <PwaUpdater />
           </AuthProvider>
         </ToastProvider>
       </body>
