@@ -83,6 +83,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (type === "checkout") {
+      const checkoutNote = typeof note === "string" ? note.trim() : "";
+      if (!checkoutNote || checkoutNote === "-") {
+        return NextResponse.json(
+          { success: false, message: "Catatan wajib diisi sebelum melakukan check-out." },
+          { status: 400 }
+        );
+      }
+    }
+
     // Use server time to avoid timezone skew from client.
     const now = new Date();
     const nowWib = now.toLocaleString("sv-SE", { timeZone: "Asia/Jakarta" });
@@ -203,7 +213,6 @@ export async function POST(req: NextRequest) {
     // - Check-in boleh dari schedule_in sampai sebelum schedule_in berikutnya
     // - Check-out boleh dari schedule_out sampai sebelum schedule_in berikutnya
     const windowStart = scheduleInToday!;
-    const checkoutStart = scheduleOutToday!;
     const nextScheduleIn = new Date(scheduleInToday!);
     nextScheduleIn.setDate(nextScheduleIn.getDate() + 1);
 
@@ -244,18 +253,7 @@ export async function POST(req: NextRequest) {
         );
       }
     } else if (type === "checkout") {
-      // Rule baru: check-out boleh dilakukan kapan saja setelah check-in
-      // selama masih berada dalam window absensi (dari schedule_in sampai sebelum schedule_in berikutnya).
-      if (now >= nextScheduleIn) {
-        return NextResponse.json(
-          {
-            success: false,
-            message:
-              "Waktu check-out untuk sesi ini sudah berakhir. Silakan lakukan absen masuk untuk sesi berikutnya.",
-          },
-          { status: 403 }
-        );
-      }
+      // Checkout boleh dilakukan kapan saja setelah check-in.
     }
 
     let savedPhotoUrl: string | null = null;

@@ -604,10 +604,7 @@ export default function AbsensiPage() {
 
     // Tentukan apakah jadwal melewati tengah malam
     const [inH, inM] = outlet.schedule_in.split(":").map((x) => Number(x) || 0);
-    const [outH, outM] = outlet.schedule_out.split(":").map((x) => Number(x) || 0);
     const inMinutes = inH * 60 + inM;
-    const outMinutes = outH * 60 + outM;
-    const isCrossMidnight = outMinutes <= inMinutes;
 
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
@@ -637,14 +634,6 @@ export default function AbsensiPage() {
     }
 
     const scheduleInRef = parseScheduleTime(baseDateForSchedule, outlet.schedule_in);
-    const scheduleOutRefRaw = parseScheduleTime(baseDateForSchedule, outlet.schedule_out);
-    const scheduleOutRef = new Date(scheduleOutRefRaw);
-
-    // Jika jadwal melewati tengah malam, schedule_out berada di hari berikutnya
-    if (isCrossMidnight) {
-      scheduleOutRef.setDate(scheduleOutRef.getDate() + 1);
-    }
-
     const nextScheduleIn = new Date(scheduleInRef);
     nextScheduleIn.setDate(nextScheduleIn.getDate() + 1);
 
@@ -676,22 +665,7 @@ export default function AbsensiPage() {
         return;
       }
     } else if (hasCheckedIn && !hasCheckedOut) {
-      // Check-out hanya boleh dari schedule_out sampai sebelum 1 jam terakhir menjelang S2
-      if (now < scheduleOutRef) {
-        alert(
-          `Belum waktunya check-out. Check-out baru bisa dilakukan mulai jam ${outlet.schedule_out?.slice(
-            0,
-            5
-          )}.`
-        );
-        return;
-      }
-      if (now >= lastCheckinTime) {
-        alert(
-          "Waktu absensi hari ini sudah berakhir. Check-out hanya dapat dilakukan sebelum 1 jam terakhir menjelang jadwal masuk berikutnya."
-        );
-        return;
-      }
+      // Checkout boleh dilakukan kapan saja setelah check-in.
     }
 
     // Validate location radius first
@@ -757,6 +731,12 @@ export default function AbsensiPage() {
       return;
     }
     if (hasCheckedIn && !hasCheckedOut) {
+      const checkoutNote = (note || checkInNote || "").trim();
+      if (!checkoutNote || checkoutNote === "-") {
+        alert("Catatan wajib diisi sebelum melakukan check-out.");
+        return;
+      }
+
       // If note was set during check-in, show confirmation to update
       if (checkInNote && note !== checkInNote) {
         setShowUpdateNoteConfirm(true);
@@ -871,8 +851,6 @@ export default function AbsensiPage() {
   let isWithinAttendanceTime = false;
   let isAfterWindow = false;
   let scheduleInLabel: string | null = null;
-  let scheduleOutLabel: string | null = null;
-  let isBeforeCheckoutTime = false;
 
   if (outlet?.schedule_in && outlet.schedule_out) {
     const parseScheduleTime = (base: Date, t: string) => {
@@ -895,14 +873,10 @@ export default function AbsensiPage() {
     );
 
     scheduleInLabel = outlet.schedule_in.slice(0, 5);
-    scheduleOutLabel = outlet.schedule_out.slice(0, 5);
     isWithinAttendanceTime = now >= scheduleInToday && now <= windowEnd;
     isAfterWindow = now > windowEnd;
 
-    // Khusus placeholder: sudah check-in, belum check-out, tapi masih sebelum jadwal checkout
-    if (hasCheckedIn && !hasCheckedOut && now < scheduleOutToday) {
-      isBeforeCheckoutTime = true;
-    }
+    // Placeholder waktu checkout tidak dipakai lagi karena checkout boleh kapan saja setelah check-in.
   }
 
   const buttonDisabled =
@@ -1455,27 +1429,19 @@ export default function AbsensiPage() {
                     {/* Placeholder: instruksi sebelum absen */}
                     {buttonLabel !== "Selesai" && !isAfterWindow && (
                       <div className="mt-2 text-xs sm:text-sm text-gray-600">
-                        {hasCheckedIn && !hasCheckedOut && isBeforeCheckoutTime ? (
+                        {!capturedPhoto && !currentLocation && (
                           <>
-                            Untuk Melakukan Check Out harus di Pukul {scheduleOutLabel}
+                            Untuk melakukan {buttonLabel} Anda harus mengambil gambar dan setelah itu, scan lokasi Anda saat ini.
                           </>
-                        ) : (
+                        )}
+                        {!capturedPhoto && currentLocation && (
                           <>
-                            {!capturedPhoto && !currentLocation && (
-                              <>
-                                Untuk melakukan {buttonLabel} Anda harus mengambil gambar dan setelah itu, scan lokasi Anda saat ini.
-                              </>
-                            )}
-                            {!capturedPhoto && currentLocation && (
-                              <>
-                                Untuk melakukan {buttonLabel} Anda harus mengambil gambar terlebih dahulu.
-                              </>
-                            )}
-                            {capturedPhoto && !currentLocation && (
-                              <>
-                                Untuk melakukan {buttonLabel} Anda harus scan lokasi Anda saat ini.
-                              </>
-                            )}
+                            Untuk melakukan {buttonLabel} Anda harus mengambil gambar terlebih dahulu.
+                          </>
+                        )}
+                        {capturedPhoto && !currentLocation && (
+                          <>
+                            Untuk melakukan {buttonLabel} Anda harus scan lokasi Anda saat ini.
                           </>
                         )}
                       </div>

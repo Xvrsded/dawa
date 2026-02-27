@@ -151,10 +151,7 @@ export default function CashierSidebar() {
         // - Window hari absensi: schedule_in (S1) → sebelum schedule_in berikutnya (S2)
         // - Jika jam sekarang < schedule_in, anggap masih window hari sebelumnya.
         const [inH, inM] = outlet.schedule_in.split(":").map((x) => Number(x) || 0);
-        const [outH, outM] = outlet.schedule_out.split(":").map((x) => Number(x) || 0);
         const inMinutes = inH * 60 + inM;
-        const outMinutes = outH * 60 + outM;
-        const isCrossMidnight = outMinutes <= inMinutes;
 
         const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
@@ -167,16 +164,6 @@ export default function CashierSidebar() {
           baseDateForSchedule,
           outlet.schedule_in
         );
-        const scheduleOutTodayRaw = parseScheduleTime(
-          baseDateForSchedule,
-          outlet.schedule_out
-        );
-        const scheduleOutToday = new Date(scheduleOutTodayRaw);
-
-        // Jika jadwal melewati tengah malam, jadikan schedule_out di hari berikutnya
-        if (isCrossMidnight) {
-          scheduleOutToday.setDate(scheduleOutToday.getDate() + 1);
-        }
 
         const nextScheduleIn = new Date(scheduleInToday);
         nextScheduleIn.setDate(nextScheduleIn.getDate() + 1);
@@ -226,12 +213,8 @@ export default function CashierSidebar() {
           } else {
             setAttendanceWarning("none");
           }
-        } else if (
-          !todayRecord.check_out_time &&
-          now >= scheduleOutToday &&
-          now < lastCheckinTime
-        ) {
-          // Sudah check-in tapi belum check-out setelah jadwal pulang dan sebelum 1 jam terakhir menjelang S2 → indikator kuning
+        } else if (!todayRecord.check_out_time) {
+          // Sudah check-in tapi belum check-out → indikator kuning (checkout boleh kapan saja setelah check-in)
           setAttendanceWarning("needCheckOut");
         } else {
           // Sudah check-in dan/atau sudah check-out → tidak ada indikator
