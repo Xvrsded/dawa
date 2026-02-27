@@ -43,7 +43,13 @@ const DATE_PRESET_OPTIONS: { value: DatePreset; label: string }[] = [
   { value: "30", label: "30 hari" },
 ];
 
-export default function RiwayatOutletPage() {
+type RiwayatOutletPageProps = {
+  hideImportBulkButton?: boolean;
+};
+
+export default function RiwayatOutletPage({
+  hideImportBulkButton = false,
+}: RiwayatOutletPageProps) {
   const [warehouseSales, setWarehouseSales] = useState<OutletSaleRow[]>([]);
   const [warehouseSalesLoading, setWarehouseSalesLoading] = useState(false);
   const [detailTx, setDetailTx] = useState<OutletSaleRow | null>(null);
@@ -617,6 +623,22 @@ export default function RiwayatOutletPage() {
         </div>
 
         <div className="flex items-center gap-2 text-[11px] sm:text-xs md:text-sm text-gray-700">
+          {!hideImportBulkButton && (
+            <button
+              onClick={() => (window.location.href = "/central-kitchen-warehouse/transaksi/import")}
+              className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-[#1283e3] bg-[#1283e3] text-white text-[11px] sm:text-xs font-semibold hover:bg-blue-600 whitespace-nowrap whitespace-nowrap shadow-sm transition"
+            >
+              <svg className="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+                />
+              </svg>
+              Import Bulk
+            </button>
+          )}
           {/* Filter Outlet: tombol + popover seperti forecasting */}
           <div className="relative" ref={outletFilterRef}>
             <button

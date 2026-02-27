@@ -2025,13 +2025,16 @@ export default function DashboardPage() {
                   Transaksi Warehouse
                 </div>
               </div>
-              <RiwayatOutletPage />
+              <RiwayatOutletPage hideImportBulkButton />
             </div>
           )}
         {currentPage === "transaksi" &&
           currentSubPage === "Transaksi Ke Supplier" && (
             <CashierStateProvider>
-              <OrderSupplierListPage />
+              <OrderSupplierListPage
+                hideCreateButton
+                pageTitle="Transaksi Ke Supplier"
+              />
             </CashierStateProvider>
           )}
         {/* Laporan routes */}

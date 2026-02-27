@@ -31,7 +31,7 @@ interface PoRow {
   supplier: string;
   supplierId: string;
   orderDate: string;
-  createdAt: string; // Tambah field untuk created_at
+  createdAt: string; 
   totalQty: number;
   status: string;
   source: "manual" | "forecast";
@@ -44,7 +44,20 @@ interface SupplierOption {
   name: string;
 }
 
-export default function OrderSupplierListPage() {
+interface PurchaseOrderItem {
+  item_id: string;
+  qty_ordered: number;
+}
+
+type OrderSupplierListPageProps = {
+  hideCreateButton?: boolean;
+  pageTitle?: string;
+};
+
+export default function OrderSupplierListPage({
+  hideCreateButton = false,
+  pageTitle = "Order Supplier List",
+}: OrderSupplierListPageProps) {
   const { activeWarehouseId } = useCashierState();
   const [rows, setRows] = useState<OrderRow[]>([]);
   const [forecastRows, setForecastRows] = useState<OrderRow[]>([]);
@@ -801,8 +814,39 @@ export default function OrderSupplierListPage() {
     <div className="min-h-screen w-full bg-gray-100 p-4 sm:p-6 lg:p-8 flex flex-col">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
         <h1 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">
-          Transaksi Ke Supplier
+          {pageTitle}
         </h1>
+        {!hideCreateButton && (
+          <button
+            type="button"
+            className="px-3 sm:px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
+            onClick={() => {
+              setShowCreatePanel((prev) => {
+                const next = !prev;
+                if (next) {
+                  // Buka panel Buat PO dalam keadaan kosong
+                  setHeaderSupplier("");
+                  setSupplierSearch("");
+                  setSupplierError(null);
+                  setPoNote("");
+                  setOrderSource("manual");
+                  setSuccessStatus(null);
+                  setPendingAction(null);
+                  setEditingPoId(null);
+                  setRows((prevRows) =>
+                    prevRows.map((r) => ({
+                      ...r,
+                      qtyOrder: 0,
+                    }))
+                  );
+                }
+                return next;
+              });
+            }}
+          >
+            Buat PO
+          </button>
+        )}
       </div>
 
       {/* Panel 1: Buat / Edit PO */}
