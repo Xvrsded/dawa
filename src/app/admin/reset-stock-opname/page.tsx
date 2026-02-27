@@ -100,6 +100,8 @@ export default function ResetStockOpnamePage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
 
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
   const targetCount =
     scope === "outlet"
       ? counts.stock_opname_count
@@ -129,9 +131,11 @@ export default function ResetStockOpnamePage() {
       });
 
       setRows((json?.data?.rows || []) as AnyRow[]);
+      setSelectedIds([]);
     } catch (e: any) {
       setErrorMsg(e?.message || "Gagal memuat data");
       setRows([]);
+      setSelectedIds([]);
       setCounts({
         stock_opname_session_count: 0,
         stock_opname_count: 0,
@@ -190,7 +194,8 @@ export default function ResetStockOpnamePage() {
         body: JSON.stringify({ 
           password: adminPassword, 
           scope: actionConfig?.scope || scope,
-          id: actionConfig?.type === "single" ? actionConfig.id : undefined
+          id: actionConfig?.type === "single" ? actionConfig.id : undefined,
+          ids: actionConfig?.type === "bulk" && selectedIds.length > 0 ? selectedIds : undefined
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -267,10 +272,10 @@ export default function ResetStockOpnamePage() {
               </button>
               <button
                 onClick={openBulkConfirm}
-                className="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-700 text-white cursor-pointer shadow-sm transition-colors flex items-center gap-2"
+                className="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-700 text-white cursor-pointer shadow-sm transition-colors flex items-center gap-2 min-w-[130px] justify-center"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-trash-2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
-                Reset Bulk
+                {selectedIds.length > 0 ? `Hapus ${selectedIds.length} Terpilih` : "Reset Bulk"}
               </button>
             </div>
           </div>
@@ -281,6 +286,17 @@ export default function ResetStockOpnamePage() {
             <table className="w-full">
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
+                  <th className="px-4 py-3 text-left w-10">
+                    <input
+                      type="checkbox"
+                      checked={rows.length > 0 && selectedIds.length === rows.length}
+                      onChange={(e) => {
+                        if (e.target.checked) setSelectedIds(rows.map(r => r.id as string));
+                        else setSelectedIds([]);
+                      }}
+                      className="rounded border-gray-300 w-4 h-4 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                    />
+                  </th>
                   {getColumns(rows.length > 0 ? rows[0] : null).map((k) => (
                     <th
                       key={k}
@@ -300,7 +316,7 @@ export default function ResetStockOpnamePage() {
                 {loading ? (
                   <tr>
                     <td
-                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length + 1)}
+                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length + 2)}
                       className="px-4 py-12 text-center text-sm font-medium text-gray-500"
                     >
                       <div className="flex flex-col items-center justify-center gap-2">
@@ -312,7 +328,7 @@ export default function ResetStockOpnamePage() {
                 ) : rows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length + 1)}
+                      colSpan={Math.max(1, getColumns(rows.length > 0 ? rows[0] : null).length + 2)}
                       className="px-4 py-12 text-center text-sm font-medium text-gray-500"
                     >
                       <div className="flex flex-col items-center justify-center gap-2">
@@ -324,6 +340,17 @@ export default function ResetStockOpnamePage() {
                 ) : (
                   rows.map((r, idx) => (
                     <tr key={idx} className="hover:bg-blue-50/50 transition-colors">
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(r.id as string)}
+                          onChange={(e) => {
+                            if (e.target.checked) setSelectedIds([...selectedIds, r.id as string]);
+                            else setSelectedIds(selectedIds.filter(id => id !== r.id));
+                          }}
+                          className="rounded border-gray-300 w-4 h-4 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                        />
+                      </td>
                       {getColumns(rows[0]).map((k) => (
                         <td
                           key={k}
@@ -371,7 +398,8 @@ export default function ResetStockOpnamePage() {
                   <p className="text-sm text-gray-700">
                     Target reset bulk: <span className="font-bold text-gray-900 uppercase">{actionConfig.scope}</span>
                     <br />
-                    Total data yang akan dihapus: <span className="font-bold text-red-600">{String(targetCount)}</span>
+                    Total data yang akan dihapus: <span className="font-bold text-red-600">{selectedIds.length > 0 ? selectedIds.length : String(targetCount)}</span>
+                    {selectedIds.length > 0 && <span className="text-gray-500 ml-1">(data terpilih)</span>}
                   </p>
                 ) : (
                   <p className="text-sm text-gray-700">

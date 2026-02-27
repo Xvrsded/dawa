@@ -205,7 +205,6 @@ export async function GET(req: NextRequest) {
     const type = searchParams.get('type') || 'all';
 
     if (type === 'all') {
-      // Fetch all types
       const [
         menus,
         recipes,
@@ -222,6 +221,7 @@ export async function GET(req: NextRequest) {
         transactions,
         cashLedgers,
         profitLossReports,
+        attendances,
       ] = await Promise.all([
         getDeletedData('menu'),
         getDeletedData('recipe'),
@@ -238,6 +238,7 @@ export async function GET(req: NextRequest) {
         getDeletedData('transaction'),
         getDeletedData('cash_ledger'),
         getDeletedData('profit_loss'),
+        getDeletedData('attendance'),
       ]);
 
       return NextResponse.json({
@@ -258,6 +259,7 @@ export async function GET(req: NextRequest) {
           transaction: transactions,
           cash_ledger: cashLedgers,
           profit_loss: profitLossReports,
+          attendance: attendances,
         },
       });
     } else {
