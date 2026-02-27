@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from "@headlessui/react";
 
 interface OutletSaleRow {
@@ -13,6 +14,7 @@ interface OutletSaleRow {
   createdAt: string | null;
   outletName: string;
   outletKeeperName: string;
+  buyerName: string;
   raw: any;
 }
 
@@ -50,6 +52,9 @@ type RiwayatOutletPageProps = {
 export default function RiwayatOutletPage({
   hideImportBulkButton = false,
 }: RiwayatOutletPageProps) {
+  const searchParams = useSearchParams();
+  const buyerType = (searchParams?.get("buyer_type") || "OUTLET").toUpperCase();
+
   const [warehouseSales, setWarehouseSales] = useState<OutletSaleRow[]>([]);
   const [warehouseSalesLoading, setWarehouseSalesLoading] = useState(false);
   const [detailTx, setDetailTx] = useState<OutletSaleRow | null>(null);
@@ -294,6 +299,15 @@ export default function RiwayatOutletPage({
   const [outletSearch, setOutletSearch] = useState("");
   const outletFilterRef = useRef<HTMLDivElement | null>(null);
 
+  useEffect(() => {
+    setSelectedOutletNames([]);
+    setShowOutletFilter(false);
+    setOutletSearch("");
+    if (buyerType === "GENERAL") {
+      setActiveTab("transaksi");
+    }
+  }, [buyerType]);
+
   const fetchWarehouseSales = async () => {
     setWarehouseSalesLoading(true);
     try {
@@ -316,6 +330,7 @@ export default function RiwayatOutletPage({
           createdAt: ws.sale_date || null,
           outletName: ws.outlet_name || ws.outlet_id || "-",
           outletKeeperName: ws.outlet_keeper_name || "-",
+          buyerName: (ws.buyer_name || "-").toString(),
           raw: ws,
         }));
 
@@ -538,6 +553,20 @@ export default function RiwayatOutletPage({
   };
 
   const filteredWarehouseSales = warehouseSales.filter((tx) => {
+    const inferredBuyerType = (() => {
+      const rawBuyerType = (tx.raw?.buyer_type || "").toString().trim();
+      if (rawBuyerType) return rawBuyerType.toUpperCase();
+
+      const outletId = (tx.raw?.outlet_id || "").toString().trim();
+      return outletId ? "OUTLET" : "GENERAL";
+    })();
+
+    if (buyerType === "GENERAL") {
+      if (inferredBuyerType !== "GENERAL") return false;
+    } else {
+      // Default: tampilkan transaksi OUTLET (legacy behaviour)
+      if (inferredBuyerType === "GENERAL") return false;
+    }
     if (!isWithinRange(tx.createdAt)) return false;
     if (
       selectedOutletNames.length > 0 &&
@@ -549,6 +578,7 @@ export default function RiwayatOutletPage({
   });
 
   const filteredComplaints = complaints.filter((c) => {
+    if (buyerType === "GENERAL") return false;
     if (!isWithinRange(c.saleDate || c.createdAt)) return false;
     if (
       selectedOutletNames.length > 0 &&
@@ -595,51 +625,54 @@ export default function RiwayatOutletPage({
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
-        <div className="relative inline-flex rounded-full bg-gray-100 p-1 text-xs xs:text-xs">
-          <span
-            className={`absolute inset-y-1 left-1 w-1/2 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out ${activeTab === "komplain" ? "translate-x-full" : "translate-x-0"
-              }`}
-          />
-          <button
-            type="button"
-            onClick={() => setActiveTab("transaksi")}
-            className={`relative z-10 flex-1 px-4 py-1.5 text-center font-semibold transition-colors ${activeTab === "transaksi"
-              ? "text-emerald-600"
-              : "text-gray-500 hover:text-gray-700"
-              }`}
-          >
-            Riwayat Transaksi
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("komplain")}
-            className={`relative z-10 flex-1 px-4 py-1.5 text-center font-semibold transition-colors ${activeTab === "komplain"
-              ? "text-emerald-600"
-              : "text-gray-500 hover:text-gray-700"
-              }`}
-          >
-            Komplain
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2 text-[11px] sm:text-xs md:text-sm text-gray-700">
-          {!hideImportBulkButton && (
+        {buyerType !== "GENERAL" && (
+          <div className="relative inline-flex rounded-full bg-gray-100 p-1 text-xs xs:text-xs">
+            <span
+              className={`absolute inset-y-1 left-1 w-1/2 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out ${activeTab === "komplain" ? "translate-x-full" : "translate-x-0"
+                }`}
+            />
             <button
-              onClick={() => (window.location.href = "/central-kitchen-warehouse/transaksi/import")}
-              className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-[#1283e3] bg-[#1283e3] text-white text-[11px] sm:text-xs font-semibold hover:bg-blue-600 whitespace-nowrap whitespace-nowrap shadow-sm transition"
+              type="button"
+              onClick={() => setActiveTab("transaksi")}
+              className={`relative z-10 flex-1 px-4 py-1.5 text-center font-semibold transition-colors ${activeTab === "transaksi"
+                ? "text-emerald-600"
+                : "text-gray-500 hover:text-gray-700"
+                }`}
             >
-              <svg className="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-                />
-              </svg>
-              Import Bulk
+              Riwayat Transaksi
             </button>
-          )}
-          {/* Filter Outlet: tombol + popover seperti forecasting */}
+            <button
+              type="button"
+              onClick={() => setActiveTab("komplain")}
+              className={`relative z-10 flex-1 px-4 py-1.5 text-center font-semibold transition-colors ${activeTab === "komplain"
+                ? "text-emerald-600"
+                : "text-gray-500 hover:text-gray-700"
+                }`}
+            >
+              Komplain
+            </button>
+          </div>
+        )}
+
+      <div className="flex items-center gap-2 text-[11px] sm:text-xs md:text-sm text-gray-700">
+        {!hideImportBulkButton && buyerType !== "GENERAL" && (
+          <button
+            onClick={() => (window.location.href = "/central-kitchen-warehouse/transaksi/import")}
+            className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-[#1283e3] bg-[#1283e3] text-white text-[11px] sm:text-xs font-semibold hover:bg-blue-600 whitespace-nowrap whitespace-nowrap shadow-sm transition"
+          >
+            <svg className="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+              />
+            </svg>
+            Import Bulk
+          </button>
+        )}
+        {/* Filter Outlet: tombol + popover seperti forecasting */}
+        {buyerType !== "GENERAL" && (
           <div className="relative" ref={outletFilterRef}>
             <button
               type="button"
@@ -699,7 +732,7 @@ export default function RiwayatOutletPage({
                     if (filtered.length === 0) {
                       return (
                         <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
-                          Tidak ada outlet yang cocok dengan filter.
+                          Outlet tidak ditemukan.
                         </div>
                       );
                     }
@@ -720,7 +753,7 @@ export default function RiwayatOutletPage({
                           return (
                             <li
                               key={name}
-                              className="px-3 py-2 text-[11px] sm:text-xs flex items-center justify-between gap-2 cursor-pointer hover:bg-gray-50"
+                              className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-gray-50 cursor-pointer"
                               onClick={toggle}
                             >
                               <div className="flex items-center gap-2">
@@ -733,7 +766,9 @@ export default function RiwayatOutletPage({
                                     toggle();
                                   }}
                                 />
-                                <span className="text-gray-800">{name}</span>
+                                <span className="text-[11px] sm:text-xs text-gray-700">
+                                  {name}
+                                </span>
                               </div>
                             </li>
                           );
@@ -745,38 +780,39 @@ export default function RiwayatOutletPage({
               </div>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <Listbox
-              value={selectedPreset}
-              onChange={(opt) => applyDatePreset(opt.value)}
-            >
-              <div className="relative">
-                <ListboxButton
-                  className="
-                    flex items-center justify-between
-                    w-24
-                    rounded-md border border-gray-300
-                    bg-white px-3 py-1.5
-                    text-[11px] sm:text-xs md:text-sm
-                    font-medium text-gray-700
-                    shadow-sm
-                    hover:border-gray-400
-                    focus:outline-none focus:ring-2 focus:ring-blue-500/40
-                  "
-                >
-                  <span>{selectedPreset.label}</span>
-                  <span>
-                    <svg aria-hidden="true"
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="12"
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                    >
-                      <path d="M18 9c.852 0 1.297 .986 .783 1.623l-.076 .084l-6 6a1 1 0 0 1 -1.32 .083l-.094 -.083l-6 -6l-.083 -.094l-.054 -.077l-.054 -.096l-.017 -.036l-.027 -.067l-.032 -.108l-.01 -.053l-.01 -.06l-.004 -.057v-.118l.005 -.058l.009 -.06l.01 -.052l.032 -.108l.027 -.067l.07 -.132l.065 -.09l.073 -.081l.094 -.083l.077 -.054l.096 -.054l.036 -.017l.067 -.027l.108 -.032l.053 -.01l.06 -.01l.057 -.004l12.059 -.002z" />
-                    </svg>
-                  </span>
-                </ListboxButton>
+        )}
+        <div className="flex items-center gap-2">
+          <Listbox
+            value={selectedPreset}
+            onChange={(opt) => applyDatePreset(opt.value)}
+          >
+            <div className="relative">
+              <ListboxButton
+                className="
+                  flex items-center justify-between
+                  w-24
+                  rounded-md border border-gray-300
+                  bg-white px-3 py-1.5
+                  text-[11px] sm:text-xs md:text-sm
+                  font-medium text-gray-700
+                  shadow-sm
+                  hover:border-gray-400
+                  focus:outline-none focus:ring-2 focus:ring-blue-500/40
+                "
+              >
+                <span>{selectedPreset.label}</span>
+                <span>
+                  <svg aria-hidden="true"
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="16"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                  >
+                    <path d="M18 9c.852 0 1.297 .986 .783 1.623l-.076 .084l-6 6a1 1 0 0 1 -1.32 .083l-.094 -.083l-6 -6l-.083 -.094l-.054 -.077l-.054 -.096l-.017 -.036l-.027 -.067l-.032 -.108l-.01 -.053l-.01 -.06l-.004 -.057v-.118l.005 -.058l.009 -.06l.01 -.052l.032 -.108l.027 -.067l.07 -.132l.065 -.09l.073 -.081l.094 -.083l.077 -.054l.096 -.054l.036 -.017l.067 -.027l.108 -.032l.053 -.01l.06 -.01l.057 -.004l12.059 -.002z" />
+                  </svg>
+                </span>
+              </ListboxButton>
 
                 <ListboxOptions
                   className="
@@ -840,12 +876,20 @@ export default function RiwayatOutletPage({
                     <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
                       No Transaksi
                     </th>
-                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
-                      Nama Outlet
-                    </th>
-                    <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
-                      Nama Petugas
-                    </th>
+                    {buyerType === "GENERAL" ? (
+                      <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                        Nama Pembeli
+                      </th>
+                    ) : (
+                      <>
+                        <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                          Nama Outlet
+                        </th>
+                        <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
+                          Nama Petugas
+                        </th>
+                      </>
+                    )}
                     <th className="px-4 sm:px-6 py-2 text-center font-medium text-gray-600 whitespace-nowrap">
                       Detail
                     </th>
@@ -866,12 +910,20 @@ export default function RiwayatOutletPage({
                       <td className="px-4 sm:px-6 py-2 align-top whitespace-nowrap text-gray-800 text-center">
                         {formatTransactionNumber(tx)}
                       </td>
-                      <td className="px-4 sm:px-6 py-2 align-top text-center whitespace-nowrap text-gray-800">
-                        {tx.outletName}
-                      </td>
-                      <td className="px-4 sm:px-6 py-2 align-top text-center whitespace-nowrap text-gray-800">
-                        {tx.outletKeeperName}
-                      </td>
+                      {buyerType === "GENERAL" ? (
+                        <td className="px-4 sm:px-6 py-2 align-top text-center whitespace-nowrap text-gray-800">
+                          {tx.buyerName}
+                        </td>
+                      ) : (
+                        <>
+                          <td className="px-4 sm:px-6 py-2 align-top text-center whitespace-nowrap text-gray-800">
+                            {tx.outletName}
+                          </td>
+                          <td className="px-4 sm:px-6 py-2 align-top text-center whitespace-nowrap text-gray-800">
+                            {tx.outletKeeperName}
+                          </td>
+                        </>
+                      )}
                       <td className="px-4 sm:px-6 py-2 align-top text-center">
                         {(tx.raw?.items || []).length > 0 ? (
                           <button

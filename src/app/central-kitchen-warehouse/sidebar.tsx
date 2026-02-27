@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useCashierState } from "./StateContext";
 import SidebarUser from "./SidebarUser";
 import ResetFitur from "../ResetFitur/ResetFitur";
@@ -62,6 +62,7 @@ export default function CashierSidebar() {
 
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   // Dropdown lokal untuk menu Laporan & Pembukuan
   const [laporanPembukuanOpen, setLaporanPembukuanOpen] = useState(false);
@@ -78,11 +79,11 @@ export default function CashierSidebar() {
         setDisplayedSection("Forecast");
         setCurrentSection("Forecast");
       } else if (pathname.includes("/transaksi-outlet")) {
-        // Riwayat Transaksi ke Outlet
         setForecastOpen(false);
-        setActiveMenu("Riwayat Transaksi ke Outlet");
-        setDisplayedSection("Riwayat Transaksi ke Outlet");
-        setCurrentSection("Riwayat Transaksi ke Outlet");
+        setActiveMenu("Riwayat Transaksi");
+        setRiwayatOpen(true);
+        setDisplayedSection("Riwayat Transaksi");
+        setCurrentSection("Riwayat Transaksi");
       } else if (pathname.includes("/transaksi")) {
         // Halaman Transaksi utama
         setForecastOpen(false);
@@ -125,7 +126,7 @@ export default function CashierSidebar() {
       // else if (pathname.includes("/ganti-operator"))
       //   setActiveMenu("Ganti Operator");
     }
-  }, [pathname]);
+  }, [pathname, searchParams]);
 
   // Load sidebar state on mount
   useEffect(() => {
@@ -280,7 +281,7 @@ export default function CashierSidebar() {
       </svg>),
     },
     {
-      name: "Riwayat Transaksi ke Outlet",
+      name: "Riwayat Transaksi",
       icon: (<svg aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
         width="32"
@@ -427,6 +428,53 @@ export default function CashierSidebar() {
     },
   ];
 
+  const riwayatTransaksiSubmenuItems: MenuItem[] = [
+    {
+      name: "Transaksi ke Outlet",
+      icon: (
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M20 7h-9" />
+          <path d="M14 17H5" />
+          <path d="M20 17h-2" />
+          <path d="M5 7h2" />
+          <path d="M8 7v10" />
+          <path d="M16 7v10" />
+        </svg>
+      ),
+    },
+    {
+      name: "Transaksi ke Umum",
+      icon: (
+        <svg
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#000000"
+          strokeWidth="1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />
+        </svg>
+      ),
+    },
+  ];
+
   const forecastSubmenuItems: MenuItem[] = [
     {
       name: "Forecasting Warehouse",
@@ -524,8 +572,10 @@ export default function CashierSidebar() {
         target = "/central-kitchen-warehouse/forecast/forecasting-warehouse";
       else if (menuName === "Transaksi")
         target = "/central-kitchen-warehouse/transaksi";
-      else if (menuName === "Riwayat Transaksi ke Outlet")
+      else if (menuName === "Transaksi ke Outlet")
         target = "/central-kitchen-warehouse/transaksi-outlet";
+      else if (menuName === "Transaksi ke Umum")
+        target = "/central-kitchen-warehouse/transaksi-outlet?buyer_type=GENERAL";
       else if (menuName === "Monitoring Outlet")
         target = "/central-kitchen-warehouse/monitoring-outlet";
       else if (menuName === "Inventori")
@@ -597,17 +647,30 @@ export default function CashierSidebar() {
                       const willOpen = !forecastOpen;
                       if (willOpen) {
                         setInventoryOpen(false);
+                        setRiwayatOpen(false);
                         setMonitoringOutletOpen(false);
                         setDataMasterOpen(false);
                         setLaporanPembukuanOpen(false);
                       }
                       setForecastOpen(willOpen);
+                    } else if (item.name === "Riwayat Transaksi") {
+                      setActiveMenu("Riwayat Transaksi");
+                      const willOpen = !riwayatOpen;
+                      if (willOpen) {
+                        setForecastOpen(false);
+                        setInventoryOpen(false);
+                        setMonitoringOutletOpen(false);
+                        setDataMasterOpen(false);
+                        setLaporanPembukuanOpen(false);
+                      }
+                      setRiwayatOpen(willOpen);
                     } else if (item.name === "Inventori") {
                       setActiveMenu("Inventori");
                       const willOpen = !inventoryOpen;
                       if (willOpen) {
                         // Tutup dropdown lain saat Inventori dibuka
                         setForecastOpen(false);
+                        setRiwayatOpen(false);
                         setDataMasterOpen(false);
                         setMonitoringOutletOpen(false);
                         setLaporanPembukuanOpen(false);
@@ -621,6 +684,7 @@ export default function CashierSidebar() {
                       // Saat membuka Monitoring Outlet, pastikan dropdown lain tertutup
                       setForecastOpen(false);
                       setInventoryOpen(false);
+                      setRiwayatOpen(false);
                       setDataMasterOpen(false);
                       setLaporanPembukuanOpen(false);
                       setMonitoringOutletOpen(willOpen);
@@ -630,6 +694,7 @@ export default function CashierSidebar() {
                       // Tutup dropdown lain saat Data Master dibuka
                       setForecastOpen(false);
                       setInventoryOpen(false);
+                      setRiwayatOpen(false);
                       setMonitoringOutletOpen(false);
                       setLaporanPembukuanOpen(false);
                       setDataMasterOpen(willOpen);
@@ -639,6 +704,7 @@ export default function CashierSidebar() {
                       // Tutup dropdown lain saat Laporan dibuka
                       setForecastOpen(false);
                       setInventoryOpen(false);
+                      setRiwayatOpen(false);
                       setMonitoringOutletOpen(false);
                       setDataMasterOpen(false);
                       setLaporanPembukuanOpen(willOpen);
@@ -700,6 +766,38 @@ export default function CashierSidebar() {
                           setActiveMenu("Forecast");
                           const willOpen = !forecastOpen;
                           setForecastOpen(willOpen);
+                        }
+                      }}
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  )}
+                  {item.name === "Riwayat Transaksi" && (
+                    <svg
+                      className={`w-4 h-4 transform transition-transform duration-300 cursor-pointer ${riwayatOpen ? "rotate-180" : ""
+                        } ${sidebarOpen ? "opacity-100" : "opacity-0"}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveMenu("Riwayat Transaksi");
+                        const willOpen = !riwayatOpen;
+                        setRiwayatOpen(willOpen);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setActiveMenu("Riwayat Transaksi");
+                          const willOpen = !riwayatOpen;
+                          setRiwayatOpen(willOpen);
                         }
                       }}
                       fill="none"
@@ -862,6 +960,68 @@ export default function CashierSidebar() {
                     ))}
                   </div>
                 )}
+
+                {item.name === "Riwayat Transaksi" &&
+                  activeMenu === "Riwayat Transaksi" && (
+                    <div
+                      className={`${sidebarOpen ? "pl-4 pr-2" : "pl-0 pr-0"
+                        } mt-2 overflow-hidden transition-[max-height] duration-500 ease-in-out ${riwayatOpen ? "max-h-40" : "max-h-0"
+                        }`}
+                    >
+                      {riwayatTransaksiSubmenuItems.map((sub) => (
+                        <button
+                          key={sub.name}
+                          type="button"
+                          onClick={() => {
+                            try {
+                              setActiveMenu("Riwayat Transaksi");
+                              setDisplayedSection("Riwayat Transaksi");
+                              setCurrentSection("Riwayat Transaksi");
+                              if (typeof window !== "undefined") {
+                                localStorage.setItem(
+                                  "currentSection",
+                                  "Riwayat Transaksi"
+                                );
+                                localStorage.setItem(
+                                  "activeMenu",
+                                  "Riwayat Transaksi"
+                                );
+                                localStorage.setItem(
+                                  "displayedSection",
+                                  "Riwayat Transaksi"
+                                );
+                              }
+
+                              if (sub.name === "Transaksi ke Outlet") {
+                                router.push(
+                                  "/central-kitchen-warehouse/transaksi-outlet"
+                                );
+                              } else {
+                                router.push(
+                                  "/central-kitchen-warehouse/transaksi-outlet?buyer_type=GENERAL"
+                                );
+                              }
+                            } catch { }
+                          }}
+                          className={`w-full ${sidebarOpen ? "text-left px-3" : "text-center"
+                            } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
+                        >
+                          {sidebarOpen ? (
+                            <div className="flex items-center gap-2">
+                              <span className="text-gray-600">{sub.icon}</span>
+                              <span className="text-sm lg:text-[15px] font-semibold">
+                                {sub.name}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-sm font-semibold">
+                              {sub.name === "Transaksi ke Outlet" ? "OUT" : "UM"}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                 {item.name === "Inventori" && activeMenu === "Inventori" && (
                   <div
