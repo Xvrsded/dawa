@@ -36,13 +36,20 @@ export async function GET(req: NextRequest) {
 
     const offset = (page - 1) * limit;
 
-    const countRes = await pool.query(
-      `SELECT COUNT(*)::bigint AS transaction_count FROM transaction`
-    );
+    const outletId = url.searchParams.get("outlet_id") || "";
+
+    let countQuery = `SELECT COUNT(*)::bigint AS transaction_count FROM transaction`;
+    let countParams: any[] = [];
+
+    if (outletId) {
+      countQuery += ` WHERE outlet_id = $1`;
+      countParams.push(outletId);
+    }
+
+    const countRes = await pool.query(countQuery, countParams);
 
     // Fetch data with pagination
-    const rowsRes = await pool.query(
-      `
+    let rowsQuery = `
       SELECT
         t.id,
         t.order_number,
@@ -55,11 +62,19 @@ export async function GET(req: NextRequest) {
       FROM transaction t
       LEFT JOIN outlet o ON o.id = t.outlet_id
       LEFT JOIN payment_method pm ON pm.id = t.payment_method_id
-      ORDER BY t.created_at DESC NULLS LAST
-      LIMIT $1 OFFSET $2;
-      `,
-      [limit, offset]
-    );
+    `;
+    let rowsParams: any[] = [];
+
+    if (outletId) {
+      rowsQuery += ` WHERE t.outlet_id = $1`;
+      rowsParams.push(outletId);
+    }
+
+    rowsQuery += ` ORDER BY t.created_at DESC NULLS LAST LIMIT $${rowsParams.length + 1} OFFSET $${rowsParams.length + 2}`;
+    rowsParams.push(limit, offset);
+
+    const rowsRes = await pool.query(rowsQuery, rowsParams);
+
 
     return NextResponse.json({
       data: {
@@ -97,6 +112,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => ({}));
     const password = typeof body?.password === "string" ? body.password : "";
+    const outletId = typeof body?.outlet_id === "string" ? body.outlet_id : "";
 
     if (!password) {
       return NextResponse.json(
@@ -117,14 +133,24 @@ export async function POST(req: NextRequest) {
 
     await client.query("BEGIN");
 
-    const beforeCount = await client.query(
-      `SELECT COUNT(*)::bigint AS cnt FROM transaction`
-    );
+    let beforeCountQuery = `SELECT COUNT(*)::bigint AS cnt FROM transaction`;
+    let deleteItemsQuery = `DELETE FROM transaction_item`;
+    let deleteTxQuery = `DELETE FROM transaction`;
+    let params: any[] = [];
+
+    if (outletId) {
+      beforeCountQuery += ` WHERE outlet_id = $1`;
+      deleteItemsQuery = `DELETE FROM transaction_item WHERE transaction_id IN (SELECT id FROM transaction WHERE outlet_id = $1)`;
+      deleteTxQuery += ` WHERE outlet_id = $1`;
+      params.push(outletId);
+    }
+
+    const beforeCount = await client.query(beforeCountQuery, params);
 
     // Delete transaction items first due to foreign key constraints
-    await client.query(`DELETE FROM transaction_item`);
+    await client.query(deleteItemsQuery, params);
     // Then delete transactions
-    await client.query(`DELETE FROM transaction`);
+    await client.query(deleteTxQuery, params);
 
     await client.query("COMMIT");
 
@@ -137,7 +163,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     try {
       await client.query("ROLLBACK");
-    } catch {}
+    } catch { }
 
     return NextResponse.json(
       { error: err?.message || "Failed to reset transactions" },
@@ -177,32 +203,32 @@ export async function DELETE(req: NextRequest) {
     }
 
     if (idsToDelete.length === 0) {
-        return NextResponse.json({ error: "ID or IDs are required" }, { status: 400 });
+      return NextResponse.json({ error: "ID or IDs are required" }, { status: 400 });
     }
 
     await client.query("BEGIN");
-    
+
     // Delete transaction items items first
     // Use ANY($1) for array handling
     await client.query(`DELETE FROM transaction_item WHERE transaction_id = ANY($1)`, [idsToDelete]);
-    
+
     // Then delete transactions
     const res = await client.query(`DELETE FROM transaction WHERE id = ANY($1)`, [idsToDelete]);
-    
+
     if (res.rowCount === 0) {
-        await client.query("ROLLBACK");
-        // If single ID was requested and not found, return 404. For bulk, return success with 0 deleted? 
-        // Let's stick to success: true for bulk even if 0 found (idempotent).
-        if (idsToDelete.length === 1) {
-             return NextResponse.json({ error: "Transaction not found" }, { status: 404 });
-        }
+      await client.query("ROLLBACK");
+      // If single ID was requested and not found, return 404. For bulk, return success with 0 deleted? 
+      // Let's stick to success: true for bulk even if 0 found (idempotent).
+      if (idsToDelete.length === 1) {
+        return NextResponse.json({ error: "Transaction not found" }, { status: 404 });
+      }
     }
 
     await client.query("COMMIT");
 
     return NextResponse.json({ success: true, deleted_count: res.rowCount });
   } catch (err: any) {
-    try { await client.query("ROLLBACK"); } catch {}
+    try { await client.query("ROLLBACK"); } catch { }
     return NextResponse.json(
       { error: err?.message || "Failed to delete transaction" },
       { status: 500 }
