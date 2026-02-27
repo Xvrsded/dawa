@@ -20,8 +20,6 @@ export default function SaveOpnameProgressModal({
   error,
   onClose,
 }: SaveOpnameProgressModalProps) {
-  if (!show) return null;
-
   const isError = status === "error";
   const isSuccess = status === "success";
   const [progress, setProgress] = useState(0);
@@ -67,6 +65,8 @@ export default function SaveOpnameProgressModal({
 
   const showError = isError && progress >= 100;
   const showSuccess = isSuccess && progress >= 100;
+
+  if (!show) return null;
 
   const title = showError
     ? `Gagal Menyimpan Laporan Stock Opname ${jenis}...`

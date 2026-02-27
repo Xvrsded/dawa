@@ -69,6 +69,14 @@ function RiwayatOutletPageInner({
   const [warehouseSalesLoading, setWarehouseSalesLoading] = useState(false);
   const [detailTx, setDetailTx] = useState<OutletSaleRow | null>(null);
 
+  const [txPage, setTxPage] = useState(1);
+  const [txPageSize, setTxPageSize] = useState(10);
+
+  const [txSearchByBuyerType, setTxSearchByBuyerType] = useState<
+    Record<string, string>
+  >({});
+  const txSearch = txSearchByBuyerType[buyerType] || "";
+
   const [fromDate, setFromDate] = useState<string>("");
   const [toDate, setToDate] = useState<string>("");
   const [datePreset, setDatePreset] = useState<DatePreset>("all");
@@ -410,22 +418,41 @@ function RiwayatOutletPageInner({
     fetchComplaints();
   }, []);
 
+  const detailTxRef = useRef<OutletSaleRow | null>(null);
+  const detailComplaintRef = useRef<ComplaintRow | null>(null);
+  const pendingResolveComplaintRef = useRef<ComplaintRow | null>(null);
+
+  useEffect(() => {
+    detailTxRef.current = detailTx;
+  }, [detailTx]);
+
+  useEffect(() => {
+    detailComplaintRef.current = detailComplaint;
+  }, [detailComplaint]);
+
+  useEffect(() => {
+    pendingResolveComplaintRef.current = pendingResolveComplaint;
+  }, [pendingResolveComplaint]);
+
   useEffect(() => {
     let intervalId: number | undefined;
 
     const tick = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
       if (activeTab === "komplain") {
-        if (pendingResolveComplaint || detailComplaint) return;
+        if (
+          pendingResolveComplaintRef.current ||
+          detailComplaintRef.current
+        ) {
+          return;
+        }
         await fetchComplaints();
         return;
       }
 
-      if (detailTx) return;
+      if (detailTxRef.current) return;
       await fetchWarehouseSales();
     };
-
-    tick();
 
     intervalId = window.setInterval(() => {
       tick();
@@ -442,7 +469,7 @@ function RiwayatOutletPageInner({
       if (intervalId) window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [activeTab, detailTx, detailComplaint, pendingResolveComplaint]);
+  }, [activeTab]);
 
   const handleUpdateComplaintStatus = async (
     id: string,
@@ -584,8 +611,39 @@ function RiwayatOutletPageInner({
     ) {
       return false;
     }
+
+    const q = txSearch.trim().toLowerCase();
+    if (q) {
+      const orderNumber = (tx.raw?.order_number || "").toString();
+      const haystack = [
+        orderNumber,
+        tx.outletName,
+        tx.outletKeeperName,
+        tx.buyerName,
+        tx.status,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+
     return true;
   });
+
+  useEffect(() => {
+    setTxPage(1);
+  }, [buyerType, fromDate, toDate, selectedOutletNames.join("|"), activeTab, txSearch]);
+
+  const txTotalPages = Math.max(
+    1,
+    Math.ceil(filteredWarehouseSales.length / Math.max(1, txPageSize))
+  );
+  const txCurrentPage = Math.min(Math.max(1, txPage), txTotalPages);
+  const paginatedWarehouseSales = useMemo(() => {
+    const start = (txCurrentPage - 1) * txPageSize;
+    return filteredWarehouseSales.slice(start, start + txPageSize);
+  }, [filteredWarehouseSales, txCurrentPage, txPageSize]);
 
   const filteredComplaints = complaints.filter((c) => {
     if (buyerType === "GENERAL") return false;
@@ -665,6 +723,38 @@ function RiwayatOutletPageInner({
         )}
 
       <div className="flex items-center gap-2 text-[11px] sm:text-xs md:text-sm text-gray-700">
+        <div className="relative">
+          <input
+            type="text"
+            value={txSearch}
+            onChange={(e) => {
+              const next = e.target.value;
+              setTxSearchByBuyerType((prev) => ({
+                ...prev,
+                [buyerType]: next,
+              }));
+            }}
+            className="h-9 w-44 sm:w-56 rounded-md border border-gray-300 bg-white px-3 text-[11px] sm:text-xs md:text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            placeholder={buyerType === "GENERAL" ? "Cari transaksi/pembeli..." : "Cari transaksi/outlet..."}
+          />
+          {txSearch.trim().length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                setTxSearchByBuyerType((prev) => ({
+                  ...prev,
+                  [buyerType]: "",
+                }))
+              }
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              aria-label="Clear search"
+              title="Clear"
+            >
+              ×
+            </button>
+          )}
+        </div>
+
         {!hideImportBulkButton && buyerType !== "GENERAL" && (
           <button
             onClick={() => (window.location.href = "/central-kitchen-warehouse/transaksi/import")}
@@ -915,7 +1005,7 @@ function RiwayatOutletPageInner({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 bg-white">
-                  {filteredWarehouseSales.map((tx) => (
+                  {paginatedWarehouseSales.map((tx) => (
                     <tr key={tx.id} className="hover:bg-gray-50">
                       <td className="px-4 sm:px-6 py-2 align-top whitespace-nowrap text-gray-800 text-center">
                         {formatTransactionNumber(tx)}
@@ -1021,6 +1111,73 @@ function RiwayatOutletPageInner({
                   ))}
                 </tbody>
               </table>
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 sm:px-6 py-3 border-t border-gray-200 bg-white">
+                <div className="text-[11px] sm:text-xs text-gray-600">
+                  Menampilkan
+                  {" "}
+                  {filteredWarehouseSales.length === 0
+                    ? 0
+                    : (txCurrentPage - 1) * txPageSize + 1}
+                  {" "}
+                  -
+                  {" "}
+                  {Math.min(txCurrentPage * txPageSize, filteredWarehouseSales.length)}
+                  {" "}
+                  dari {filteredWarehouseSales.length}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <select
+                    value={txPageSize}
+                    onChange={(e) => {
+                      const next = parseInt(e.target.value, 10);
+                      setTxPageSize(Number.isFinite(next) && next > 0 ? next : 10);
+                      setTxPage(1);
+                    }}
+                    className="h-8 rounded-md border border-gray-300 bg-white px-2 text-[11px] sm:text-xs text-gray-700"
+                  >
+                    <option value={10}>10 / halaman</option>
+                    <option value={20}>20 / halaman</option>
+                    <option value={50}>50 / halaman</option>
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() => setTxPage(1)}
+                    disabled={txCurrentPage <= 1}
+                    className="h-8 px-2 rounded-md border border-gray-300 text-[11px] sm:text-xs font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Pertama
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTxPage((p) => Math.max(1, p - 1))}
+                    disabled={txCurrentPage <= 1}
+                    className="h-8 px-2 rounded-md border border-gray-300 text-[11px] sm:text-xs font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Prev
+                  </button>
+                  <div className="text-[11px] sm:text-xs text-gray-700 min-w-[88px] text-center">
+                    {txCurrentPage} / {txTotalPages}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTxPage((p) => Math.min(txTotalPages, p + 1))}
+                    disabled={txCurrentPage >= txTotalPages}
+                    className="h-8 px-2 rounded-md border border-gray-300 text-[11px] sm:text-xs font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Next
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTxPage(txTotalPages)}
+                    disabled={txCurrentPage >= txTotalPages}
+                    className="h-8 px-2 rounded-md border border-gray-300 text-[11px] sm:text-xs font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Terakhir
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </div>

@@ -102,16 +102,26 @@ export default function DynamicLaporanPage() {
   }, [params?.code]);
 
   // Fungsi untuk mengecek status SO dan generate placeholder
-  const checkSOStatus = async () => {
+  const checkSOStatus = async (
+    opts?: { silent?: boolean }
+  ): Promise<
+    | {
+        hasReportedToday: boolean;
+        isTodayValidSO: boolean;
+      }
+    | null
+  > => {
     if (!user || !params?.code) return;
 
     try {
       const apiCode = (params?.code as string).replace(/-/g, "_");
 
-      // Tampilkan loading "Memeriksa"
-      setIsCheckingStatus(true);
-      setWarningPlaceholder('Memeriksa...');
-      setWarningType('upcoming');
+      // Tampilkan loading "Memeriksa" (skip untuk silent polling)
+      if (!opts?.silent) {
+        setIsCheckingStatus(true);
+        setWarningPlaceholder('Memeriksa...');
+        setWarningType('upcoming');
+      }
 
       // 1. Fetch SO dates dari API
       const datesResponse = await fetch(`/api/stock-opname-date?code=${apiCode}`);
@@ -119,8 +129,8 @@ export default function DynamicLaporanPage() {
 
       if (!datesData.success) {
         console.error('Failed to fetch SO dates:', datesData.message);
-        setIsCheckingStatus(false);
-        return;
+        if (!opts?.silent) setIsCheckingStatus(false);
+        return null;
       }
 
       // 2. Fetch SO results untuk cek apakah sudah laporan hari ini
@@ -129,8 +139,8 @@ export default function DynamicLaporanPage() {
 
       if (!resultsData.success) {
         console.error('Failed to fetch SO results:', resultsData.message);
-        setIsCheckingStatus(false);
-        return;
+        if (!opts?.silent) setIsCheckingStatus(false);
+        return null;
       }
 
       const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }); // Format: YYYY-MM-DD in WIB timezone
@@ -149,11 +159,15 @@ export default function DynamicLaporanPage() {
       setHasReportToday(hasReportedToday);
 
       // 5. Cek apakah hari ini dalam periode SO yang valid
-      const isTodayValidSO = currentPeriod && isDateInRange(today, currentPeriod.start, currentPeriod.end);
-      setIsSOTimeValid(isTodayValidSO || false);
+      const isTodayValidSO = !!(
+        currentPeriod && isDateInRange(today, currentPeriod.start, currentPeriod.end)
+      );
+      setIsSOTimeValid(isTodayValidSO);
 
-      // Delay 300ms sebelum menampilkan hasil
-      await new Promise(resolve => setTimeout(resolve, 300));
+      // Delay 300ms sebelum menampilkan hasil (skip untuk silent polling)
+      if (!opts?.silent) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }
 
       // 6. Generate placeholder berdasarkan kondisi
       if (currentPeriod && isDateInRange(today, currentPeriod.start, currentPeriod.end)) {
@@ -188,13 +202,21 @@ export default function DynamicLaporanPage() {
         }
       }
 
-      setIsCheckingStatus(false);
+      if (!opts?.silent) setIsCheckingStatus(false);
+
+      return {
+        hasReportedToday,
+        isTodayValidSO,
+      };
 
     } catch (error) {
       console.error('Error checking SO status:', error);
-      setWarningPlaceholder('Gagal memeriksa status Stock Opname');
-      setWarningType('upcoming');
-      setIsCheckingStatus(false);
+      if (!opts?.silent) {
+        setWarningPlaceholder('Gagal memeriksa status Stock Opname');
+        setWarningType('upcoming');
+        setIsCheckingStatus(false);
+      }
+      return null;
     }
   };
 
@@ -1503,7 +1525,12 @@ export default function DynamicLaporanPage() {
     try {
       // Dapatkan tanggal terdekat dari scheduleDates
       let closestDateId = null;
-      let opnameDate = new Date().toISOString().split('T')[0]; // Default ke hari ini
+      const getJakartaDateKey = () =>
+        new Date().toLocaleDateString("en-CA", {
+          timeZone: "Asia/Jakarta",
+        });
+
+      let opnameDate = getJakartaDateKey(); // Default ke hari ini (WIB)
 
       if (scheduleDates && scheduleDates.length > 0) {
         const now = new Date();
@@ -1538,6 +1565,14 @@ export default function DynamicLaporanPage() {
           closestDateId = sortedDates[0].id;
           opnameDate = sortedDates[0].date;
         }
+      }
+
+      if (!closestDateId) {
+        setSaveDraftStatus("error");
+        setSaveDraftError(
+          "Jadwal Stock Opname belum dimuat / tidak ditemukan. Silakan tunggu beberapa saat lalu coba lagi."
+        );
+        return;
       }
 
       // Kumpulkan semua item dari semua category
@@ -1829,9 +1864,14 @@ export default function DynamicLaporanPage() {
         return;
       }
 
+      const getJakartaDateKey = () =>
+        new Date().toLocaleDateString("en-CA", {
+          timeZone: "Asia/Jakarta",
+        });
+
       // Dapatkan tanggal terdekat dari scheduleDates
       let closestDateId = null;
-      let opnameDate = new Date().toISOString().split('T')[0]; // Default ke hari ini
+      let opnameDate = getJakartaDateKey(); // Default ke hari ini (WIB)
 
       if (scheduleDates && scheduleDates.length > 0) {
         const now = new Date();

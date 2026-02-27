@@ -24,6 +24,7 @@ export default function OutletKeeperNightReportReminder() {
     const getJakartaParts = () => {
       const parts = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Jakarta",
+        weekday: "short",
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
@@ -37,17 +38,21 @@ export default function OutletKeeperNightReportReminder() {
       const yyyy = get("year");
       const mm = get("month");
       const dd = get("day");
+      const weekday = get("weekday");
       const hh = parseInt(get("hour"), 10);
       const min = parseInt(get("minute"), 10);
-      return { dateKey: `${yyyy}-${mm}-${dd}`, hour: hh, minute: min };
+      return { dateKey: `${yyyy}-${mm}-${dd}`, weekday, hour: hh, minute: min };
     };
 
     const shouldShowNow = () => {
-      const { dateKey, hour, minute } = getJakartaParts();
+      const { dateKey, weekday, hour, minute } = getJakartaParts();
       const userId = user.id || "anonymous";
       const storageKey = `reminder-penjaga-outlet-23wib-${userId}-${dateKey}`;
       const alreadyShown = window.localStorage.getItem(storageKey) === "1";
       if (alreadyShown) return false;
+
+      // Hindari double popup dengan reminder SO mingguan yang aktif khusus Sabtu jam 23:00 WIB.
+      if (weekday === "Sat" && hour === 23) return false;
 
       if (hour > 23) return true;
       if (hour < 23) return false;
