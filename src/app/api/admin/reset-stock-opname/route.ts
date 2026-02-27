@@ -152,6 +152,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const password = typeof body?.password === "string" ? body.password : "";
     const idParam = typeof body?.id === "string" ? body.id : null;
+    const idsParam = Array.isArray(body?.ids) ? body.ids : null;
     const scopeParam = String(body?.scope || "all").toLowerCase().trim();
     const scope =
       scopeParam === "outlet" || scopeParam === "warehouse" || scopeParam === "all"
@@ -188,7 +189,13 @@ export async function POST(req: NextRequest) {
       `
     );
 
-    if (idParam) {
+    if (idsParam && idsParam.length > 0) {
+      await client.query(`DELETE FROM stock_opname_item WHERE stock_opname_id = ANY($1)`, [idsParam]);
+      await client.query(`DELETE FROM stock_opname WHERE id = ANY($1)`, [idsParam]);
+      await client.query(`DELETE FROM stock_opname_warehouse_item WHERE stock_opname_warehouse_id = ANY($1)`, [idsParam]);
+      await client.query(`DELETE FROM stock_opname_warehouse WHERE id = ANY($1)`, [idsParam]);
+      await client.query(`DELETE FROM stock_opname_session WHERE id NOT IN (SELECT stock_opname_session_id FROM stock_opname)`);
+    } else if (idParam) {
       if (scope === "outlet") {
         await client.query(`DELETE FROM stock_opname_item WHERE stock_opname_id = $1`, [idParam]);
         await client.query(`DELETE FROM stock_opname WHERE id = $1`, [idParam]);
