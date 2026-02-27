@@ -24,7 +24,9 @@ export async function GET(request: NextRequest) {
     }
     if (outletId) {
       params.push(outletId);
-      whereClauses.push(`ws.outlet_id = $${params.length}`);
+      // warehouse_sale tidak punya outlet_id, tapi terhubung ke warehouse_buyer
+      // Jadi kita filter memakai wb.outlet_id 
+      whereClauses.push(`wb.outlet_id = $${params.length}`);
     }
     if (startDate) {
       params.push(startDate);
@@ -45,16 +47,17 @@ export async function GET(request: NextRequest) {
         ws.note,
         ws.created_at,
         w.name AS warehouse_name,
-        o.name AS outlet_name,
+        COALESCE(wb.name, o.name) AS outlet_name,
         COUNT(wsi.id) AS total_items,
         COALESCE(SUM(wsi.qty), 0) AS total_qty,
         COALESCE(SUM(wsi.total_price), 0) AS total_amount
       FROM warehouse_sale ws
       LEFT JOIN warehouse w ON w.id = ws.warehouse_id
-      LEFT JOIN outlet o ON o.id = ws.outlet_id
+      LEFT JOIN warehouse_buyer wb ON wb.id = ws.buyer_id
+      LEFT JOIN outlet o ON o.id = wb.outlet_id
       LEFT JOIN warehouse_sale_item wsi ON wsi.warehouse_sale_id = ws.id
       ${where}
-      GROUP BY ws.id, ws.sale_date, ws.verification_status, ws.note, ws.created_at, w.name, o.name
+      GROUP BY ws.id, ws.sale_date, ws.verification_status, ws.note, ws.created_at, w.name, wb.name, o.name
       ORDER BY ws.sale_date DESC NULLS LAST, ws.created_at DESC
       LIMIT $${params.length + 1} OFFSET $${params.length + 2}
     `;
@@ -62,8 +65,9 @@ export async function GET(request: NextRequest) {
     const data = await query(dataQuery, [...params, limit, offset]);
 
     const countQuery = `
-      SELECT COUNT(*) AS total
+      SELECT COUNT(DISTINCT ws.id) AS total
       FROM warehouse_sale ws
+      LEFT JOIN warehouse_buyer wb ON wb.id = ws.buyer_id
       ${where}
     `;
     const countRows = await query(countQuery, params);
