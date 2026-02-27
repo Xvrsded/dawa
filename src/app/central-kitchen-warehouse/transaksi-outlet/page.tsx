@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from "@headlessui/react";
 
@@ -50,6 +50,16 @@ type RiwayatOutletPageProps = {
 };
 
 export default function RiwayatOutletPage({
+  hideImportBulkButton = false,
+}: RiwayatOutletPageProps) {
+  return (
+    <Suspense fallback={null}>
+      <RiwayatOutletPageInner hideImportBulkButton={hideImportBulkButton} />
+    </Suspense>
+  );
+}
+
+function RiwayatOutletPageInner({
   hideImportBulkButton = false,
 }: RiwayatOutletPageProps) {
   const searchParams = useSearchParams();
