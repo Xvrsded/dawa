@@ -4,8 +4,11 @@ import { useEffect, useState, type FormEvent, useRef } from "react";
 import * as XLSX from "xlsx-js-style";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { useCashierState } from "../../StateContext";
 
 export default function MasterBarangPage() {
+  const { activeWarehouseId } = useCashierState();
+  const [warehouseId, setWarehouseId] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -929,12 +932,41 @@ export default function MasterBarangPage() {
     resetForm();
   };
 
+  // Ambil warehouse_id aktif untuk user ini dari /api/warehouse/admin
+  // sebagai fallback ketika activeWarehouseId belum ter-set.
+  useEffect(() => {
+    const loadWarehouseForUser = async () => {
+      try {
+        const res = await fetch("/api/warehouse/admin");
+        const json = await res.json().catch(() => null);
+        const rows = (json as any)?.data || json;
+        if (Array.isArray(rows) && rows.length > 0) {
+          const first = rows[0];
+          const wid = first?.warehouse_id || first?.id || null;
+          if (wid) {
+            setWarehouseId(String(wid));
+          }
+        }
+      } catch (e) {
+        console.error("Failed to load warehouse for master-barang:", e);
+      }
+    };
+
+    loadWarehouseForUser();
+  }, []);
+
   const fetchItems = async () => {
     try {
       setItemsLoading(true);
       setItemsError(null);
 
-      const res = await fetch("/api/warehouse/warehouse-item", {
+      const effectiveWarehouseId = activeWarehouseId || warehouseId;
+
+      const url = effectiveWarehouseId
+        ? `/api/warehouse/warehouse-item?warehouse_id=${encodeURIComponent(effectiveWarehouseId)}`
+        : "/api/warehouse/warehouse-item";
+
+      const res = await fetch(url, {
         cache: "no-store",
       });
 
@@ -998,7 +1030,7 @@ export default function MasterBarangPage() {
     fetchItems();
     fetchCategories();
     fetchUnits();
-  }, []);
+  }, [activeWarehouseId, warehouseId]);
 
   const handleSort = (
     field:
@@ -2122,6 +2154,8 @@ export default function MasterBarangPage() {
         }
       }
 
+      const effectiveWarehouseId = activeWarehouseId || warehouseId;
+
       const payload: any = {
         sku: kodeBarang || null,
         name: namaBarang,
@@ -2130,6 +2164,7 @@ export default function MasterBarangPage() {
         base_cost: hargaBeli || null,
         item_category_id: kategoriId || null,
         unit_id: mappedUnitId,
+        warehouse_id: effectiveWarehouseId || null,
       };
 
       const safetyValue = safetyStock ? Number(safetyStock) || 0 : 0;

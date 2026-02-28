@@ -267,7 +267,8 @@ export default function TransaksiPage() {
     const loadItems = async () => {
       try {
         const res = await fetch(
-          `/api/warehouse/warehouse-item?warehouse_id=${encodeURIComponent(activeWarehouseId)}`
+          `/api/warehouse/warehouse-item?warehouse_id=${encodeURIComponent(activeWarehouseId)}`,
+          { cache: "no-store" }
         );
         if (!res.ok) return;
         const data = await res.json();
@@ -497,6 +498,29 @@ export default function TransaksiPage() {
   const handleOpenAddItemModal = () => {
     setIsAddItemModalOpen(true);
   };
+
+  // Saat drawer tambah stok dibuka, refresh master barang gudang agar harga beli (base_cost)
+  // selalu menggunakan data terbaru dari gudang aktif.
+  useEffect(() => {
+    const wid = activeWarehouseId || warehouseId;
+    if (!isAddItemModalOpen || !wid) return;
+
+    const refreshItems = async () => {
+      try {
+        const res = await fetch(
+          `/api/warehouse/warehouse-item?warehouse_id=${encodeURIComponent(wid)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null as any);
+        if (data && data.success && Array.isArray(data.data)) {
+          setItems(data.data as WarehouseItem[]);
+        }
+      } catch {}
+    };
+
+    refreshItems();
+  }, [isAddItemModalOpen, activeWarehouseId, warehouseId]);
 
   const handleCloseAddItemModal = () => {
     // Optional: reset ke satu baris kosong saat drawer ditutup
@@ -967,9 +991,10 @@ export default function TransaksiPage() {
           ? await fetch(
               `/api/warehouse/warehouse-item?warehouse_id=${encodeURIComponent(
                 activeWarehouseId
-              )}`
+              )}`,
+              { cache: "no-store" }
             )
-          : await fetch("/api/warehouse/warehouse-item");
+          : await fetch("/api/warehouse/warehouse-item", { cache: "no-store" });
         if (resItems.ok) {
           const data = await resItems.json().catch(() => null as any);
           if (data && data.success && Array.isArray(data.data)) {

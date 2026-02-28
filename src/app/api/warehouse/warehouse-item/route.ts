@@ -288,6 +288,8 @@ export async function PUT(req: Request) {
 
     const updatedItem = result.rows[0];
 
+    let warehouseBaseCost: number | null = null;
+
     // Sinkronkan safety stock gudang per warehouse ke tabel item_warehouse_safety_stock
     if (safety_stock_warehouse !== undefined && safety_stock_warehouse !== null) {
       const newSafetyStock = Number(safety_stock_warehouse) || 0;
@@ -323,6 +325,15 @@ export async function PUT(req: Request) {
           `UPDATE warehouse_item SET base_cost = $1, updated_at = NOW() WHERE id = $2`,
           [newBaseCost, wiRes.rows[0].id]
         );
+      }
+
+      const baseCostRes = await poolPricing.query(
+        `SELECT base_cost FROM warehouse_item WHERE item_id = $1 AND warehouse_id = $2 LIMIT 1`,
+        [effectiveItemId, effectiveWarehouseId]
+      );
+      if ((baseCostRes?.rowCount ?? 0) > 0) {
+        const raw = baseCostRes.rows?.[0]?.base_cost;
+        warehouseBaseCost = raw !== undefined && raw !== null && !isNaN(Number(raw)) ? Number(raw) : null;
       }
     }
 
@@ -373,7 +384,7 @@ export async function PUT(req: Request) {
       }
     }
 
-    return NextResponse.json({ success: true, data: updatedItem });
+    return NextResponse.json({ success: true, data: updatedItem, warehouse_base_cost: warehouseBaseCost });
   } catch (error: any) {
     console.error("Error updating warehouse item:", error);
     return NextResponse.json(

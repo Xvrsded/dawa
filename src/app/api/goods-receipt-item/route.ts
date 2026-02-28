@@ -55,11 +55,17 @@ export async function POST(request: Request) {
     const numericQty = qty != null ? Number(qty) : null;
 
     // Tentukan unit_cost efektif:
-    // 1) Jika ada mapping di master supplier_item untuk (supplier_id dari goods_receipt, item_id), pakai itu
-    // 2) Jika tidak ada, pakai unit_cost yang dikirim dari body (jika ada)
+    // 1) Jika request mengirim unit_cost (valid), pakai itu
+    // 2) Jika tidak ada, dan ada mapping di master supplier_item untuk (supplier_id dari goods_receipt, item_id), pakai itu
     let effectiveUnitCost: number | null = null;
 
-    if (goods_receipt_id && item_id) {
+    // Prefer input user (unit_cost dari body) agar stok masuk bisa override harga supplier.
+    if (unit_cost !== null && unit_cost !== undefined && unit_cost !== "") {
+      const asNumber = Number(unit_cost);
+      effectiveUnitCost = isNaN(asNumber) ? null : asNumber;
+    }
+
+    if (effectiveUnitCost === null && goods_receipt_id && item_id) {
       try {
         const priceRows: any[] = await query(
           `SELECT si.unit_cost
@@ -82,11 +88,6 @@ export async function POST(request: Request) {
       } catch (e) {
         console.error('[goods-receipt-item][POST] Failed to load supplier_item price:', e);
       }
-    }
-
-    if (effectiveUnitCost === null && unit_cost !== null && unit_cost !== undefined && unit_cost !== "") {
-      const asNumber = Number(unit_cost);
-      effectiveUnitCost = isNaN(asNumber) ? null : asNumber;
     }
 
     if (goods_receipt_id && item_id && effectiveUnitCost !== null) {
