@@ -604,7 +604,10 @@ export default function AbsensiPage() {
 
     // Tentukan apakah jadwal melewati tengah malam
     const [inH, inM] = outlet.schedule_in.split(":").map((x) => Number(x) || 0);
+    const [outH, outM] = outlet.schedule_out.split(":").map((x) => Number(x) || 0);
     const inMinutes = inH * 60 + inM;
+    const outMinutes = outH * 60 + outM;
+    const isCrossMidnight = outMinutes <= inMinutes;
 
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
@@ -634,6 +637,16 @@ export default function AbsensiPage() {
     }
 
     const scheduleInRef = parseScheduleTime(baseDateForSchedule, outlet.schedule_in);
+    const scheduleOutRefRaw = parseScheduleTime(
+      baseDateForSchedule,
+      outlet.schedule_out
+    );
+    const scheduleOutRef = new Date(scheduleOutRefRaw);
+
+    // Jika jadwal melewati tengah malam, schedule_out berada di hari berikutnya
+    if (isCrossMidnight) {
+      scheduleOutRef.setDate(scheduleOutRef.getDate() + 1);
+    }
     const nextScheduleIn = new Date(scheduleInRef);
     nextScheduleIn.setDate(nextScheduleIn.getDate() + 1);
 
@@ -665,7 +678,17 @@ export default function AbsensiPage() {
         return;
       }
     } else if (hasCheckedIn && !hasCheckedOut) {
-      // Checkout boleh dilakukan kapan saja setelah check-in.
+      // Checkout boleh dilakukan mulai 1 jam sebelum jadwal checkout.
+      const earliestCheckoutTime = new Date(scheduleOutRef.getTime() - 60 * 60 * 1000);
+      if (now < earliestCheckoutTime) {
+        alert(
+          `Belum waktunya check-out. Check-out baru bisa dilakukan mulai 1 jam sebelum jam ${outlet.schedule_out?.slice(
+            0,
+            5
+          )}.`
+        );
+        return;
+      }
     }
 
     // Validate location radius first

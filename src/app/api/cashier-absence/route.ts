@@ -253,7 +253,17 @@ export async function POST(req: NextRequest) {
         );
       }
     } else if (type === "checkout") {
-      // Checkout boleh dilakukan kapan saja setelah check-in.
+      // Checkout hanya boleh mulai 1 jam sebelum jadwal pulang.
+      const earliestCheckoutTime = new Date(scheduleOutToday!.getTime() - 60 * 60 * 1000);
+      if (now < earliestCheckoutTime) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Belum waktunya check-out. Check-out baru bisa dilakukan mulai 1 jam sebelum jadwal pulang.",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     let savedPhotoUrl: string | null = null;
@@ -320,28 +330,32 @@ export async function POST(req: NextRequest) {
     // ======================
     if (type === "checkin") {
       // Pastikan tidak ada sesi absensi yang MASIH BERJALAN (belum checkout)
-      // Cukup cek apakah ada record dengan check_out_time IS NULL untuk user ini
-      // dalam 24 jam terakhir (untuk menghindari sesi 'nyangkut' dari masa lalu yang jauh).
-      const existingOpen = await client.query(
+      // untuk window absensi saat ini. Jika sesi open itu berasal dari window sebelumnya
+      // (mis. user lupa checkout), maka tetap izinkan check-in sesi baru.
+      const existingOpenInWindow = await client.query(
         `
           SELECT id FROM outlet_attendance
           WHERE outlet_id = $1
           AND outlet_keeper_id = $2
           AND user_id = $3
           AND check_out_time IS NULL
-          AND check_in_time > ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta') - INTERVAL '24 hours')
+          AND check_in_time >= $4
+          AND check_in_time < $5
           LIMIT 1
         `,
         [
           outletId,
           outletKeeperId,
           user.id,
+          windowStartWib,
+          nextScheduleInWib,
         ]
       );
 
-      const hasOpenSession = !!existingOpen && (existingOpen.rowCount ?? 0) > 0;
+      const hasOpenSessionInWindow =
+        !!existingOpenInWindow && (existingOpenInWindow.rowCount ?? 0) > 0;
 
-      if (hasOpenSession) {
+      if (hasOpenSessionInWindow) {
         return NextResponse.json(
           {
             success: false,
@@ -424,17 +438,36 @@ export async function POST(req: NextRequest) {
     // 🔴 CHECK-OUT
     // ======================
     else if (type === "checkout") {
-      const find = await client.query(
+      // Jika ada lebih dari satu sesi open (mis. user lupa checkout sesi sebelumnya),
+      // prioritaskan checkout untuk sesi yang berada dalam window absensi saat ini.
+      let find = await client.query(
         `
           SELECT id FROM outlet_attendance
           WHERE outlet_id = $1 AND outlet_keeper_id = $2
           AND user_id = $3
           AND check_out_time IS NULL
+          AND check_in_time >= $4
+          AND check_in_time < $5
           ORDER BY check_in_time DESC
           LIMIT 1
         `,
-        [outletId, outletKeeperId, user.id]
+        [outletId, outletKeeperId, user.id, windowStartWib, nextScheduleInWib]
       );
+
+      // Fallback: kalau tidak ada open session dalam window, ambil open session terbaru apa pun.
+      if ((find.rowCount ?? 0) === 0) {
+        find = await client.query(
+          `
+            SELECT id FROM outlet_attendance
+            WHERE outlet_id = $1 AND outlet_keeper_id = $2
+            AND user_id = $3
+            AND check_out_time IS NULL
+            ORDER BY check_in_time DESC
+            LIMIT 1
+          `,
+          [outletId, outletKeeperId, user.id]
+        );
+      }
 
       if (find.rowCount === 0) {
         return NextResponse.json(
