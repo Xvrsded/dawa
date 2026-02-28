@@ -233,26 +233,6 @@ export async function PUT(req: Request) {
       }
     }
 
-    // Cegah duplikat NAMA BARANG saat update
-    const dupNameCheck = await pool.query(
-      `SELECT 1
-       FROM item
-       WHERE LOWER(TRIM(name)) = LOWER($1)
-         AND id != $2
-         AND COALESCE(archived, FALSE) = FALSE
-       LIMIT 1`,
-      [finalName, effectiveItemId]
-    );
-    if ((dupNameCheck?.rowCount ?? 0) > 0) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Nama barang sudah ada (duplikat). Gunakan nama yang berbeda atau periksa daftar barang Anda agar tidak terjadi kesalahan pemotongan stok.",
-        },
-        { status: 400 }
-      );
-    }
-
     const effectiveWarehouseId =
       (warehouse_id && String(warehouse_id)) ||
       (await getPrimaryWarehouseIdForUser(user.id));
