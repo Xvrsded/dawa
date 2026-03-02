@@ -511,7 +511,7 @@ export default function Navigation() {
               {/* Divider */}
               <div className="hidden md:block h-6 w-px bg-white/30"></div>
 
-              {/* Dark/Light Mode Toggle */}
+              {/* Dark/Light Mode Toggle
               <button
                 onClick={handleToggleDarkMode}
                 className="hidden md:flex p-2 hover:bg-white/10 rounded-lg transition-colors cursor-pointer -mr-1"
@@ -548,7 +548,7 @@ export default function Navigation() {
                     />
                   </svg>
                 )}
-              </button>
+              </button> */}
 
               {/* Refresh Button */}
               <button
