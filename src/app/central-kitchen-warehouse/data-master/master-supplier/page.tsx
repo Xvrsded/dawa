@@ -113,6 +113,8 @@ export default function KelolaSupplierPage() {
 
   const [showSaveItemsConfirm, setShowSaveItemsConfirm] = useState(false);
   const [statusConfirmRow, setStatusConfirmRow] = useState<SupplierItemRow | null>(null);
+  const [priceEditRow, setPriceEditRow] = useState<SupplierItemRow | null>(null);
+  const [priceEditValue, setPriceEditValue] = useState<string>("");
 
   const allSelected = suppliers.length > 0 && selectedIds.length === suppliers.length;
   const someSelected = selectedIds.length > 0 && selectedIds.length < suppliers.length;
@@ -177,6 +179,37 @@ export default function KelolaSupplierPage() {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveUnitCost = async () => {
+    if (!priceEditRow) return;
+    const targetId = priceEditRow.id;
+    const raw = priceEditValue;
+    const num = Number(raw);
+    if (!raw || isNaN(num) || num <= 0) {
+      window.alert("Harga beli wajib diisi dan tidak boleh 0.");
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/warehouse/supplier-items", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: targetId, unit_cost: num }),
+      });
+      const json = await res.json().catch(() => null as any);
+      if (!res.ok || json?.success === false) {
+        throw new Error(json?.message || `HTTP ${res.status}`);
+      }
+
+      setSupplierItems((prev) =>
+        prev.map((r) => (r.id === targetId ? { ...r, purchasePrice: num } : r))
+      );
+      setPriceEditRow(null);
+    } catch (e: any) {
+      console.error("Gagal mengubah harga beli item supplier:", e);
+      window.alert(e?.message || "Gagal mengubah harga beli item supplier. Coba lagi.");
     }
   };
 
@@ -881,6 +914,48 @@ export default function KelolaSupplierPage() {
         </div>
       )}
 
+      {priceEditRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-lg shadow-lg w-full max-w-sm mx-4 p-5">
+            <h2 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 text-center">
+              Ubah Harga Beli
+            </h2>
+
+            <div className="text-xs text-gray-600 mb-3 text-center">
+              {priceEditRow.itemName}
+            </div>
+
+            <div className="mb-4">
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Harga Beli</label>
+              <input
+                type="number"
+                min={0}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                value={priceEditValue}
+                onChange={(e) => setPriceEditValue(e.target.value)}
+              />
+            </div>
+
+            <div className="flex justify-between gap-3 mt-2">
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-md border border-gray-300 text-xs sm:text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                onClick={() => setPriceEditRow(null)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold"
+                onClick={handleSaveUnitCost}
+              >
+                Simpan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="mb-3 border-gray-200">
         <nav className="flex space-x-4 " aria-label="Tabs">
           <button
@@ -1290,10 +1365,20 @@ export default function KelolaSupplierPage() {
                         <td className="px-3 py-2 text-center whitespace-nowrap">
                           <button
                             type="button"
+                            className="px-2 py-1 rounded-md border border-emerald-500 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-[10px] sm:text-xs font-semibold mr-2"
+                            onClick={() => {
+                              setPriceEditRow(row);
+                              setPriceEditValue(String(row.purchasePrice || ""));
+                            }}
+                          >
+                            Ubah Harga
+                          </button>
+                          <button
+                            type="button"
                             className="px-2 py-1 rounded-md border border-blue-500 text-blue-600 bg-blue-50 hover:bg-blue-100 text-[10px] sm:text-xs font-semibold"
                             onClick={() => setStatusConfirmRow(row)}
                           >
-                            Edit
+                            {row.status === "aktif" ? "Nonaktifkan" : "Aktifkan"}
                           </button>
                         </td>
                       </tr>

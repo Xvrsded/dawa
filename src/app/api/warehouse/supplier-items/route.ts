@@ -103,7 +103,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { id, archived } = body || {};
+    const { id, archived, unit_cost } = body || {};
 
     if (!id || typeof id !== "string") {
       return NextResponse.json(
@@ -112,16 +112,34 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const archivedValue = Boolean(archived);
+    const archivedProvided = typeof archived === "boolean";
+    const unitCostProvided = unit_cost !== undefined;
+
+    if (!archivedProvided && !unitCostProvided) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Minimal salah satu field harus dikirim: archived atau unit_cost",
+        },
+        { status: 400 }
+      );
+    }
+
+    const archivedValue: boolean | null = archivedProvided ? Boolean(archived) : null;
+    const unitCostValue: number | null =
+      unitCostProvided && unit_cost !== null && unit_cost !== ""
+        ? (isNaN(Number(unit_cost)) ? null : Number(unit_cost))
+        : null;
 
     const pool = getPool();
     const result = await pool.query(
       `UPDATE supplier_item
-          SET archived = $2,
+          SET archived = COALESCE($2, archived),
+              unit_cost = COALESCE($3, unit_cost),
               updated_at = NOW()
         WHERE id = $1
       RETURNING id, supplier_id, item_id, unit_cost, archived, created_at, updated_at`,
-      [id, archivedValue]
+      [id, archivedValue, unitCostValue]
     );
 
     if (result.rowCount === 0) {

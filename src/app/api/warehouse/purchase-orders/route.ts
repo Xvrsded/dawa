@@ -74,7 +74,8 @@ export async function GET(req: NextRequest) {
          poi.item_id,
          i.name AS item_name,
          poi.qty_ordered,
-         poi.qty_received
+         poi.qty_received,
+         poi.unit_cost
        FROM purchase_order_item poi
        JOIN item i ON i.id = poi.item_id
        WHERE poi.purchase_order_id = ANY($1::uuid[])`,

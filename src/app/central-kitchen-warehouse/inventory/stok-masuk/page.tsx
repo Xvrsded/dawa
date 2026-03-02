@@ -116,7 +116,14 @@ export default function TransaksiPage() {
   const [poOptionsError, setPoOptionsError] = useState<string | null>(null);
   const [selectedPoId, setSelectedPoId] = useState<string>("");
   const [poReceiveRows, setPoReceiveRows] = useState<
-    { item_id: string; item_name: string; qty_ordered: number; qty_received: number; purchase_order_item_id: string }[]
+    {
+      item_id: string;
+      item_name: string;
+      qty_ordered: number;
+      qty_received: number;
+      unit_cost: number;
+      purchase_order_item_id: string;
+    }[]
   >([]);
   const [rowSupplierOptions, setRowSupplierOptions] = useState<any[][]>([]);
 
@@ -895,6 +902,17 @@ export default function TransaksiPage() {
       return;
     }
 
+    const invalidCostRows = poReceiveRows
+      .filter((r) => r.qty_received > 0)
+      .filter((r) => !Number.isFinite(Number(r.unit_cost)) || Number(r.unit_cost) <= 0);
+    if (invalidCostRows.length > 0) {
+      window.alert(
+        "Harga Beli wajib diisi untuk item yang diterima. Periksa item:\n- " +
+          invalidCostRows.map((r) => r.item_name).join("\n- ")
+      );
+      return;
+    }
+
     const po = poOptions.find((p) => p.id === selectedPoId);
     const effectiveSupplierId: string | null = po?.supplier_id ? String(po.supplier_id) : null;
 
@@ -943,7 +961,7 @@ export default function TransaksiPage() {
             goods_receipt_id: goodsReceiptId,
             item_id: row.item_id,
             qty: row.qty_received,
-            unit_cost: null,
+            unit_cost: Number(row.unit_cost) || null,
             batch_number: null,
             purchase_order_item_id: row.purchase_order_item_id,
           }),
@@ -2019,6 +2037,10 @@ export default function TransaksiPage() {
                               // qty_ordered di input adalah sisa qty yang belum diterima
                               qty_ordered: remaining,
                               qty_received: 0,
+                              unit_cost:
+                                it.unit_cost !== undefined && it.unit_cost !== null
+                                  ? Number(it.unit_cost) || 0
+                                  : 0,
                               purchase_order_item_id: String(it.id),
                             };
                           })
@@ -2053,6 +2075,7 @@ export default function TransaksiPage() {
                             <th className="px-3 py-2 text-left font-semibold text-gray-600">Item</th>
                             <th className="px-3 py-2 text-right font-semibold text-gray-600">Qty Order</th>
                             <th className="px-3 py-2 text-right font-semibold text-gray-600">Qty Received</th>
+                            <th className="px-3 py-2 text-right font-semibold text-gray-600">Harga Beli</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100 bg-white">
@@ -2075,6 +2098,27 @@ export default function TransaksiPage() {
                                       next[idx] = {
                                         ...next[idx],
                                         qty_received: safe,
+                                      };
+                                      return next;
+                                    });
+                                  }}
+                                />
+                              </td>
+                              <td className="px-2 py-2 text-right whitespace-nowrap">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  className="w-24 sm:w-28 px-2 py-1 border border-gray-300 rounded-md text-[11px] sm:text-xs text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                                  placeholder="0"
+                                  value={row.unit_cost === 0 ? "" : row.unit_cost}
+                                  onChange={(e) => {
+                                    const raw = Number(e.target.value);
+                                    const safe = !isNaN(raw) && raw > 0 ? raw : 0;
+                                    setPoReceiveRows((prev) => {
+                                      const next = [...prev];
+                                      next[idx] = {
+                                        ...next[idx],
+                                        unit_cost: safe,
                                       };
                                       return next;
                                     });

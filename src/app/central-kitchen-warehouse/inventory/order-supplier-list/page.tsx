@@ -22,6 +22,7 @@ interface OrderRow {
   stokGudang: number;
   qtyDisarankan: number;
   qtyOrder: number;
+  unitCost: number;
   supplier: string;
 }
 
@@ -36,7 +37,7 @@ interface PoRow {
   status: string;
   source: "manual" | "forecast";
   note?: string | null;
-  items: { item_id: string; item_name: string; qty_ordered: number; qty_received?: number }[];
+  items: { item_id: string; item_name: string; qty_ordered: number; qty_received?: number; unit_cost?: number }[];
 }
 
 interface SupplierOption {
@@ -74,7 +75,7 @@ export default function OrderSupplierListPage({
   const supplierDropdownRef = useRef<HTMLDivElement | null>(null);
   const [allowedItemIds, setAllowedItemIds] = useState<Set<string>>(new Set());
   const [supplierItems, setSupplierItems] = useState<{ id: string; name: string }[]>([]);
-  const [warehouseItems, setWarehouseItems] = useState<{ item_id: string; qty: number }[]>([]);
+  const [warehouseItems, setWarehouseItems] = useState<{ item_id: string; qty: number; base_cost: number }[]>([]);
   const [poList, setPoList] = useState<PoRow[]>([]);
   const [actionMenuPoId, setActionMenuPoId] = useState<string | null>(null);
   const [editingPoId, setEditingPoId] = useState<string | null>(null);
@@ -448,12 +449,17 @@ export default function OrderSupplierListPage({
       po.items.map((it) => {
         const wh = warehouseItems.find((w) => w.item_id === it.item_id);
         const qtyOrdered = Number(it.qty_ordered || 0);
+        const unitCost =
+          it.unit_cost !== undefined && it.unit_cost !== null
+            ? Number(it.unit_cost) || 0
+            : wh?.base_cost || 0;
         return {
           id: String(it.item_id),
           bahanBaku: String(it.item_name || ""),
           stokGudang: wh?.qty || 0,
           qtyDisarankan: qtyOrdered,
           qtyOrder: qtyOrdered,
+          unitCost,
           supplier: po.supplierId,
         } as OrderRow;
       })
@@ -475,6 +481,7 @@ export default function OrderSupplierListPage({
         data.map((it) => ({
           item_id: String(it.item_id),
           qty: Number(it.qty ?? 0) || 0,
+          base_cost: Number(it.base_cost ?? 0) || 0,
         }))
       );
     } catch {
@@ -539,7 +546,9 @@ export default function OrderSupplierListPage({
     loadSuppliers();
     loadPoList();
     loadWarehouseItems();
+  }, [activeWarehouseId]);
 
+  useEffect(() => {
     const loadRecommendations = async () => {
       try {
         setLoading(true);
@@ -556,14 +565,18 @@ export default function OrderSupplierListPage({
 
         const recommended = details.filter((d) => (d.rekomendasiKirim || 0) > 0);
 
-        const mapped: OrderRow[] = recommended.map((d) => ({
-          id: d.id,
-          bahanBaku: d.bahanBaku,
-          stokGudang: d.stokGudang,
-          qtyDisarankan: d.rekomendasiKirim,
-          qtyOrder: d.rekomendasiKirim,
-          supplier: "",
-        }));
+        const mapped: OrderRow[] = recommended.map((d) => {
+          const wh = warehouseItems.find((w) => w.item_id === d.id);
+          return {
+            id: d.id,
+            bahanBaku: d.bahanBaku,
+            stokGudang: d.stokGudang,
+            qtyDisarankan: d.rekomendasiKirim,
+            qtyOrder: d.rekomendasiKirim,
+            unitCost: wh?.base_cost || 0,
+            supplier: "",
+          };
+        });
 
         setRows(mapped);
         setForecastRows(mapped);
@@ -575,8 +588,9 @@ export default function OrderSupplierListPage({
       }
     };
 
+    if (!activeWarehouseId) return;
     loadRecommendations();
-  }, [activeWarehouseId]);
+  }, [activeWarehouseId, warehouseItems]);
 
   useEffect(() => {
     if (!supplierDropdownOpen) return;
@@ -632,6 +646,7 @@ export default function OrderSupplierListPage({
                 stokGudang: wh?.qty || 0,
                 qtyDisarankan: 0,
                 qtyOrder: 0,
+                unitCost: wh?.base_cost || 0,
                 supplier: "",
               } as OrderRow;
             })
@@ -644,11 +659,17 @@ export default function OrderSupplierListPage({
     };
 
     loadSupplierItems();
-  }, [headerSupplier]);
+  }, [headerSupplier, warehouseItems, orderSource, editingPoId]);
 
   const updateQtyOrder = (id: string, value: number) => {
     setRows((prev) =>
       prev.map((row) => (row.id === id ? { ...row, qtyOrder: value } : row))
+    );
+  };
+
+  const updateUnitCost = (id: string, value: number) => {
+    setRows((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, unitCost: value } : row))
     );
   };
 
@@ -658,16 +679,58 @@ export default function OrderSupplierListPage({
     );
   };
 
-  const handleOrder = async (targetStatus: "draft" | "approved") => {
+  const validatePoItems = () => {
+    const filtered = rows
+      .filter((r) => {
+        if (!headerSupplier) return false;
+        if (allowedItemIds.size === 0) return false;
+        return allowedItemIds.has(r.id);
+      })
+      .filter((r) => r.qtyOrder > 0);
+
+    if (filtered.length === 0) {
+      return { ok: false, message: "Isi minimal satu Qty Order untuk membuat PO." };
+    }
+
+    const invalidQty = filtered.filter((r) => !Number.isFinite(r.qtyOrder) || r.qtyOrder <= 0);
+    const invalidCost = filtered.filter(
+      (r) => r.unitCost === undefined || r.unitCost === null || !Number.isFinite(r.unitCost) || r.unitCost <= 0
+    );
+
+    if (invalidQty.length > 0 || invalidCost.length > 0) {
+      const names = Array.from(
+        new Set([
+          ...invalidQty.map((r) => r.bahanBaku),
+          ...invalidCost.map((r) => r.bahanBaku),
+        ])
+      );
+      return {
+        ok: false,
+        message:
+          "Qty Order dan Harga Beli wajib diisi, dan Qty Order tidak boleh 0.\nPeriksa item:\n- " +
+          names.join("\n- "),
+      };
+    }
+
+    return { ok: true, message: "" };
+  };
+
+  const handleOrder = async (targetStatus: "draft" | "approved"): Promise<boolean> => {
     if (!headerSupplier) {
       window.alert("Pilih supplier terlebih dahulu.");
-      return;
+      return false;
+    }
+
+    const validation = validatePoItems();
+    if (!validation.ok) {
+      window.alert(validation.message);
+      return false;
     }
 
     try {
       const isApproved = targetStatus === "approved";
       if (editingPoId) {
-        // Mode edit: update status/note/source_type dari PO existing (tanpa ubah item dulu)
+        // Mode edit: update status/note/source_type dari PO existing
         const patchBody = {
           id: editingPoId,
           status: isApproved ? "approved" : "draft",
@@ -685,6 +748,33 @@ export default function OrderSupplierListPage({
         if (!patchRes.ok || patchJson?.success === false) {
           throw new Error(patchJson?.message || `Gagal mengubah purchase order (HTTP ${patchRes.status})`);
         }
+
+        // Simpan/update unit_cost ke purchase_order_item ketika approve (atau draft), berdasarkan input di UI
+        const itemsForPo = rows
+          .filter((r) => r.qtyOrder > 0)
+          .filter((r) => {
+            if (!headerSupplier) return false;
+            if (allowedItemIds.size === 0) return false;
+            return allowedItemIds.has(r.id);
+          })
+          .filter((r) => r.unitCost > 0)
+          .map((r) => ({
+            item_id: r.id,
+            qty_ordered: r.qtyOrder,
+            unit_cost: r.unitCost,
+          }));
+
+        if (itemsForPo.length > 0) {
+          const itemsRes = await fetch("/api/warehouse/purchase-order-items", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ purchase_order_id: editingPoId, items: itemsForPo }),
+          });
+          const itemsJson = await itemsRes.json().catch(() => null as any);
+          if (!itemsRes.ok || itemsJson?.success === false) {
+            throw new Error(itemsJson?.message || `Gagal menyimpan harga beli item PO (HTTP ${itemsRes.status})`);
+          }
+        }
       } else {
         // Mode create baru
         const itemsForPo = rows
@@ -697,11 +787,12 @@ export default function OrderSupplierListPage({
             // Hanya item yang sudah dimapping ke supplier
             return allowedItemIds.has(r.id);
           })
-          .map((r) => ({ item_id: r.id, qty_ordered: r.qtyOrder }));
+          .filter((r) => r.unitCost > 0)
+          .map((r) => ({ item_id: r.id, qty_ordered: r.qtyOrder, unit_cost: r.unitCost }));
 
         if (itemsForPo.length === 0) {
-          window.alert("Isi minimal satu Qty Order untuk membuat PO.");
-          return;
+          window.alert("Qty Order dan Harga Beli wajib diisi, dan Qty Order tidak boleh 0.");
+          return false;
         }
 
         const today = new Date().toISOString().slice(0, 10);
@@ -735,7 +826,7 @@ export default function OrderSupplierListPage({
           items: itemsForPo.map((it) => ({
             item_id: it.item_id,
             qty_ordered: it.qty_ordered,
-            unit_cost: 0,
+            unit_cost: it.unit_cost,
           })),
         };
 
@@ -764,9 +855,11 @@ export default function OrderSupplierListPage({
           qtyOrder: r.qtyDisarankan,
         }))
       );
+      return true;
     } catch (e: any) {
       console.error("Gagal membuat PO:", e);
       window.alert(e?.message || "Gagal membuat purchase order. Coba lagi.");
+      return false;
     }
   };
 
@@ -979,6 +1072,7 @@ export default function OrderSupplierListPage({
                                 stokGudang: wh?.qty || 0,
                                 qtyDisarankan: 0,
                                 qtyOrder: 0,
+                                unitCost: wh?.base_cost || 0,
                                 supplier: "",
                               } as OrderRow;
                             })
@@ -1031,6 +1125,7 @@ export default function OrderSupplierListPage({
                         <th className="px-2 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Suggested</th>
                       )}
                       <th className="px-2 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Qty Order</th>
+                      <th className="px-2 py-2 text-center font-semibold text-gray-600 whitespace-nowrap">Harga Beli</th>
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-100">
@@ -1064,6 +1159,20 @@ export default function OrderSupplierListPage({
                                 const raw = Number(e.target.value);
                                 const safe = !isNaN(raw) && raw > 0 ? raw : 0;
                                 updateQtyOrder(row.id, safe);
+                              }}
+                            />
+                          </td>
+                          <td className="px-2 py-2 text-center whitespace-nowrap">
+                            <input
+                              type="number"
+                              min={0}
+                              className="w-24 sm:w-28 px-2 py-1 border border-gray-300 rounded-md text-[11px] sm:text-xs text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                              placeholder="0"
+                              value={row.unitCost === 0 ? "" : row.unitCost}
+                              onChange={(e) => {
+                                const raw = Number(e.target.value);
+                                const safe = !isNaN(raw) && raw >= 0 ? raw : 0;
+                                updateUnitCost(row.id, safe);
                               }}
                             />
                           </td>
@@ -1550,18 +1659,20 @@ export default function OrderSupplierListPage({
                   const status = actionToStatus[action];
                   try {
                     setPendingAction(null);
-                    await handleOrder(status);
-                    setSuccessStatus(action);
+                    const ok = await handleOrder(status);
+                    if (ok) {
+                      setSuccessStatus(action);
+                    }
                   } catch (e) {
                     // handleOrder sudah menampilkan alert error jika perlu
                   }
                 }}
-            >
-              Iya
-            </button>
+              >
+                Iya
+              </button>
+            </div>
           </div>
         </div>
-      </div>
       )}
 
       {/* Modal sukses setelah Save Draft / Approve */}
