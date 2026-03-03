@@ -43,12 +43,24 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Jika ada query outlet_id, pakai itu. Kalau tidak, coba mapping user -> outlet.
+    // outlet_id logic:
+    // - param tidak ada (null dari searchParams) → auto-detect dari user
+    // - param ada tapi kosong ("") → semua outlet (null)
+    // - param ada dan berisi uuid → filter outlet tertentu
+    const hasOutletParam = searchParams.has("outlet_id");
     const outletIdParam = searchParams.get("outlet_id");
-    let outletId: string | null = outletIdParam;
-    if (!outletId) {
+    let outletId: string | null = null;
+
+    if (!hasOutletParam) {
+      // Auto-detect dari mapping user
       const mapped = await getOutletIdForUser(user.id);
       outletId = mapped || null;
+    } else if (outletIdParam) {
+      // Outlet spesifik
+      outletId = outletIdParam;
+    } else {
+      // outlet_id="" → semua outlet
+      outletId = null;
     }
 
     // SQL: Hitung X1 berdasarkan recipe_item.qty_basic sebagai qty per 1 menu

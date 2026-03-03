@@ -118,6 +118,7 @@ export default function DashboardPage() {
   const [showDatabasePopup, setShowDatabasePopup] = useState(false);
   const [isLoadingTimeout, setIsLoadingTimeout] = useState(false);
   const hoverTimeoutRef = useRef<number | null>(null);
+  const hasAutoSelectedOutlet = useRef(false); // auto-select outlet hanya sekali
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [profileEditMode, setProfileEditMode] = useState(false);
   const [profileFullName, setProfileFullName] = useState("");
@@ -584,9 +585,7 @@ export default function DashboardPage() {
           code: (r.code as string) || null,
         }));
         setOutletOptions(opts);
-        if (!selectedOutletId && opts.length > 0) {
-          setSelectedOutletId(opts[0].id);
-        }
+        // Tidak auto-select → default = Semua Outlet (selectedOutletId = null)
       } catch (e: any) {
         setOutletError(e?.message || "Gagal memuat outlet");
         setOutletOptions([]);
@@ -595,19 +594,19 @@ export default function DashboardPage() {
       }
     };
     run();
-  }, [currentPage, selectedOutletId]);
+  }, [currentPage]); // <-- hapus selectedOutletId dari dependency!
 
   useEffect(() => {
     if (currentPage !== "dashboard") return;
-    if (!selectedOutletId) return;
+    // selectedOutletId null = semua outlet, tetap fetch
     setUsageLoading(true);
     setUsageError(null);
     const bulan = usageMonth;
     const run = async () => {
       try {
-        const outletQuery = `&outlet_id=${encodeURIComponent(
-          selectedOutletId as string
-        )}`;
+        const outletQuery = selectedOutletId
+          ? `&outlet_id=${encodeURIComponent(selectedOutletId)}`
+          : `&outlet_id=`; // kosong = semua outlet
         const res = await fetch(`/api/usage?bulan=${bulan}${outletQuery}`);
         const json = await res.json().catch(() => ({}));
         if (res.status === 401) {
@@ -1735,23 +1734,25 @@ export default function DashboardPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="bg-[#f8fbff] rounded-lg p-2.5">
                       <div className="text-[11px] uppercase tracking-wide text-[#94a3b8]">
-                        Total X1 (Ideal)
+                        X1 — Estimasi Pemakaian BB
                       </div>
+                      <div className="text-[10px] text-[#94a3b8] -mt-0.5 mb-0.5">(dari transaksi × resep)</div>
                       <div className="text-sm sm:text-base font-semibold">
                         {usageSummary.x1.toLocaleString()}
                       </div>
                     </div>
                     <div className="bg-[#f8fbff] rounded-lg p-2.5">
                       <div className="text-[11px] uppercase tracking-wide text-[#94a3b8]">
-                        Total X2 (Aktual)
+                        X2 — Pemakaian Aktual Stok
                       </div>
+                      <div className="text-[10px] text-[#94a3b8] -mt-0.5 mb-0.5">(stok awal + masuk − stok akhir)</div>
                       <div className="text-sm sm:text-base font-semibold">
                         {usageSummary.x2.toLocaleString()}
                       </div>
                     </div>
                     <div className="bg-[#f8fbff] rounded-lg p-2.5">
                       <div className="text-[11px] uppercase tracking-wide text-[#94a3b8]">
-                        Total Selisih
+                        Selisih (X1 − X2)
                       </div>
                       <div
                         className={`text-sm sm:text-base font-semibold ${
@@ -1776,6 +1777,7 @@ export default function DashboardPage() {
                         value={selectedOutletId ?? ""}
                         onChange={(e) => setSelectedOutletId(e.target.value || null)}
                       >
+                        <option value="">— Semua Outlet —</option>
                         {outletOptions.map((o) => (
                           <option key={o.id} value={o.id}>
                             {o.code ? `${o.code} - ${o.name}` : o.name}
@@ -1838,9 +1840,15 @@ export default function DashboardPage() {
                       <thead className="bg-[#f8fafc] text-[#1e293b]">
                         <tr>
                           <th className="px-3 py-2 text-left font-semibold border-b">Bahan Baku</th>
-                          <th className="px-3 py-2 text-right font-semibold border-b">X1 (Ideal)</th>
-                          <th className="px-3 py-2 text-right font-semibold border-b">X2 (Aktual)</th>
-                          <th className="px-3 py-2 text-right font-semibold border-b">Selisih (X1 - X2)</th>
+                          <th className="px-3 py-2 text-right font-semibold border-b">
+                            X1
+                            <div className="text-[10px] font-normal text-[#94a3b8]">Estimasi Pemakaian</div>
+                          </th>
+                          <th className="px-3 py-2 text-right font-semibold border-b">
+                            X2
+                            <div className="text-[10px] font-normal text-[#94a3b8]">Aktual Stok Bulanan</div>
+                          </th>
+                          <th className="px-3 py-2 text-right font-semibold border-b">Selisih (X1 − X2)</th>
                           <th className="px-3 py-2 text-left font-semibold border-b">Status</th>
                         </tr>
                       </thead>
