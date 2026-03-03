@@ -2264,7 +2264,6 @@ export default function OutletCrudPage() {
                           onChange={(e) => setFormData(prev => ({ ...prev, akunPenjagaEmail: e.target.value }))}
                           placeholder="Email penjaga (opsional)"
                           className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-                          required={!editingOutlet}
                         />
                       </div>
                       <div>
