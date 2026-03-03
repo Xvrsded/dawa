@@ -541,7 +541,9 @@ export default function OutletCrudPage() {
 
   // Export to Excel function
   const handleExportExcel = () => {
-    const dataToExport = sortedOutlets;
+    const dataToExport = selectedOutlets.length > 0
+      ? sortedOutlets.filter(outlet => selectedOutlets.includes(outlet.id))
+      : sortedOutlets;
 
     if (dataToExport.length === 0) {
       showFeedback('error', 'Tidak ada data untuk diexport');
@@ -781,7 +783,9 @@ export default function OutletCrudPage() {
 
   // Export to PDF function
   const handleExportPDF = () => {
-    const dataToExport = sortedOutlets;
+    const dataToExport = selectedOutlets.length > 0
+      ? sortedOutlets.filter(outlet => selectedOutlets.includes(outlet.id))
+      : sortedOutlets;
 
     if (dataToExport.length === 0) {
       showFeedback('error', 'Tidak ada data untuk diexport');

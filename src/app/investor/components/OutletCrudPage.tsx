@@ -534,12 +534,9 @@ export default function OutletCrudPage() {
 
   // Export to Excel function
   const handleExportExcel = () => {
-    const filteredOutlets = outlets.filter(outlet =>
-      outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-
-    const dataToExport = filteredOutlets.length > 0 ? filteredOutlets : outlets;
+    const dataToExport = selectedOutlets.length > 0
+      ? filteredOutlets.filter(outlet => selectedOutlets.includes(outlet.id))
+      : filteredOutlets;
 
     if (dataToExport.length === 0) {
       showFeedback('error', 'Tidak ada data untuk diexport');
@@ -746,12 +743,9 @@ export default function OutletCrudPage() {
 
   // Export to PDF function
   const handleExportPDF = () => {
-    const filteredOutlets = outlets.filter(outlet =>
-      outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-
-    const dataToExport = filteredOutlets.length > 0 ? filteredOutlets : outlets;
+    const dataToExport = selectedOutlets.length > 0
+      ? filteredOutlets.filter(outlet => selectedOutlets.includes(outlet.id))
+      : filteredOutlets;
 
     if (dataToExport.length === 0) {
       showFeedback('error', 'Tidak ada data untuk diexport');
