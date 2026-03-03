@@ -7764,12 +7764,30 @@ export default function POSPage() {
 
       {/* 6.1 Payment Success Page */}
       {showPaymentSuccess && successTransaction && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}>
+        <div
+          onClick={startNewTransaction}
+          className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
+        >
           <div
+            onClick={(e) => e.stopPropagation()}
             data-scroll-lock-ignore="true"
             className="bg-white rounded-lg w-full sm:max-w-2xl h-[100vh] sm:h-auto max-h-[90vh] overflow-y-auto modal-enter"
           >
-            <div className="p-6">
+            <div className="p-6 relative">
+              <button
+                onClick={startNewTransaction}
+                className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 focus:outline-none rounded-full p-1 transition-colors cursor-pointer"
+                aria-label="Tutup"
+              >
+                <svg
+                  className="w-6 h-6"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
               {/* Success Header */}
               <div className="text-center mb-4">
                 <div className="w-14 sm:w-16 h-14 sm:h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
