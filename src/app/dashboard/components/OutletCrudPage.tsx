@@ -145,6 +145,42 @@ export default function OutletCrudPage() {
     }
   }, [hideNoFirstTransaction, HIDE_NO_FIRST_TX_KEY]);
 
+  const filteredOutlets = outlets
+    .filter((outlet) =>
+      outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
+    )
+    .filter((outlet) => {
+      if (!hideNoFirstTransaction) return true;
+      return !!outlet.firstTransactionAt;
+    });
+
+  const sortedOutlets = (() => {
+    if (!sortKey) return filteredOutlets;
+    const dir = sortDir === "asc" ? 1 : -1;
+    const arr = [...filteredOutlets];
+    arr.sort((a, b) => {
+      const safe = (v: any) => (v ?? "").toString().toLowerCase();
+      if (sortKey === "keeperIsActive") {
+        const av = a.keeperIsActive !== false;
+        const bv = b.keeperIsActive !== false;
+        if (av === bv) return 0;
+        return (av ? 1 : 0) > (bv ? 1 : 0) ? dir : -dir;
+      }
+      if (sortKey === "firstTransactionAt") {
+        const at = a.firstTransactionAt ? new Date(a.firstTransactionAt).getTime() : 0;
+        const bt = b.firstTransactionAt ? new Date(b.firstTransactionAt).getTime() : 0;
+        if (at === bt) return 0;
+        return at > bt ? dir : -dir;
+      }
+      const av = safe((a as any)[sortKey]);
+      const bv = safe((b as any)[sortKey]);
+      if (av === bv) return 0;
+      return av > bv ? dir : -dir;
+    });
+    return arr;
+  })();
+
   // Helpers: format WhatsApp number to always start with +62
   const formatWa = (raw: string) => {
     // keep only digits
@@ -505,12 +541,7 @@ export default function OutletCrudPage() {
 
   // Export to Excel function
   const handleExportExcel = () => {
-    const filteredOutlets = outlets.filter(outlet =>
-      outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-
-    const dataToExport = filteredOutlets.length > 0 ? filteredOutlets : outlets;
+    const dataToExport = sortedOutlets;
 
     if (dataToExport.length === 0) {
       showFeedback('error', 'Tidak ada data untuk diexport');
@@ -750,12 +781,7 @@ export default function OutletCrudPage() {
 
   // Export to PDF function
   const handleExportPDF = () => {
-    const filteredOutlets = outlets.filter(outlet =>
-      outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-
-    const dataToExport = filteredOutlets.length > 0 ? filteredOutlets : outlets;
+    const dataToExport = sortedOutlets;
 
     if (dataToExport.length === 0) {
       showFeedback('error', 'Tidak ada data untuk diexport');
@@ -1367,15 +1393,7 @@ export default function OutletCrudPage() {
     resetForm();
   };
 
-  const filteredOutlets = outlets
-    .filter((outlet) =>
-      outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-    .filter((outlet) => {
-      if (!hideNoFirstTransaction) return true;
-      return !!outlet.firstTransactionAt;
-    });
+
 
   const handleSort = (key: NonNullable<typeof sortKey>) => {
     if (sortKey === key) {
@@ -1398,31 +1416,7 @@ export default function OutletCrudPage() {
     );
   };
 
-  const sortedOutlets = (() => {
-    if (!sortKey) return filteredOutlets;
-    const dir = sortDir === "asc" ? 1 : -1;
-    const arr = [...filteredOutlets];
-    arr.sort((a, b) => {
-      const safe = (v: any) => (v ?? "").toString().toLowerCase();
-      if (sortKey === "keeperIsActive") {
-        const av = a.keeperIsActive !== false;
-        const bv = b.keeperIsActive !== false;
-        if (av === bv) return 0;
-        return (av ? 1 : 0) > (bv ? 1 : 0) ? dir : -dir;
-      }
-      if (sortKey === "firstTransactionAt") {
-        const at = a.firstTransactionAt ? new Date(a.firstTransactionAt).getTime() : 0;
-        const bt = b.firstTransactionAt ? new Date(b.firstTransactionAt).getTime() : 0;
-        if (at === bt) return 0;
-        return at > bt ? dir : -dir;
-      }
-      const av = safe((a as any)[sortKey]);
-      const bv = safe((b as any)[sortKey]);
-      if (av === bv) return 0;
-      return av > bv ? dir : -dir;
-    });
-    return arr;
-  })();
+
 
   // Pagination calculations
   const totalPages = Math.ceil(sortedOutlets.length / itemsPerPage);
@@ -1752,10 +1746,10 @@ export default function OutletCrudPage() {
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1d2430]">
                     {outlet.firstTransactionAt
                       ? new Date(outlet.firstTransactionAt).toLocaleDateString("id-ID", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })
                       : "-"}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-center text-sm">
@@ -1798,10 +1792,10 @@ export default function OutletCrudPage() {
                     Transaksi Pertama:{" "}
                     {outlet.firstTransactionAt
                       ? new Date(outlet.firstTransactionAt).toLocaleDateString("id-ID", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })
                       : "-"}
                   </div>
                 </div>
@@ -2213,7 +2207,7 @@ export default function OutletCrudPage() {
                                     required={!editingOutlet}
                                   />
                                 </div>
-                            </div>
+                              </div>
 
                             </div>
 
@@ -2275,7 +2269,6 @@ export default function OutletCrudPage() {
                           onChange={(e) => setFormData(prev => ({ ...prev, akunPenjagaEmail: e.target.value }))}
                           placeholder="Email penjaga (opsional)"
                           className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-                          required={!editingOutlet}
                         />
                       </div>
                       <div>
