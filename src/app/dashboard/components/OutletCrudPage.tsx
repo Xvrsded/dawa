@@ -2010,14 +2010,19 @@ export default function OutletCrudPage() {
                     <label className="block text-sm font-medium text-[#1d2430] mb-2">
                       Toleransi Jarak Absensi (meter)
                     </label>
-                    <input
-                      type="number"
-                      min={1}
+                    <select
                       value={formData.gpsToleranceMeters}
                       onChange={(e) => setFormData(prev => ({ ...prev, gpsToleranceMeters: e.target.value }))}
-                      placeholder="contoh: 50"
                       className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-                    />
+                    >
+                      <option value="">Pilih toleransi</option>
+                      <option value="50">50</option>
+                      <option value="100">100</option>
+                      <option value="250">250</option>
+                      <option value="1000">1000</option>
+                      <option value="5000">5000</option>
+                      <option value="6000000">6000000</option>
+                    </select>
                   </div>
 
                   {/* Nama Outlet */}
