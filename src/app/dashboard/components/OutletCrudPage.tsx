@@ -32,6 +32,7 @@ interface OutletData {
   longitude: string;
   alamatOutlet: string;
   alamatRumahPenjaga: string;
+  gpsToleranceMeters: string;
   namaPemilik: string[];
   waPemilik: string[];
   akunPenjagaFullName: string;
@@ -85,6 +86,7 @@ export default function OutletCrudPage() {
     longitude: "",
     alamatOutlet: "",
     alamatRumahPenjaga: "",
+    gpsToleranceMeters: "",
     namaPemilik: [""],
     waPemilik: [""],
     akunPenjagaFullName: "",
@@ -455,6 +457,10 @@ export default function OutletCrudPage() {
             longitude: o.longitude ? String(o.longitude) : "",
             alamatOutlet: o.address ?? "",
             alamatRumahPenjaga: o.mess_adress ?? "",
+            gpsToleranceMeters:
+              o.gps_tolerance_meters !== null && o.gps_tolerance_meters !== undefined
+                ? String(o.gps_tolerance_meters)
+                : "",
             namaPemilik: ownerNames.length ? ownerNames : [],
             waPemilik: ownerWas.length
               ? ownerWas
@@ -878,6 +884,10 @@ export default function OutletCrudPage() {
               lokasiGoogleMaps: "",
               alamatOutlet: o.address ?? "",
               alamatRumahPenjaga: o.mess_adress ?? "",
+              gpsToleranceMeters:
+                o.gps_tolerance_meters !== null && o.gps_tolerance_meters !== undefined
+                  ? String(o.gps_tolerance_meters)
+                  : "",
               namaPemilik: ownerNames.length ? ownerNames : [],
               waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
               akunPenjagaFullName: o.keeper_account_full_name || "",
@@ -977,6 +987,7 @@ export default function OutletCrudPage() {
         latitude: formData.latitude ? formData.latitude : null,
         longitude: formData.longitude ? formData.longitude : null,
         mess_adress: formData.alamatRumahPenjaga,
+        gps_tolerance_meters: formData.gpsToleranceMeters ? Number(formData.gpsToleranceMeters) : null,
         technician_pic_id: undefined,
         ownerNames: formData.namaPemilik,
         ownerWas: formData.waPemilik,
@@ -1028,6 +1039,10 @@ export default function OutletCrudPage() {
             longitude: o.longitude ? String(o.longitude) : "",
             alamatOutlet: o.address ?? "",
             alamatRumahPenjaga: o.mess_adress ?? "",
+            gpsToleranceMeters:
+              o.gps_tolerance_meters !== null && o.gps_tolerance_meters !== undefined
+                ? String(o.gps_tolerance_meters)
+                : "",
             namaPemilik: ownerNames.length ? ownerNames : [],
             waPemilik: ownerWas.length
               ? ownerWas
@@ -1082,6 +1097,7 @@ export default function OutletCrudPage() {
       longitude: outlet.longitude,
       alamatOutlet: outlet.alamatOutlet,
       alamatRumahPenjaga: outlet.alamatRumahPenjaga,
+      gpsToleranceMeters: outlet.gpsToleranceMeters,
       namaPemilik: outlet.namaPemilik,
       waPemilik: outlet.waPemilik,
       akunPenjagaFullName: outlet.akunPenjagaFullName,
@@ -1233,6 +1249,7 @@ export default function OutletCrudPage() {
       longitude: "",
       alamatOutlet: "",
       alamatRumahPenjaga: "",
+      gpsToleranceMeters: "",
       namaPemilik: [""],
       waPemilik: [""],
       akunPenjagaFullName: "",
@@ -1281,6 +1298,7 @@ export default function OutletCrudPage() {
       longitude: "",
       alamatOutlet: "",
       alamatRumahPenjaga: "",
+      gpsToleranceMeters: "",
       namaPemilik: [""],
       waPemilik: [""],
       akunPenjagaFullName: "",
@@ -1310,6 +1328,7 @@ export default function OutletCrudPage() {
       longitude: data.longitude.trim(),
       alamatOutlet: data.alamatOutlet.trim(),
       alamatRumahPenjaga: data.alamatRumahPenjaga.trim(),
+      gpsToleranceMeters: data.gpsToleranceMeters.trim(),
       namaPemilik: data.namaPemilik.map((s) => s.trim()),
       waPemilik: data.waPemilik.map((s) => s.trim()),
       akunPenjagaFullName: data.akunPenjagaFullName.trim(),
@@ -1991,6 +2010,20 @@ export default function OutletCrudPage() {
                         required
                       />
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                      Toleransi Jarak Absensi (meter)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={formData.gpsToleranceMeters}
+                      onChange={(e) => setFormData(prev => ({ ...prev, gpsToleranceMeters: e.target.value }))}
+                      placeholder="contoh: 50"
+                      className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                    />
                   </div>
 
                   {/* Nama Outlet */}

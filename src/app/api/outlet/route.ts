@@ -220,6 +220,8 @@ export async function POST(request: NextRequest) {
       mess_adress,
       latitude,
       longitude,
+      gps_tolerance_meters,
+      gpsToleranceMeters,
       technician_pic_id,
       // bisa dikirim sebagai snake_case atau camelCase dari frontend
       schedule_in,
@@ -244,6 +246,22 @@ export async function POST(request: NextRequest) {
     const finalTechnicianId = technician_pic_id || null;
     const finalCode = code || null;
     const finalMessAddress = mess_adress || null;
+
+    const gpsToleranceRaw = gps_tolerance_meters ?? gpsToleranceMeters ?? null;
+    const finalGpsToleranceMeters =
+      gpsToleranceRaw === null || gpsToleranceRaw === undefined || gpsToleranceRaw === ""
+        ? null
+        : Number(gpsToleranceRaw);
+
+    if (
+      finalGpsToleranceMeters !== null &&
+      (!Number.isFinite(finalGpsToleranceMeters) || finalGpsToleranceMeters <= 0)
+    ) {
+      return NextResponse.json(
+        { success: false, error: "gps_tolerance_meters must be a positive number" },
+        { status: 400 }
+      );
+    }
 
     // Parse and validate coordinates
     const finalLatitude = parseCoordinate(latitude, 'latitude');
@@ -271,13 +289,14 @@ export async function POST(request: NextRequest) {
           mess_adress,
           latitude,
           longitude,
+          gps_tolerance_meters,
           technician_pic_id,
           schedule_in,
           schedule_out,
           created_at,
           updated_at
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW())
         RETURNING id
       `;
 
@@ -289,6 +308,7 @@ export async function POST(request: NextRequest) {
         finalMessAddress,
         finalLatitude,
         finalLongitude,
+        finalGpsToleranceMeters,
         finalTechnicianId,
         finalScheduleIn,
         finalScheduleOut,
@@ -408,9 +428,13 @@ export async function PUT(request: NextRequest) {
       mess_adress,
       latitude,
       longitude,
+      gps_tolerance_meters,
+      gpsToleranceMeters,
       technician_pic_id,
       schedule_in,
       schedule_out,
+      scheduleIn,
+      scheduleOut,
       // data tambahan dari UI untuk owner & keeper
       ownerNames,
       ownerWas,
@@ -435,6 +459,25 @@ export async function PUT(request: NextRequest) {
     const finalLatitude = parseCoordinate(latitude, 'latitude');
     const finalLongitude = parseCoordinate(longitude, 'longitude');
 
+    const finalScheduleIn = schedule_in ?? scheduleIn ?? null;
+    const finalScheduleOut = schedule_out ?? scheduleOut ?? null;
+
+    const gpsToleranceRaw = gps_tolerance_meters ?? gpsToleranceMeters ?? null;
+    const finalGpsToleranceMeters =
+      gpsToleranceRaw === null || gpsToleranceRaw === undefined || gpsToleranceRaw === ""
+        ? null
+        : Number(gpsToleranceRaw);
+
+    if (
+      finalGpsToleranceMeters !== null &&
+      (!Number.isFinite(finalGpsToleranceMeters) || finalGpsToleranceMeters <= 0)
+    ) {
+      return NextResponse.json(
+        { success: false, error: "gps_tolerance_meters must be a positive number" },
+        { status: 400 }
+      );
+    }
+
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -450,11 +493,12 @@ export async function PUT(request: NextRequest) {
           mess_adress = $5,
           latitude = $6,
           longitude = $7,
-          technician_pic_id = $8,
-          schedule_in = $9,
-          schedule_out = $10,
+          gps_tolerance_meters = $8,
+          technician_pic_id = $9,
+          schedule_in = $10,
+          schedule_out = $11,
           updated_at = NOW()
-        WHERE id = $11
+        WHERE id = $12
       `;
 
       await client.query(updateOutletQuery, [
@@ -465,9 +509,10 @@ export async function PUT(request: NextRequest) {
         mess_adress,
         finalLatitude,
         finalLongitude,
+        finalGpsToleranceMeters,
         technician_pic_id,
-        schedule_in,
-        schedule_out,
+        finalScheduleIn,
+        finalScheduleOut,
         id,
       ]);
 
