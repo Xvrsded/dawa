@@ -448,6 +448,9 @@ export async function PUT(request: NextRequest) {
       keeperPassword,
     } = body as any;
 
+    const keeperEmailProvided =
+      body && Object.prototype.hasOwnProperty.call(body, 'keeperEmail');
+
     if (!id) {
       return NextResponse.json(
         { success: false, error: 'Outlet ID is required' },
@@ -545,16 +548,23 @@ export async function PUT(request: NextRequest) {
       }
 
       // 4) Handle keeper account if provided
-      if (keeperUsername && keeperPassword) {
+      // Update existing keeper account even if password is not provided (password optional on update).
+      // If there is no existing keeper account, creating a new one still requires keeperPassword.
+      if (
+        keeperUsername ||
+        keeperFullName !== undefined ||
+        keeperDisplayName !== undefined ||
+        keeperEmail !== undefined ||
+        keeperPhone !== undefined ||
+        keeperWa !== undefined ||
+        keeperPassword
+      ) {
         // Get keeper role
         const keeperRoleQuery = `SELECT id FROM role WHERE LOWER(name) = LOWER('penjaga outlet')`;
         const keeperRoleResult = await client.query(keeperRoleQuery);
         const keeperRoleId = keeperRoleResult.rows[0]?.id;
 
         if (keeperRoleId) {
-          // Hash password
-          const hashedPassword = await bcrypt.hash(keeperPassword, 12);
-
           // Check if keeper user exists
           const existingKeeperQuery = `
             SELECT u.id FROM "user" u
@@ -565,21 +575,65 @@ export async function PUT(request: NextRequest) {
           const existingKeeperResult = await client.query(existingKeeperQuery, [id]);
 
           if (existingKeeperResult.rows.length > 0) {
+            const keeperUserId = existingKeeperResult.rows[0].id;
+            const shouldUpdatePassword = Boolean(keeperPassword);
+            const hashedPassword = shouldUpdatePassword
+              ? await bcrypt.hash(keeperPassword, 12)
+              : null;
+
+            const keeperEmailTrimmed =
+              keeperEmail === null || keeperEmail === undefined
+                ? ''
+                : String(keeperEmail).trim();
+            const keeperEmailValue = keeperEmailProvided
+              ? (keeperEmailTrimmed ? keeperEmailTrimmed : null)
+              : null;
+
             // Update existing keeper
             const updateKeeperQuery = `
               UPDATE "user" 
-              SET username = $1, full_name = $2, email = $3, phone = $4, password = $5, updated_at = NOW()
-              WHERE id = $6
+              SET
+                username = COALESCE($1, username),
+                full_name = COALESCE($2, full_name),
+                email = CASE WHEN $3::boolean THEN $4 ELSE email END,
+                phone = COALESCE($5, phone),
+                password = CASE WHEN $6::text IS NULL THEN password ELSE $6 END,
+                updated_at = NOW()
+              WHERE id = $7
             `;
             await client.query(updateKeeperQuery, [
-              keeperUsername,
-              keeperFullName || keeperDisplayName,
-              keeperEmail,
-              keeperPhone || keeperWa,
-              hashedPassword,
-              existingKeeperResult.rows[0].id
+              keeperUsername ? String(keeperUsername).trim() : null,
+              (keeperFullName ?? keeperDisplayName) ? String(keeperFullName ?? keeperDisplayName).trim() : null,
+              keeperEmailProvided,
+              keeperEmailValue,
+              (keeperPhone ?? keeperWa) ? String(keeperPhone ?? keeperWa).trim() : null,
+              shouldUpdatePassword ? hashedPassword : null,
+              keeperUserId
             ]);
+
+            // Keep outlet_keeper row in sync (display fields)
+            if (keeperDisplayName !== undefined || keeperWa !== undefined || keeperFullName !== undefined || keeperPhone !== undefined) {
+              await client.query(
+                `UPDATE outlet_keeper
+                 SET full_name = COALESCE($2, full_name),
+                     wa_number = COALESCE($3, wa_number),
+                     updated_at = NOW()
+                 WHERE outlet_id = $1 AND archived = FALSE`,
+                [
+                  id,
+                  (keeperFullName ?? keeperDisplayName) ? String(keeperFullName ?? keeperDisplayName).trim() : null,
+                  (keeperPhone ?? keeperWa) ? String(keeperPhone ?? keeperWa).trim() : null,
+                ]
+              );
+            }
           } else {
+            if (!keeperUsername || !keeperPassword) {
+              throw new Error('Untuk membuat akun penjaga baru, username dan password wajib diisi.');
+            }
+
+            // Hash password (required for create)
+            const hashedPassword = await bcrypt.hash(keeperPassword, 12);
+
             // Create new keeper user
             const createKeeperQuery = `
               INSERT INTO "user" (role_id, username, full_name, email, phone, password, is_active, created_at, updated_at)
@@ -588,10 +642,10 @@ export async function PUT(request: NextRequest) {
             `;
             const keeperResult = await client.query(createKeeperQuery, [
               keeperRoleId,
-              keeperUsername,
-              keeperFullName || keeperDisplayName,
-              keeperEmail,
-              keeperPhone || keeperWa,
+              String(keeperUsername).trim(),
+              String(keeperFullName || keeperDisplayName || '').trim() || null,
+              keeperEmail ? String(keeperEmail).trim() : null,
+              (keeperPhone || keeperWa) ? String(keeperPhone || keeperWa).trim() : null,
               hashedPassword,
               true
             ]);
@@ -606,8 +660,8 @@ export async function PUT(request: NextRequest) {
             await client.query(createKeeperRelationQuery, [
               id,
               keeperUserId,
-              keeperFullName || keeperDisplayName,
-              keeperPhone || keeperWa
+              String(keeperFullName || keeperDisplayName || '').trim() || null,
+              (keeperPhone || keeperWa) ? String(keeperPhone || keeperWa).trim() : null
             ]);
           }
         }

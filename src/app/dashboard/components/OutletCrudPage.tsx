@@ -886,7 +886,7 @@ export default function OutletCrudPage() {
       try {
         setIsLoading(true);
         // Fetch all outlets without pagination limit
-        const res = await fetch('/api/outlet?limit=9999');
+        const res = await fetch('/api/outlet?limit=9999', { cache: 'no-store' });
         const json = await res.json();
         if (json.success) {
           const mapped: OutletData[] = (json.data as any[]).map((o) => {
@@ -1021,7 +1021,7 @@ export default function OutletCrudPage() {
         keeperWa: formData.nomorWa,
         keeperUsername: formData.akunPenjagaUsername,
         keeperFullName: formData.akunPenjagaFullName || formData.namaPenjaga,
-        keeperEmail: formData.akunPenjagaEmail,
+        keeperEmail: formData.akunPenjagaEmail?.trim() ? formData.akunPenjagaEmail.trim() : null,
         keeperPhone: formData.akunPenjagaPhone || formData.nomorWa,
         keeperPassword: formData.akunPenjagaPassword,
         schedule_in: formData.scheduleIn || null,
@@ -1041,7 +1041,7 @@ export default function OutletCrudPage() {
 
       showFeedback('success', editingOutlet?.id ? 'Outlet berhasil diupdate' : 'Outlet berhasil ditambahkan');
 
-      const listRes = await fetch('/api/outlet?limit=9999');
+      const listRes = await fetch('/api/outlet?limit=9999', { cache: 'no-store' });
       const listJson = await listRes.json().catch(() => null);
       if (listRes.ok && listJson?.success) {
         const mapped: OutletData[] = (listJson.data as any[]).map((o) => {
