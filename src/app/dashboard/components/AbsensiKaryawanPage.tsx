@@ -675,14 +675,19 @@ export default function AbsensiKaryawanPage() {
 
               <div>
                 <label className="block text-sm mb-1 font-medium">Toleransi (meter)</label>
-                <input
-                  type="number"
-                  min={1}
+                <select
                   value={gpsToleranceMeters}
                   onChange={(e) => setGpsToleranceMeters(e.target.value)}
                   className="border border-[#e6eef7] rounded-lg px-3 py-2 w-full"
-                  placeholder="contoh: 50"
-                />
+                >
+                  <option value="">Pilih toleransi</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                  <option value="250">250</option>
+                  <option value="1000">1000</option>
+                  <option value="5000">5000</option>
+                  <option value="6000000">6000000</option>
+                </select>
               </div>
 
               <div>
