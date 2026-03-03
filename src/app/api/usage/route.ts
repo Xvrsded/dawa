@@ -51,14 +51,14 @@ export async function GET(req: NextRequest) {
       outletId = mapped || null;
     }
 
-    // SQL: Hitung X1 berdasarkan recipe_item.qty sebagai qty per 1 menu
-    // X1 = SUM( ti.qty * ri.qty ) group by item
+    // SQL: Hitung X1 berdasarkan recipe_item.qty_basic sebagai qty per 1 menu
+    // X1 = SUM( ti.qty * ri.qty_basic ) group by item
     const x1Query = `
       SELECT 
         ri.item_id,
         i.name AS item_name,
         u.name AS unit_name,
-        COALESCE(SUM(ti.qty * ri.qty), 0) AS x1
+        COALESCE(SUM(ti.qty * ri.qty_basic), 0) AS x1
       FROM transaction t
       JOIN transaction_item ti ON ti.transaction_id = t.id
       LEFT JOIN recipe r ON r.menu_id = ti.menu_id
@@ -69,6 +69,7 @@ export async function GET(req: NextRequest) {
         AND t.created_at >= $2
         AND t.created_at < $3
         AND ri.item_id IS NOT NULL
+        AND COALESCE(ri.archived, FALSE) = FALSE
       GROUP BY ri.item_id, i.name, u.name
     `;
     const x1Res = await pool.query(x1Query, [outletId, start, end]);
@@ -117,12 +118,7 @@ export async function GET(req: NextRequest) {
       const x1 = x1row?.x1 ?? 0;
       const x2 = x2row?.x2 ?? 0;
       const selisih = x1 - x2;
-      const status =
-        x1 === x2
-          ? "Normal"
-          : x1 > x2
-          ? "Takaran Tidak Sesuai SOP"
-          : "Potensi Kehilangan / Waste";
+      const status = x1 === x2 ? "Normal" : "Upnormal";
 
       // enrich name/unit from item table when missing
       let itemName = x1row?.item_name || null;
