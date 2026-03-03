@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../contexts/AuthContext";
@@ -20,7 +20,33 @@ export default function LoginPage() {
   const [forgotData, setForgotData] = useState({ usernameId: '', namaPenjaga: '' });
 
   const router = useRouter();
-  const { login, setShowPrinterWarning, setHasShownPrinterWarning } = useAuth();
+  const { user, isLoading: authLoading, login, setShowPrinterWarning, setHasShownPrinterWarning } = useAuth();
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user) return;
+
+    const role = String(user.role || "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (role === "super admin" || role === "superadmin") {
+      router.replace("/admin/data-master/user");
+    } else if (role === "management" || role.includes("management")) {
+      router.replace("/dashboard");
+    } else if (role === "investor") {
+      router.replace("/investor/dashboard");
+    } else if (role.includes("penjaga")) {
+      router.replace("/cashier/POS");
+    } else if (role.includes("warehouse")) {
+      router.replace("/central-kitchen-warehouse");
+    } else if (role === "teknisi" || role === "technician") {
+      router.replace("/technician");
+    } else {
+      router.replace("/dashboard");
+    }
+  }, [user, authLoading, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

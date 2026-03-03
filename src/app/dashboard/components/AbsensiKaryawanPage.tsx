@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from 'xlsx';
+import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
 
 type Attendance = {
   id: string;
@@ -26,7 +27,9 @@ export default function AbsensiKaryawanPage() {
     return { start: toStr(start), end: toStr(end) };
   });
   const [q, setQ] = useState("");
-  const [outlets, setOutlets] = useState<{ id: string; name: string }[]>([]);
+  const [outlets, setOutlets] = useState<
+    { id: string; name: string; gps_tolerance_meters?: number | null }[]
+  >([]);
   const [selectedOutlet, setSelectedOutlet] = useState<string>("");
   const [rows, setRows] = useState<Attendance[]>([]);
   const [loading, setLoading] = useState(false);
@@ -37,6 +40,16 @@ export default function AbsensiKaryawanPage() {
   } | null>(null);
   const [selectedForDelete, setSelectedForDelete] = useState<Set<string>>(new Set());
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const [showGpsToleranceModal, setShowGpsToleranceModal] = useState(false);
+  const [gpsToleranceOutletIds, setGpsToleranceOutletIds] = useState<string[]>([]);
+  const [gpsToleranceMeters, setGpsToleranceMeters] = useState<string>("");
+  const [gpsTolerancePassword, setGpsTolerancePassword] = useState<string>("");
+  const [gpsToleranceSaving, setGpsToleranceSaving] = useState(false);
+  const [gpsToleranceError, setGpsToleranceError] = useState<string | null>(null);
+  const [gpsToleranceSuccess, setGpsToleranceSuccess] = useState<string | null>(null);
+  const [gpsToleranceOutletSearch, setGpsToleranceOutletSearch] = useState<string>("");
+  const [showGpsTolerancePasswordText, setShowGpsTolerancePasswordText] = useState<boolean>(false);
 
   const handleDelete = async (ids: string[]) => {
     if (ids.length === 0) return;
@@ -169,18 +182,97 @@ export default function AbsensiKaryawanPage() {
   useEffect(() => {
     const fetchOutlets = async () => {
       try {
-        // Fetch all outlets with a large limit to ensure we get all of them
-        const res = await fetch('/api/outlet?limit=1000');
-        if (res.ok) {
-          const data = await res.json();
-          setOutlets(data.data || []);
+        const all: any[] = [];
+        const limit = 200;
+        let page = 1;
+
+        while (true) {
+          const res = await fetch(`/api/outlet?limit=${limit}&page=${page}`);
+          if (!res.ok) break;
+          const data = await res.json().catch(() => ({}));
+          const chunk = (data?.data || []) as any[];
+          all.push(...chunk);
+          const totalPages = Number(data?.pagination?.totalPages || 0);
+          if (!totalPages || page >= totalPages) break;
+          page += 1;
         }
+
+        setOutlets(all as any);
       } catch (error) {
         console.error('Error fetching outlets:', error);
       }
     };
     fetchOutlets();
   }, []);
+
+  const openGpsToleranceModal = () => {
+    setGpsToleranceError(null);
+    setGpsToleranceSuccess(null);
+    setGpsTolerancePassword("");
+    setShowGpsTolerancePasswordText(false);
+    setGpsToleranceOutletIds([]);
+    setGpsToleranceMeters("");
+    setGpsToleranceOutletSearch("");
+    setShowGpsToleranceModal(true);
+  };
+
+  const handleSaveGpsTolerance = async () => {
+    setGpsToleranceError(null);
+    setGpsToleranceSuccess(null);
+
+    if (gpsToleranceOutletIds.length === 0) {
+      setGpsToleranceError("Pilih minimal 1 outlet.");
+      return;
+    }
+
+    const metersNum = Number(gpsToleranceMeters);
+    if (!Number.isFinite(metersNum) || metersNum <= 0) {
+      setGpsToleranceError("Toleransi meter harus berupa angka > 0.");
+      return;
+    }
+
+    if (!gpsTolerancePassword) {
+      setGpsToleranceError("Password wajib diisi untuk menyimpan.");
+      return;
+    }
+
+    setGpsToleranceSaving(true);
+    try {
+      const res = await fetch("/api/outlet/gps-tolerance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          outletIds: gpsToleranceOutletIds,
+          gps_tolerance_meters: metersNum,
+          password: gpsTolerancePassword,
+        }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || `Gagal menyimpan (HTTP ${res.status})`);
+      }
+
+      setGpsToleranceSuccess(`Berhasil update ${json.updatedCount || 0} outlet.`);
+      setGpsTolerancePassword("");
+
+      try {
+        const refresh = await fetch('/api/outlet?limit=1000');
+        if (refresh.ok) {
+          const data = await refresh.json();
+          setOutlets((data.data || []) as any);
+        }
+      } catch {}
+
+      setTimeout(() => {
+        setShowGpsToleranceModal(false);
+      }, 600);
+    } catch (e: any) {
+      setGpsToleranceError(e?.message || "Gagal menyimpan toleransi jarak");
+    } finally {
+      setGpsToleranceSaving(false);
+    }
+  };
 
   const filtered = useMemo(() => rows.filter((d) => {
     const okName = !q || d.nama.toLowerCase().includes(q.toLowerCase());
@@ -190,6 +282,12 @@ export default function AbsensiKaryawanPage() {
       okName && okOutlet && (!range.start || t >= range.start) && (!range.end || t <= range.end)
     );
   }), [rows, q, selectedOutlet, range.start, range.end]);
+
+  const gpsToleranceFilteredOutlets = useMemo(() => {
+    const s = gpsToleranceOutletSearch.trim().toLowerCase();
+    if (!s) return outlets;
+    return outlets.filter((o) => (o.name || "").toLowerCase().includes(s));
+  }, [outlets, gpsToleranceOutletSearch]);
 
   return (
     <div className="space-y-4">
@@ -314,6 +412,12 @@ export default function AbsensiKaryawanPage() {
           disabled={loading || filtered.length === 0}
         >
           Export ke Excel
+        </button>
+        <button
+          onClick={openGpsToleranceModal}
+          className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+        >
+          Atur Toleransi Jarak Absensi
         </button>
         {selectedForDelete.size > 0 && (
           <button
@@ -459,6 +563,193 @@ export default function AbsensiKaryawanPage() {
                 alt={photoModal.title}
                 className="max-h-[65vh] w-auto object-contain rounded-md"
               />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showGpsToleranceModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="bg-white rounded-lg shadow-lg w-[92%] max-w-2xl p-4 md:p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base md:text-lg font-semibold text-gray-900">
+                Atur Toleransi Jarak Absensi
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  if (gpsToleranceSaving) return;
+                  setShowGpsToleranceModal(false);
+                }}
+                className="px-3 py-1 text-sm rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700"
+              >
+                Tutup
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm mb-1 font-medium">Pilih Outlet (bisa lebih dari 1)</label>
+                <input
+                  value={gpsToleranceOutletSearch}
+                  onChange={(e) => setGpsToleranceOutletSearch(e.target.value)}
+                  className="border border-[#e6eef7] rounded-lg px-3 py-2 w-full mb-2"
+                  placeholder="Cari outlet..."
+                />
+                <div className="flex items-center justify-between mb-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ids = gpsToleranceFilteredOutlets.map((o) => o.id);
+                      setGpsToleranceOutletIds((prev) => {
+                        const set = new Set(prev);
+                        ids.forEach((id) => set.add(id));
+                        return Array.from(set);
+                      });
+                    }}
+                    className="text-sm text-blue-600 hover:underline"
+                    disabled={gpsToleranceFilteredOutlets.length === 0}
+                  >
+                    Pilih Semua
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ids = new Set(gpsToleranceFilteredOutlets.map((o) => o.id));
+                      setGpsToleranceOutletIds((prev) => prev.filter((id) => !ids.has(id)));
+                    }}
+                    className="text-sm text-gray-600 hover:underline"
+                  >
+                    Kosongkan
+                  </button>
+                </div>
+                <div className="border border-[#e6eef7] rounded-lg overflow-hidden">
+                  <div className="max-h-[260px] overflow-auto">
+                    {gpsToleranceFilteredOutlets.length === 0 ? (
+                      <div className="px-3 py-3 text-sm text-gray-500">Outlet tidak ditemukan.</div>
+                    ) : (
+                      gpsToleranceFilteredOutlets.map((outlet) => {
+                        const checked = gpsToleranceOutletIds.includes(outlet.id);
+                        return (
+                          <label
+                            key={outlet.id}
+                            className="flex items-start gap-3 px-3 py-2 border-b border-[#f0f4f8] last:border-b-0 hover:bg-[#fafcff] cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                const on = e.target.checked;
+                                setGpsToleranceOutletIds((prev) => {
+                                  if (on) return prev.includes(outlet.id) ? prev : [...prev, outlet.id];
+                                  return prev.filter((id) => id !== outlet.id);
+                                });
+                              }}
+                              className="mt-1"
+                            />
+                            <div className="flex-1">
+                              <div className="text-sm text-gray-900">{outlet.name}</div>
+                              <div className="text-xs text-gray-500">
+                                {typeof outlet.gps_tolerance_meters === "number"
+                                  ? `Toleransi saat ini: ${outlet.gps_tolerance_meters}m`
+                                  : "Toleransi saat ini: -"}
+                              </div>
+                            </div>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                  <div className="px-3 py-2 bg-[#f6f7f9] text-xs text-gray-600 flex items-center justify-between">
+                    <div>Terpilih: {gpsToleranceOutletIds.length}</div>
+                    <button
+                      type="button"
+                      onClick={() => setGpsToleranceOutletIds([])}
+                      className="text-xs text-gray-700 hover:underline"
+                    >
+                      Kosongkan Semua
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm mb-1 font-medium">Toleransi (meter)</label>
+                <select
+                  value={gpsToleranceMeters}
+                  onChange={(e) => setGpsToleranceMeters(e.target.value)}
+                  className="border border-[#e6eef7] rounded-lg px-3 py-2 w-full"
+                >
+                  <option value="">Pilih toleransi</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                  <option value="250">250</option>
+                  <option value="1000">1000</option>
+                  <option value="5000">5000</option>
+                  <option value="6000000">6000000</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm mb-1 font-medium">Password Verifikasi</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    name="gps_tolerance_verify"
+                    value={gpsTolerancePassword}
+                    onChange={(e) => setGpsTolerancePassword(e.target.value)}
+                    autoComplete="off"
+                    className="border border-[#e6eef7] rounded-lg px-3 py-2 w-full"
+                    placeholder="Masukkan password akun Anda"
+                    style={
+                      showGpsTolerancePasswordText
+                        ? undefined
+                        : ({ WebkitTextSecurity: "disc", MozTextSecurity: "disc" } as any)
+                    }
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowGpsTolerancePasswordText((v) => !v)}
+                    className="px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 flex items-center justify-center"
+                    aria-label={showGpsTolerancePasswordText ? "Sembunyikan password" : "Tampilkan password"}
+                    title={showGpsTolerancePasswordText ? "Sembunyikan" : "Tampilkan"}
+                  >
+                    {showGpsTolerancePasswordText ? (
+                      <EyeSlashIcon className="w-5 h-5" />
+                    ) : (
+                      <EyeIcon className="w-5 h-5" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {gpsToleranceError && (
+                <div className="text-sm text-red-600">{gpsToleranceError}</div>
+              )}
+              {gpsToleranceSuccess && (
+                <div className="text-sm text-emerald-700">{gpsToleranceSuccess}</div>
+              )}
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (gpsToleranceSaving) return;
+                    setShowGpsToleranceModal(false);
+                  }}
+                  className="px-4 py-2 text-gray-600 font-medium hover:text-gray-900 transition-colors"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveGpsTolerance}
+                  disabled={gpsToleranceSaving}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+                >
+                  {gpsToleranceSaving ? "Menyimpan..." : "Simpan"}
+                </button>
+              </div>
             </div>
           </div>
         </div>

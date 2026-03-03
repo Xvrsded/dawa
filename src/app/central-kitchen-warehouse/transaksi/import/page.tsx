@@ -534,15 +534,23 @@ export default function BulkImportPage() {
                                                 <td className="px-4 py-3">
                                                     {group.items.length} Barang
                                                     {hasUnknownItem && (
-                                                        <div className="text-[10px] text-red-600 flex flex-col mt-1.5 font-medium bg-red-50 p-1.5 rounded border border-red-100 shadow-sm w-full max-w-[200px]">
-                                                            <div className="flex items-center mb-1 font-semibold text-red-700">
-                                                                <AlertCircle className="w-3 h-3 mr-1" />
-                                                                <span>Barang tidak valid:</span>
+                                                        <div className="text-[10px] text-red-600 flex flex-col mt-2 font-medium bg-red-50 p-2 rounded-lg border border-red-200 shadow-sm w-full max-w-[250px]">
+                                                            <div className="flex items-center mb-1.5 font-semibold text-red-700 border-b border-red-100 pb-1">
+                                                                <AlertCircle className="w-3.5 h-3.5 mr-1.5" />
+                                                                <span>Stok Tidak Bisa Diproses!</span>
                                                             </div>
-                                                            <div className="pl-4 flex flex-col gap-0.5">
+                                                            <span className="text-gray-700 mb-1 leading-tight">Barang dari excel tidak ditemukan di Master Barang:</span>
+                                                            <div className="pl-2 flex flex-col gap-0.5 mb-2 text-red-500 font-semibold">
                                                                 {group.items.filter(it => it.item_id === "UNKNOWN").map((it, i) => (
-                                                                    <div key={i} className="truncate" title={it.name}>- {it.name}</div>
+                                                                    <div key={i} className="truncate" title={it.name}>• {it.name || '(Kosong)'}</div>
                                                                 ))}
+                                                            </div>
+                                                            <div className="bg-white p-1.5 rounded border border-red-100">
+                                                                <span className="text-gray-800 font-bold block mb-0.5">Solusi:</span>
+                                                                <ul className="list-disc pl-3 text-gray-600 space-y-0.5" style={{ fontSize: '9px' }}>
+                                                                    <li>Perbaiki ejaan nama di Excel agar <b>sama persis</b>.</li>
+                                                                    <li>Atau <b>tambahkan barang baru</b> ini di menu Master Produk.</li>
+                                                                </ul>
                                                             </div>
                                                         </div>
                                                     )}
