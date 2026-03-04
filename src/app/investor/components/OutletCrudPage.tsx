@@ -956,6 +956,12 @@ export default function OutletCrudPage() {
         const json = await res.json();
         if (!json.success) throw new Error(json.error || 'Gagal update outlet');
       } else {
+        const lat = String(formData.latitude ?? "").trim();
+        const lng = String(formData.longitude ?? "").trim();
+        if (!lat || !lng) {
+          alert('Lokasi Outlet (Google Maps) tidak valid atau belum diisi. Silakan perbaiki Lokasi Outlet (Google Maps) agar Latitude dan Longitude terisi otomatis.');
+          return;
+        }
         if (outlets.length >= 200) {
           alert("Maaf, Anda telah mencapai batas maksimal 200 akun outlet. Tidak dapat menambah outlet baru.");
           return;

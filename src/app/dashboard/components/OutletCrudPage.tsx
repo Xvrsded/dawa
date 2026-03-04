@@ -1154,6 +1154,27 @@ export default function OutletCrudPage() {
 
     setIsSubmitting(true);
     try {
+      const tol = String(formData.gpsToleranceMeters ?? "").trim();
+      if (!tol) {
+        alert('Toleransi Jarak Absensi (meter) wajib dipilih.');
+        return;
+      }
+
+      const selectedCategoryIds = Array.isArray(formData.categoryIds) ? formData.categoryIds : [];
+      if (selectedCategoryIds.length === 0) {
+        alert('Kategori Outlet wajib dipilih minimal 1.');
+        return;
+      }
+
+      if (!editingOutlet?.id) {
+        const lat = String(formData.latitude ?? "").trim();
+        const lng = String(formData.longitude ?? "").trim();
+        if (!lat || !lng) {
+          alert('Lokasi Outlet (Google Maps) tidak valid atau belum diisi. Silakan perbaiki Lokasi Outlet (Google Maps) agar Latitude dan Longitude terisi otomatis.');
+          return;
+        }
+      }
+
       const payload = {
         id: editingOutlet?.id,
         code: formData.code?.trim() || undefined,
@@ -1553,11 +1574,6 @@ export default function OutletCrudPage() {
         next.sort((a, b) => String(a.name).localeCompare(String(b.name)));
         return next;
       });
-
-      setFormData((prev) => ({
-        ...prev,
-        categoryIds: Array.from(new Set([...(prev.categoryIds || []), created.id])),
-      }));
       setNewCategoryName('');
       setShowAddCategoryModal(false);
     } catch (e) {
@@ -1943,7 +1959,7 @@ export default function OutletCrudPage() {
                     <SortIcon active={sortKey === "namaOutlet"} dir={sortDir} />
                   </div>
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Kategori</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Kategori Mitra</th>
                 <th
                   className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
                   onClick={() => handleSort("namaPenjaga")}
@@ -2463,6 +2479,7 @@ export default function OutletCrudPage() {
                       value={formData.gpsToleranceMeters}
                       onChange={(e) => setFormData(prev => ({ ...prev, gpsToleranceMeters: e.target.value }))}
                       className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                      required
                     >
                       <option value="">Pilih toleransi</option>
                       <option value="50">50</option>
@@ -2545,23 +2562,25 @@ export default function OutletCrudPage() {
                                 })}
                               </div>
                             )}
+
+                            <div className="px-3 py-2 border-t border-[#e6eef7]">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setNewCategoryName('');
+                                  setIsCategoryDropdownOpen(false);
+                                  setShowAddCategoryModal(true);
+                                }}
+                                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg transition-colors bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
+                                title="Tambah kategori outlet"
+                              >
+                                <PlusIcon className="w-4 h-4" />
+                                <span>Tambah Kategori</span>
+                              </button>
+                            </div>
                           </div>
                         )}
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNewCategoryName('');
-                          setIsCategoryDropdownOpen(false);
-                          setShowAddCategoryModal(true);
-                        }}
-                        className="shrink-0 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg transition-colors bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
-                        title="Tambah kategori outlet"
-                      >
-                        <PlusIcon className="w-4 h-4" />
-                        <span className="hidden sm:inline">Tambah</span>
-                      </button>
                     </div>
                   </div>
 
