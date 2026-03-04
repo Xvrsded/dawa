@@ -920,6 +920,20 @@ export default function OutletCrudPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // Validate username uniqueness (DB check)
+    const keeperUsername = String(formData.akunPenjagaUsername || '').trim();
+    if (keeperUsername) {
+      const excludeUserId = formData.keeperUserId
+        ? `&excludeUserId=${encodeURIComponent(formData.keeperUserId)}`
+        : '';
+      const res = await fetch(`/api/user/check-username-unique?username=${encodeURIComponent(keeperUsername)}${excludeUserId}`);
+      const json = await res.json().catch(() => null as any);
+      if (json?.success && json?.exists) {
+        alert(`Username penjaga sudah digunakan oleh akun lain: ${keeperUsername}`);
+        return;
+      }
+    }
+
     // Validate email uniqueness (DB check)
     const keeperEmail = formData.akunPenjagaEmail?.trim();
     if (keeperEmail) {

@@ -1166,6 +1166,21 @@ export default function OutletCrudPage() {
 
     setIsSubmitting(true);
     try {
+      const keeperUsername = String(formData.akunPenjagaUsername || "").trim();
+      if (keeperUsername) {
+        const excludeUserId = formData.keeperUserId
+          ? `&excludeUserId=${encodeURIComponent(formData.keeperUserId)}`
+          : '';
+        const res = await fetch(
+          `/api/user/check-username-unique?username=${encodeURIComponent(keeperUsername)}${excludeUserId}`
+        );
+        const json = await res.json().catch(() => null as any);
+        if (json?.success && json?.exists) {
+          alert(`Username penjaga sudah digunakan oleh akun lain: ${keeperUsername}`);
+          return;
+        }
+      }
+
       const tol = String(formData.gpsToleranceMeters ?? "").trim();
       if (!tol) {
         alert('Toleransi Jarak Absensi (meter) wajib dipilih.');
