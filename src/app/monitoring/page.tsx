@@ -123,6 +123,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
+  const [isSubmittingPin, setIsSubmittingPin] = useState(false);
 
   const [isLoading, setIsLoading] = useState(true);
 
@@ -140,17 +141,46 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
     }
   }, []);
 
-  const handlePinSubmit = (e: React.FormEvent) => {
+  const handlePinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Default PIN: 123456
-    if (pin === "123456") {
+    if (isSubmittingPin) return;
+    const trimmed = pin.trim();
+
+    if (!trimmed) {
+      setError("PIN wajib diisi");
+      return;
+    }
+
+    if (!/^\d{6}$/.test(trimmed)) {
+      setError("PIN harus 6 digit angka");
+      return;
+    }
+
+    try {
+      setIsSubmittingPin(true);
+      setError("");
+
+      const res = await fetch("/api/management-key", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "verify", pin: trimmed }),
+      });
+      const data = await res.json().catch(() => ({} as any));
+
+      if (!res.ok || !data?.success) {
+        setError(typeof data?.message === "string" ? data.message : "PIN Salah!");
+        setPin("");
+        return;
+      }
+
       setIsAuthorized(true);
       localStorage.setItem("monitoring_access_granted", "1");
       document.cookie = "monitoring_access_granted=1; path=/; max-age=86400";
-      setError("");
-    } else {
-      setError("PIN Salah!");
       setPin("");
+    } catch {
+      setError("Terjadi kesalahan. Silakan coba lagi.");
+    } finally {
+      setIsSubmittingPin(false);
     }
   };
 
@@ -599,6 +629,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
                 type="password"
                 value={pin}
                 onChange={(e) => handlePinChange(e.target.value)}
+                disabled={isSubmittingPin}
                 className="w-full backdrop-blur-sm bg-slate-950/50 border-2 border-slate-600/50 rounded-xl px-4 py-4 text-center text-3xl tracking-[1em] text-white focus:border-emerald-500 focus:outline-none transition-all focus:backdrop-blur-md"
                 placeholder="••••••"
                 maxLength={6}
@@ -614,6 +645,7 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
 
             <button
               type="submit"
+              disabled={isSubmittingPin}
               className="w-full bg-emerald-600/90 hover:bg-emerald-500 backdrop-blur-sm text-white font-bold py-4 rounded-xl transition-all transform hover:scale-[1.02] shadow-lg border border-emerald-400/30"
             >
               Buka Dashboard
