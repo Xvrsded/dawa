@@ -33,6 +33,7 @@ interface OutletData {
   alamatOutlet: string;
   alamatRumahPenjaga: string;
   gpsToleranceMeters: string;
+  categoryIds: string[];
   namaPemilik: string[];
   waPemilik: string[];
   akunPenjagaFullName: string;
@@ -50,6 +51,24 @@ interface OutletData {
 export default function OutletCrudPage() {
   const [outlets, setOutlets] = useState<OutletData[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  const [outletCategories, setOutletCategories] = useState<Array<{ id: string; name: string }>>([]);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [isCreatingCategory, setIsCreatingCategory] = useState(false);
+  const [showAddCategoryModal, setShowAddCategoryModal] = useState(false);
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const categoryDropdownRef = useRef<HTMLDivElement>(null);
+
+  const [categoryFilterIds, setCategoryFilterIds] = useState<string[]>([]);
+  const [isCategoryFilterDropdownOpen, setIsCategoryFilterDropdownOpen] = useState(false);
+  const categoryFilterDropdownRef = useRef<HTMLDivElement>(null);
+
+  const [activeSubmenu, setActiveSubmenu] = useState<'outlets' | 'categories'>('outlets');
+  const [isCategoryCrudModalOpen, setIsCategoryCrudModalOpen] = useState(false);
+  const [categoryCrudName, setCategoryCrudName] = useState('');
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
+  const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
 
   const [sortKey, setSortKey] = useState<
     | "code"
@@ -87,6 +106,7 @@ export default function OutletCrudPage() {
     alamatOutlet: "",
     alamatRumahPenjaga: "",
     gpsToleranceMeters: "",
+    categoryIds: [],
     namaPemilik: [""],
     waPemilik: [""],
     akunPenjagaFullName: "",
@@ -126,9 +146,7 @@ export default function OutletCrudPage() {
 
   const [hideNoFirstTransaction, setHideNoFirstTransaction] = useState(() => {
     try {
-      const raw = localStorage.getItem(HIDE_NO_FIRST_TX_KEY);
-      if (raw === null) return false;
-      return raw === "true";
+      return localStorage.getItem(HIDE_NO_FIRST_TX_KEY) === "true";
     } catch {
       return false;
     }
@@ -145,11 +163,29 @@ export default function OutletCrudPage() {
     }
   }, [hideNoFirstTransaction, HIDE_NO_FIRST_TX_KEY]);
 
+  const fetchCategories = async () => {
+    try {
+      const res = await fetch('/api/outlet-category', { cache: 'no-store' });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && Array.isArray(json?.data)) {
+        setOutletCategories(json.data);
+      }
+    } catch (e) {
+      console.error('❌ Error fetching outlet categories', e);
+    }
+  };
+
   const filteredOutlets = outlets
     .filter((outlet) =>
       outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
       outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
     )
+    .filter((outlet) => {
+      if (!Array.isArray(categoryFilterIds) || categoryFilterIds.length === 0) return true;
+      const ids = Array.isArray(outlet.categoryIds) ? outlet.categoryIds : [];
+      if (ids.length === 0) return false;
+      return ids.some((id) => categoryFilterIds.includes(id));
+    })
     .filter((outlet) => {
       if (!hideNoFirstTransaction) return true;
       return !!outlet.firstTransactionAt;
@@ -257,9 +293,7 @@ export default function OutletCrudPage() {
       const maxOwners = Math.max(currentFormOwners, 3);
 
       const title = [["TEMPLATE IMPORT AKUN OUTLET"]];
-      const instruction = [[
-        "PENTING: Isi semua kolom yang diperlukan. Kode Outlet digunakan sebagai ID untuk update data.",
-      ]];
+      const instruction = [["PENTING: Isi semua kolom yang diperlukan. Kode Outlet digunakan sebagai ID untuk update data."]];
 
       const baseHeaders = [
         "No",
@@ -473,6 +507,9 @@ export default function OutletCrudPage() {
       const json = await res.json();
       if (json.success) {
         const mapped: OutletData[] = (json.data as any[]).map((o) => {
+          const categoryIds: string[] = Array.isArray((o as any).category_ids)
+            ? (o as any).category_ids.map((x: any) => String(x))
+            : [];
           const ownerNamesRaw = (o.owner_names || "") as string;
           const ownerWasRaw = (o.owner_was || "") as string;
           const ownerNames = ownerNamesRaw
@@ -497,6 +534,7 @@ export default function OutletCrudPage() {
               o.gps_tolerance_meters !== null && o.gps_tolerance_meters !== undefined
                 ? String(o.gps_tolerance_meters)
                 : "",
+            categoryIds,
             namaPemilik: ownerNames.length ? ownerNames : [],
             waPemilik: ownerWas.length
               ? ownerWas
@@ -894,6 +932,9 @@ export default function OutletCrudPage() {
         const json = await res.json();
         if (json.success) {
           const mapped: OutletData[] = (json.data as any[]).map((o) => {
+            const categoryIds: string[] = Array.isArray((o as any).category_ids)
+              ? (o as any).category_ids.map((x: any) => String(x))
+              : [];
             const ownerNamesRaw = (o.owner_names || "") as string;
             const ownerWasRaw = (o.owner_was || "") as string;
             const ownerNames = ownerNamesRaw
@@ -918,6 +959,7 @@ export default function OutletCrudPage() {
                 o.gps_tolerance_meters !== null && o.gps_tolerance_meters !== undefined
                   ? String(o.gps_tolerance_meters)
                   : "",
+              categoryIds,
               namaPemilik: ownerNames.length ? ownerNames : [],
               waPemilik: ownerWas.length ? ownerWas : (ownerNames.length ? new Array(ownerNames.length).fill("") : []),
               akunPenjagaFullName: o.keeper_account_full_name || "",
@@ -947,6 +989,110 @@ export default function OutletCrudPage() {
     };
     fetchOutlets();
   }, []);
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  const openCreateCategoryCrudModal = () => {
+    setEditingCategoryId(null);
+    setCategoryCrudName('');
+    setIsCategoryCrudModalOpen(true);
+  };
+
+  const openEditCategoryCrudModal = (id: string, name: string) => {
+    setEditingCategoryId(id);
+    setCategoryCrudName(String(name || ''));
+    setIsCategoryCrudModalOpen(true);
+  };
+
+  const handleSaveCategoryCrud = async () => {
+    const name = String(categoryCrudName || '').trim();
+    if (!name) return;
+
+    setIsSavingCategory(true);
+    try {
+      const isEdit = !!editingCategoryId;
+      const res = await fetch('/api/outlet-category', {
+        method: isEdit ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(isEdit ? { id: editingCategoryId, name } : { name }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || json?.message || 'Gagal menyimpan kategori outlet');
+      }
+
+      await fetchCategories();
+      setIsCategoryCrudModalOpen(false);
+      setEditingCategoryId(null);
+      setCategoryCrudName('');
+    } catch (e) {
+      console.error(e);
+      alert(e instanceof Error ? e.message : 'Terjadi kesalahan');
+    } finally {
+      setIsSavingCategory(false);
+    }
+  };
+
+  const handleDeleteCategoryCrud = async (id: string) => {
+    if (!id) return;
+    const ok = window.confirm('Hapus kategori ini?');
+    if (!ok) return;
+
+    setDeletingCategoryId(id);
+    try {
+      const res = await fetch('/api/outlet-category', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || json?.message || 'Gagal menghapus kategori outlet');
+      }
+
+      setFormData((prev) => ({
+        ...prev,
+        categoryIds: Array.isArray(prev.categoryIds)
+          ? prev.categoryIds.filter((x) => x !== id)
+          : [],
+      }));
+      setCategoryFilterIds((prev) => (Array.isArray(prev) ? prev.filter((x) => x !== id) : []));
+      await fetchCategories();
+    } catch (e) {
+      console.error(e);
+      alert(e instanceof Error ? e.message : 'Terjadi kesalahan');
+    } finally {
+      setDeletingCategoryId(null);
+    }
+  };
+
+  useEffect(() => {
+    const onMouseDown = (e: MouseEvent) => {
+      if (!isCategoryDropdownOpen) return;
+      const el = categoryDropdownRef.current;
+      if (!el) return;
+      if (e.target && el.contains(e.target as Node)) return;
+      setIsCategoryDropdownOpen(false);
+    };
+
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, [isCategoryDropdownOpen]);
+
+  useEffect(() => {
+    const onMouseDown = (e: MouseEvent) => {
+      if (!isCategoryFilterDropdownOpen) return;
+      const el = categoryFilterDropdownRef.current;
+      if (!el) return;
+      if (e.target && el.contains(e.target as Node)) return;
+      setIsCategoryFilterDropdownOpen(false);
+    };
+
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, [isCategoryFilterDropdownOpen]);
 
   const handleAddPemilik = () => {
     setFormData(prev => {
@@ -1019,6 +1165,7 @@ export default function OutletCrudPage() {
         mess_adress: formData.alamatRumahPenjaga,
         gps_tolerance_meters: formData.gpsToleranceMeters ? Number(formData.gpsToleranceMeters) : null,
         technician_pic_id: undefined,
+        categoryIds: formData.categoryIds,
         ownerNames: formData.namaPemilik,
         ownerWas: formData.waPemilik,
         keeperDisplayName: formData.namaPenjaga,
@@ -1049,6 +1196,9 @@ export default function OutletCrudPage() {
       const listJson = await listRes.json().catch(() => null);
       if (listRes.ok && listJson?.success) {
         const mapped: OutletData[] = (listJson.data as any[]).map((o) => {
+          const categoryIds: string[] = Array.isArray((o as any).category_ids)
+            ? (o as any).category_ids.map((x: any) => String(x))
+            : [];
           const ownerNamesRaw = (o.owner_names || "") as string;
           const ownerWasRaw = (o.owner_was || "") as string;
           const ownerNames = ownerNamesRaw
@@ -1073,6 +1223,7 @@ export default function OutletCrudPage() {
               o.gps_tolerance_meters !== null && o.gps_tolerance_meters !== undefined
                 ? String(o.gps_tolerance_meters)
                 : "",
+            categoryIds,
             namaPemilik: ownerNames.length ? ownerNames : [],
             waPemilik: ownerWas.length
               ? ownerWas
@@ -1128,6 +1279,7 @@ export default function OutletCrudPage() {
       alamatOutlet: outlet.alamatOutlet,
       alamatRumahPenjaga: outlet.alamatRumahPenjaga,
       gpsToleranceMeters: outlet.gpsToleranceMeters,
+      categoryIds: Array.isArray(outlet.categoryIds) ? outlet.categoryIds : [],
       namaPemilik: outlet.namaPemilik,
       waPemilik: outlet.waPemilik,
       akunPenjagaFullName: outlet.akunPenjagaFullName,
@@ -1280,6 +1432,7 @@ export default function OutletCrudPage() {
       alamatOutlet: "",
       alamatRumahPenjaga: "",
       gpsToleranceMeters: "",
+      categoryIds: [],
       namaPemilik: [""],
       waPemilik: [""],
       akunPenjagaFullName: "",
@@ -1329,6 +1482,7 @@ export default function OutletCrudPage() {
       alamatOutlet: "",
       alamatRumahPenjaga: "",
       gpsToleranceMeters: "",
+      categoryIds: [],
       namaPemilik: [""],
       waPemilik: [""],
       akunPenjagaFullName: "",
@@ -1359,6 +1513,7 @@ export default function OutletCrudPage() {
       alamatOutlet: data.alamatOutlet.trim(),
       alamatRumahPenjaga: data.alamatRumahPenjaga.trim(),
       gpsToleranceMeters: data.gpsToleranceMeters.trim(),
+      categoryIds: Array.isArray(data.categoryIds) ? [...data.categoryIds].map(String).sort() : [],
       namaPemilik: data.namaPemilik.map((s) => s.trim()),
       waPemilik: data.waPemilik.map((s) => s.trim()),
       akunPenjagaFullName: data.akunPenjagaFullName.trim(),
@@ -1369,12 +1524,48 @@ export default function OutletCrudPage() {
       scheduleIn: data.scheduleIn.trim(),
       scheduleOut: data.scheduleOut.trim(),
     });
-
     const normalizedBaseline = normalize(baseline);
     const normalizedCurrent = normalize(formData);
 
     // Bandingkan nilai form saat ini dengan baseline (setelah normalisasi)
     return JSON.stringify(normalizedCurrent) !== JSON.stringify(normalizedBaseline);
+  };
+
+  const handleCreateCategory = async () => {
+    const name = String(newCategoryName || '').trim();
+    if (!name) return;
+
+    setIsCreatingCategory(true);
+    try {
+      const res = await fetch('/api/outlet-category', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || json?.message || 'Gagal membuat kategori outlet');
+      }
+
+      const created = json.data as { id: string; name: string };
+      setOutletCategories((prev) => {
+        const next = [...prev, created];
+        next.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+        return next;
+      });
+
+      setFormData((prev) => ({
+        ...prev,
+        categoryIds: Array.from(new Set([...(prev.categoryIds || []), created.id])),
+      }));
+      setNewCategoryName('');
+      setShowAddCategoryModal(false);
+    } catch (e) {
+      console.error(e);
+      alert(e instanceof Error ? e.message : 'Terjadi kesalahan');
+    } finally {
+      setIsCreatingCategory(false);
+    }
   };
 
   // Handler umum untuk menutup modal dengan konfirmasi jika ada perubahan
@@ -1431,7 +1622,17 @@ export default function OutletCrudPage() {
   // Reset to page 1 when search changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, hideNoFirstTransaction]);
+  }, [searchQuery, hideNoFirstTransaction, categoryFilterIds]);
+
+  const getOutletCategoryNames = (outlet: OutletData) => {
+    const ids = Array.isArray(outlet.categoryIds) ? outlet.categoryIds : [];
+    if (ids.length === 0) return [] as string[];
+    const names = outletCategories
+      .filter((c) => ids.includes(c.id))
+      .map((c) => c.name)
+      .filter(Boolean);
+    return names;
+  };
 
   // Generate page numbers to display
   const getPageNumbers = () => {
@@ -1473,64 +1674,94 @@ export default function OutletCrudPage() {
           <h1 className="text-2xl font-bold text-[#1d2430]">CRUD Akun Outlet</h1>
           <p className="text-[#7a8190] mt-1">Kelola data outlet dan informasi penjaga</p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+        {activeSubmenu === 'outlets' && (
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <button
+              onClick={() => setIsLimitModalOpen(true)}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-purple-600 text-white hover:bg-purple-700"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>Total: {outlets.length} Outlet</span>
+            </button>
+            <button
+              onClick={() => {
+                openAddModal();
+              }}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
+            >
+              <PlusIcon className="w-4 h-4" />
+              <span>Tambah Outlet</span>
+            </button>
+
+            <button
+              onClick={handleDownloadTemplate}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-green-600 text-white hover:bg-green-700"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>Download Template</span>
+            </button>
+
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isImporting}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-blue-600 text-white hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+              <span>{isImporting ? 'Importing...' : 'Import'}</span>
+            </button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+
+            <button
+              onClick={() => setShowExportModal(true)}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-orange-600 text-white hover:bg-orange-700"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>Export</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="bg-white rounded-lg border border-[#e6eef7] p-2">
+        <div className="flex flex-col sm:flex-row gap-2">
           <button
-            onClick={() => setIsLimitModalOpen(true)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-purple-600 text-white hover:bg-purple-700"
+            type="button"
+            onClick={() => setActiveSubmenu('outlets')}
+            className={
+              "px-4 py-2 rounded-lg text-sm font-semibold transition-colors w-full sm:w-auto " +
+              (activeSubmenu === 'outlets'
+                ? 'bg-[#1283e3] text-white'
+                : 'bg-white text-[#1d2430] border border-[#e6eef7] hover:bg-[#f8fafc]')
+            }
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            <span>Total: {outlets.length} Outlet</span>
+            Akun Outlet
           </button>
           <button
-            onClick={() => {
-              openAddModal();
-            }}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
+            type="button"
+            onClick={() => setActiveSubmenu('categories')}
+            className={
+              "px-4 py-2 rounded-lg text-sm font-semibold transition-colors w-full sm:w-auto " +
+              (activeSubmenu === 'categories'
+                ? 'bg-[#1283e3] text-white'
+                : 'bg-white text-[#1d2430] border border-[#e6eef7] hover:bg-[#f8fafc]')
+            }
           >
-            <PlusIcon className="w-4 h-4" />
-            <span>Tambah Outlet</span>
-          </button>
-
-          {/* New Buttons */}
-          <button
-            onClick={handleDownloadTemplate}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-green-600 text-white hover:bg-green-700"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            <span>Download Template</span>
-          </button>
-
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isImporting}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-blue-600 text-white hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-            </svg>
-            <span>{isImporting ? 'Importing...' : 'Import'}</span>
-          </button>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".xlsx,.xls"
-            onChange={handleFileUpload}
-            className="hidden"
-          />
-
-          <button
-            onClick={() => setShowExportModal(true)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-orange-600 text-white hover:bg-orange-700"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            <span>Export</span>
+            Kategori Outlet
           </button>
         </div>
       </div>
@@ -1553,48 +1784,113 @@ export default function OutletCrudPage() {
         </div>
       )}
 
-      {/* Search */}
-      <div className="bg-white rounded-lg border border-[#e6eef7] p-4">
-        <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
-          <div className="relative flex-1">
-            <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#7a8190]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari outlet atau nama penjaga..."
-              className="w-full pl-10 pr-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-            />
+      {activeSubmenu === 'outlets' && (
+        <>
+          <div className="bg-white rounded-lg border border-[#e6eef7] p-4">
+            <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+              <div className="relative flex-1">
+                <SearchIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#7a8190]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari outlet atau nama penjaga..."
+                  className="w-full pl-10 pr-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                />
+              </div>
+
+              <div className="w-full sm:w-72" ref={categoryFilterDropdownRef}>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsCategoryFilterDropdownOpen((v) => !v)}
+                    className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg text-left bg-white hover:bg-[#f8fafc] focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                    title="Filter berdasarkan kategori outlet"
+                  >
+                    {(() => {
+                      const selected = outletCategories
+                        .filter((c) => (categoryFilterIds || []).includes(c.id))
+                        .map((c) => c.name);
+                      if (selected.length === 0) return 'Filter kategori...';
+                      if (selected.length <= 2) return `Kategori: ${selected.join(', ')}`;
+                      return `Kategori: ${selected.slice(0, 2).join(', ')} (+${selected.length - 2})`;
+                    })()}
+                  </button>
+
+                  {isCategoryFilterDropdownOpen && (
+                    <div className="absolute z-[80] mt-2 w-full bg-white border border-[#e6eef7] rounded-lg shadow-lg max-h-56 overflow-auto">
+                      {outletCategories.length === 0 ? (
+                        <div className="px-3 py-2 text-sm text-[#7a8190]">Belum ada kategori.</div>
+                      ) : (
+                        <div className="py-2">
+                          {outletCategories.map((c) => {
+                            const checked = (categoryFilterIds || []).includes(c.id);
+                            return (
+                              <label
+                                key={c.id}
+                                className="px-3 py-2 flex items-center gap-2 text-sm text-[#1d2430] hover:bg-[#f8fafc] cursor-pointer"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => {
+                                    setCategoryFilterIds((prev) => {
+                                      const current = Array.isArray(prev) ? prev : [];
+                                      return checked
+                                        ? current.filter((id) => id !== c.id)
+                                        : [...current, c.id];
+                                    });
+                                  }}
+                                  className="h-4 w-4"
+                                />
+                                <span>{c.name}</span>
+                              </label>
+                            );
+                          })}
+
+                          <div className="px-3 py-2 border-t border-[#e6eef7]">
+                            <button
+                              type="button"
+                              onClick={() => setCategoryFilterIds([])}
+                              className="text-xs font-semibold text-[#1283e3] hover:text-[#0f6bb8]"
+                            >
+                              Reset filter
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setHideNoFirstTransaction((v) => !v)}
+                className={
+                  "inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-sm font-semibold transition-colors w-full sm:w-auto " +
+                  (hideNoFirstTransaction
+                    ? "bg-[#1283e3] text-white border-[#1283e3] hover:bg-[#0f6bb8]"
+                    : "bg-white text-[#1d2430] border-[#e6eef7] hover:bg-[#f8fafc]")
+                }
+                title="Sembunyikan outlet yang belum punya transaksi pertama"
+              >
+                {hideNoFirstTransaction ? (
+                  <>
+                    <EyeOff className="w-4 h-4" />
+                    <span>Filter aktif</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-4 h-4" />
+                    <span>Sembunyikan belum transaksi</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setHideNoFirstTransaction((v) => !v)}
-            className={
-              "inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-sm font-semibold transition-colors w-full sm:w-auto " +
-              (hideNoFirstTransaction
-                ? "bg-[#1283e3] text-white border-[#1283e3] hover:bg-[#0f6bb8]"
-                : "bg-white text-[#1d2430] border-[#e6eef7] hover:bg-[#f8fafc]")
-            }
-            title="Sembunyikan outlet yang belum punya transaksi pertama"
-          >
-            {hideNoFirstTransaction ? (
-              <>
-                <EyeOff className="w-4 h-4" />
-                <span>Filter aktif</span>
-              </>
-            ) : (
-              <>
-                <Eye className="w-4 h-4" />
-                <span>Sembunyikan belum transaksi</span>
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Outlets List */}
-      <div className="bg-white rounded-lg border border-[#e6eef7] overflow-hidden">
+          <div className="bg-white rounded-lg border border-[#e6eef7] overflow-hidden">
         <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
           <h3 className="text-lg font-semibold text-[#1d2430]">Daftar Outlet</h3>
           {selectedOutlets.length > 0 && (
@@ -1647,6 +1943,7 @@ export default function OutletCrudPage() {
                     <SortIcon active={sortKey === "namaOutlet"} dir={sortDir} />
                   </div>
                 </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Kategori</th>
                 <th
                   className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
                   onClick={() => handleSort("namaPenjaga")}
@@ -1699,11 +1996,11 @@ export default function OutletCrudPage() {
             <tbody className="bg-white divide-y divide-[#e6eef7]">
               {isLoading ? (
                 <tr>
-                  <td colSpan={12} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
+                  <td colSpan={13} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
                 </tr>
               ) : filteredOutlets.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="px-6 py-6 text-center text-[#7a8190]">
+                  <td colSpan={13} className="px-6 py-6 text-center text-[#7a8190]">
                     {hideNoFirstTransaction ? (
                       <div className="flex flex-col items-center gap-2">
                         <div>Tidak ada outlet yang cocok dengan filter saat ini.</div>
@@ -1737,6 +2034,19 @@ export default function OutletCrudPage() {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">{outlet.idUsername}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-[#1d2430]">{outlet.namaOutlet}</td>
+                  <td className="px-6 py-4 text-sm text-[#1d2430]">
+                    <div className="flex flex-wrap gap-1">
+                      {getOutletCategoryNames(outlet).length === 0 ? (
+                        <span className="text-xs text-[#7a8190]">-</span>
+                      ) : (
+                        getOutletCategoryNames(outlet).map((name, i) => (
+                          <span key={i} className="inline-flex px-2 py-1 text-xs bg-purple-100 text-purple-800 rounded">
+                            {name}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1d2430]">{outlet.namaPenjaga}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1d2430]">{outlet.nomorWa}</td>
                   <td className="px-6 py-4 text-sm text-[#1d2430] max-w-xs truncate">{outlet.alamatOutlet}</td>
@@ -1790,6 +2100,13 @@ export default function OutletCrudPage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="font-semibold text-[#1d2430]">{outlet.namaOutlet}</div>
+                  <div className="text-sm text-[#7a8190]">
+                    Kategori:{" "}
+                    {(() => {
+                      const names = getOutletCategoryNames(outlet);
+                      return names.length ? names.join(", ") : "-";
+                    })()}
+                  </div>
                   <div className="text-sm text-[#7a8190]">Penjaga: {outlet.namaPenjaga}</div>
                   <div className="text-sm text-[#7a8190]">WA: {outlet.nomorWa}</div>
                   <div className="text-sm text-[#7a8190]">
@@ -1915,6 +2232,134 @@ export default function OutletCrudPage() {
           </div>
         )}
       </div>
+        </>
+      )}
+
+      {activeSubmenu === 'categories' && (
+        <div className="bg-white rounded-lg border border-[#e6eef7] overflow-hidden">
+          <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
+            <h3 className="text-lg font-semibold text-[#1d2430]">Kategori Outlet</h3>
+            <button
+              type="button"
+              onClick={openCreateCategoryCrudModal}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
+            >
+              <PlusIcon className="w-4 h-4" />
+              <span>Tambah Kategori</span>
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-[#f8fafc]">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Nama</th>
+                  <th className="px-6 py-3 text-center text-xs font-medium text-[#7a8190] uppercase tracking-wider">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-[#e6eef7]">
+                {outletCategories.length === 0 ? (
+                  <tr>
+                    <td colSpan={2} className="px-6 py-6 text-center text-[#7a8190]">Belum ada kategori</td>
+                  </tr>
+                ) : (
+                  outletCategories.map((c) => (
+                    <tr key={c.id} className="hover:bg-[#f8fafc]">
+                      <td className="px-6 py-4 text-sm text-[#1d2430]">{c.name}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1283e3]">
+                        <div className="flex items-center justify-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => openEditCategoryCrudModal(c.id, c.name)}
+                            className="hover:underline flex items-center gap-1"
+                            disabled={isSavingCategory || deletingCategoryId === c.id}
+                          >
+                            <EditIcon className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCategoryCrud(c.id)}
+                            className="hover:underline text-red-600 flex items-center gap-1"
+                            disabled={isSavingCategory || deletingCategoryId === c.id}
+                          >
+                            <TrashIcon className="w-3 h-3" />
+                            <span>{deletingCategoryId === c.id ? 'Menghapus...' : 'Hapus'}</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {isCategoryCrudModalOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-[70] bg-black/30"
+            onClick={() => {
+              if (isSavingCategory) return;
+              setIsCategoryCrudModalOpen(false);
+            }}
+          />
+          <div className="fixed z-[71] inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-[#1d2430]">
+                  {editingCategoryId ? 'Edit Kategori Outlet' : 'Tambah Kategori Outlet'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isSavingCategory) return;
+                    setIsCategoryCrudModalOpen(false);
+                  }}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <XIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-[#1d2430] mb-2">Nama Kategori</label>
+                  <input
+                    type="text"
+                    value={categoryCrudName}
+                    onChange={(e) => setCategoryCrudName(e.target.value)}
+                    placeholder="Masukkan nama kategori..."
+                    className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                    disabled={isSavingCategory}
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsCategoryCrudModalOpen(false)}
+                    disabled={isSavingCategory}
+                    className="px-4 py-2 rounded-lg border border-[#e6eef7] text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveCategoryCrud}
+                    disabled={isSavingCategory || !String(categoryCrudName || '').trim()}
+                    className="px-4 py-2 rounded-lg bg-[#1283e3] text-white hover:bg-[#0f6bb8] disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isSavingCategory ? 'Menyimpan...' : 'Simpan'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Loading Overlay */}
       {(isSubmitting || deletingId || togglingId) && (
@@ -2043,6 +2488,81 @@ export default function OutletCrudPage() {
                       className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                       required
                     />
+                  </div>
+
+                  {/* Kategori Outlet */}
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-[#1d2430] mb-2">
+                      Kategori Outlet
+                    </label>
+                    <div className="flex items-start gap-2" ref={categoryDropdownRef}>
+                      <div className="relative w-full">
+                        <button
+                          type="button"
+                          onClick={() => setIsCategoryDropdownOpen((v) => !v)}
+                          className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg text-left bg-white hover:bg-[#f8fafc] focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                        >
+                          {(() => {
+                            const selected = outletCategories
+                              .filter((c) => (formData.categoryIds || []).includes(c.id))
+                              .map((c) => c.name);
+                            if (selected.length === 0) return 'Pilih kategori...';
+                            if (selected.length <= 3) return selected.join(', ');
+                            return `${selected.slice(0, 3).join(', ')} (+${selected.length - 3})`;
+                          })()}
+                        </button>
+
+                        {isCategoryDropdownOpen && (
+                          <div className="absolute z-[80] mt-2 w-full bg-white border border-[#e6eef7] rounded-lg shadow-lg max-h-56 overflow-auto">
+                            {outletCategories.length === 0 ? (
+                              <div className="px-3 py-2 text-sm text-[#7a8190]">Belum ada kategori.</div>
+                            ) : (
+                              <div className="py-2">
+                                {outletCategories.map((c) => {
+                                  const checked = (formData.categoryIds || []).includes(c.id);
+                                  return (
+                                    <label
+                                      key={c.id}
+                                      className="px-3 py-2 flex items-center gap-2 text-sm text-[#1d2430] hover:bg-[#f8fafc] cursor-pointer"
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() => {
+                                          setFormData((prev) => {
+                                            const current = Array.isArray(prev.categoryIds) ? prev.categoryIds : [];
+                                            const next = checked
+                                              ? current.filter((id) => id !== c.id)
+                                              : [...current, c.id];
+                                            return { ...prev, categoryIds: next };
+                                          });
+                                        }}
+                                        className="h-4 w-4"
+                                      />
+                                      <span>{c.name}</span>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewCategoryName('');
+                          setIsCategoryDropdownOpen(false);
+                          setShowAddCategoryModal(true);
+                        }}
+                        className="shrink-0 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg transition-colors bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
+                        title="Tambah kategori outlet"
+                      >
+                        <PlusIcon className="w-4 h-4" />
+                        <span className="hidden sm:inline">Tambah</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Nomor WA Penjaga */}
@@ -2380,6 +2900,69 @@ export default function OutletCrudPage() {
               </form>
             </div>
           </div>
+
+          {showAddCategoryModal && (
+            <>
+              <div
+                className="fixed inset-0 z-[70] bg-black/30"
+                onClick={() => {
+                  if (isCreatingCategory) return;
+                  setShowAddCategoryModal(false);
+                }}
+              />
+              <div className="fixed z-[71] inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-md w-[90%]">
+                <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
+                  <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
+                    <h3 className="text-lg font-semibold text-[#1d2430]">Tambah Kategori Outlet</h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isCreatingCategory) return;
+                        setShowAddCategoryModal(false);
+                      }}
+                      className="text-[#7a8190] hover:text-[#1d2430]"
+                    >
+                      <XIcon className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="p-6 space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-[#1d2430] mb-2">Nama Kategori</label>
+                      <input
+                        type="text"
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                        placeholder="Misal: Jabodetabek"
+                        className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                        autoFocus
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowAddCategoryModal(false)}
+                        disabled={isCreatingCategory}
+                        className="px-4 py-2 rounded-lg border border-[#e6eef7] text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCreateCategory}
+                        disabled={isCreatingCategory || !String(newCategoryName || '').trim()}
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors bg-[#1283e3] text-white hover:bg-[#0f6bb8] disabled:bg-gray-400 disabled:cursor-not-allowed"
+                      >
+                        <SaveIcon className="w-4 h-4" />
+                        <span>{isCreatingCategory ? 'Menyimpan...' : 'Simpan'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
         </>
       )}
 

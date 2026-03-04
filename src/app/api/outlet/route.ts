@@ -2,6 +2,31 @@ import { NextRequest, NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import bcrypt from 'bcrypt';
 
+async function upsertOutletCategoryMappings(
+  client: any,
+  outletId: string,
+  categoryIds: any
+) {
+  const ids: string[] = Array.isArray(categoryIds)
+    ? categoryIds.map((x) => String(x ?? '').trim()).filter(Boolean)
+    : [];
+
+  await client.query(
+    'DELETE FROM outlet_category_mapping WHERE outlet_id = $1',
+    [outletId]
+  );
+
+  if (ids.length === 0) return;
+
+  for (const categoryId of ids) {
+    await client.query(
+      `INSERT INTO outlet_category_mapping (outlet_id, category_id)
+       VALUES ($1, $2)`,
+      [outletId, categoryId]
+    );
+  }
+}
+
 // Helper function to process investor data
 async function processInvestorData(client: any, processedOwners: any[], outletId: string) {
   for (const owner of processedOwners) {
@@ -158,7 +183,15 @@ export async function GET(request: NextRequest) {
         MAX(u.full_name)      FILTER (WHERE LOWER(r.name) = LOWER('penjaga outlet')) AS keeper_account_full_name,
         MAX(u.email)          FILTER (WHERE LOWER(r.name) = LOWER('penjaga outlet')) AS keeper_account_email,
         MAX(u.phone)          FILTER (WHERE LOWER(r.name) = LOWER('penjaga outlet')) AS keeper_account_phone,
-        bool_or(u.is_active)  FILTER (WHERE LOWER(r.name) = LOWER('penjaga outlet')) AS keeper_account_is_active
+        bool_or(u.is_active)  FILTER (WHERE LOWER(r.name) = LOWER('penjaga outlet')) AS keeper_account_is_active,
+        COALESCE(
+          array_agg(DISTINCT oc.id::text) FILTER (WHERE oc.id IS NOT NULL),
+          '{}'::text[]
+        ) AS category_ids,
+        COALESCE(
+          string_agg(DISTINCT oc.name, ', ') FILTER (WHERE oc.name IS NOT NULL),
+          ''
+        ) AS category_names
       FROM outlet o
       LEFT JOIN technician t ON o.technician_pic_id = t.id
       LEFT JOIN outlet_keeper ok ON ok.outlet_id = o.id AND ok.archived = FALSE
@@ -167,6 +200,8 @@ export async function GET(request: NextRequest) {
       LEFT JOIN outlet_owner oo ON oo.outlet_id = o.id AND oo.archived = FALSE
       LEFT JOIN "user" u_owner ON u_owner.full_name = oo.owner_name AND u_owner.archived = FALSE
       LEFT JOIN role r_owner ON r_owner.id = u_owner.role_id AND LOWER(r_owner.name) = LOWER('investor')
+      LEFT JOIN outlet_category_mapping ocm ON ocm.outlet_id = o.id
+      LEFT JOIN outlet_category oc ON oc.id = ocm.category_id AND oc.archived = FALSE
       ${whereClause}
       GROUP BY o.id, o.code, o.name, o.address, o.mess_adress, o.latitude, o.longitude, o.gps_tolerance_meters, o.schedule_in, o.schedule_out, o.created_at, o.updated_at, t.full_name, t.wa_number
       ORDER BY o.created_at DESC
@@ -239,6 +274,7 @@ export async function POST(request: NextRequest) {
       keeperEmail,
       keeperPhone,
       keeperPassword,
+      categoryIds,
     } = body as any;
 
     const finalScheduleIn = schedule_in ?? scheduleIn ?? null;
@@ -315,6 +351,8 @@ export async function POST(request: NextRequest) {
       ]);
 
       const outletId = result.rows[0]?.id as string;
+
+      await upsertOutletCategoryMappings(client, outletId, categoryIds);
 
       // 2) Simpan investor/pemilik hanya sebagai outlet_owner (tanpa membuat akun user investor)
       if (ownerNames && Array.isArray(ownerNames) && ownerNames.length > 0) {
@@ -446,6 +484,7 @@ export async function PUT(request: NextRequest) {
       keeperEmail,
       keeperPhone,
       keeperPassword,
+      categoryIds,
     } = body as any;
 
     const keeperEmailProvided =
@@ -518,6 +557,8 @@ export async function PUT(request: NextRequest) {
         finalScheduleOut,
         id,
       ]);
+
+      await upsertOutletCategoryMappings(client, id, categoryIds);
 
       // 1b) Update keeper display info (outlet_keeper) even if keeper account credentials are not provided.
       // This ensures "Nama Penjaga Outlet" edits are persisted.
