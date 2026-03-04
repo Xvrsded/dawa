@@ -59,6 +59,12 @@ export default function OutletCrudPage() {
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
   const categoryDropdownRef = useRef<HTMLDivElement>(null);
 
+  const mapsResolveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastMapsResolveInputRef = useRef<string>("");
+  const mapsResolveAbortRef = useRef<AbortController | null>(null);
+
+  const [isResolvingMapsShortlink, setIsResolvingMapsShortlink] = useState(false);
+
   const [categoryFilterIds, setCategoryFilterIds] = useState<string[]>([]);
   const [isCategoryFilterDropdownOpen, setIsCategoryFilterDropdownOpen] = useState(false);
   const categoryFilterDropdownRef = useRef<HTMLDivElement>(null);
@@ -265,7 +271,13 @@ export default function OutletCrudPage() {
         return { lat: searchPathMatch[1], lng: searchPathMatch[2] };
       }
 
-      // pattern 4: teks koordinat langsung "lat,lng" (mis: -7.12345, 112.54321)
+      // pattern 4: format !3dLAT!4dLNG (sering muncul di URL hasil share)
+      const placeMatch = url.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+      if (placeMatch) {
+        return { lat: placeMatch[1], lng: placeMatch[2] };
+      }
+
+      // pattern 5: teks koordinat langsung "lat,lng" (mis: -7.12345, 112.54321)
       const coordMatch = url.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
       if (coordMatch) {
         return { lat: coordMatch[1], lng: coordMatch[2] };
@@ -2638,6 +2650,77 @@ export default function OutletCrudPage() {
                           }
                           return next;
                         });
+
+                        // Jika user paste shortlink (maps.app.goo.gl) dan parser lokal tidak menemukan koordinat,
+                        // resolve di server untuk mendapatkan URL final lalu parse lagi.
+                        const normalized = String(value || "").trim();
+                        const isShort = /^https?:\/\/maps\.app\.goo\.gl\//i.test(normalized);
+
+                        // Reset cache jika input dikosongkan / bukan shortlink / sudah bisa diparse.
+                        // Ini penting supaya shortlink yang sama bisa diproses lagi setelah user hapus input.
+                        if (!normalized || !isShort || Boolean(parseLatLngFromUrl(normalized))) {
+                          lastMapsResolveInputRef.current = "";
+                          if (mapsResolveTimeoutRef.current) {
+                            clearTimeout(mapsResolveTimeoutRef.current);
+                            mapsResolveTimeoutRef.current = null;
+                          }
+                          if (mapsResolveAbortRef.current) {
+                            mapsResolveAbortRef.current.abort();
+                            mapsResolveAbortRef.current = null;
+                          }
+                          setIsResolvingMapsShortlink(false);
+                        }
+
+                        if (normalized && isShort && !parseLatLngFromUrl(normalized)) {
+                          const currentInput = normalized;
+
+                          if (lastMapsResolveInputRef.current !== currentInput) {
+                            lastMapsResolveInputRef.current = currentInput;
+                          } else {
+                            return;
+                          }
+
+                          if (mapsResolveTimeoutRef.current) {
+                            clearTimeout(mapsResolveTimeoutRef.current);
+                            mapsResolveTimeoutRef.current = null;
+                          }
+
+                          mapsResolveTimeoutRef.current = setTimeout(() => {
+                            if (mapsResolveAbortRef.current) {
+                              mapsResolveAbortRef.current.abort();
+                            }
+                            const controller = new AbortController();
+                            mapsResolveAbortRef.current = controller;
+
+                            setIsResolvingMapsShortlink(true);
+
+                            fetch(`/api/google-maps/resolve?url=${encodeURIComponent(currentInput)}`, {
+                              signal: controller.signal,
+                            })
+                              .then((r) => r.json().catch(() => null))
+                              .then((json: any) => {
+                                if (!json?.success) return;
+                                const resolvedUrl = String(json?.resolvedUrl || "");
+                                const lat = json?.lat;
+                                const lng = json?.lng;
+                                if (!resolvedUrl || !lat || !lng) return;
+
+                                setFormData((prev) => {
+                                  // Guard: jangan overwrite jika user sudah mengubah input setelah request dimulai
+                                  if (String(prev.lokasiGoogleMaps || "").trim() !== currentInput) return prev;
+                                  const next = { ...prev };
+                                  next.lokasiGoogleMaps = resolvedUrl;
+                                  next.latitude = String(lat);
+                                  next.longitude = String(lng);
+                                  return next;
+                                });
+                              })
+                              .catch(() => {})
+                              .finally(() => {
+                                setIsResolvingMapsShortlink(false);
+                              });
+                          }, 300);
+                        }
                       }}
                       placeholder="https://maps.google.com/?q=lat,lng"
                       className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
@@ -2648,7 +2731,13 @@ export default function OutletCrudPage() {
                         !formData.latitude && !formData.longitude
                       }
                     />
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
+                    {isResolvingMapsShortlink && (
+                      <div className="mt-1 text-xs text-[#7a8190]">
+                        Memproses link Google Maps...
+                      </div>
+                    )}
+
+                    <div className="mt-2 space-y-2">
                       <div>
                         <label className="block text-xs font-medium text-[#7a8190] mb-1">Latitude</label>
                         <input
