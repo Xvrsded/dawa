@@ -288,13 +288,18 @@ export async function DELETE(req: NextRequest) {
 
   try {
     const body = await req.json().catch(() => ({}));
-    const { id, type } = body;
+    const { id, ids, type } = body;
 
-    if (!id || !type) {
+    // Support batch ids[] atau single id
+    const targetIds: string[] = ids && Array.isArray(ids) && ids.length > 0
+      ? ids
+      : id ? [id] : [];
+
+    if (targetIds.length === 0 || !type) {
       return NextResponse.json(
         {
           success: false,
-          message: 'ID dan type diperlukan',
+          message: 'ID/IDs dan type diperlukan',
         },
         { status: 400 }
       );
@@ -321,7 +326,7 @@ export async function DELETE(req: NextRequest) {
         // Menus are sold in transactions. We must delete transaction items ref this menu.
         // Note: This modifies history, but permanent delete implies complete removal.
         await client.query(`DELETE FROM transaction_item WHERE menu_id = $1`, [menuId]);
-        
+
         // 4. Forecasting/Planning data (if any)
         // await client.query(`DELETE FROM forecasting WHERE menu_id = $1`, [menuId]);
 
@@ -358,7 +363,7 @@ export async function DELETE(req: NextRequest) {
         // cleanup dependencies of warehouse_item
         await client.query(`DELETE FROM stock_opname_warehouse_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id = $1)`, [itemId]);
         await client.query(`DELETE FROM warehouse_sale_item WHERE item_id = $1`, [itemId]);
-        
+
         await client.query(`DELETE FROM warehouse_stock WHERE item_id = $1`, [itemId]);
         await client.query(`DELETE FROM warehouse_item WHERE item_id = $1`, [itemId]);
 
@@ -376,49 +381,105 @@ export async function DELETE(req: NextRequest) {
       },
 
       outlet: async (outletId: string) => {
-        // 1. Delete Outlet Keepers & Owners
-        await client.query(`DELETE FROM outlet_keeper WHERE outlet_id = $1`, [outletId]);
-        await client.query(`DELETE FROM outlet_owner WHERE outlet_id = $1`, [outletId]);
+        // Helper: safely delete/update menggunakan SAVEPOINT
+        let spCounter = 0;
+        const safeExec = async (sql: string, params: any[]) => {
+          const sp = `sp_safe_${spCounter++}`;
+          await client.query(`SAVEPOINT ${sp}`);
+          try {
+            await client.query(sql, params);
+            await client.query(`RELEASE SAVEPOINT ${sp}`);
+          } catch (e: any) {
+            await client.query(`ROLLBACK TO SAVEPOINT ${sp}`);
+            if (e.code !== '42P01' && e.code !== '42703') throw e;
+          }
+        };
 
-        // 2. Delete Cash Ledger & Finance
-        await client.query(`DELETE FROM cash_ledger WHERE outlet_id = $1`, [outletId]);
-        await client.query(`DELETE FROM profit_loss_variable WHERE profit_loss_report_id IN (SELECT id FROM profit_loss_report WHERE outlet_id = $1)`, [outletId]);
-        await client.query(`DELETE FROM profit_loss_report WHERE outlet_id = $1`, [outletId]);
+        // === STEP 1: NULL-kan/hapus FK referensi outlet_keeper ===
+        await safeExec(
+          `UPDATE warehouse_sale SET verified_by = NULL WHERE verified_by IN (SELECT id FROM outlet_keeper WHERE outlet_id = $1)`,
+          [outletId]
+        );
+        // warehouse_sale_complaint.outlet_keeper_id adalah NOT NULL, jadi harus DELETE bukan SET NULL
+        await safeExec(
+          `DELETE FROM warehouse_sale_complaint WHERE outlet_keeper_id IN (SELECT id FROM outlet_keeper WHERE outlet_id = $1)`,
+          [outletId]
+        );
 
-        // 3. Delete Purchasing (Outlet Purchase)
-        await client.query(`DELETE FROM outlet_purchase_item WHERE outlet_purchase_id IN (SELECT id FROM outlet_purchase WHERE outlet_id = $1)`, [outletId]);
-        await client.query(`DELETE FROM outlet_purchase WHERE outlet_id = $1`, [outletId]);
+        // === STEP 2: Hapus tabel yang referensi outlet_keeper ===
+        await safeExec(`DELETE FROM outlet_attendance WHERE outlet_keeper_id IN (SELECT id FROM outlet_keeper WHERE outlet_id = $1)`, [outletId]);
+        // PENTING: hapus stock_opname_item dulu sebelum stock_opname!
+        await safeExec(`DELETE FROM stock_opname_item WHERE stock_opname_id IN (SELECT id FROM stock_opname WHERE outlet_keeper_id IN (SELECT id FROM outlet_keeper WHERE outlet_id = $1))`, [outletId]);
+        await safeExec(`DELETE FROM stock_opname WHERE outlet_keeper_id IN (SELECT id FROM outlet_keeper WHERE outlet_id = $1)`, [outletId]);
 
-        // 4. Delete Transactions (Sales)
-        // Delete transaction items first
-        await client.query(`DELETE FROM transaction_item WHERE transaction_id IN (SELECT id FROM transaction WHERE outlet_id = $1)`, [outletId]);
-        // Delete transaction payments (if separate table exists, assuming transaction_payment or similar, but often in transaction)
-        // If transaction has other children like 'transaction_history', delete them too.
-        // For now, assuming standard transaction_item relation.
-        await client.query(`DELETE FROM transaction WHERE outlet_id = $1`, [outletId]);
+        // === STEP 3: Hapus semua child tabel outlet (dari query FK aktual) ===
+        // outlet_attendance (outlet_id FK)
+        await safeExec(`DELETE FROM outlet_attendance WHERE outlet_id = $1`, [outletId]);
 
-        // 5. Delete Inventory / Stock Data
-        await client.query(`DELETE FROM stock_opname WHERE outlet_id = $1`, [outletId]);
-        await client.query(`DELETE FROM stock_monthly_summary WHERE outlet_id = $1`, [outletId]);
-        // Assuming table 'stock' or 'outlet_stock' exists with outlet_id
-        await client.query(`DELETE FROM stock WHERE outlet_id = $1`, [outletId]);
-        await client.query(`DELETE FROM outlet_stock WHERE outlet_id = $1`, [outletId]); 
-        await client.query(`DELETE FROM item_outlet_safety_stock WHERE outlet_id = $1`, [outletId]);
+        // Cash & Finance
+        await safeExec(`DELETE FROM cash_ledger WHERE outlet_id = $1`, [outletId]);
+        // PENTING: hapus profit_loss_variable dulu sebelum profit_loss_report!
+        await safeExec(`DELETE FROM profit_loss_variable WHERE profit_loss_report_id IN (SELECT id FROM profit_loss_report WHERE outlet_id = $1)`, [outletId]);
+        await safeExec(`DELETE FROM profit_loss_report WHERE outlet_id = $1`, [outletId]);
 
-        // 6. Delete Operational Data
-        await client.query(`DELETE FROM outlet_attendance WHERE outlet_id = $1`, [outletId]);
-        await client.query(`DELETE FROM maintenance_job WHERE outlet_id = $1`, [outletId]);
-        
-        // 7. Delete Logistics (Goods Issue/Receipt)
-        // Careful: Goods Issue usually from Warehouse TO Outlet. 
-        // Goods Receipt usually at Warehouse. 
-        // If we delete outlet, we might want to keep the warehouse record but nullify outlet_id? 
-        // Or delete if it's strictly an outlet transfer record.
-        // Let's delete for clean-up if it's a recycle bin permanent delete.
-        await client.query(`DELETE FROM goods_issue_item WHERE goods_issue_id IN (SELECT id FROM goods_issue WHERE outlet_id = $1)`, [outletId]);
-        await client.query(`DELETE FROM goods_issue WHERE outlet_id = $1`, [outletId]);
+        // Delivery & Settings
+        await safeExec(`DELETE FROM delivery_note_setting WHERE outlet_id = $1`, [outletId]);
+        await safeExec(`DELETE FROM warehouse_invoice_sequence WHERE outlet_id = $1`, [outletId]);
+        await safeExec(`DELETE FROM warehouse_order_sequence WHERE outlet_id = $1`, [outletId]);
 
-        // Finally delete outlet
+        // Purchasing
+        await safeExec(`DELETE FROM outlet_purchase_item WHERE outlet_purchase_id IN (SELECT id FROM outlet_purchase WHERE outlet_id = $1)`, [outletId]);
+        await safeExec(`DELETE FROM outlet_purchase WHERE outlet_id = $1`, [outletId]);
+
+        // Transactions
+        await safeExec(`DELETE FROM transaction_item WHERE transaction_id IN (SELECT id FROM transaction WHERE outlet_id = $1)`, [outletId]);
+        await safeExec(`DELETE FROM transaction WHERE outlet_id = $1`, [outletId]);
+
+        // Stock & Inventory
+        // PENTING: hapus stock_opname_item DULU sebelum stock_opname
+        await safeExec(`DELETE FROM stock_opname_item WHERE stock_opname_id IN (SELECT id FROM stock_opname WHERE outlet_id = $1)`, [outletId]);
+        await safeExec(`DELETE FROM stock_opname WHERE outlet_id = $1`, [outletId]);
+        await safeExec(`DELETE FROM stock_audit WHERE outlet_id = $1`, [outletId]);
+        await safeExec(`DELETE FROM stock_monthly_summary WHERE outlet_id = $1`, [outletId]);
+        await safeExec(`DELETE FROM stock WHERE outlet_id = $1`, [outletId]);
+        await safeExec(`DELETE FROM outlet_stock WHERE outlet_id = $1`, [outletId]);
+        await safeExec(`DELETE FROM item_outlet_safety_stock WHERE outlet_id = $1`, [outletId]);
+
+        // Logistics
+        await safeExec(`DELETE FROM goods_issue_item WHERE goods_issue_id IN (SELECT id FROM goods_issue WHERE outlet_id = $1)`, [outletId]);
+        await safeExec(`DELETE FROM goods_issue WHERE outlet_id = $1`, [outletId]);
+
+        // Warehouse relations
+        // PENTING: warehouse_sale.buyer_id adalah NOT NULL → harus DELETE warehouse_sale beserta children-nya
+        // Hapus semua child warehouse_sale yang buyer-nya dari outlet ini
+        await safeExec(`DELETE FROM warehouse_sale_complaint WHERE warehouse_sale_id IN (SELECT id FROM warehouse_sale WHERE buyer_id IN (SELECT id FROM warehouse_buyer WHERE outlet_id = $1))`, [outletId]);
+        await safeExec(`DELETE FROM warehouse_sale_item WHERE warehouse_sale_id IN (SELECT id FROM warehouse_sale WHERE buyer_id IN (SELECT id FROM warehouse_buyer WHERE outlet_id = $1))`, [outletId]);
+        await safeExec(`DELETE FROM warehouse_sale_attachment WHERE warehouse_sale_id IN (SELECT id FROM warehouse_sale WHERE buyer_id IN (SELECT id FROM warehouse_buyer WHERE outlet_id = $1))`, [outletId]);
+        await safeExec(`DELETE FROM warehouse_sale WHERE buyer_id IN (SELECT id FROM warehouse_buyer WHERE outlet_id = $1)`, [outletId]);
+        // Sisa complaint yang masih referensi buyer outlet ini (lewat buyer_id langsung)
+        await safeExec(`DELETE FROM warehouse_sale_complaint WHERE buyer_id = $1`, [outletId]);
+        await safeExec(`DELETE FROM warehouse_buyer WHERE outlet_id = $1`, [outletId]);
+
+        // Transfer
+        await safeExec(`DELETE FROM transfer_request_item WHERE transfer_request_id IN (SELECT id FROM transfer_request WHERE to_outlet_id = $1)`, [outletId]);
+        await safeExec(`DELETE FROM transfer_request WHERE to_outlet_id = $1`, [outletId]);
+
+        // Maintenance
+        // PENTING: hapus semua child maintenance_job dulu sebelum maintenance_job!
+        await safeExec(`DELETE FROM maintenance_job_asset WHERE maintenance_job_id IN (SELECT id FROM maintenance_job WHERE outlet_id = $1)`, [outletId]);
+        await safeExec(`DELETE FROM maintenance_job_item WHERE maintenance_job_id IN (SELECT id FROM maintenance_job WHERE outlet_id = $1)`, [outletId]);
+        await safeExec(`DELETE FROM maintenance_job_photo WHERE maintenance_job_id IN (SELECT id FROM maintenance_job WHERE outlet_id = $1)`, [outletId]);
+        await safeExec(`DELETE FROM maintenance_job_technician WHERE maintenance_job_id IN (SELECT id FROM maintenance_job WHERE outlet_id = $1)`, [outletId]);
+        await safeExec(`DELETE FROM maintenance_job WHERE outlet_id = $1`, [outletId]);
+
+        // Category & mapping
+        await safeExec(`DELETE FROM outlet_category_mapping WHERE outlet_id = $1`, [outletId]);
+
+        // === STEP 4: Hapus outlet_keeper & outlet_owner ===
+        await safeExec(`DELETE FROM outlet_keeper WHERE outlet_id = $1`, [outletId]);
+        await safeExec(`DELETE FROM outlet_owner WHERE outlet_id = $1`, [outletId]);
+
+        // === STEP 5: Hapus outlet utama ===
         await client.query(`DELETE FROM outlet WHERE id = $1`, [outletId]);
       },
 
@@ -433,10 +494,10 @@ export async function DELETE(req: NextRequest) {
         // Note: This deletes sales history for this customer.
         // Delete transaction items first
         await client.query(`DELETE FROM transaction_item 
-                           WHERE transaction_id IN (SELECT id FROM transaction WHERE customer_id = $1)`, 
-                           [customerId]);
+                           WHERE transaction_id IN (SELECT id FROM transaction WHERE customer_id = $1)`,
+          [customerId]);
         await client.query(`DELETE FROM transaction WHERE customer_id = $1`, [customerId]);
-        
+
         await client.query(`DELETE FROM customer WHERE id = $1`, [customerId]);
       },
 
@@ -469,12 +530,12 @@ export async function DELETE(req: NextRequest) {
         // Delete promo usage
         await client.query(
           `DELETE FROM menu_promo_menu_usage 
-           WHERE menu_id IN (SELECT id FROM menu WHERE menu_category_id = $1)`, 
+           WHERE menu_id IN (SELECT id FROM menu WHERE menu_category_id = $1)`,
           [catId]
         );
         await client.query(
           `DELETE FROM menu_promo_item 
-           WHERE menu_id IN (SELECT id FROM menu WHERE menu_category_id = $1)`, 
+           WHERE menu_id IN (SELECT id FROM menu WHERE menu_category_id = $1)`,
           [catId]
         );
 
@@ -488,7 +549,7 @@ export async function DELETE(req: NextRequest) {
         );
         // Delete recipes
         await client.query(
-          `DELETE FROM recipe WHERE menu_id IN (SELECT id FROM menu WHERE menu_category_id = $1)`, 
+          `DELETE FROM recipe WHERE menu_id IN (SELECT id FROM menu WHERE menu_category_id = $1)`,
           [catId]
         );
 
@@ -531,7 +592,7 @@ export async function DELETE(req: NextRequest) {
           `DELETE FROM stock_opname_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
           [catId]
         );
-         await client.query(
+        await client.query(
           `DELETE FROM stock_monthly_summary WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
           [catId]
         );
@@ -549,17 +610,17 @@ export async function DELETE(req: NextRequest) {
           `DELETE FROM stock_opname_warehouse_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1))`,
           [catId]
         );
-         await client.query(
+        await client.query(
           `DELETE FROM warehouse_transaction_item WHERE warehouse_item_id IN (SELECT id FROM warehouse_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1))`,
           [catId]
         );
         await client.query(
           `DELETE FROM warehouse_stock WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
-           [catId]
+          [catId]
         );
         await client.query(
           `DELETE FROM warehouse_item WHERE item_id IN (SELECT id FROM item WHERE item_category_id = $1)`,
-           [catId]
+          [catId]
         );
 
         // Delete Logistics
@@ -636,21 +697,34 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    await strategy(id);
+    // Proses semua ID dalam satu transaction
+    for (const targetId of targetIds) {
+      console.log(`[DELETE] Processing ${type} id=${targetId}`);
+      await strategy(targetId);
+      console.log(`[DELETE] Done ${type} id=${targetId}`);
+    }
     await client.query('COMMIT');
 
     return NextResponse.json({
       success: true,
-      message: `Data ${type} berhasil dihapus permanen`,
+      message: `${targetIds.length} data ${type} berhasil dihapus permanen`,
     });
   } catch (error: any) {
-    await client.query('ROLLBACK').catch(() => {});
-    console.error('[RECYCLE-BIN DELETE] Error:', error);
+    await client.query('ROLLBACK').catch(() => { });
+    console.error('[RECYCLE-BIN DELETE] Error full:', JSON.stringify({
+      message: error?.message,
+      code: error?.code,
+      detail: error?.detail,
+      table: error?.table,
+      constraint: error?.constraint,
+    }));
     return NextResponse.json(
       {
         success: false,
         message: 'Gagal menghapus data permanen',
-        error: error.message,
+        detail: error?.message || error?.detail || String(error),
+        constraint: error?.constraint,
+        code: error?.code,
       },
       { status: 500 }
     );
@@ -665,13 +739,18 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = await req.json().catch(() => ({}));
-    const { id, type } = body;
+    const { id, ids, type } = body;
 
-    if (!id || !type) {
+    // Support batch ids[] atau single id
+    const targetIds: string[] = ids && Array.isArray(ids) && ids.length > 0
+      ? ids
+      : id ? [id] : [];
+
+    if (targetIds.length === 0 || !type) {
       return NextResponse.json(
         {
           success: false,
-          message: 'ID dan type diperlukan',
+          message: 'ID/IDs dan type diperlukan',
         },
         { status: 400 }
       );
@@ -902,10 +981,10 @@ export async function PUT(req: NextRequest) {
         // 1. Get the data from deleted_items
         const res = await client.query('SELECT data FROM deleted_items WHERE id = $1', [id]);
         if (res.rowCount === 0) throw new Error('Data not found in recycle bin');
-        
+
         const row = res.rows[0];
         const data = JSON.parse(row.data);
-        
+
         // 2. Insert back into outlet_attendance
         // We assume the original ID is preserved in the data object
         await client.query(`
@@ -918,9 +997,9 @@ export async function PUT(req: NextRequest) {
             outlet_id = EXCLUDED.outlet_id,
             updated_at = NOW()
         `, [
-          data.id, 
-          data.outlet_id, 
-          data.outlet_keeper_id, 
+          data.id,
+          data.outlet_id,
+          data.outlet_keeper_id,
           data.user_id,
           data.check_in_time,
           data.check_out_time,
@@ -949,15 +1028,18 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    await strategy(id);
+    // Proses semua ID dalam satu transaction
+    for (const targetId of targetIds) {
+      await strategy(targetId);
+    }
     await client.query('COMMIT');
 
     return NextResponse.json({
       success: true,
-      message: `Data ${type} dan relasi terkait berhasil dikembalikan`,
+      message: `${targetIds.length} data ${type} berhasil dikembalikan`,
     });
   } catch (error: any) {
-    await client.query('ROLLBACK').catch(() => {});
+    await client.query('ROLLBACK').catch(() => { });
     console.error('[RECYCLE-BIN PUT] Error:', error);
     return NextResponse.json(
       {

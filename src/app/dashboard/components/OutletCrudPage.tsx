@@ -429,17 +429,82 @@ export default function OutletCrudPage() {
         return;
       }
 
+      // === AUTO-CREATE KATEGORI ===
+      // 1. Fetch kategori yang sudah ada
+      let localCategories: { id: string; name: string }[] = [];
+      try {
+        const catRes = await fetch('/api/outlet-category', { cache: 'no-store' });
+        const catJson = await catRes.json().catch(() => null);
+        if (catRes.ok && catJson?.success && Array.isArray(catJson?.data)) {
+          localCategories = catJson.data;
+        }
+      } catch (e) {
+        console.warn('⚠️ Gagal fetch outlet categories saat import', e);
+      }
+
+      // 2. Kumpulkan semua nama kategori unik dari Excel
+      const allCategoryNamesInExcel = new Set<string>();
+      for (const row of jsonData) {
+        const normRow: any = {};
+        Object.keys(row).forEach((k) => {
+          normRow[k.replace(/[^a-z0-9]/gi, '').toLowerCase()] = (row as any)[k];
+        });
+        const katRaw = (normRow['kategorimitra'] || '').toString().trim();
+        if (katRaw) {
+          katRaw.split(',').forEach((k: string) => {
+            const kTrim = k.trim();
+            if (kTrim) allCategoryNamesInExcel.add(kTrim);
+          });
+        }
+      }
+
+      // 3. Auto-create kategori yang belum ada di DB
+      const existingNames = new Set(localCategories.map(c => c.name.toLowerCase()));
+      for (const catName of allCategoryNamesInExcel) {
+        if (!existingNames.has(catName.toLowerCase())) {
+          try {
+            const createRes = await fetch('/api/outlet-category', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name: catName }),
+            });
+            const createJson = await createRes.json().catch(() => null);
+            if (createRes.ok && createJson?.success && createJson?.data) {
+              localCategories.push(createJson.data);
+              console.log(`✅ Auto-created kategori: "${catName}" → id: ${createJson.data.id}`);
+            } else {
+              console.warn(`⚠️ Gagal auto-create kategori: "${catName}"`, createJson);
+            }
+          } catch (e) {
+            console.warn(`⚠️ Error auto-create kategori: "${catName}"`, e);
+          }
+        }
+      }
+
+      // Update state dengan kategori terbaru
+      setOutletCategories([...localCategories]);
+      console.log(`✅ Total kategori tersedia untuk import: ${localCategories.length}`, localCategories.map(c => c.name));
+
       for (const row of jsonData) {
         const normalizedRow: any = {};
         Object.keys(row).forEach((key) => {
-          const normalizedKey = key.trim().toLowerCase().replace(/[.\s]/g, "");
+          // Removes ALL non-alphanumeric characters (spaces, dots, parens, hyphens)
+          const normalizedKey = key.replace(/[^a-z0-9]/gi, "").toLowerCase();
           normalizedRow[normalizedKey] = (row as any)[key];
         });
 
         const namaOutlet = normalizedRow["namaoutlet"];
         if (!namaOutlet) {
-          failCount++;
+          // Baris kosong/header - skip tanpa dihitung sebagai gagal
+          console.warn("⚠️ Skipping row with no outlet name:", Object.entries(row).slice(0, 3));
           continue;
+        }
+
+        // DEBUG: log normalized keys dari row pertama untuk verifikasi mapping
+        if (successCount === 0 && failCount === 0) {
+          console.log("🔍 DEBUG normalized keys (row pertama):", Object.keys(normalizedRow));
+          console.log("🔍 keeperDisplayName value:", normalizedRow["namapenjagaoutlet"], "||", normalizedRow["namapenjaga"]);
+          console.log("🔍 keeperUsername value:", normalizedRow["usernameakunpenjaga"]);
         }
 
         const namaPemilikArray: string[] = [];
@@ -477,13 +542,19 @@ export default function OutletCrudPage() {
           }
         }
 
-        // Handle multiple categories mapping by matching string to active outletCategories
-        const katMitraRaw = normalizedRow["kategorimitra"] || "";
-        let categoryIdsMapped: string[] = [];
-        if (katMitraRaw) {
+        // Handle multiple categories mapping by matching string to active localCategories
+        const katMitraRaw = (normalizedRow["kategorimitra"] || "").toString().trim();
+        let categoryIdsMapped: string[] | undefined = undefined; // undefined = don't update categories
+        if (katMitraRaw && localCategories.length > 0) {
           const names = katMitraRaw.split(',').map((x: string) => x.trim().toLowerCase());
-          const matchedCats = outletCategories.filter(c => names.includes(c.name.toLowerCase()));
-          categoryIdsMapped = matchedCats.map(c => c.id);
+          const matchedCats = localCategories.filter(c => names.includes(c.name.toLowerCase()));
+          if (matchedCats.length > 0) {
+            categoryIdsMapped = matchedCats.map(c => c.id);
+          } else {
+            console.warn(`⚠️ Kategori "${katMitraRaw}" tidak ditemukan di kategori yang tersedia untuk outlet: ${namaOutlet}`);
+          }
+        } else if (katMitraRaw && localCategories.length === 0) {
+          console.warn(`⚠️ Gagal load kategori! Kategori untuk "${namaOutlet}" dilewati.`);
         }
 
         const payload: any = {
@@ -495,23 +566,23 @@ export default function OutletCrudPage() {
           longitude: longitude || null,
           mess_adress: normalizedRow["alamatrumahpenjaga"] || "",
           gps_tolerance_meters: normalizedRow["toleransijarakabsensi"] ? Number(normalizedRow["toleransijarakabsensi"]) : null,
-          categoryIds: categoryIdsMapped,
           ownerNames: namaPemilikArray,
           ownerWas: waPemilikArray,
-          keeperDisplayName: normalizedRow["namapenjagaoutlet"] || normalizedRow["namapenjaga"] || "",
-          keeperWa: normalizedRow["nowhatsappoutlet"] || normalizedRow["whatsapp"] || "",
-          keeperUsername: normalizedRow["usernameakunpenjaga"] || "",
-          keeperFullName:
-            normalizedRow["namalengkapakunpenjaga"] ||
-            normalizedRow["namapenjagaoutlet"] ||
-            "",
-          keeperEmail: normalizedRow["emailakunpenjaga"] || "",
-          keeperPhone:
-            normalizedRow["nowaakunpenjaga"] || normalizedRow["nowhatsappoutlet"] || "",
-          keeperPassword: normalizedRow["passwordakunpenjaga"] || "",
+          keeperDisplayName: normalizedRow["namapenjagaoutlet"] || normalizedRow["namapenjaga"] || undefined,
+          keeperWa: normalizedRow["nowhatsappoutlet"] || normalizedRow["whatsapp"] || undefined,
+          keeperUsername: normalizedRow["usernameakunpenjaga"] || undefined,
+          keeperFullName: normalizedRow["namalengkapakunpenjaga"] || normalizedRow["namapenjagaoutlet"] || undefined,
+          keeperEmail: normalizedRow["emailakunpenjaga"] || undefined,
+          keeperPhone: normalizedRow["nowaakunpenjaga"] || undefined,
+          keeperPassword: normalizedRow["passwordakunpenjaga"] || undefined,
           schedule_in: normalizedRow["jammasukhhmm"] || "15:00",
           schedule_out: normalizedRow["jampulanghhmm"] || "01:00",
         };
+
+        // Hanya set categoryIds jika ada hasil mapping (agar server tidak hapus kategori yg sudah ada)
+        if (categoryIdsMapped !== undefined) {
+          payload.categoryIds = categoryIdsMapped;
+        }
 
         const existingOutlet = outlets.find((o) => o.code === payload.code && payload.code);
         const method = existingOutlet ? "PUT" : "POST";
@@ -528,11 +599,15 @@ export default function OutletCrudPage() {
         } else {
           failCount++;
           const errorBody = await res.json().catch(() => ({ error: "Unknown error" }));
-          console.error(`Failed to import outlet: ${namaOutlet}`, res.status, errorBody);
+          console.error(`❌ Failed to import outlet: [${payload.code}] ${namaOutlet}`);
+          console.error(`   HTTP Status: ${res.status}`);
+          console.error(`   Error:`, errorBody);
+          console.error(`   Payload:`, JSON.stringify(payload, null, 2));
+          console.error(`   Normalized keys:`, Object.keys(normalizedRow));
         }
       }
 
-      const res = await fetch("/api/outlet?limit=9999");
+      const res = await fetch("/api/outlet?limit=9999", { cache: "no-store" });
       const json = await res.json();
       if (json.success) {
         const mapped: OutletData[] = (json.data as any[]).map((o) => {
@@ -584,7 +659,7 @@ export default function OutletCrudPage() {
                 : o.keeper_account_is_active === null
                   ? null
                   : Boolean(o.keeper_account_is_active),
-            firstTransactionAt: o.first_transaction_at || null,
+            firstTransactionAt: o.first_transaction_at ? String(o.first_transaction_at) : null,
           };
         });
         setOutlets(mapped);
