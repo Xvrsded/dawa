@@ -208,7 +208,7 @@ export default function RecycleBinPage() {
         type: 'Metode Pembayaran',
         icon: '💳',
         items: [
-           { label: 'Transaksi Penjualan Terkait', count: 999 }
+          { label: 'Transaksi Penjualan Terkait', count: 999 }
         ],
         deleteOrder: '1. Transaksi Penjualan → 2. Metode Pembayaran',
       },
@@ -216,7 +216,7 @@ export default function RecycleBinPage() {
         type: 'Pelanggan',
         icon: '👥',
         items: [
-            { label: 'Riwayat Transaksi Pelanggan', count: 999 }
+          { label: 'Riwayat Transaksi Pelanggan', count: 999 }
         ],
         deleteOrder: '1. Riwayat Transaksi → 2. Pelanggan',
       },
@@ -224,7 +224,7 @@ export default function RecycleBinPage() {
         type: 'Supplier',
         icon: '🚚',
         items: [
-             { label: 'Riwayat Penerimaan Barang (Goods Receipt)', count: 999 }
+          { label: 'Riwayat Penerimaan Barang (Goods Receipt)', count: 999 }
         ],
         deleteOrder: '1. Goods Receipt → 2. Supplier',
       },
@@ -242,7 +242,7 @@ export default function RecycleBinPage() {
         type: 'Petty Cash',
         icon: '💸',
         items: [
-             { label: 'Mutasi Saldo (Credit)', count: 1 }
+          { label: 'Mutasi Saldo (Credit)', count: 1 }
         ],
         deleteOrder: '1. Mutasi Saldo → 2. Petty Cash',
       },
@@ -321,7 +321,7 @@ export default function RecycleBinPage() {
       setDeleteMessage(result.message);
       setConfirmDelete(null);
       setSelectedForDelete(new Set());
-      
+
       // Refresh data
       await fetchDeletedData();
 
@@ -352,7 +352,7 @@ export default function RecycleBinPage() {
       }
 
       setRestoreMessage(result.message);
-      
+
       // Refresh data
       await fetchDeletedData();
 
@@ -370,23 +370,39 @@ export default function RecycleBinPage() {
 
     try {
       setIsBatchDeleting(true);
-      const promises = Array.from(selectedForDelete).map(id =>
-        fetch('/api/recycle-bin', {
+      // Kirim request SEQUENTIAL (satu per satu) — bukan paralel
+      let failCount = 0;
+      const failedErrors: string[] = [];
+      for (const id of Array.from(selectedForDelete)) {
+        const res = await fetch('/api/recycle-bin', {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: id,
-            type: activeTab,
-          }),
-        })
-      );
+          body: JSON.stringify({ id, type: activeTab }),
+        });
+        if (!res.ok) {
+          failCount++;
+          try {
+            const errData = await res.json();
+            const errMsg = errData?.constraint || errData?.detail || errData?.message || `HTTP ${res.status}`;
+            console.error(`[DELETE FAIL] id=${id}:`, errData);
+            failedErrors.push(`id=${id}: ${errMsg}`);
+          } catch {
+            failedErrors.push(`id=${id}: HTTP ${res.status}`);
+          }
+        }
+      }
 
-      await Promise.all(promises);
-      setDeleteMessage(`${selectedForDelete.size} item berhasil dihapus permanen`);
+      const successCount = selectedForDelete.size - failCount;
+      if (failCount > 0) {
+        const firstErr = failedErrors[0] || '';
+        setError(`${failCount} item gagal dihapus. Error: ${firstErr}`);
+        console.error('Failed items:', failedErrors);
+      } else {
+        setDeleteMessage(`${successCount} item berhasil dihapus permanen`);
+        setTimeout(() => setDeleteMessage(null), 3000);
+      }
       setSelectedForDelete(new Set());
       await fetchDeletedData();
-      
-      setTimeout(() => setDeleteMessage(null), 3000);
     } catch (err: any) {
       setError(err.message || "Gagal menghapus beberapa item");
     } finally {
@@ -396,25 +412,29 @@ export default function RecycleBinPage() {
 
   const handleBatchRestore = async () => {
     if (selectedForDelete.size === 0) return;
-    
+
     try {
       setIsBatchRestoring(true);
-      const promises = Array.from(selectedForDelete).map(id =>
-        fetch('/api/recycle-bin', {
+      // Kirim request SEQUENTIAL (satu per satu) — bukan paralel
+      let failCount = 0;
+      for (const id of Array.from(selectedForDelete)) {
+        const res = await fetch('/api/recycle-bin', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-             id: id, 
-             type: activeTab
-          }),
-        })
-      );
+          body: JSON.stringify({ id, type: activeTab }),
+        });
+        if (!res.ok) failCount++;
+      }
 
-      await Promise.all(promises);
-      setRestoreMessage(`${selectedForDelete.size} item berhasil dipulihkan`);
+      const successCount = selectedForDelete.size - failCount;
+      setRestoreMessage(
+        failCount > 0
+          ? `${successCount} item berhasil dipulihkan, ${failCount} gagal`
+          : `${successCount} item berhasil dipulihkan`
+      );
       setSelectedForDelete(new Set());
       await fetchDeletedData();
-      
+
       setTimeout(() => setRestoreMessage(null), 3000);
     } catch (err: any) {
       setError(err.message || "Gagal memulihkan beberapa item");
@@ -487,13 +507,19 @@ export default function RecycleBinPage() {
         {/* Batch Actions Bar */}
         {selectedForDelete.size > 0 && (
           <div className="px-4 md:px-8 py-3 bg-blue-50 border-b border-blue-100 flex flex-col md:flex-row items-center justify-between gap-3 animate-fade-in transition-all">
-            <div className="flex items-center gap-2">
-              <span className="bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
+            <div className="flex items-center gap-3">
+              <span className="bg-blue-600 text-white rounded-full min-w-[1.5rem] h-6 px-1.5 flex items-center justify-center text-xs font-bold">
                 {selectedForDelete.size}
               </span>
               <span className="text-sm font-semibold text-blue-900">
-                Item terpilih
+                dari {allItems.length} item terpilih
               </span>
+              <button
+                onClick={() => setSelectedForDelete(new Set())}
+                className="text-xs text-blue-600 hover:text-blue-800 underline font-medium"
+              >
+                Batalkan semua
+              </button>
             </div>
             <div className="flex gap-2 w-full md:w-auto">
               <button
@@ -502,9 +528,9 @@ export default function RecycleBinPage() {
                 className="flex-1 md:flex-none px-4 py-2 bg-white border border-blue-200 text-blue-700 hover:bg-blue-100 rounded-lg text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2"
               >
                 {isBatchRestoring ? (
-                   <div className="w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                  <div className="w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
                 ) : (
-                   <RotateCcwIcon className="w-4 h-4" />
+                  <RotateCcwIcon className="w-4 h-4" />
                 )}
                 <span>Pulihkan Terpilih</span>
               </button>
@@ -513,10 +539,10 @@ export default function RecycleBinPage() {
                 disabled={isBatchRestoring || isBatchDeleting}
                 className="flex-1 md:flex-none px-4 py-2 bg-red-600 text-white hover:bg-red-700 rounded-lg text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2"
               >
-                 {isBatchDeleting ? (
-                   <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                {isBatchDeleting ? (
+                  <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
                 ) : (
-                   <TrashIcon className="w-4 h-4" />
+                  <TrashIcon className="w-4 h-4" />
                 )}
                 <span>Hapus Terpilih</span>
               </button>
@@ -533,21 +559,19 @@ export default function RecycleBinPage() {
                 <button
                   key={tab.key}
                   onClick={() => setActiveTab(tab.key)}
-                  className={`px-3 md:px-4 py-2 rounded-lg whitespace-nowrap font-semibold transition-all text-xs md:text-sm flex items-center gap-1.5 md:gap-2 ${
-                    activeTab === tab.key
-                      ? 'bg-gradient-to-r from-[#1283e3] to-[#0f6bb3] text-white shadow-lg'
-                      : 'bg-[#f0f4f8] text-[#485367] hover:bg-[#e6ecf5]'
-                  }`}
+                  className={`px-3 md:px-4 py-2 rounded-lg whitespace-nowrap font-semibold transition-all text-xs md:text-sm flex items-center gap-1.5 md:gap-2 ${activeTab === tab.key
+                    ? 'bg-gradient-to-r from-[#1283e3] to-[#0f6bb3] text-white shadow-lg'
+                    : 'bg-[#f0f4f8] text-[#485367] hover:bg-[#e6ecf5]'
+                    }`}
                 >
                   <span className="text-base md:text-lg">{tab.icon}</span>
                   <span className="hidden sm:inline">{tab.label}</span>
                   {count > 0 && (
                     <span
-                      className={`ml-0.5 px-1.5 md:px-2 py-0.5 rounded-full text-xs font-bold ${
-                        activeTab === tab.key
-                          ? 'bg-white/30 text-white'
-                          : 'bg-[#1283e3]/10 text-[#1283e3]'
-                      }`}
+                      className={`ml-0.5 px-1.5 md:px-2 py-0.5 rounded-full text-xs font-bold ${activeTab === tab.key
+                        ? 'bg-white/30 text-white'
+                        : 'bg-[#1283e3]/10 text-[#1283e3]'
+                        }`}
                     >
                       {count}
                     </span>
@@ -577,20 +601,29 @@ export default function RecycleBinPage() {
               <thead className="bg-gray-50 border-b border-[#eef2f7]">
                 <tr>
                   <th className="px-4 md:px-6 py-3 md:py-4 w-10">
-                     <input
-                        type="checkbox"
-                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
-                        checked={currentItems.length > 0 && currentItems.every(i => selectedForDelete.has(i.id))}
-                        onChange={(e) => {
-                          const newSet = new Set(selectedForDelete);
-                          if (e.target.checked) {
-                            currentItems.forEach(i => newSet.add(i.id));
-                          } else {
-                            currentItems.forEach(i => newSet.delete(i.id));
-                          }
-                          setSelectedForDelete(newSet);
-                        }}
-                      />
+                    <input
+                      type="checkbox"
+                      className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                      checked={allItems.length > 0 && allItems.every(i => selectedForDelete.has(i.id))}
+                      ref={el => {
+                        if (el) {
+                          const someSelected = allItems.some(i => selectedForDelete.has(i.id));
+                          const allSelected = allItems.every(i => selectedForDelete.has(i.id));
+                          el.indeterminate = someSelected && !allSelected;
+                        }
+                      }}
+                      onChange={(e) => {
+                        const newSet = new Set(selectedForDelete);
+                        if (e.target.checked) {
+                          // Select SEMUA item di tab ini (semua halaman)
+                          allItems.forEach(i => newSet.add(i.id));
+                        } else {
+                          // Deselect semua
+                          allItems.forEach(i => newSet.delete(i.id));
+                        }
+                        setSelectedForDelete(newSet);
+                      }}
+                    />
                   </th>
                   <th className="px-4 md:px-6 py-3 md:py-4 text-left text-xs md:text-sm font-bold text-[#485367]">
                     Nama
@@ -616,7 +649,7 @@ export default function RecycleBinPage() {
                     >
                       <td className="px-4 md:px-6 py-3 md:py-4">
                         <div className="flex items-center gap-3">
-                           <input
+                          <input
                             type="checkbox"
                             className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
                             checked={selectedForDelete.has(item.id)}
@@ -702,12 +735,12 @@ export default function RecycleBinPage() {
             </table>
           </div>
         )}
-        
+
         {/* Pagination Controls */}
         {allItems.length > itemsPerPage && (
           <div className="px-4 md:px-8 py-4 border-t border-[#eef2f7] flex items-center justify-between bg-gray-50">
             <div className="text-sm text-gray-600">
-               Menampilkan <span className="font-bold">{(currentPage - 1) * itemsPerPage + 1}</span> sampai <span className="font-bold">{Math.min(currentPage * itemsPerPage, allItems.length)}</span> dari <span className="font-bold">{allItems.length}</span> data
+              Menampilkan <span className="font-bold">{(currentPage - 1) * itemsPerPage + 1}</span> sampai <span className="font-bold">{Math.min(currentPage * itemsPerPage, allItems.length)}</span> dari <span className="font-bold">{allItems.length}</span> data
             </div>
             <div className="flex gap-2">
               <button
@@ -718,26 +751,25 @@ export default function RecycleBinPage() {
                 Previous
               </button>
               {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  // Logic simple untuk menampilkan page number, bisa diimprove
-                  let p = i + 1;
-                  if (totalPages > 5 && currentPage > 3) {
-                      p = currentPage - 2 + i;
-                  }
-                   if (p > totalPages) return null;
+                // Logic simple untuk menampilkan page number, bisa diimprove
+                let p = i + 1;
+                if (totalPages > 5 && currentPage > 3) {
+                  p = currentPage - 2 + i;
+                }
+                if (p > totalPages) return null;
 
-                  return (
-                    <button
-                        key={p}
-                        onClick={() => setCurrentPage(p)}
-                        className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
-                        currentPage === p
-                            ? 'bg-blue-600 text-white shadow-sm'
-                            : 'bg-white border border-gray-300 text-gray-600 hover:bg-gray-50'
-                        }`}
-                    >
-                        {p}
-                    </button>
-                  )
+                return (
+                  <button
+                    key={p}
+                    onClick={() => setCurrentPage(p)}
+                    className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${currentPage === p
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-white border border-gray-300 text-gray-600 hover:bg-gray-50'
+                      }`}
+                  >
+                    {p}
+                  </button>
+                )
               })}
               <button
                 onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}

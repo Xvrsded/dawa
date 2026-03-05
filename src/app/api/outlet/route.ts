@@ -11,12 +11,14 @@ async function upsertOutletCategoryMappings(
     ? categoryIds.map((x) => String(x ?? '').trim()).filter(Boolean)
     : [];
 
+  // Jika ids kosong (tidak ada data kategori dari import/form), skip update
+  // agar kategori yang sudah ada tidak terhapus
+  if (ids.length === 0) return;
+
   await client.query(
     'DELETE FROM outlet_category_mapping WHERE outlet_id = $1',
     [outletId]
   );
-
-  if (ids.length === 0) return;
 
   for (const categoryId of ids) {
     await client.query(
@@ -361,18 +363,45 @@ export async function POST(request: NextRequest) {
         await processInvestorData(client, processedOwners, outletId);
       }
 
-      // 3) Handle keeper account if provided
-      if (keeperUsername && keeperPassword) {
-        // Get keeper role
+      // 3) Handle keeper: simpan display info + akun jika ada credentials
+      const hasKeeperDisplayInfo = Boolean(keeperDisplayName || keeperFullName || keeperWa || keeperPhone);
+      // Username cukup untuk buat akun — jika password kosong, gunakan password default
+      const DEFAULT_KEEPER_PASSWORD = 'P@sswoD!';
+      const hasKeeperAccount = Boolean(keeperUsername);
+      const effectivePassword = keeperPassword || DEFAULT_KEEPER_PASSWORD;
+
+      let keeperRoleId: string | null = null;
+      if (hasKeeperAccount) {
         const keeperRoleQuery = `SELECT id FROM role WHERE LOWER(name) = LOWER('penjaga outlet')`;
         const keeperRoleResult = await client.query(keeperRoleQuery);
-        const keeperRoleId = keeperRoleResult.rows[0]?.id;
+        keeperRoleId = keeperRoleResult.rows[0]?.id ?? null;
+      }
 
-        if (keeperRoleId) {
-          // Hash password
-          const hashedPassword = await bcrypt.hash(keeperPassword, 12);
+      if (hasKeeperAccount && keeperRoleId) {
+        // Hash password (gunakan default jika tidak ada)
+        const hashedPassword = await bcrypt.hash(effectivePassword, 12);
+        let keeperUserId;
 
-          // Create keeper user
+        // Periksa apakah username sudah ada
+        const existingUserRes = await client.query(
+          `SELECT id FROM "user" WHERE username = $1 LIMIT 1`,
+          [String(keeperUsername).trim()]
+        );
+
+        if (existingUserRes.rows.length > 0) {
+          keeperUserId = existingUserRes.rows[0].id;
+          await client.query(`
+            UPDATE "user" SET
+              full_name = COALESCE($1, full_name),
+              password = $2,
+              updated_at = NOW()
+            WHERE id = $3
+          `, [
+            String(keeperFullName || keeperDisplayName || '').trim() || null,
+            hashedPassword,
+            keeperUserId
+          ]);
+        } else {
           const createKeeperQuery = `
             INSERT INTO "user" (role_id, username, full_name, email, phone, password, is_active, created_at, updated_at)
             VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
@@ -380,28 +409,38 @@ export async function POST(request: NextRequest) {
           `;
           const keeperResult = await client.query(createKeeperQuery, [
             keeperRoleId,
-            keeperUsername,
-            keeperFullName || keeperDisplayName,
-            keeperEmail,
-            keeperPhone || keeperWa,
+            String(keeperUsername).trim(),
+            String(keeperFullName || keeperDisplayName || '').trim() || null,
+            keeperEmail ? String(keeperEmail).trim() : null,
+            (keeperPhone || keeperWa) ? String(keeperPhone || keeperWa).trim() : null,
             hashedPassword,
             true
           ]);
+          keeperUserId = keeperResult.rows[0].id;
+        }
 
-          const keeperUserId = keeperResult.rows[0].id;
-
-          // Create outlet_keeper relation
-          const createKeeperRelationQuery = `
-            INSERT INTO outlet_keeper (outlet_id, user_id, full_name, wa_number, created_at, archived)
-            VALUES ($1, $2, $3, $4, NOW(), FALSE)
-          `;
-          await client.query(createKeeperRelationQuery, [
+        // Insert outlet_keeper dengan user_id
+        await client.query(
+          `INSERT INTO outlet_keeper (outlet_id, user_id, full_name, wa_number, created_at, archived)
+           VALUES ($1, $2, $3, $4, NOW(), FALSE)`,
+          [
             outletId,
             keeperUserId,
-            keeperFullName || keeperDisplayName,
-            keeperPhone || keeperWa
-          ]);
-        }
+            String(keeperFullName || keeperDisplayName || '').trim() || null,
+            (keeperPhone || keeperWa) ? String(keeperPhone || keeperWa).trim() : null
+          ]
+        );
+      } else if (hasKeeperDisplayInfo) {
+        // Tidak ada akun, tapi ada display info (nama penjaga) — simpan ke outlet_keeper tanpa user_id
+        await client.query(
+          `INSERT INTO outlet_keeper (outlet_id, user_id, full_name, wa_number, created_at, archived)
+           VALUES ($1, NULL, $2, $3, NOW(), FALSE)`,
+          [
+            outletId,
+            String(keeperFullName || keeperDisplayName || '').trim() || null,
+            (keeperPhone || keeperWa) ? String(keeperPhone || keeperWa).trim() : null
+          ]
+        );
       }
 
       await client.query('COMMIT');
@@ -563,14 +602,25 @@ export async function PUT(request: NextRequest) {
       // 1b) Update keeper display info (outlet_keeper) even if keeper account credentials are not provided.
       // This ensures "Nama Penjaga Outlet" edits are persisted.
       if (keeperDisplayName !== undefined || keeperWa !== undefined) {
-        await client.query(
+        // Konversi empty string ke null agar COALESCE tidak menimpa data lama
+        const displayName = (keeperDisplayName && String(keeperDisplayName).trim()) ? String(keeperDisplayName).trim() : null;
+        const displayWa = (keeperWa && String(keeperWa).trim()) ? String(keeperWa).trim() : null;
+        const updateDispRes = await client.query(
           `UPDATE outlet_keeper
            SET full_name = COALESCE($2, full_name),
                wa_number = COALESCE($3, wa_number),
                updated_at = NOW()
            WHERE outlet_id = $1 AND archived = FALSE`,
-          [id, keeperDisplayName ?? null, keeperWa ?? null]
+          [id, displayName, displayWa]
         );
+        // If no existing outlet_keeper row, INSERT one (display-only, no user account)
+        if (updateDispRes.rowCount === 0 && (displayName || displayWa)) {
+          await client.query(
+            `INSERT INTO outlet_keeper (outlet_id, user_id, full_name, wa_number, created_at, updated_at, archived)
+             VALUES ($1, NULL, $2, $3, NOW(), NOW(), FALSE)`,
+            [id, displayName, displayWa]
+          );
+        }
       }
 
       // 2) Archive existing outlet_owner rows so edits/removals replace instead of duplicating
@@ -668,45 +718,76 @@ export async function PUT(request: NextRequest) {
               );
             }
           } else {
+            // Tidak ada keeper account yang terhubung ke outlet ini
+            // Jika ada username+password, buat akun baru. Jika tidak, outlet_keeper display sudah dihandle di step 1b.
             if (!keeperUsername || !keeperPassword) {
-              throw new Error('Untuk membuat akun penjaga baru, username dan password wajib diisi.');
-            }
+              if (!keeperUsername) {
+                // Tidak ada username sama sekali — display info sudah disimpan di step 1b
+              } else {
+                // Ada username tapi tidak ada password — gunakan password default
+                const DEFAULT_KEEPER_PASSWORD = 'P@sswoD!';
+                const effectivePassword = DEFAULT_KEEPER_PASSWORD;
 
-            // Hash password (required for create)
-            const hashedPassword = await bcrypt.hash(keeperPassword, 12);
+                // Hash password (pakai default jika kosong)
+                const hashedPassword = await bcrypt.hash(effectivePassword, 12);
+                let keeperUserId;
 
-            // Create new keeper user
-            const createKeeperQuery = `
-              INSERT INTO "user" (role_id, username, full_name, email, phone, password, is_active, created_at, updated_at)
-              VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
-              RETURNING id
-            `;
-            const keeperResult = await client.query(createKeeperQuery, [
-              keeperRoleId,
-              String(keeperUsername).trim(),
-              String(keeperFullName || keeperDisplayName || '').trim() || null,
-              keeperEmail ? String(keeperEmail).trim() : null,
-              (keeperPhone || keeperWa) ? String(keeperPhone || keeperWa).trim() : null,
-              hashedPassword,
-              true
-            ]);
+                // Periksa apakah username sudah ada
+                const existingUserRes = await client.query(
+                  `SELECT id FROM "user" WHERE username = $1 LIMIT 1`,
+                  [String(keeperUsername).trim()]
+                );
 
-            const keeperUserId = keeperResult.rows[0].id;
+                if (existingUserRes.rows.length > 0) {
+                  keeperUserId = existingUserRes.rows[0].id;
+                  // Update user yg sudah ada
+                  await client.query(`
+                UPDATE "user" SET
+                  full_name = COALESCE($1, full_name),
+                  password = $2,
+                  updated_at = NOW()
+                WHERE id = $3
+              `, [
+                    String(keeperFullName || keeperDisplayName || '').trim() || null,
+                    hashedPassword,
+                    keeperUserId
+                  ]);
+                } else {
+                  // Create new keeper user
+                  const createKeeperQuery = `
+                INSERT INTO "user" (role_id, username, full_name, email, phone, password, is_active, created_at, updated_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+                RETURNING id
+              `;
+                  const keeperResult = await client.query(createKeeperQuery, [
+                    keeperRoleId,
+                    String(keeperUsername).trim(),
+                    String(keeperFullName || keeperDisplayName || '').trim() || null,
+                    keeperEmail ? String(keeperEmail).trim() : null,
+                    (keeperPhone || keeperWa) ? String(keeperPhone || keeperWa).trim() : null,
+                    hashedPassword,
+                    true
+                  ]);
 
-            // Create outlet_keeper relation
-            const createKeeperRelationQuery = `
+                  keeperUserId = keeperResult.rows[0].id;
+                }
+
+                // Create outlet_keeper relation
+                const createKeeperRelationQuery = `
               INSERT INTO outlet_keeper (outlet_id, user_id, full_name, wa_number, created_at, archived)
               VALUES ($1, $2, $3, $4, NOW(), FALSE)
             `;
-            await client.query(createKeeperRelationQuery, [
-              id,
-              keeperUserId,
-              String(keeperFullName || keeperDisplayName || '').trim() || null,
-              (keeperPhone || keeperWa) ? String(keeperPhone || keeperWa).trim() : null
-            ]);
-          }
-        }
-      }
+                await client.query(createKeeperRelationQuery, [
+                  id,
+                  keeperUserId,
+                  String(keeperFullName || keeperDisplayName || '').trim() || null,
+                  (keeperPhone || keeperWa) ? String(keeperPhone || keeperWa).trim() : null
+                ]);
+              } // end: else (has username, create with default password)
+            } // end: if (!keeperUsername || !keeperPassword) vs else
+          } // end: else (no existing keeper)
+        } // end: if keeperRoleId
+      } // end: if (keeper fields provided)
 
       await client.query('COMMIT');
 
