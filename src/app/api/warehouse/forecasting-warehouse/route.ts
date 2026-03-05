@@ -291,10 +291,11 @@ export async function GET(req: NextRequest) {
     let endOfLastWeek: Date | null = null;
 
     if (reqStartDate && reqEndDate) {
-      startOfWeek = new Date(reqStartDate);
-      startOfWeek.setHours(0, 0, 0, 0);
-      endOfWeek = new Date(reqEndDate);
-      endOfWeek.setHours(23, 59, 59, 999);
+      // Menghindari timezone bug (JavaScript parser will assume local timezone if not specified,
+      // and database compares it with AT TIME ZONE 'Asia/Jakarta').
+      // We explicitly set it to Asia/Jakarta (+07:00).
+      startOfWeek = new Date(`${reqStartDate}T00:00:00+07:00`);
+      endOfWeek = new Date(`${reqEndDate}T23:59:59+07:00`);
     } else {
       const today = new Date();
       const dayOfWeek = today.getDay();
