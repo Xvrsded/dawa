@@ -116,6 +116,8 @@ export default function ResetDbHistoryTransaksiOutletPage() {
 
   // Modal State
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleteMode, setDeleteMode] = useState<'all' | 'bulk' | 'single'>('all');
+  const [singleDeleteId, setSingleDeleteId] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -190,70 +192,65 @@ export default function ResetDbHistoryTransaksiOutletPage() {
     }
   };
 
-  const handleDeleteBulk = async () => {
-    if (selectedIds.size === 0) return;
-    if (!confirm(`Hapus ${selectedIds.size} transaksi terpilih secara permanen?`)) return;
-
-    try {
-      setLoading(true);
-      const res = await fetch(`/api/admin/reset-transactions-history`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: Array.from(selectedIds) }),
-      });
-
-      if (!res.ok) throw new Error("Gagal menghapus data");
-
-      await fetchTransactions(page);
-    } catch (e) {
-      alert("Gagal menghapus transaksi.");
-      setLoading(false);
-    }
-  };
-
-  const handleSingleDelete = async (id: string) => {
-    if (!confirm("Hapus satu transaksi ini secara permanen?")) return;
-    try {
-      setLoading(true);
-      const res = await fetch(`/api/admin/reset-transactions-history?id=${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Gagal menghapus data");
-      await fetchTransactions(page);
-    } catch (e) {
-      alert("Gagal menghapus transaksi.");
-      setLoading(false);
-    }
-  };
-
-  const openConfirm = () => {
-    setConfirmOpen(true);
+  const openConfirm = (mode: 'all' | 'bulk' | 'single', id?: string) => {
+    setDeleteMode(mode);
+    setSingleDeleteId(id || null);
     setAdminPassword("");
     setSubmitError(null);
     setSubmitSuccess(null);
+    setConfirmOpen(true);
   };
 
   const closeConfirm = () => {
     if (submitting) return;
     setConfirmOpen(false);
+    setSingleDeleteId(null);
   };
 
-  const doResetAll = async () => {
+  const doAction = async () => {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const res = await fetch("/api/admin/reset-transactions-history", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: adminPassword, outlet_id: selectedOutlet }),
-      });
-      const json = await res.json();
+      let res: Response;
 
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Gagal reset database");
+      if (deleteMode === 'all') {
+        // Reset semua (atau per outlet) via POST
+        res = await fetch("/api/admin/reset-transactions-history", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: adminPassword, outlet_id: selectedOutlet }),
+        });
+      } else if (deleteMode === 'bulk') {
+        // Hapus yang terpilih via DELETE
+        res = await fetch("/api/admin/reset-transactions-history", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: adminPassword, ids: Array.from(selectedIds) }),
+        });
+      } else {
+        // Hapus satu transaksi via DELETE
+        res = await fetch("/api/admin/reset-transactions-history", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: adminPassword, id: singleDeleteId }),
+        });
       }
 
-      setSubmitSuccess(selectedOutlet ? "Berhasil mereset database transaksi untuk outlet terpilih!" : "Berhasil mereset seluruh database transaksi!");
-      await fetchTransactions(1);
-      setTimeout(() => closeConfirm(), 1500);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Gagal menghapus data");
+      }
+
+      const successMsg =
+        deleteMode === 'all'
+          ? (selectedOutlet ? "Berhasil mereset transaksi outlet terpilih!" : "Berhasil mereset seluruh database transaksi!")
+          : deleteMode === 'bulk'
+          ? `Berhasil menghapus ${selectedIds.size} transaksi terpilih!`
+          : "Berhasil menghapus 1 transaksi!";
+
+      setSubmitSuccess(successMsg);
+      await fetchTransactions(deleteMode === 'all' ? 1 : page);
+      setTimeout(() => closeConfirm(), 1200);
     } catch (e: any) {
       setSubmitError(e.message);
     } finally {
@@ -293,7 +290,7 @@ export default function ResetDbHistoryTransaksiOutletPage() {
               {showOutletDropdown && (
                 <div className="absolute top-12 right-0 w-[280px] sm:w-[300px] bg-white border border-gray-200 rounded-xl shadow-xl z-50 overflow-hidden transform transition-all animate-in fade-in slide-in-from-top-2">
                   <div className="p-2 border-b border-gray-100 bg-gray-50/50">
-                    <input
+                    <input autoComplete="off" 
                       type="text"
                       placeholder="Cari nama outlet..."
                       className="w-full px-3 py-2 text-sm text-gray-900 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 transition-shadow bg-white"
@@ -344,7 +341,7 @@ export default function ResetDbHistoryTransaksiOutletPage() {
             </div>
 
             <button
-              onClick={openConfirm}
+              onClick={() => openConfirm('all')}
               className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm flex items-center gap-2 transition-colors whitespace-nowrap"
               title={selectedOutlet ? "Hapus Transaksi Outlet Ini" : "Hapus SEMUA Transaksi"}
             >
@@ -371,7 +368,7 @@ export default function ResetDbHistoryTransaksiOutletPage() {
               <h2 className="font-semibold text-gray-700">Data Transaksi Terbaru</h2>
               {selectedIds.size > 0 && (
                 <button
-                  onClick={handleDeleteBulk}
+                  onClick={() => openConfirm('bulk')}
                   className="flex items-center gap-1 px-3 py-1 bg-red-50 text-red-600 rounded-md text-xs font-semibold border border-red-100 hover:bg-red-100 transition-colors animate-in fade-in zoom-in duration-200"
                 >
                   <TrashIcon className="w-3 h-3" />
@@ -395,7 +392,7 @@ export default function ResetDbHistoryTransaksiOutletPage() {
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200 text-gray-600 text-xs uppercase tracking-wider">
                   <th className="px-6 py-3 font-semibold w-12">
-                    <input
+                    <input autoComplete="off" 
                       type="checkbox"
                       className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                       checked={rows.length > 0 && selectedIds.size === rows.length}
@@ -443,7 +440,7 @@ export default function ResetDbHistoryTransaksiOutletPage() {
                   rows.map((row, idx) => (
                     <tr key={row.id} className={`hover:bg-blue-50/30 transition-colors group ${selectedIds.has(row.id) ? 'bg-blue-50/50' : ''}`}>
                       <td className="px-6 py-4">
-                        <input
+                        <input autoComplete="off" 
                           type="checkbox"
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                           checked={selectedIds.has(row.id)}
@@ -474,7 +471,7 @@ export default function ResetDbHistoryTransaksiOutletPage() {
                       </td>
                       <td className="px-6 py-4 text-right">
                         <button
-                          onClick={() => handleSingleDelete(row.id)}
+                          onClick={() => openConfirm('single', row.id)}
                           className="text-gray-400 hover:text-red-600 transition-colors p-2 hover:bg-red-50 rounded-lg"
                           title="Hapus Permanen"
                         >
@@ -513,7 +510,7 @@ export default function ResetDbHistoryTransaksiOutletPage() {
         </div>
       </div>
 
-      {/* Confirmation Modal */}
+      {/* Confirmation Modal - dipakai untuk semua mode hapus */}
       {confirmOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden transform transition-all scale-100">
@@ -523,10 +520,18 @@ export default function ResetDbHistoryTransaksiOutletPage() {
               </div>
               <div>
                 <h3 className="text-lg font-bold text-red-700">
-                  {selectedOutlet ? "Reset Transaksi Outlet?" : "Reset Seluruh Database?"}
+                  {deleteMode === 'all'
+                    ? (selectedOutlet ? "Reset Transaksi Outlet?" : "Reset Seluruh Database?")
+                    : deleteMode === 'bulk'
+                    ? `Hapus ${selectedIds.size} Transaksi Terpilih?`
+                    : "Hapus Transaksi Ini?"}
                 </h3>
                 <p className="text-red-600/80 text-sm mt-1">
-                  Tindakan ini akan menghapus <b>{totalCount.toLocaleString()} transaksi</b> secara permanen. Data tidak dapat dikembalikan.
+                  {deleteMode === 'all'
+                    ? <>Tindakan ini akan menghapus <b>{totalCount.toLocaleString()} transaksi</b> secara permanen. Data tidak dapat dikembalikan.</>
+                    : deleteMode === 'bulk'
+                    ? <>Akan menghapus <b>{selectedIds.size} transaksi</b> yang dipilih secara permanen.</>                    
+                    : <>Akan menghapus <b>1 transaksi</b> ini secara permanen.</>}
                 </p>
               </div>
             </div>
@@ -534,10 +539,10 @@ export default function ResetDbHistoryTransaksiOutletPage() {
             <div className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Konfirmasi Password Admin</label>
-                <input
+                <input autoComplete="new-password" 
                   type="password"
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-all"
-                  placeholder="Masukkan password Anda..."
+                  placeholder="Masukkan password akun yang sedang login..."
                   value={adminPassword}
                   onChange={e => setAdminPassword(e.target.value)}
                   autoFocus
@@ -565,11 +570,15 @@ export default function ResetDbHistoryTransaksiOutletPage() {
                 Batal
               </button>
               <button
-                onClick={doResetAll}
+                onClick={doAction}
                 disabled={!adminPassword || submitting}
                 className="px-6 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-sm shadow-md disabled:opacity-50 disabled:shadow-none transition-all transform active:scale-95"
               >
-                {submitting ? "Memproses..." : "Ya, Hapus Semua"}
+                {submitting ? "Memproses..." : (
+                  deleteMode === 'all' ? "Ya, Hapus Semua" :
+                  deleteMode === 'bulk' ? `Ya, Hapus ${selectedIds.size}` :
+                  "Ya, Hapus"
+                )}
               </button>
             </div>
           </div>

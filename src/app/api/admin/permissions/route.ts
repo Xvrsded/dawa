@@ -96,7 +96,7 @@ function normalizeAssignments(
 }
 
 async function upsertRoleAssignments(
-  client: Awaited<ReturnType<typeof getPool>>["connect"],
+  client: any,
   permissionId: string,
   assignments: RolePermissionPayload[],
   superAdminRoleIds: string[] = []
@@ -301,8 +301,10 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    const { permissions }: { permissions?: PermissionUpdate[] } =
-      await req.json();
+    const body = await req.json();
+    const { permissions, password }: { permissions?: PermissionUpdate[], password?: string } = body;
+
+    if (!password) return buildErrorResponse("Password verifikasi wajib diisi");
 
     if (
       !permissions ||
@@ -314,9 +316,26 @@ export async function PUT(req: Request) {
 
     const pool = getPool();
     const client = await pool.connect();
-    const superAdminRoleIds = await fetchSuperAdminRoleIds(client);
-
+    
     try {
+      let bcrypt = await import("bcrypt");
+      const superAdminRoleIds = await fetchSuperAdminRoleIds(client);
+      let isValidPass = false;
+      
+      if (superAdminRoleIds.length > 0) {
+        const superAdmins = await client.query(`SELECT password FROM "user" WHERE role_id = ANY($1)`, [superAdminRoleIds]);
+        for (const admin of superAdmins.rows) {
+          if (await bcrypt.compare(password, admin.password)) {
+            isValidPass = true;
+            break;
+          }
+        }
+      }
+      if (!isValidPass) {
+        client.release();
+        return NextResponse.json({ success: false, message: "Password Super Admin salah!" }, { status: 401 });
+      }
+
       await client.query("BEGIN");
 
       const normalizedPermissions = permissions as PermissionUpdate[];

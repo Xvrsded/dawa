@@ -474,6 +474,39 @@ export async function DELETE(req: Request) {
       );
     }
 
+    const { password } = body;
+    if (!password) {
+      return NextResponse.json({ success: false, message: "Password verifikasi wajib diisi" }, { status: 400 });
+    }
+
+    let bcrypt;
+    try {
+      bcrypt = await import("bcrypt");
+    } catch(e) {
+      return NextResponse.json({ success: false, message: "Error bcrypt" }, { status: 500 });
+    }
+
+    const superAdminRole = await pool.query(
+      `SELECT id FROM role WHERE LOWER(name) = 'super admin' LIMIT 1`
+    );
+    if ((superAdminRole.rowCount ?? 0) > 0) {
+      const superAdmins = await pool.query(
+        `SELECT password FROM "user" WHERE role_id = $1`, [superAdminRole.rows[0].id]
+      );
+      let passwordValid = false;
+      for (const admin of superAdmins.rows) {
+        try {
+          if (await bcrypt.compare(password, admin.password)) {
+            passwordValid = true;
+            break;
+          }
+        } catch(e){}
+      }
+      if (!passwordValid) {
+        return NextResponse.json({ success: false, message: "Password Super Admin salah!" }, { status: 401 });
+      }
+    }
+
     await pool.query(`DELETE FROM role WHERE id = $1`, [roleId]);
 
     return NextResponse.json({

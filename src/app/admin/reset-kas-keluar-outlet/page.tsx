@@ -248,7 +248,7 @@ export default function ResetKasKeluarOutletPage() {
 
               <div className="mt-4">
                 <label className="text-sm font-semibold text-gray-800">Password Akun Login</label>
-                <input
+                <input autoComplete="new-password" 
                   type="password"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
