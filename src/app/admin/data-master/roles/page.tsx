@@ -28,6 +28,13 @@ export default function RolesPage() {
     type: "loading" | "success" | "error";
   }>({ visible: false, text: "", type: "loading" });
 
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    show: boolean;
+    role: { id: string; name: string; level: number } | null;
+    password: string;
+    passwordError?: string;
+  }>({ show: false, role: null, password: "" });
+
   // Fetch roles from API
   const fetchRoles = async () => {
     try {
@@ -402,51 +409,14 @@ export default function RolesPage() {
 
                             {/* Hapus Data */}
                             <button
-                              onClick={async () => {
+                              onClick={() => {
                                 if (role.level === 5) return; // extra guard
-
-                                const ok = confirm(
-                                  "Apakah Anda Yakin Ingin Menghapus Roles ini?"
-                                );
-                                if (!ok) return;
-                                try {
-                                  setOverlay({
-                                    visible: true,
-                                    text: "Menghapus Role...",
-                                    type: "loading",
-                                  });
-                                  const res = await fetch(
-                                    `/api/admin/roles?id=${role.id}`,
-                                    { method: "DELETE" }
-                                  );
-                                  const json = await res.json();
-                                  if (!json?.success)
-                                    throw new Error(
-                                      json?.message || "Gagal menghapus role"
-                                    );
-                                  await fetchRoles();
-                                  setOverlay({
-                                    visible: true,
-                                    text: "Berhasil menghapus role",
-                                    type: "success",
-                                  });
-                                } catch (e: any) {
-                                  setOverlay({
-                                    visible: true,
-                                    text: e?.message || "Gagal menghapus role",
-                                    type: "error",
-                                  });
-                                } finally {
-                                  setTimeout(
-                                    () =>
-                                      setOverlay({
-                                        visible: false,
-                                        text: "",
-                                        type: "loading",
-                                      }),
-                                    1000
-                                  );
-                                }
+                                setDeleteConfirm({
+                                  show: true,
+                                  role,
+                                  password: "",
+                                  passwordError: ""
+                                });
                               }}
                               className={`w-8 h-8 text-white rounded flex items-center justify-center transition-colors
                                 ${role.level === 5
@@ -657,6 +627,117 @@ export default function RolesPage() {
                 className="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white cursor-pointer"
               >
                 Simpan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Role Modal */}
+      {deleteConfirm.show && deleteConfirm.role && (
+        <div className="fixed inset-0 z-[10005] flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md text-gray-800 flex flex-col">
+            <h3 className="text-lg font-semibold text-gray-800 mb-4">
+              Konfirmasi Hapus Role
+            </h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Apakah Anda Yakin Ingin Menghapus Role <span className="font-semibold">{deleteConfirm.role.name}</span>?
+            </p>
+            {deleteConfirm.passwordError && (
+              <div className="mb-4 bg-red-50 text-red-600 text-sm p-3 rounded-lg border border-red-200">
+                {deleteConfirm.passwordError}
+              </div>
+            )}
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Verifikasi Password Super Admin <span className="text-red-500">*</span>
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 flex items-center pl-3">
+                  <svg
+                    className="w-5 h-5 text-gray-400"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                    />
+                  </svg>
+                </span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={deleteConfirm.password}
+                  onChange={(e) => setDeleteConfirm(prev => ({ ...prev, password: e.target.value, passwordError: "" }))}
+                  className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-300 rounded-lg text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  placeholder="Masukkan password admin..."
+                />
+              </div>
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={() => setDeleteConfirm({ show: false, role: null, password: "", passwordError: "" })}
+                className="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800"
+              >
+                Batal
+              </button>
+              <button
+                onClick={async () => {
+                  if (!deleteConfirm.password) {
+                    setDeleteConfirm(prev => ({ ...prev, passwordError: "Password verifikasi wajib diisi!" }));
+                    return;
+                  }
+                  try {
+                    setDeleteConfirm(prev => ({ ...prev, show: false }));
+                    setOverlay({
+                      visible: true,
+                      text: "Menghapus Role...",
+                      type: "loading",
+                    });
+                    const res = await fetch(
+                      `/api/admin/roles?id=${deleteConfirm.role!.id}`,
+                      { 
+                        method: "DELETE",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ password: deleteConfirm.password })
+                      }
+                    );
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok || !json?.success)
+                      throw new Error(
+                        json?.message || "Gagal menghapus role"
+                      );
+                    await fetchRoles();
+                    setOverlay({
+                      visible: true,
+                      text: "Berhasil menghapus role",
+                      type: "success",
+                    });
+                  } catch (e: any) {
+                    setOverlay({
+                      visible: true,
+                      text: e?.message || "Gagal menghapus role",
+                      type: "error",
+                    });
+                  } finally {
+                    setTimeout(
+                      () =>
+                        setOverlay({
+                          visible: false,
+                          text: "",
+                          type: "loading",
+                        }),
+                      1500
+                    );
+                  }
+                }}
+                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white"
+              >
+                Hapus
               </button>
             </div>
           </div>

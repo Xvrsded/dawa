@@ -25,11 +25,15 @@ export default function TenantPage() {
     userId: string | null;
     userName: string;
     isActive: boolean;
+    password?: string;
+    passwordError?: string;
   }>({
     show: false,
     userId: null,
     userName: "",
     isActive: false,
+    password: "",
+    passwordError: "",
   });
   const [loadingOverlay, setLoadingOverlay] = useState<{
     show: boolean;
@@ -96,6 +100,11 @@ export default function TenantPage() {
   const handleConfirmToggle = async () => {
     if (!confirmModal.userId) return;
 
+    if (!confirmModal.password) {
+      setConfirmModal({ ...confirmModal, passwordError: "Password verifikasi wajib diisi!" });
+      return;
+    }
+
     setConfirmModal({ ...confirmModal, show: false });
     setLoadingOverlay({
       show: true,
@@ -112,6 +121,7 @@ export default function TenantPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             is_active: !confirmModal.isActive,
+            adminPassword: confirmModal.password
           }),
         }
       );
@@ -133,12 +143,12 @@ export default function TenantPage() {
         }, 2000);
       } else {
         setLoadingOverlay({ show: false, message: "" });
-        alert(result.message || "Gagal mengubah status user");
+        setConfirmModal((prev) => ({ ...prev, show: true, passwordError: result.message || "Gagal mengubah status user" }));
       }
     } catch (error) {
       setLoadingOverlay({ show: false, message: "" });
       console.error("Error updating user status:", error);
-      alert("Terjadi kesalahan saat mengubah status user");
+      setConfirmModal((prev) => ({ ...prev, show: true, passwordError: "Terjadi kesalahan saat mengubah status user" }));
     }
   };
 
@@ -424,13 +434,31 @@ export default function TenantPage() {
         <div className="fixed inset-0 bg-black/50 bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
             <h3 className="text-lg font-semibold text-gray-800 mb-4">
-              Konfirmasi
+              Konfirmasi {confirmModal.isActive ? "Nonaktifkan" : "Aktifkan"} Akun
             </h3>
-            <p className="text-sm text-gray-600 mb-6">
+            <p className="text-sm text-gray-600 mb-4">
               {confirmModal.isActive
                 ? "Apakah Anda Yakin ingin Menonaktifkan Akun ini?"
                 : "Apakah Anda Yakin ingin Mengaktifkan Akun ini?"}
             </p>
+            {confirmModal.passwordError && (
+              <div className="mb-4 bg-red-50 text-red-600 text-sm p-3 rounded-lg border border-red-200">
+                {confirmModal.passwordError}
+              </div>
+            )}
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Verifikasi Password Super Admin <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={confirmModal.password || ""}
+                onChange={(e) => setConfirmModal({ ...confirmModal, password: e.target.value, passwordError: "" })}
+                className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Masukkan password..."
+              />
+            </div>
             <div className="flex gap-3 justify-end">
               <button
                 onClick={() =>

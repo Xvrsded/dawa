@@ -62,6 +62,11 @@ export default function ResetProdukPage() {
   const [singleDeleteId, setSingleDeleteId] = useState<string | null>(null);
   const [singleDeleteLoading, setSingleDeleteLoading] = useState(false);
 
+  // Password modal untuk hapus per baris
+  const [singleDeleteTarget, setSingleDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [singleDeletePassword, setSingleDeletePassword] = useState("");
+  const [singleDeleteError, setSingleDeleteError] = useState<string | null>(null);
+
   const fetchOverview = async () => {
     setLoadingOverview(true);
     try {
@@ -164,22 +169,36 @@ export default function ResetProdukPage() {
     }
   };
 
-  const handleSingleDelete = async (id: string, name: string) => {
-    if (!selectedTableId || !confirm(`Hapus item "${name}"?`)) return;
+  const handleSingleDelete = (id: string, name: string) => {
+    // Buka modal password
+    setSingleDeleteTarget({ id, name });
+    setSingleDeletePassword("");
+    setSingleDeleteError(null);
+  };
+
+  const handleConfirmSingleDelete = async () => {
+    if (!singleDeleteTarget || !singleDeletePassword) return;
     setSingleDeleteLoading(true);
-    setSingleDeleteId(id);
+    setSingleDeleteId(singleDeleteTarget.id);
+    setSingleDeleteError(null);
     try {
-        const res = await fetch(`/api/admin/reset-products?table=${selectedTableId}&id=${id}`, { method: "DELETE" });
-        if (!res.ok) {
-            const json = await res.json();
-            throw new Error(json?.error || "Gagal hapus");
-        }
-        await fetchTableData(selectedTableId, previewPage, searchQuery);
+      const res = await fetch(`/api/admin/reset-products?table=${selectedTableId}&id=${singleDeleteTarget.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: singleDeletePassword }),
+      });
+      if (!res.ok) {
+        const json = await res.json();
+        throw new Error(json?.error || "Gagal hapus");
+      }
+      setSingleDeleteTarget(null);
+      setSingleDeletePassword("");
+      await fetchTableData(selectedTableId!, previewPage, searchQuery);
     } catch (e: any) {
-        alert(e.message);
+      setSingleDeleteError(e.message);
     } finally {
-        setSingleDeleteLoading(false);
-        setSingleDeleteId(null);
+      setSingleDeleteLoading(false);
+      setSingleDeleteId(null);
     }
   };
 
@@ -292,7 +311,7 @@ export default function ResetProdukPage() {
                 <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="relative flex-1 max-w-md">
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔍</span>
-                        <input 
+                        <input autoComplete="off"  
                             type="text"
                             placeholder={`Cari di ${selectedConfig.label}...`}
                             value={searchQuery}
@@ -385,6 +404,48 @@ export default function ResetProdukPage() {
             </div>
         )}
 
+        {/* Modal password hapus per baris */}
+        {singleDeleteTarget && (
+          <div className="fixed inset-0 z-[1001] flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4">
+            <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm border border-gray-100">
+              <h3 className="text-base font-black text-gray-900 mb-1">Konfirmasi Hapus</h3>
+              <p className="text-xs text-gray-500 mb-4">
+                Hapus item: <span className="font-bold text-gray-800">{singleDeleteTarget.name}</span>?
+              </p>
+              <label className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] block mb-2">Password Otoritas</label>
+              <input autoComplete="new-password" 
+                type="password"
+                value={singleDeletePassword}
+                onChange={(e) => setSingleDeletePassword(e.target.value)}
+                className="w-full px-4 py-3 border-2 border-gray-100 rounded-xl text-sm font-bold bg-gray-50 focus:outline-none focus:border-red-500 focus:bg-white transition-all"
+                placeholder="••••"
+                autoFocus
+              />
+              {singleDeleteError && (
+                <div className="mt-3 p-3 bg-red-50 text-red-700 text-xs font-bold border border-red-100 rounded-xl">
+                  {singleDeleteError}
+                </div>
+              )}
+              <div className="flex gap-3 mt-5">
+                <button
+                  onClick={() => setSingleDeleteTarget(null)}
+                  disabled={singleDeleteLoading}
+                  className="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-500 font-black text-xs rounded-xl transition-all uppercase tracking-widest"
+                >
+                  Batal
+                </button>
+                <button
+                  onClick={handleConfirmSingleDelete}
+                  disabled={singleDeleteLoading || !singleDeletePassword}
+                  className="flex-[1.5] py-3 bg-red-600 hover:bg-black text-white font-black text-xs rounded-xl transition-all uppercase tracking-widest disabled:opacity-50"
+                >
+                  {singleDeleteLoading ? "Menghapus..." : "Ya, Hapus"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Reusable Security Modal */}
         {confirmOpen && targetReset && (
           <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-gray-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-300">
@@ -403,7 +464,7 @@ export default function ResetProdukPage() {
 
               <div className="mb-8">
                 <label className="text-[10px] font-black text-gray-400 uppercase mb-2 block tracking-[0.2em] ml-1 text-center">Password Otoritas</label>
-                <input
+                <input autoComplete="new-password" 
                   type="password"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}

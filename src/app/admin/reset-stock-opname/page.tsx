@@ -287,7 +287,7 @@ export default function ResetStockOpnamePage() {
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3 text-left w-10">
-                    <input
+                    <input autoComplete="off" 
                       type="checkbox"
                       checked={rows.length > 0 && selectedIds.length === rows.length}
                       onChange={(e) => {
@@ -341,7 +341,7 @@ export default function ResetStockOpnamePage() {
                   rows.map((r, idx) => (
                     <tr key={idx} className="hover:bg-blue-50/50 transition-colors">
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <input
+                        <input autoComplete="off" 
                           type="checkbox"
                           checked={selectedIds.includes(r.id as string)}
                           onChange={(e) => {
@@ -414,7 +414,7 @@ export default function ResetStockOpnamePage() {
 
               <div>
                 <label className="text-sm font-semibold text-gray-800">Password Akun Login</label>
-                <input
+                <input autoComplete="new-password" 
                   type="password"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}

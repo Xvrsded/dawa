@@ -172,49 +172,18 @@ export default function DashboardPage() {
     "day" | "week" | "month" | "custom"
   >("week");
 
-  const [usageSummary, setUsageSummary] = useState<{
-    x1: number;
-    x2: number;
-    selisih: number;
-    top: { item_name: string; selisih: number; status: string }[];
-  } | null>(null);
+  // ─── Selisih Bahan (X1 = Stok Opname, X2 = Sisa Stok Sistem — konsisten dengan forecasting-outlet) ───
   const [usageRows, setUsageRows] = useState<
-    { item_name: string; unit_name: string | null; x1: number; x2: number; selisih: number; status: string }[]
+    { item_name: string; unit_name: string | null; x1: number; x2: number; selisih: number; status: string; outlet_name: string }[]
   >([]);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState<string | null>(null);
-  const [outletOptions, setOutletOptions] = useState<
-    { id: string; name: string; code: string | null }[]
-  >([]);
+  const [outletOptions, setOutletOptions] = useState<{ id: string; name: string }[]>([]);
   const [outletLoading, setOutletLoading] = useState(false);
-  const [outletError, setOutletError] = useState<string | null>(null);
-  const [selectedOutletId, setSelectedOutletId] = useState<string | null>(null);
-  const [usageMonth, setUsageMonth] = useState<string>(() => {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    return `${y}-${m}`;
-  });
-
-  const usageMonthOptions = useMemo(() => {
-    const monthNames = Array.from({ length: 12 }, (_, idx) => {
-      const date = new Date(2000, idx, 1);
-      const label = date.toLocaleDateString("id-ID", { month: "long" });
-      const value = String(idx + 1).padStart(2, "0");
-      return { value, label };
-    });
-    return monthNames;
-  }, []);
-
-  const usageMonthYearOptions = useMemo(() => {
-    const options: { value: string; label: string }[] = [];
-    const startYear = 2020;
-    const endYear = 2040;
-    for (let y = startYear; y <= endYear; y++) {
-      options.push({ value: String(y), label: String(y) });
-    }
-    return options;
-  }, []);
+  const [selectedOutletIds, setSelectedOutletIds] = useState<string[]>([]); // [] = semua outlet
+  const [outletSearch, setOutletSearch] = useState("");
+  const [outletDropdownOpen, setOutletDropdownOpen] = useState(false);
+  const outletDropdownRef = useRef<HTMLDivElement>(null);
 
   const [dashboardMetrics, setDashboardMetrics] = useState<{
     omzetHariIni: number;
@@ -233,34 +202,28 @@ export default function DashboardPage() {
 
   const handleExportUsageExcel = () => {
     if (!usageRows.length) return;
-
-    const outletName =
-      outletOptions.find((o) => o.id === selectedOutletId)?.name || "Semua Outlet";
+    const outletName = selectedOutletIds.length === 0
+      ? "Semua Outlet"
+      : selectedOutletIds.length === 1
+      ? (outletOptions.find((o) => o.id === selectedOutletIds[0])?.name || "Outlet")
+      : `${selectedOutletIds.length} Outlet`;
+    const now = new Date().toLocaleDateString("id-ID");
     const headerRow = [
       ["Laporan Selisih Bahan"],
       [`Outlet: ${outletName}`],
-      [`Periode: ${usageMonth}`],
+      [`Tanggal Export: ${now}`],
       [],
-      ["Bahan Baku", "Satuan", "X1 (Ideal)", "X2 (Aktual)", "Selisih (X1 - X2)", "Status"],
+      ["Outlet", "Bahan Baku", "Satuan", "X1 (Est. Pemakaian Berdasarkan Formula)", "X2 (Sisa Stok Estimasi)", "Selisih (X1 - X2)", "Status"],
     ];
-
     const dataRows = usageRows.map((r) => [
-      r.item_name,
-      r.unit_name || "",
-      r.x1,
-      r.x2,
-      r.selisih,
-      r.status,
+      r.outlet_name, r.item_name, r.unit_name || "",
+      r.x1, r.x2, r.selisih, r.status,
     ]);
-
     const worksheetData = [...headerRow, ...dataRows];
     const ws = XLSX.utils.aoa_to_sheet(worksheetData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Selisih Bahan");
-
-    const safeOutlet = outletOptions.find((o) => o.id === selectedOutletId)?.code || "outlet";
-    const fileName = `selisih_bahan_${safeOutlet}_${usageMonth}.xlsx`;
-    XLSX.writeFile(wb, fileName);
+    XLSX.writeFile(wb, `selisih_bahan_${outletName.replace(/\s+/g, "_")}.xlsx`);
   };
 
   const clearHoverTimeout = () => {
@@ -467,12 +430,7 @@ export default function DashboardPage() {
     setDashboardDateRange({ start, end });
   }, [ringkasanCabangRangeMode]);
 
-  const [usageYearStr, usageMonthStr] = usageMonth.split("-");
-  const fallbackNow = new Date();
-  const selectedUsageYear =
-    usageYearStr || String(fallbackNow.getFullYear());
-  const selectedUsageMonth =
-    usageMonthStr || String(fallbackNow.getMonth() + 1).padStart(2, "0");
+  // (usageMonth derived variables removed — now using usageStartDate/usageEndDate)
 
   // Build a sequence of labels for a date range
   const buildLabels = (granularity: "tanggal" | "jam") => {
@@ -554,7 +512,6 @@ export default function DashboardPage() {
   // Load charts when entering dashboard or toggling granularity
   useEffect(() => {
     if (currentPage !== "dashboard") return;
-    if (!selectedOutletId) return;
     const titles: ("Pendapatan" | "Pengeluaran" | "Pembelian")[] = [
       "Pendapatan",
       "Pengeluaran",
@@ -567,90 +524,156 @@ export default function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage, dashboardDateRange, chartGranularityByTitle]);
 
+  // Ambil daftar outlet dari /api/outlet — sama persis dengan forecasting-outlet page
   useEffect(() => {
     if (currentPage !== "dashboard") return;
     setOutletLoading(true);
-    setOutletError(null);
     const run = async () => {
       try {
-        const res = await fetch(`/api/outlet?page=1&limit=100`);
+        const res = await fetch("/api/outlet?page=1&limit=200");
         const json = await res.json().catch(() => ({}));
-        if (!res.ok || json?.success === false) {
-          throw new Error(json?.error || json?.message || "Gagal memuat outlet");
-        }
+        if (!res.ok || json?.success === false) return;
         const rows: any[] = Array.isArray(json?.data) ? json.data : [];
-        const opts = rows.map((r) => ({
-          id: r.id as string,
-          name: (r.name as string) || "Tanpa Nama",
-          code: (r.code as string) || null,
-        }));
-        setOutletOptions(opts);
-        // Tidak auto-select → default = Semua Outlet (selectedOutletId = null)
-      } catch (e: any) {
-        setOutletError(e?.message || "Gagal memuat outlet");
+        setOutletOptions(rows.map((o: any) => ({
+          id: String(o.id),
+          name: (o.name as string) || "Tanpa Nama",
+        })));
+      } catch {
         setOutletOptions([]);
       } finally {
         setOutletLoading(false);
       }
     };
     run();
-  }, [currentPage]); // <-- hapus selectedOutletId dari dependency!
+  }, [currentPage]);
 
+  // Tutup dropdown outlet saat klik di luar
+  useEffect(() => {
+    if (!outletDropdownOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (outletDropdownRef.current && !outletDropdownRef.current.contains(e.target as Node)) {
+        setOutletDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [outletDropdownOpen]);
+
+  // Fetch data selisih bahan — batch processing agar tidak overload server (sama pola dgn forecasting-outlet)
   useEffect(() => {
     if (currentPage !== "dashboard") return;
-    // selectedOutletId null = semua outlet, tetap fetch
     setUsageLoading(true);
     setUsageError(null);
-    const bulan = usageMonth;
+    setUsageRows([]);
+
+    const BATCH_SIZE = 5; // proses 5 outlet sekaligus
+
     const run = async () => {
       try {
-        const outletQuery = selectedOutletId
-          ? `&outlet_id=${encodeURIComponent(selectedOutletId)}`
-          : `&outlet_id=`; // kosong = semua outlet
-        const res = await fetch(`/api/usage?bulan=${bulan}${outletQuery}`);
-        const json = await res.json().catch(() => ({}));
-        if (res.status === 401) {
-          throw new Error(
-            json?.message ||
-              "Sesi login sudah berakhir. Silakan login ulang untuk melihat selisih bahan."
-          );
+        // Tentukan outlet target
+        let targetOutlets: { id: string; name: string }[] = [];
+
+        if (selectedOutletIds.length > 0) {
+          // Hanya outlet yang dipilih
+          targetOutlets = selectedOutletIds.map((id) => ({
+            id,
+            name: outletOptions.find((o) => o.id === id)?.name || "",
+          }));
+        } else {
+          const res = await fetch("/api/outlet?page=1&limit=200");
+          const json = await res.json().catch(() => ({}));
+          const rows: any[] = Array.isArray(json?.data) ? json.data : [];
+          targetOutlets = rows.map((o: any) => ({
+            id: String(o.id),
+            name: (o.name as string) || "Tanpa Nama",
+          }));
+          if (!outletOptions.length && rows.length) {
+            setOutletOptions(targetOutlets);
+          }
         }
-        if (!res.ok || json?.success === false) {
-          throw new Error(json?.message || "Gagal memuat selisih bahan");
+
+        if (!targetOutlets.length) {
+          setUsageRows([]);
+          setUsageLoading(false);
+          return;
         }
-        const rows: any[] = Array.isArray(json?.data) ? json.data : [];
-        const sum = (key: "x1" | "x2" | "selisih") =>
-          rows.reduce((acc, r) => acc + (Number(r?.[key]) || 0), 0);
-        setUsageSummary({
-          x1: sum("x1"),
-          x2: sum("x2"),
-          selisih: sum("selisih"),
-          top: rows.slice(0, 5).map((r) => ({
-            item_name: r.item_name,
-            selisih: Number(r.selisih) || 0,
-            status: r.status as string,
-          })),
-        });
-        setUsageRows(
-          rows.map((r) => ({
-            item_name: r.item_name as string,
-            unit_name: (r.unit_name as string) || null,
-            x1: Number(r.x1) || 0,
-            x2: Number(r.x2) || 0,
-            selisih: Number(r.selisih) || 0,
-            status: (r.status as string) || "",
-          }))
-        );
+
+        // processOutlet — rumus sesuai gambar:
+        // X1 = Pemakaian BB Rumus = usage_qty (penjualan × formula resep, sudah dihitung API)
+        // X2 = EST Pemakaian BB   = opname_stock_qty (sisa stok sistem = stok awal + penerimaan − penjualan)
+        // Selisih = X1 − X2
+        const processOutlet = async ({ id: outletId, name: outletName }: { id: string; name: string }) => {
+          try {
+            const params = new URLSearchParams();
+            params.append("outlet_id", outletId);
+            params.append("opname_type", "bahan_baku");
+            const forecastRes = await fetch(`/api/warehouse/forecasting?${params.toString()}`);
+            const forecastJson = await forecastRes.json().catch(() => null);
+            if (!forecastRes.ok || forecastJson?.success === false) return [];
+
+            const data = forecastJson?.data || {};
+            const itemsData: any[] = Array.isArray(data.warehouse_items) ? data.warehouse_items : [];
+            if (!itemsData.length) return []; // outlet tidak punya data SO bahan baku → skip
+
+            const resolvedName = outletName || data.latest_opname?.outlet_name || outletId;
+
+            const rows: typeof allRows = [];
+            for (const wi of itemsData) {
+              // X1 = Pemakaian BB Rumus (penjualan × formula/resep) — dari API field usage_qty
+              const x1 = Number(wi.usage_qty) || 0;
+              // X2 = EST Pemakaian BB / Sisa Stok Sistem (stok awal + penerimaan − penjualan)
+              // Math.max(0, ...) → X2 tidak bisa minus (floor ke 0)
+              const x2 = Math.max(0, Number(wi.opname_stock_qty) || 0);
+              // Selisih = X1 − X2
+              const selisih = x1 - x2;
+              const status = selisih === 0 ? "Normal" : "Upnormal";
+
+              rows.push({
+                outlet_name: resolvedName,
+                item_name: (wi.item_name as string) || "-",
+                unit_name: (wi.unit_name as string) || null,
+                x1, x2, selisih, status,
+              });
+            }
+            return rows;
+          } catch {
+            return [];
+          }
+        };
+
+        const allRows: { item_name: string; unit_name: string | null; x1: number; x2: number; selisih: number; status: string; outlet_name: string }[] = [];
+
+        // Proses dalam batch 5 — tampilkan hasil tiap batch selesai
+        for (let i = 0; i < targetOutlets.length; i += BATCH_SIZE) {
+          const batch = targetOutlets.slice(i, i + BATCH_SIZE);
+          const batchResults = await Promise.all(batch.map(processOutlet));
+          for (const rows of batchResults) {
+            allRows.push(...rows);
+          }
+          if (allRows.length > 0) {
+            setUsageRows([...allRows].sort((a, b) => {
+              const cmp = a.outlet_name.localeCompare(b.outlet_name, "id");
+              return cmp !== 0 ? cmp : Math.abs(b.selisih) - Math.abs(a.selisih);
+            }));
+          }
+        }
+
+        setUsageRows(allRows.sort((a, b) => {
+          // Sort: outlet name dulu (A→Z), lalu selisih terbesar di dalam outlet
+          const outletCmp = a.outlet_name.localeCompare(b.outlet_name, "id");
+          if (outletCmp !== 0) return outletCmp;
+          return Math.abs(b.selisih) - Math.abs(a.selisih);
+        }));
       } catch (e: any) {
         setUsageError(e?.message || "Gagal memuat selisih bahan");
-        setUsageSummary(null);
         setUsageRows([]);
       } finally {
         setUsageLoading(false);
       }
     };
     run();
-  }, [currentPage, usageMonth, selectedOutletId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage, selectedOutletIds]);
 
   // Load high-level dashboard metrics (omzet hari ini, cabang teramai, dsb.)
   useEffect(() => {
@@ -1515,6 +1538,29 @@ export default function DashboardPage() {
                   </button>
                 </div>
 
+                {ringkasanCabangRangeMode === "month" && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-gray-600">Pilih Bulan:</span>
+                    <input
+                      type="month"
+                      value={`${dashboardDateRange.start.getFullYear()}-${String(
+                        dashboardDateRange.start.getMonth() + 1
+                      ).padStart(2, "0")}`}
+                      onChange={(e) => {
+                        const val = e.target.value; // format: "YYYY-MM"
+                        if (!val) return;
+                        const [y, m] = val.split("-").map(Number);
+                        const start = new Date(y, m - 1, 1);
+                        start.setHours(0, 0, 0, 0);
+                        const end = new Date(y, m, 0);
+                        end.setHours(0, 0, 0, 0);
+                        setDashboardDateRange({ start, end });
+                      }}
+                      className="px-2 py-1.5 border border-gray-200 rounded-md text-xs"
+                    />
+                  </div>
+                )}
+
                 {ringkasanCabangRangeMode === "custom" && (
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-gray-600">Dari:</span>
@@ -1708,20 +1754,223 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Selisih Bahan Summary */}
+            {/* Selisih Bahan — X1=Stok Opname, X2=Sisa Stok Sistem, konsisten dgn forecasting-outlet */}
             <div className="mt-4 sm:mt-6 bg-white rounded-lg border border-[#e6eef7] p-3 sm:p-4 relative overflow-hidden">
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-3 gap-2">
-                <div className="font-semibold text-sm sm:text-base">
-                  Selisih Bahan 
-                </div>
-                <div className="text-xs sm:text-sm text-[#7a8190]">
-                  Ringkasan bulan berjalan berdasarkan stok opname dan penjualan.
-                </div>
+                <div className="font-semibold text-sm sm:text-base">Selisih Bahan</div>
+              {/* Summary Cards */}
+              {usageRows.length > 0 && (() => {
+                const totalBahan = usageRows.length;
+                const totalNormal = usageRows.filter(r => r.selisih === 0).length;
+                const totalUpnormal = usageRows.filter(r => r.selisih !== 0).length;
+                const totalSelisih = usageRows.reduce((sum, r) => sum + Math.abs(r.selisih), 0);
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-3">
+                    <div className="bg-[#f8fafc] border border-[#e5e7eb] rounded-lg px-3 py-2">
+                      <div className="text-[11px] text-[#6b7280] mb-0.5">Total Bahan</div>
+                      <div className="text-base font-bold text-[#1e293b]">{totalBahan.toLocaleString("id-ID")}</div>
+                      <div className="text-[10px] text-[#94a3b8]">item</div>
+                    </div>
+                    <div className="bg-green-50 border border-green-100 rounded-lg px-3 py-2">
+                      <div className="text-[11px] text-green-700 mb-0.5">Normal</div>
+                      <div className="text-base font-bold text-green-700">{totalNormal.toLocaleString("id-ID")}</div>
+                      <div className="text-[10px] text-green-500">selisih = 0</div>
+                    </div>
+                    <div className="bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+                      <div className="text-[11px] text-red-700 mb-0.5">Upnormal</div>
+                      <div className="text-base font-bold text-red-700">{totalUpnormal.toLocaleString("id-ID")}</div>
+                      <div className="text-[10px] text-red-400">selisih ≠ 0</div>
+                    </div>
+                    <div className="bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+                      <div className="text-[11px] text-amber-700 mb-0.5">Total Selisih</div>
+                      <div className="text-base font-bold text-amber-700">{totalSelisih.toLocaleString("id-ID", { maximumFractionDigits: 2 })}</div>
+                      <div className="text-[10px] text-amber-400">Σ |X1 − X2|</div>
+                    </div>
+                    {/* %HPP — placeholder, backend belum tersedia */}
+                    <div className="bg-[#f1f5f9] border border-dashed border-[#cbd5e1] rounded-lg px-3 py-2 flex flex-col justify-center opacity-70">
+                      <div className="flex items-center gap-1 mb-0.5">
+                        <svg className="w-3 h-3 text-[#94a3b8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                        <div className="text-[11px] text-[#64748b] font-medium">% HPP</div>
+                      </div>
+                      <div className="text-base font-bold text-[#94a3b8]">— %</div>
+                      <div className="text-[10px] text-[#94a3b8]">Segera hadir</div>
+                    </div>
+                  </div>
+                );
+              })()}
               </div>
+
+              {/* Filter Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3 bg-[#f8fafc] border border-[#e5e7eb] rounded-lg px-3 py-2">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  {/* Icon filter */}
+                  <svg className="w-3.5 h-3.5 text-[#6b7280] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
+                  </svg>
+                  <span className="text-xs font-medium text-[#6b7280] shrink-0">Filter Outlet:</span>
+
+                  {/* Multi-select dropdown */}
+                  <div className="relative" ref={outletDropdownRef}>
+                    <button
+                      type="button"
+                      onClick={() => setOutletDropdownOpen((v) => !v)}
+                      className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs border transition-all min-w-[160px] max-w-[240px] text-left ${
+                        selectedOutletIds.length > 0
+                          ? "border-[#3b82f6] bg-[#eff6ff] text-[#1d4ed8]"
+                          : "border-[#d1d5db] bg-white text-[#374151] hover:border-[#3b82f6]"
+                      }`}
+                    >
+                      <span className="flex-1 truncate">
+                        {selectedOutletIds.length === 0
+                          ? "Semua Outlet"
+                          : selectedOutletIds.length === 1
+                          ? (outletOptions.find((o) => o.id === selectedOutletIds[0])?.name || "1 outlet")
+                          : `${selectedOutletIds.length} outlet dipilih`}
+                      </span>
+                      {selectedOutletIds.length > 0 && (
+                        <>
+                          <span className="bg-[#3b82f6] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 leading-none">
+                            {selectedOutletIds.length}
+                          </span>
+                          <span
+                            className="text-[#93c5fd] hover:text-[#ef4444] cursor-pointer shrink-0 leading-none"
+                            onClick={(e) => { e.stopPropagation(); setSelectedOutletIds([]); }}
+                            title="Reset pilihan"
+                          >✕</span>
+                        </>
+                      )}
+                      <svg className={`w-3 h-3 shrink-0 transition-transform text-[#9ca3af] ${outletDropdownOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </button>
+
+                    {/* Dropdown panel */}
+                    {outletDropdownOpen && (
+                      <div
+                        className="absolute z-50 top-full left-0 mt-1.5 w-72 bg-white border border-[#e2e8f0] rounded-xl shadow-xl"
+                        onMouseDown={(e) => e.preventDefault()}
+                      >
+                        {/* Search */}
+                        <div className="p-2.5 border-b border-[#f1f5f9]">
+                          <div className="flex items-center gap-2 border border-[#e2e8f0] rounded-lg px-2.5 py-1.5 bg-[#f8fafc] focus-within:border-[#3b82f6] focus-within:bg-white transition-colors">
+                            <svg className="w-3.5 h-3.5 text-[#94a3b8] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            <input
+                              type="text"
+                              autoFocus
+                              placeholder="Cari nama outlet..."
+                              value={outletSearch}
+                              onChange={(e) => setOutletSearch(e.target.value)}
+                              className="flex-1 text-xs bg-transparent outline-none text-[#374151] placeholder-[#94a3b8]"
+                            />
+                            {outletSearch && (
+                              <button onClick={() => setOutletSearch("")} className="text-[#94a3b8] hover:text-[#374151] text-xs">✕</button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Select all / Reset */}
+                        <div className="flex items-center justify-between px-3 py-2 border-b border-[#f1f5f9] bg-[#fafafa]">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOutletIds(outletOptions.map((o) => o.id))}
+                            className="text-[11px] text-[#3b82f6] hover:text-[#1d4ed8] font-medium"
+                          >✓ Pilih Semua ({outletOptions.length})</button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOutletIds([])}
+                            className="text-[11px] text-[#6b7280] hover:text-[#374151]"
+                          >Reset</button>
+                        </div>
+
+                        {/* Checkbox list */}
+                        <div className="max-h-56 overflow-y-auto">
+                          {outletOptions
+                            .filter((o) => o.name.toLowerCase().includes(outletSearch.toLowerCase()))
+                            .map((o) => {
+                              const checked = selectedOutletIds.includes(o.id);
+                              return (
+                                <label
+                                  key={o.id}
+                                  className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer transition-colors ${
+                                    checked ? "bg-[#eff6ff]" : "hover:bg-[#f8fafc]"
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() =>
+                                      setSelectedOutletIds((prev) =>
+                                        checked ? prev.filter((id) => id !== o.id) : [...prev, o.id]
+                                      )
+                                    }
+                                    className="accent-[#3b82f6] w-3.5 h-3.5 shrink-0"
+                                  />
+                                  <span className={`text-xs truncate ${checked ? "text-[#1d4ed8] font-medium" : "text-[#374151]"}`}>
+                                    {o.name}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          {outletOptions.filter((o) => o.name.toLowerCase().includes(outletSearch.toLowerCase())).length === 0 && (
+                            <div className="px-3 py-4 text-xs text-[#9ca3af] text-center">
+                              Tidak ada outlet "{outletSearch}"
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Footer */}
+                        <div className="p-2.5 border-t border-[#f1f5f9] flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-[#6b7280]">
+                            {selectedOutletIds.length === 0 ? "Semua outlet" : `${selectedOutletIds.length} dipilih`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setOutletDropdownOpen(false)}
+                            className="px-4 py-1 bg-[#3b82f6] text-white text-xs font-medium rounded-lg hover:bg-[#2563eb] transition-colors"
+                          >Terapkan</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  {outletLoading && (
+                    <span className="text-[11px] text-[#9ca3af] flex items-center gap-1">
+                      <svg className="animate-spin h-3 w-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                      </svg>
+                      Memuat...
+                    </span>
+                  )}
+                </div>
+
+                {/* Download Excel */}
+                <button
+                  onClick={handleExportUsageExcel}
+                  disabled={!usageRows.length}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-green-700 transition-colors shrink-0"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  Download Excel
+                </button>
+              </div>
+
               {usageLoading && (
-                <div className="text-xs sm:text-sm text-[#7a8190]">
-                  Memuat selisih bahan...
+                <div className="text-xs sm:text-sm text-[#7a8190] flex items-center gap-2 mb-2">
+                  <svg className="animate-spin h-3 w-3 text-[#7a8190]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                  </svg>
+                  Memuat data selisih bahan per outlet...
+                  {usageRows.length > 0 && (
+                    <span className="text-[#10b981] font-medium">{usageRows.length} baris ditemukan</span>
+                  )}
                 </div>
               )}
               {usageError && (
@@ -1729,139 +1978,60 @@ export default function DashboardPage() {
                   {usageError}
                 </div>
               )}
-              {usageSummary && (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="bg-[#f8fbff] rounded-lg p-2.5">
-                      <div className="text-[11px] uppercase tracking-wide text-[#94a3b8]">
-                        X1 — Estimasi Pemakaian BB
-                      </div>
-                      <div className="text-[10px] text-[#94a3b8] -mt-0.5 mb-0.5">(dari transaksi × resep)</div>
-                      <div className="text-sm sm:text-base font-semibold">
-                        {usageSummary.x1.toLocaleString()}
-                      </div>
-                    </div>
-                    <div className="bg-[#f8fbff] rounded-lg p-2.5">
-                      <div className="text-[11px] uppercase tracking-wide text-[#94a3b8]">
-                        X2 — Pemakaian Aktual Stok
-                      </div>
-                      <div className="text-[10px] text-[#94a3b8] -mt-0.5 mb-0.5">(stok awal + masuk − stok akhir)</div>
-                      <div className="text-sm sm:text-base font-semibold">
-                        {usageSummary.x2.toLocaleString()}
-                      </div>
-                    </div>
-                    <div className="bg-[#f8fbff] rounded-lg p-2.5">
-                      <div className="text-[11px] uppercase tracking-wide text-[#94a3b8]">
-                        Selisih (X1 − X2)
-                      </div>
-                      <div
-                        className={`text-sm sm:text-base font-semibold ${
-                          usageSummary.selisih === 0
-                            ? "text-green-600"
-                            : usageSummary.selisih > 0
-                            ? "text-amber-600"
-                            : "text-red-600"
-                        }`}
-                      >
-                        {usageSummary.selisih.toLocaleString()}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-start gap-3 mt-1 mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs sm:text-sm font-medium text-black">
-                        Outlet:
-                      </span>
-                      <select
-                        className="border border-[#e5e7eb] rounded px-2 py-1 text-xs sm:text-sm bg-white min-w-[160px]"
-                        value={selectedOutletId ?? ""}
-                        onChange={(e) => setSelectedOutletId(e.target.value || null)}
-                      >
-                        <option value="">— Semua Outlet —</option>
-                        {outletOptions.map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {o.code ? `${o.code} - ${o.name}` : o.name}
-                          </option>
-                        ))}
-                      </select>
-                      {outletLoading && (
-                        <span className="text-[11px] text-[#9ca3af]">Memuat...</span>
-                      )}
-                      {outletError && !outletLoading && (
-                        <span className="text-[11px] text-red-500">Gagal muat outlet</span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs sm:text-sm font-medium text-black">
-                        Periode:
-                      </span>
-                      <select
-                        value={selectedUsageMonth}
-                        onChange={(e) => {
-                          const newMonth = e.target.value.padStart(2, "0");
-                          setUsageMonth(`${selectedUsageYear}-${newMonth}`);
-                        }}
-                        className="border border-[#e5e7eb] rounded px-2 py-1 text-xs sm:text-sm bg-white min-w-[120px]"
-                      >
-                        {usageMonthOptions.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={selectedUsageYear}
-                        onChange={(e) => {
-                          const newYear = e.target.value;
-                          const mm = selectedUsageMonth.padStart(2, "0");
-                          setUsageMonth(`${newYear}-${mm}`);
-                        }}
-                        className="border border-[#e5e7eb] rounded px-2 py-1 text-xs sm:text-sm bg-white min-w-[100px]"
-                      >
-                        {usageMonthYearOptions.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="flex items-center gap-2 ml-auto">
-                      <button
-                        onClick={handleExportUsageExcel}
-                        disabled={!usageRows.length}
-                        className="px-3 py-1.5 bg-green-600 text-white rounded text-xs sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        Download Excel
-                      </button>
-                    </div>
-                  </div>
-                  <div className="mt-2 overflow-x-auto">
-                    <table className="min-w-full text-xs sm:text-sm border border-[#e5e7eb] rounded-lg overflow-hidden">
-                      <thead className="bg-[#f8fafc] text-[#1e293b]">
-                        <tr>
-                          <th className="px-3 py-2 text-left font-semibold border-b">Bahan Baku</th>
-                          <th className="px-3 py-2 text-right font-semibold border-b">
-                            X1
-                            <div className="text-[10px] font-normal text-[#94a3b8]">Estimasi Pemakaian</div>
-                          </th>
-                          <th className="px-3 py-2 text-right font-semibold border-b">
-                            X2
-                            <div className="text-[10px] font-normal text-[#94a3b8]">Aktual Stok Bulanan</div>
-                          </th>
-                          <th className="px-3 py-2 text-right font-semibold border-b">Selisih (X1 − X2)</th>
-                          <th className="px-3 py-2 text-left font-semibold border-b">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {usageRows.map((row, idx) => {
+              {(usageRows.length > 0 || !usageLoading) && (
+                <div className="mt-2 overflow-x-auto">
+                  <table className="min-w-full text-xs sm:text-sm border border-[#e5e7eb] rounded-lg overflow-hidden">
+                    <thead className="bg-[#f8fafc] text-[#1e293b]">
+                      <tr>
+                        <th className="px-3 py-2 text-left font-semibold border-b">Outlet</th>
+                        <th className="px-3 py-2 text-left font-semibold border-b">Bahan Baku</th>
+                        <th className="px-3 py-2 text-right font-semibold border-b">
+                          X1
+                          <div className="text-[10px] font-normal text-[#94a3b8]">Est. Pemakaian (Formula)</div>
+                        </th>
+                        <th className="px-3 py-2 text-right font-semibold border-b">
+                          X2
+                          <div className="text-[10px] font-normal text-[#94a3b8]">Sisa Stok Estimasi</div>
+                        </th>
+                        <th className="px-3 py-2 text-right font-semibold border-b">
+                          Selisih
+                          <div className="text-[10px] font-normal text-[#94a3b8]">(X1 &minus; X2)</div>
+                        </th>
+                        <th className="px-3 py-2 text-center font-semibold border-b">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(() => {
+                        // Hitung rowspan per outlet
+                        const rowspanMap = new Map<number, number>();
+                        let i = 0;
+                        while (i < usageRows.length) {
+                          const outletName = usageRows[i].outlet_name;
+                          let count = 0;
+                          while (i + count < usageRows.length && usageRows[i + count].outlet_name === outletName) count++;
+                          rowspanMap.set(i, count);
+                          i += count;
+                        }
+
+                        return usageRows.map((row, idx) => {
                           const colorClass =
-                            row.selisih === 0
-                              ? "text-green-600"
-                              : row.selisih > 0
-                              ? "text-amber-600"
-                              : "text-red-600";
+                            row.selisih === 0 ? "text-green-600"
+                            : row.selisih > 0 ? "text-amber-600"
+                            : "text-red-600";
+                          const isNormal = row.selisih === 0;
+                          const span = rowspanMap.get(idx); // tidak undefined hanya jika ini baris pertama grup
+                          const isFirstInGroup = span !== undefined;
+
                           return (
-                            <tr key={idx} className="bg-white odd:bg-[#f9fafb]">
+                            <tr key={idx} className={`${isFirstInGroup && idx > 0 ? "border-t-2 border-[#e5e7eb]" : ""} bg-white odd:bg-[#f9fafb]`}>
+                              {isFirstInGroup && (
+                                <td
+                                  rowSpan={span}
+                                  className="px-3 py-1.5 border-b align-top text-[#374151] font-medium bg-[#f8fafc] border-r border-[#e5e7eb] min-w-[120px]"
+                                >
+                                  {row.outlet_name || "—"}
+                                </td>
+                              )}
                               <td className="px-3 py-1.5 border-b align-middle">
                                 <div className="flex items-center gap-1.5">
                                   <span>{row.item_name}</span>
@@ -1871,40 +2041,36 @@ export default function DashboardPage() {
                                 </div>
                               </td>
                               <td className="px-3 py-1.5 border-b text-right align-middle">
-                                {row.x1.toLocaleString()}
+                                {row.x1.toLocaleString("id-ID", { maximumFractionDigits: 3 })}
                               </td>
                               <td className="px-3 py-1.5 border-b text-right align-middle">
-                                {row.x2.toLocaleString()}
+                                {row.x2.toLocaleString("id-ID", { maximumFractionDigits: 3 })}
                               </td>
-                              <td
-                                className={`px-3 py-1.5 border-b text-right align-middle font-medium ${colorClass}`}
-                              >
-                                {row.selisih.toLocaleString()}
+                              <td className={`px-3 py-1.5 border-b text-right align-middle font-medium ${colorClass}`}>
+                                {row.selisih > 0 ? "+" : ""}{row.selisih.toLocaleString("id-ID", { maximumFractionDigits: 3 })}
                               </td>
-                              <td className="px-3 py-1.5 border-b align-middle">
-                                {row.status}
+                              <td className="px-3 py-1.5 border-b text-center align-middle">
+                                <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                                  isNormal
+                                    ? "bg-green-50 text-green-700 border border-green-200"
+                                    : "bg-red-50 text-red-700 border border-red-200"
+                                }`}>
+                                  {isNormal ? "Normal" : "Upnormal"}
+                                </span>
                               </td>
                             </tr>
                           );
-                        })}
-                        {usageRows.length === 0 && (
-                          <tr>
-                            <td
-                              colSpan={5}
-                              className="px-3 py-3 text-center text-[#64748b]"
-                            >
-                              Belum ada data selisih untuk outlet dan bulan ini.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  {!usageLoading && !usageError && !usageSummary && (
-                    <div className="text-xs sm:text-sm text-[#64748b]">
-                      Belum ada data selisih yang bisa ditampilkan.
-                    </div>
-                  )}
+                        });
+                      })()}
+                      {usageRows.length === 0 && !usageLoading && (
+                        <tr>
+                          <td colSpan={6} className="px-3 py-3 text-center text-[#64748b]">
+                            Belum ada data selisih untuk outlet ini.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
