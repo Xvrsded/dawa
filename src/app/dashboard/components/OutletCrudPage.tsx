@@ -311,6 +311,7 @@ export default function OutletCrudPage() {
         "No",
         "Kode Outlet",
         "Nama Outlet",
+        "Kategori Mitra",
         "Nama Penjaga Outlet",
         "No. WhatsApp Outlet",
         "Alamat Outlet",
@@ -318,6 +319,7 @@ export default function OutletCrudPage() {
         "Link Google Maps",
         "Latitude",
         "Longitude",
+        "Toleransi Jarak Absensi",
         "Jam Masuk (HH:MM)",
         "Jam Pulang (HH:MM)",
         "Username Akun Penjaga",
@@ -339,6 +341,7 @@ export default function OutletCrudPage() {
           index + 1,
           "",
           "",
+          "", // Kategori Mitra
           "",
           "",
           "",
@@ -346,6 +349,7 @@ export default function OutletCrudPage() {
           "",
           "",
           "",
+          "100", // Toleransi Jarak Absensi
           "15:00",
           "01:00",
           "",
@@ -371,23 +375,25 @@ export default function OutletCrudPage() {
       ];
 
       const baseWidths = [
-        { wch: 5 },
-        { wch: 12 },
-        { wch: 22 },
-        { wch: 22 },
-        { wch: 18 },
-        { wch: 30 },
-        { wch: 30 },
-        { wch: 35 },
-        { wch: 14 },
-        { wch: 14 },
-        { wch: 16 },
-        { wch: 16 },
-        { wch: 18 },
-        { wch: 22 },
-        { wch: 25 },
-        { wch: 18 },
-        { wch: 20 },
+        { wch: 5 },  // No
+        { wch: 12 }, // Kode Outlet
+        { wch: 22 }, // Nama Outlet
+        { wch: 25 }, // Kategori Mitra
+        { wch: 22 }, // Nama Penjaga Outlet
+        { wch: 18 }, // No. WhatsApp Outlet
+        { wch: 30 }, // Alamat Outlet
+        { wch: 30 }, // Alamat Rumah Penjaga
+        { wch: 35 }, // Link Google Maps
+        { wch: 14 }, // Latitude
+        { wch: 14 }, // Longitude
+        { wch: 25 }, // Toleransi Jarak Absensi
+        { wch: 16 }, // Jam Masuk
+        { wch: 16 }, // Jam Pulang
+        { wch: 18 }, // Username Akun Penjaga
+        { wch: 22 }, // Nama Lengkap Akun Penjaga
+        { wch: 25 }, // Email Akun Penjaga
+        { wch: 18 }, // No. WA Akun Penjaga
+        { wch: 20 }, // Password Akun Penjaga
       ];
       const ownerWidths = new Array(maxOwners).fill(null).flatMap(() => [{ wch: 20 }, { wch: 16 }]);
       worksheet["!cols"] = baseWidths.concat(ownerWidths);
@@ -471,6 +477,15 @@ export default function OutletCrudPage() {
           }
         }
 
+        // Handle multiple categories mapping by matching string to active outletCategories
+        const katMitraRaw = normalizedRow["kategorimitra"] || "";
+        let categoryIdsMapped: string[] = [];
+        if (katMitraRaw) {
+          const names = katMitraRaw.split(',').map((x: string) => x.trim().toLowerCase());
+          const matchedCats = outletCategories.filter(c => names.includes(c.name.toLowerCase()));
+          categoryIdsMapped = matchedCats.map(c => c.id);
+        }
+
         const payload: any = {
           code: normalizedRow["kodeoutlet"] || undefined,
           name: namaOutlet,
@@ -479,6 +494,8 @@ export default function OutletCrudPage() {
           latitude: latitude || null,
           longitude: longitude || null,
           mess_adress: normalizedRow["alamatrumahpenjaga"] || "",
+          gps_tolerance_meters: normalizedRow["toleransijarakabsensi"] ? Number(normalizedRow["toleransijarakabsensi"]) : null,
+          categoryIds: categoryIdsMapped,
           ownerNames: namaPemilikArray,
           ownerWas: waPemilikArray,
           keeperDisplayName: normalizedRow["namapenjagaoutlet"] || normalizedRow["namapenjaga"] || "",
@@ -623,6 +640,7 @@ export default function OutletCrudPage() {
       "No",
       "Kode Outlet",
       "Nama Outlet",
+      "Kategori Mitra",
       "Nama Penjaga Outlet",
       "No. WhatsApp Outlet",
       "Alamat Outlet",
@@ -630,6 +648,7 @@ export default function OutletCrudPage() {
       "Link Google Maps",
       "Latitude",
       "Longitude",
+      "Toleransi Jarak Absensi",
       "Jam Masuk (HH:MM)",
       "Jam Pulang (HH:MM)",
       "Username Akun Penjaga",
@@ -668,6 +687,7 @@ export default function OutletCrudPage() {
         index + 1,
         outlet.code || "",
         outlet.namaOutlet,
+        getOutletCategoryNames(outlet).join(", "),
         outlet.namaPenjaga,
         outlet.nomorWa,
         outlet.alamatOutlet,
@@ -675,6 +695,7 @@ export default function OutletCrudPage() {
         mapsLink,
         outlet.latitude,
         outlet.longitude,
+        outlet.gpsToleranceMeters,
         outlet.scheduleIn,
         outlet.scheduleOut,
         outlet.akunPenjagaUsername,
@@ -786,6 +807,7 @@ export default function OutletCrudPage() {
       { wch: 5 },  // No
       { wch: 12 }, // Kode Outlet
       { wch: 25 }, // Nama Outlet
+      { wch: 25 }, // Kategori Mitra
       { wch: 20 }, // Nama Penjaga Outlet
       { wch: 18 }, // No. WhatsApp Outlet
       { wch: 30 }, // Alamat Outlet
@@ -793,6 +815,7 @@ export default function OutletCrudPage() {
       { wch: 25 }, // Link Google Maps
       { wch: 12 }, // Latitude
       { wch: 12 }, // Longitude
+      { wch: 25 }, // Toleransi Jarak Absensi
       { wch: 15 }, // Jam Masuk
       { wch: 15 }, // Jam Pulang
       { wch: 20 }, // Username Akun
@@ -868,6 +891,7 @@ export default function OutletCrudPage() {
         index + 1,
         outlet.code || "-",
         outlet.namaOutlet,
+        getOutletCategoryNames(outlet).join(", ") || "-",
         keeperInfo,
         outlet.alamatOutlet,
         owners,
@@ -878,7 +902,7 @@ export default function OutletCrudPage() {
     // Add table using autoTable
     autoTable(doc, {
       startY: 30,
-      head: [['No', 'Kode', 'Nama Outlet', 'Penjaga', 'Alamat', 'Pemilik', 'Status']],
+      head: [['No', 'Kode', 'Nama Outlet', 'Kategori', 'Penjaga', 'Alamat', 'Pemilik', 'Status']],
       body: tableData,
       theme: 'grid',
       headStyles: {
@@ -897,11 +921,12 @@ export default function OutletCrudPage() {
       columnStyles: {
         0: { halign: 'center', cellWidth: 10 }, // No
         1: { halign: 'center', cellWidth: 20 }, // Kode
-        2: { cellWidth: 40 },                   // Nama Outlet
-        3: { cellWidth: 40 },                   // Penjaga
-        4: { cellWidth: 80 },                   // Alamat (Lebar biar muat banyak)
-        5: { cellWidth: 40 },                   // Pemilik
-        6: { halign: 'center', cellWidth: 20 }  // Status
+        2: { cellWidth: 35 },                   // Nama Outlet
+        3: { cellWidth: 25 },                   // Kategori Mitra
+        4: { cellWidth: 35 },                   // Penjaga
+        5: { cellWidth: 65 },                   // Alamat
+        6: { cellWidth: 35 },                   // Pemilik
+        7: { halign: 'center', cellWidth: 20 }  // Status
       },
       margin: { top: 30 },
       didDrawPage: function (data: any) {
@@ -1934,347 +1959,347 @@ export default function OutletCrudPage() {
           </div>
 
           <div className="bg-white rounded-lg border border-[#e6eef7] overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-[#1d2430]">Daftar Outlet</h3>
-          {selectedOutlets.length > 0 && (
-            <button
-              onClick={handleBulkDelete}
-              className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-            >
-              <TrashIcon className="w-4 h-4" />
-              <span>Hapus Terpilih ({selectedOutlets.length})</span>
-            </button>
-          )}
-        </div>
-        {/* Table for md+ */}
-        <div className="overflow-x-auto hidden md:block">
-          <table className="w-full">
-            <thead className="bg-[#f8fafc]">
-              <tr>
-                <th className="px-6 py-3 text-center w-12">
-                  <input
-                    type="checkbox"
-                    checked={filteredOutlets.length > 0 && selectedOutlets.length === filteredOutlets.length}
-                    onChange={handleSelectAll}
-                    className="w-4 h-4 text-[#1283e3] border-gray-300 rounded focus:ring-[#1283e3] cursor-pointer"
-                  />
-                </th>
-                <th
-                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
-                  onClick={() => handleSort("code")}
+            <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-[#1d2430]">Daftar Outlet</h3>
+              {selectedOutlets.length > 0 && (
+                <button
+                  onClick={handleBulkDelete}
+                  className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
                 >
-                  <div className="flex items-center gap-2">
-                    <span>No Outlet</span>
-                    <SortIcon active={sortKey === "code"} dir={sortDir} />
-                  </div>
-                </th>
-                <th
-                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
-                  onClick={() => handleSort("idUsername")}
-                >
-                  <div className="flex items-center gap-2">
-                    <span>ID Username</span>
-                    <SortIcon active={sortKey === "idUsername"} dir={sortDir} />
-                  </div>
-                </th>
-                <th
-                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
-                  onClick={() => handleSort("namaOutlet")}
-                >
-                  <div className="flex items-center gap-2">
-                    <span>Nama Outlet</span>
-                    <SortIcon active={sortKey === "namaOutlet"} dir={sortDir} />
-                  </div>
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Kategori Mitra</th>
-                <th
-                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
-                  onClick={() => handleSort("namaPenjaga")}
-                >
-                  <div className="flex items-center gap-2">
-                    <span>Nama Penjaga</span>
-                    <SortIcon active={sortKey === "namaPenjaga"} dir={sortDir} />
-                  </div>
-                </th>
-                <th
-                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
-                  onClick={() => handleSort("nomorWa")}
-                >
-                  <div className="flex items-center gap-2">
-                    <span>No. WhatsApp</span>
-                    <SortIcon active={sortKey === "nomorWa"} dir={sortDir} />
-                  </div>
-                </th>
-                <th
-                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
-                  onClick={() => handleSort("alamatOutlet")}
-                >
-                  <div className="flex items-center gap-2">
-                    <span>Alamat Outlet</span>
-                    <SortIcon active={sortKey === "alamatOutlet"} dir={sortDir} />
-                  </div>
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Pemilik</th>
-                <th
-                  className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
-                  onClick={() => handleSort("firstTransactionAt")}
-                >
-                  <div className="flex items-center gap-2">
-                    <span>Transaksi Pertama</span>
-                    <SortIcon active={sortKey === "firstTransactionAt"} dir={sortDir} />
-                  </div>
-                </th>
-                <th
-                  className="px-6 py-3 text-center text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
-                  onClick={() => handleSort("keeperIsActive")}
-                >
-                  <div className="flex items-center justify-center gap-2">
-                    <span>Status</span>
-                    <SortIcon active={sortKey === "keeperIsActive"} dir={sortDir} />
-                  </div>
-                </th>
-                <th className="px-6 py-3 text-center text-xs font-medium text-[#7a8190] uppercase tracking-wider">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-[#e6eef7]">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={13} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
-                </tr>
-              ) : filteredOutlets.length === 0 ? (
-                <tr>
-                  <td colSpan={13} className="px-6 py-6 text-center text-[#7a8190]">
-                    {hideNoFirstTransaction ? (
-                      <div className="flex flex-col items-center gap-2">
-                        <div>Tidak ada outlet yang cocok dengan filter saat ini.</div>
+                  <TrashIcon className="w-4 h-4" />
+                  <span>Hapus Terpilih ({selectedOutlets.length})</span>
+                </button>
+              )}
+            </div>
+            {/* Table for md+ */}
+            <div className="overflow-x-auto hidden md:block">
+              <table className="w-full">
+                <thead className="bg-[#f8fafc]">
+                  <tr>
+                    <th className="px-6 py-3 text-center w-12">
+                      <input
+                        type="checkbox"
+                        checked={filteredOutlets.length > 0 && selectedOutlets.length === filteredOutlets.length}
+                        onChange={handleSelectAll}
+                        className="w-4 h-4 text-[#1283e3] border-gray-300 rounded focus:ring-[#1283e3] cursor-pointer"
+                      />
+                    </th>
+                    <th
+                      className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                      onClick={() => handleSort("code")}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span>No Outlet</span>
+                        <SortIcon active={sortKey === "code"} dir={sortDir} />
+                      </div>
+                    </th>
+                    <th
+                      className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                      onClick={() => handleSort("idUsername")}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span>ID Username</span>
+                        <SortIcon active={sortKey === "idUsername"} dir={sortDir} />
+                      </div>
+                    </th>
+                    <th
+                      className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                      onClick={() => handleSort("namaOutlet")}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span>Nama Outlet</span>
+                        <SortIcon active={sortKey === "namaOutlet"} dir={sortDir} />
+                      </div>
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Kategori Mitra</th>
+                    <th
+                      className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                      onClick={() => handleSort("namaPenjaga")}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span>Nama Penjaga</span>
+                        <SortIcon active={sortKey === "namaPenjaga"} dir={sortDir} />
+                      </div>
+                    </th>
+                    <th
+                      className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                      onClick={() => handleSort("nomorWa")}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span>No. WhatsApp</span>
+                        <SortIcon active={sortKey === "nomorWa"} dir={sortDir} />
+                      </div>
+                    </th>
+                    <th
+                      className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                      onClick={() => handleSort("alamatOutlet")}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span>Alamat Outlet</span>
+                        <SortIcon active={sortKey === "alamatOutlet"} dir={sortDir} />
+                      </div>
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider">Pemilik</th>
+                    <th
+                      className="px-6 py-3 text-left text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                      onClick={() => handleSort("firstTransactionAt")}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span>Transaksi Pertama</span>
+                        <SortIcon active={sortKey === "firstTransactionAt"} dir={sortDir} />
+                      </div>
+                    </th>
+                    <th
+                      className="px-6 py-3 text-center text-xs font-medium text-[#7a8190] uppercase tracking-wider cursor-pointer select-none"
+                      onClick={() => handleSort("keeperIsActive")}
+                    >
+                      <div className="flex items-center justify-center gap-2">
+                        <span>Status</span>
+                        <SortIcon active={sortKey === "keeperIsActive"} dir={sortDir} />
+                      </div>
+                    </th>
+                    <th className="px-6 py-3 text-center text-xs font-medium text-[#7a8190] uppercase tracking-wider">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-[#e6eef7]">
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={13} className="px-6 py-6 text-center text-[#7a8190]">Memuat data...</td>
+                    </tr>
+                  ) : filteredOutlets.length === 0 ? (
+                    <tr>
+                      <td colSpan={13} className="px-6 py-6 text-center text-[#7a8190]">
+                        {hideNoFirstTransaction ? (
+                          <div className="flex flex-col items-center gap-2">
+                            <div>Tidak ada outlet yang cocok dengan filter saat ini.</div>
+                            <button
+                              type="button"
+                              className="px-3 py-1.5 rounded-md bg-[#1283e3] text-white text-xs font-semibold hover:bg-[#0f6bb8]"
+                              onClick={() => setHideNoFirstTransaction(false)}
+                            >
+                              Tampilkan semua outlet
+                            </button>
+                          </div>
+                        ) : (
+                          "Tidak ada data outlet"
+                        )}
+                      </td>
+                    </tr>
+                  ) : paginatedOutlets.map((outlet, index) => (
+                    <tr key={outlet.id} className="hover:bg-[#f8fafc]">
+                      <td className="px-6 py-4 text-center">
+                        <input
+                          type="checkbox"
+                          checked={selectedOutlets.includes(outlet.id)}
+                          onChange={() => handleSelectOutlet(outlet.id)}
+                          className="w-4 h-4 text-[#1283e3] border-gray-300 rounded focus:ring-[#1283e3] cursor-pointer"
+                        />
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">
+                        {outlet.code && String(outlet.code).trim().length > 0
+                          ? outlet.code
+                          : String(startIndex + index + 1).padStart(3, "0")}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">{outlet.idUsername}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-[#1d2430]">{outlet.namaOutlet}</td>
+                      <td className="px-6 py-4 text-sm text-[#1d2430]">
+                        <div className="flex flex-wrap gap-1">
+                          {getOutletCategoryNames(outlet).length === 0 ? (
+                            <span className="text-xs text-[#7a8190]">-</span>
+                          ) : (
+                            getOutletCategoryNames(outlet).map((name, i) => (
+                              <span key={i} className="inline-flex px-2 py-1 text-xs bg-purple-100 text-purple-800 rounded">
+                                {name}
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1d2430]">{outlet.namaPenjaga}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1d2430]">{outlet.nomorWa}</td>
+                      <td className="px-6 py-4 text-sm text-[#1d2430] max-w-xs truncate">{outlet.alamatOutlet}</td>
+                      <td className="px-6 py-4 text-sm text-[#1d2430]">
+                        <div className="flex flex-wrap gap-1">
+                          {outlet.namaPemilik.map((pemilik, index) => (
+                            <span key={index} className="inline-flex px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">{pemilik}</span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1d2430]">
+                        {outlet.firstTransactionAt
+                          ? new Date(outlet.firstTransactionAt).toLocaleDateString("id-ID", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })
+                          : "-"}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center text-sm">
                         <button
                           type="button"
-                          className="px-3 py-1.5 rounded-md bg-[#1283e3] text-white text-xs font-semibold hover:bg-[#0f6bb8]"
-                          onClick={() => setHideNoFirstTransaction(false)}
+                          onClick={() => handleToggleActive(outlet)}
+                          disabled={!outlet.keeperUserId || deletingId === outlet.id || togglingId === outlet.id}
+                          className={`px-3 py-1.5 text-xs rounded border ${outlet.keeperIsActive !== false ? 'border-green-400 text-green-700 bg-green-50' : 'border-yellow-500 text-yellow-700 bg-yellow-50'}`}
                         >
-                          Tampilkan semua outlet
+                          {outlet.keeperIsActive !== false ? 'Aktif' : 'Nonaktif'}
                         </button>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1283e3]">
+                        <div className="flex items-center gap-2">
+                          <button onClick={() => handleEdit(outlet)} className="hover:underline flex items-center gap-1">
+                            <EditIcon className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                          <button onClick={() => handleDelete(outlet.id)} className="hover:underline text-red-600 flex items-center gap-1" disabled={deletingId === outlet.id || togglingId === outlet.id}>
+                            <TrashIcon className="w-3 h-3" />
+                            <span>Hapus</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {/* Cards for mobile */}
+            <div className="md:hidden divide-y divide-[#e6eef7]">
+              {paginatedOutlets.map((outlet) => (
+                <div key={outlet.id} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[#1d2430]">{outlet.namaOutlet}</div>
+                      <div className="text-sm text-[#7a8190]">
+                        Kategori:{" "}
+                        {(() => {
+                          const names = getOutletCategoryNames(outlet);
+                          return names.length ? names.join(", ") : "-";
+                        })()}
                       </div>
-                    ) : (
-                      "Tidak ada data outlet"
-                    )}
-                  </td>
-                </tr>
-              ) : paginatedOutlets.map((outlet, index) => (
-                <tr key={outlet.id} className="hover:bg-[#f8fafc]">
-                  <td className="px-6 py-4 text-center">
-                    <input
-                      type="checkbox"
-                      checked={selectedOutlets.includes(outlet.id)}
-                      onChange={() => handleSelectOutlet(outlet.id)}
-                      className="w-4 h-4 text-[#1283e3] border-gray-300 rounded focus:ring-[#1283e3] cursor-pointer"
-                    />
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">
-                    {outlet.code && String(outlet.code).trim().length > 0
-                      ? outlet.code
-                      : String(startIndex + index + 1).padStart(3, "0")}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-xs text-[#1d2430]">{outlet.idUsername}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-[#1d2430]">{outlet.namaOutlet}</td>
-                  <td className="px-6 py-4 text-sm text-[#1d2430]">
-                    <div className="flex flex-wrap gap-1">
-                      {getOutletCategoryNames(outlet).length === 0 ? (
-                        <span className="text-xs text-[#7a8190]">-</span>
-                      ) : (
-                        getOutletCategoryNames(outlet).map((name, i) => (
-                          <span key={i} className="inline-flex px-2 py-1 text-xs bg-purple-100 text-purple-800 rounded">
-                            {name}
-                          </span>
-                        ))
-                      )}
+                      <div className="text-sm text-[#7a8190]">Penjaga: {outlet.namaPenjaga}</div>
+                      <div className="text-sm text-[#7a8190]">WA: {outlet.nomorWa}</div>
+                      <div className="text-sm text-[#7a8190]">
+                        Transaksi Pertama:{" "}
+                        {outlet.firstTransactionAt
+                          ? new Date(outlet.firstTransactionAt).toLocaleDateString("id-ID", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })
+                          : "-"}
+                      </div>
                     </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1d2430]">{outlet.namaPenjaga}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1d2430]">{outlet.nomorWa}</td>
-                  <td className="px-6 py-4 text-sm text-[#1d2430] max-w-xs truncate">{outlet.alamatOutlet}</td>
-                  <td className="px-6 py-4 text-sm text-[#1d2430]">
-                    <div className="flex flex-wrap gap-1">
-                      {outlet.namaPemilik.map((pemilik, index) => (
-                        <span key={index} className="inline-flex px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">{pemilik}</span>
-                      ))}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button onClick={() => handleEdit(outlet)} className="px-3 py-1.5 text-xs rounded bg-[#e7f3ff] text-[#1283e3]">Edit</button>
+                      <button onClick={() => handleDelete(outlet.id)} className="px-3 py-1.5 text-xs rounded bg-red-50 text-red-600" disabled={deletingId === outlet.id || togglingId === outlet.id}>Hapus</button>
                     </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1d2430]">
-                    {outlet.firstTransactionAt
-                      ? new Date(outlet.firstTransactionAt).toLocaleDateString("id-ID", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })
-                      : "-"}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-center text-sm">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleActive(outlet)}
-                      disabled={!outlet.keeperUserId || deletingId === outlet.id || togglingId === outlet.id}
-                      className={`px-3 py-1.5 text-xs rounded border ${outlet.keeperIsActive !== false ? 'border-green-400 text-green-700 bg-green-50' : 'border-yellow-500 text-yellow-700 bg-yellow-50'}`}
-                    >
-                      {outlet.keeperIsActive !== false ? 'Aktif' : 'Nonaktif'}
-                    </button>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1283e3]">
-                    <div className="flex items-center gap-2">
-                      <button onClick={() => handleEdit(outlet)} className="hover:underline flex items-center gap-1">
-                        <EditIcon className="w-3 h-3" />
-                        <span>Edit</span>
-                      </button>
-                      <button onClick={() => handleDelete(outlet.id)} className="hover:underline text-red-600 flex items-center gap-1" disabled={deletingId === outlet.id || togglingId === outlet.id}>
-                        <TrashIcon className="w-3 h-3" />
-                        <span>Hapus</span>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                  </div>
+                  <div className="mt-2 text-sm text-[#1d2430]">{outlet.alamatOutlet}</div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {outlet.namaPemilik.map((pemilik, i) => (
+                      <span key={i} className="inline-flex px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">{pemilik}</span>
+                    ))}
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
-        {/* Cards for mobile */}
-        <div className="md:hidden divide-y divide-[#e6eef7]">
-          {paginatedOutlets.map((outlet) => (
-            <div key={outlet.id} className="p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="font-semibold text-[#1d2430]">{outlet.namaOutlet}</div>
-                  <div className="text-sm text-[#7a8190]">
-                    Kategori:{" "}
-                    {(() => {
-                      const names = getOutletCategoryNames(outlet);
-                      return names.length ? names.join(", ") : "-";
-                    })()}
-                  </div>
-                  <div className="text-sm text-[#7a8190]">Penjaga: {outlet.namaPenjaga}</div>
-                  <div className="text-sm text-[#7a8190]">WA: {outlet.nomorWa}</div>
-                  <div className="text-sm text-[#7a8190]">
-                    Transaksi Pertama:{" "}
-                    {outlet.firstTransactionAt
-                      ? new Date(outlet.firstTransactionAt).toLocaleDateString("id-ID", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })
-                      : "-"}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button onClick={() => handleEdit(outlet)} className="px-3 py-1.5 text-xs rounded bg-[#e7f3ff] text-[#1283e3]">Edit</button>
-                  <button onClick={() => handleDelete(outlet.id)} className="px-3 py-1.5 text-xs rounded bg-red-50 text-red-600" disabled={deletingId === outlet.id || togglingId === outlet.id}>Hapus</button>
-                </div>
-              </div>
-              <div className="mt-2 text-sm text-[#1d2430]">{outlet.alamatOutlet}</div>
-              <div className="mt-2 flex flex-wrap gap-1">
-                {outlet.namaPemilik.map((pemilik, i) => (
-                  <span key={i} className="inline-flex px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">{pemilik}</span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Pagination Controls */}
-        {filteredOutlets.length > 0 && (
-          <div className="px-6 py-4 border-t border-[#e6eef7] flex flex-col sm:flex-row items-center justify-between gap-4">
-            {/* Info and Items Per Page */}
-            <div className="flex flex-col sm:flex-row items-center gap-4 text-sm text-[#7a8190]">
-              <div>
-                Menampilkan {startIndex + 1} - {Math.min(endIndex, filteredOutlets.length)} dari {filteredOutlets.length} outlet
-              </div>
-              <div className="flex items-center gap-2">
-                <label htmlFor="itemsPerPage" className="whitespace-nowrap">Per halaman:</label>
-                <select
-                  id="itemsPerPage"
-                  value={itemsPerPage}
-                  onChange={(e) => {
-                    setItemsPerPage(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
-                  className="px-3 py-1.5 border border-[#e6eef7] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-                >
-                  <option value={10}>10</option>
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
-              </div>
             </div>
 
-            {/* Page Navigation */}
-            <div className="flex items-center gap-2">
-              {/* First Page */}
-              <button
-                onClick={() => setCurrentPage(1)}
-                disabled={currentPage === 1}
-                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                title="Halaman Pertama"
-              >
-                ««
-              </button>
-
-              {/* Previous Page */}
-              <button
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                disabled={currentPage === 1}
-                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                title="Halaman Sebelumnya"
-              >
-                «
-              </button>
-
-              {/* Page Numbers */}
-              <div className="hidden sm:flex items-center gap-2">
-                {getPageNumbers().map((page, idx) => (
-                  page === '...' ? (
-                    <span key={`ellipsis-${idx}`} className="px-2 text-[#7a8190]">...</span>
-                  ) : (
-                    <button
-                      key={page}
-                      onClick={() => setCurrentPage(page as number)}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${currentPage === page
-                        ? 'bg-[#1283e3] text-white'
-                        : 'border border-[#e6eef7] text-[#1d2430] hover:bg-[#f8fafc]'
-                        }`}
+            {/* Pagination Controls */}
+            {filteredOutlets.length > 0 && (
+              <div className="px-6 py-4 border-t border-[#e6eef7] flex flex-col sm:flex-row items-center justify-between gap-4">
+                {/* Info and Items Per Page */}
+                <div className="flex flex-col sm:flex-row items-center gap-4 text-sm text-[#7a8190]">
+                  <div>
+                    Menampilkan {startIndex + 1} - {Math.min(endIndex, filteredOutlets.length)} dari {filteredOutlets.length} outlet
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="itemsPerPage" className="whitespace-nowrap">Per halaman:</label>
+                    <select
+                      id="itemsPerPage"
+                      value={itemsPerPage}
+                      onChange={(e) => {
+                        setItemsPerPage(Number(e.target.value));
+                        setCurrentPage(1);
+                      }}
+                      className="px-3 py-1.5 border border-[#e6eef7] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     >
-                      {page}
-                    </button>
-                  )
-                ))}
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                      <option value={100}>100</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Page Navigation */}
+                <div className="flex items-center gap-2">
+                  {/* First Page */}
+                  <button
+                    onClick={() => setCurrentPage(1)}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    title="Halaman Pertama"
+                  >
+                    ««
+                  </button>
+
+                  {/* Previous Page */}
+                  <button
+                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    title="Halaman Sebelumnya"
+                  >
+                    «
+                  </button>
+
+                  {/* Page Numbers */}
+                  <div className="hidden sm:flex items-center gap-2">
+                    {getPageNumbers().map((page, idx) => (
+                      page === '...' ? (
+                        <span key={`ellipsis-${idx}`} className="px-2 text-[#7a8190]">...</span>
+                      ) : (
+                        <button
+                          key={page}
+                          onClick={() => setCurrentPage(page as number)}
+                          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${currentPage === page
+                            ? 'bg-[#1283e3] text-white'
+                            : 'border border-[#e6eef7] text-[#1d2430] hover:bg-[#f8fafc]'
+                            }`}
+                        >
+                          {page}
+                        </button>
+                      )
+                    ))}
+                  </div>
+
+                  {/* Mobile: Current Page Display */}
+                  <div className="sm:hidden px-3 py-1.5 text-sm font-medium text-[#1d2430]">
+                    {currentPage} / {totalPages}
+                  </div>
+
+                  {/* Next Page */}
+                  <button
+                    onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                    disabled={currentPage === totalPages}
+                    className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    title="Halaman Berikutnya"
+                  >
+                    »
+                  </button>
+
+                  {/* Last Page */}
+                  <button
+                    onClick={() => setCurrentPage(totalPages)}
+                    disabled={currentPage === totalPages}
+                    className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    title="Halaman Terakhir"
+                  >
+                    »»
+                  </button>
+                </div>
               </div>
-
-              {/* Mobile: Current Page Display */}
-              <div className="sm:hidden px-3 py-1.5 text-sm font-medium text-[#1d2430]">
-                {currentPage} / {totalPages}
-              </div>
-
-              {/* Next Page */}
-              <button
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                disabled={currentPage === totalPages}
-                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                title="Halaman Berikutnya"
-              >
-                »
-              </button>
-
-              {/* Last Page */}
-              <button
-                onClick={() => setCurrentPage(totalPages)}
-                disabled={currentPage === totalPages}
-                className="px-3 py-1.5 rounded-lg border border-[#e6eef7] text-sm font-medium text-[#1d2430] hover:bg-[#f8fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                title="Halaman Terakhir"
-              >
-                »»
-              </button>
-            </div>
+            )}
           </div>
-        )}
-      </div>
         </>
       )}
 
@@ -2730,7 +2755,7 @@ export default function OutletCrudPage() {
                                   return next;
                                 });
                               })
-                              .catch(() => {})
+                              .catch(() => { })
                               .finally(() => {
                                 setIsResolvingMapsShortlink(false);
                               });
