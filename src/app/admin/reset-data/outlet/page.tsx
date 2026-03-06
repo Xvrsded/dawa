@@ -109,7 +109,7 @@ export default function ResetDataOutletPage() {
           <div className="font-semibold text-gray-800">Reset Data Outlet</div>
 
           <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-            <input
+            <input autoComplete="off" 
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);

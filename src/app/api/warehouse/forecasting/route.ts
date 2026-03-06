@@ -41,18 +41,8 @@ export async function GET(req: NextRequest) {
       return n;
     })();
 
-    // Tentukan warehouse utama milik user ini
-    const primaryWarehouseId = await getPrimaryWarehouseIdForUser(user.id);
-    if (!primaryWarehouseId) {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            "User belum dikonfigurasi di warehouse_admin, sehingga tidak ada gudang yang bisa diakses.",
-        },
-        { status: 400 }
-      );
-    }
+    // Semua query di bawah hanya menggunakan outlet_id parameter dari request —
+    // tidak butuh scope warehouse khusus, sehingga owner/admin juga bisa mengakses.
 
     // =========================
     // 1) DATA OUTLET (UNTUK FILTER + TOTAL OUTLET AKTIF)

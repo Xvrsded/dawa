@@ -27,6 +27,15 @@ export default function HapusHistoriTransaksiWhPage() {
   const [showConfirmReset, setShowConfirmReset] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  // Password modal untuk hapus per baris
+  const [deleteTargetRow, setDeleteTargetRow] = useState<OutletSaleRow | null>(null);
+  const [adminPassword, setAdminPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSubmitting, setPasswordSubmitting] = useState(false);
+
+  // Password untuk reset semua
+  const [resetPassword, setResetPassword] = useState("");
+
   const formatDateTimeID = (value: string | null) => {
     if (!value) return "-";
     const d = new Date(value);
@@ -90,18 +99,23 @@ export default function HapusHistoriTransaksiWhPage() {
     }
   };
 
-  const handleDeleteRow = async (row: OutletSaleRow) => {
-    const ok = window.confirm("Yakin ingin menghapus transaksi ini?");
-    if (!ok) return;
+  const handleDeleteRow = (row: OutletSaleRow) => {
+    // Buka modal password, simpan target row
+    setDeleteTargetRow(row);
+    setAdminPassword("");
+    setPasswordError(null);
+  };
 
-    setDeletingId(row.id);
-    setSubmitError(null);
+  const handleConfirmDeleteRow = async () => {
+    if (!deleteTargetRow || !adminPassword) return;
+    setPasswordSubmitting(true);
+    setPasswordError(null);
 
     try {
       const res = await fetch("/api/warehouse/delete-transaction", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: row.id }),
+        body: JSON.stringify({ id: deleteTargetRow.id, password: adminPassword }),
       });
 
       const json = await res.json().catch(() => ({}));
@@ -109,12 +123,13 @@ export default function HapusHistoriTransaksiWhPage() {
         throw new Error(json?.message || json?.error || "Gagal menghapus transaksi WH");
       }
 
-      setRows((prev) => prev.filter((r) => r.id !== row.id));
+      setRows((prev) => prev.filter((r) => r.id !== deleteTargetRow.id));
+      setDeleteTargetRow(null);
+      setAdminPassword("");
     } catch (err: any) {
-      console.error("Error hapus transaksi WH (per baris):", err);
-      setSubmitError(err?.message || "Terjadi kesalahan saat menghapus transaksi WH");
+      setPasswordError(err?.message || "Terjadi kesalahan saat menghapus");
     } finally {
-      setDeletingId(null);
+      setPasswordSubmitting(false);
     }
   };
 
@@ -123,10 +138,14 @@ export default function HapusHistoriTransaksiWhPage() {
   }, []);
 
   const handleReset = () => {
+    setResetPassword("");
+    setSubmitError(null);
+    setSubmitSuccess(null);
     setShowConfirmReset(true);
   };
 
   const handleConfirmReset = async () => {
+    if (!resetPassword) return;
     setSubmitting(true);
     setSubmitError(null);
     setSubmitSuccess(null);
@@ -135,7 +154,7 @@ export default function HapusHistoriTransaksiWhPage() {
       const res = await fetch("/api/warehouse/reset-transaction-history", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ password: resetPassword }),
       });
 
       const json = await res.json().catch(() => ({}));
@@ -145,6 +164,7 @@ export default function HapusHistoriTransaksiWhPage() {
 
       setSubmitSuccess("Histori transaksi warehouse ke outlet berhasil di-reset.");
       setShowConfirmReset(false);
+      setResetPassword("");
       await fetchWarehouseSales();
     } catch (err: any) {
       console.error("Error reset histori transaksi WH:", err);
@@ -259,37 +279,103 @@ export default function HapusHistoriTransaksiWhPage() {
           </div>
         )}
 
-        {/* Popup konfirmasi reset */}
+        {/* Modal password untuk hapus per baris */}
+        {deleteTargetRow && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            onClick={() => { if (!passwordSubmitting) { setDeleteTargetRow(null); setAdminPassword(""); } }}
+          >
+            <div
+              className="w-full max-w-sm bg-white rounded-xl shadow-xl p-6"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 className="text-base font-bold text-gray-900 mb-1">Konfirmasi Hapus Transaksi</h2>
+              <p className="text-sm text-gray-500 mb-4">
+                Outlet: <strong>{deleteTargetRow.outletName}</strong> — {deleteTargetRow.waktu}
+              </p>
+              <label className="text-sm font-semibold text-gray-800">Password Akun Login</label>
+              <input autoComplete="new-password" 
+                type="password"
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Masukkan password akun yang sedang login..."
+                autoFocus
+              />
+              {passwordError && (
+                <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {passwordError}
+                </div>
+              )}
+              <div className="mt-5 flex justify-end gap-3">
+                <button
+                  onClick={() => { setDeleteTargetRow(null); setAdminPassword(""); }}
+                  disabled={passwordSubmitting}
+                  className="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  onClick={handleConfirmDeleteRow}
+                  disabled={passwordSubmitting || !adminPassword}
+                  className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm disabled:opacity-50"
+                >
+                  {passwordSubmitting ? "Menghapus..." : "Ya, Hapus"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Popup konfirmasi reset semua */}
         {showConfirmReset && (
           <div
             className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
-            onClick={() => setShowConfirmReset(false)}
+            onClick={() => { if (!submitting) setShowConfirmReset(false); }}
           >
             <div
               className="w-full max-w-sm bg-white rounded-lg shadow-lg p-4 sm:p-6 relative"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="mb-6">
+              <div className="mb-4">
                 <h2 className="text-base sm:text-lg font-semibold text-gray-900 text-center">
-                  Yakin ingin reset?
+                  Konfirmasi Reset Semua Histori
                 </h2>
+                <p className="text-sm text-gray-500 text-center mt-1">Total: <strong>{rows.length}</strong> data akan dihapus</p>
               </div>
 
-              <div className="flex justify-between items-center mt-4">
+              <label className="text-sm font-semibold text-gray-800">Password Akun Login</label>
+              <input autoComplete="new-password" 
+                type="password"
+                value={resetPassword}
+                onChange={(e) => setResetPassword(e.target.value)}
+                className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                placeholder="Masukkan password akun yang sedang login..."
+                autoFocus
+              />
+
+              {submitError && (
+                <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {submitError}
+                </div>
+              )}
+
+              <div className="flex justify-between items-center mt-5">
                 <button
                   type="button"
                   onClick={() => setShowConfirmReset(false)}
-                  className="px-3 py-1.5 rounded-md border border-gray-300 text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-100 cursor-pointer"
+                  disabled={submitting}
+                  className="px-3 py-1.5 rounded-md border border-gray-300 text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-100 cursor-pointer disabled:opacity-50"
                 >
                   Batal
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmReset}
-                  disabled={submitting}
+                  disabled={submitting || !resetPassword}
                   className="inline-flex items-center justify-center rounded-md bg-red-600 px-3 py-1.5 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  {submitting ? "Memproses..." : "Iya"}
+                  {submitting ? "Memproses..." : "Iya, Reset"}
                 </button>
               </div>
             </div>

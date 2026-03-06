@@ -49,6 +49,7 @@ export default function UserPage() {
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletePassword, setDeletePassword] = useState("");
   const [originalEditData, setOriginalEditData] = useState<any | null>(null);
 
   const [showLimitModal, setShowLimitModal] = useState(false);
@@ -1023,6 +1024,7 @@ export default function UserPage() {
                               onClick={() => {
                                 if (u.role_name === "superadmin") return; // Cegah klik
                                 setSelectedUser(u);
+                                setDeletePassword("");
                                 setShowDeleteConfirm(true);
                               }}
                               disabled={u.role_name === "super admin"} // disable jika superadmin
@@ -1913,9 +1915,46 @@ export default function UserPage() {
         {showDeleteConfirm && selectedUser && (
           <div className="fixed inset-0 z-[10005] flex items-center justify-center bg-black/50">
             <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md text-gray-800">
-              <p className="text-base">
-                Apakah Anda Yakin ingin Menghapus Data Ini?
+              <p className="text-base font-semibold mb-2">Konfirmasi Hapus</p>
+              <p className="text-sm text-gray-600 mb-4">
+                Apakah Anda Yakin ingin Menghapus Data Ini? Data yang dihapus tidak dapat dikembalikan.
               </p>
+              {deleteError && (
+                <div className="mb-4 bg-red-50 text-red-600 text-sm p-3 rounded-lg border border-red-200">
+                  {deleteError}
+                </div>
+              )}
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Verifikasi Password Super Admin <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <span className="absolute inset-y-0 left-0 flex items-center pl-3">
+                    <svg
+                      className="w-5 h-5 text-gray-400"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                      />
+                    </svg>
+                  </span>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    name="deleteAuthPwd"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-300 rounded-lg text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    placeholder="Masukkan password admin..."
+                  />
+                </div>
+              </div>
               <div className="mt-6 flex justify-end gap-3">
                 <button
                   onClick={() => {
@@ -1923,6 +1962,7 @@ export default function UserPage() {
                     setSelectedUser(null);
                     setDeleteError(null);
                     setDeleteMessage(null);
+                    setDeletePassword("");
                   }}
                   className="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm"
                 >
@@ -1936,6 +1976,10 @@ export default function UserPage() {
                       setDeleteError(null);
                       setDeleteMessage(null);
                       // global overlay style: use submitSuccess/submitError pattern via temporary submitting flag
+                      if (!deletePassword) {
+                        setDeleteError("Password verifikasi wajib diisi");
+                        return;
+                      }
                       setSubmitting(true);
                       setSubmitSuccess("Menghapus Data...");
                       const res = await fetch(
@@ -1944,10 +1988,12 @@ export default function UserPage() {
                         )}`,
                         {
                           method: "DELETE",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ password: deletePassword })
                         }
                       );
-                      const json = await res.json();
-                      if (!json?.success)
+                      const json = await res.json().catch(() => ({}));
+                      if (!res.ok || !json?.success)
                         throw new Error(json?.message || "Data Gagal di Hapus");
                       setSubmitSuccess("Data Berhasil di Hapus!");
                       setPage(1);
@@ -1956,9 +2002,12 @@ export default function UserPage() {
                         setShowDeleteConfirm(false);
                         setSelectedUser(null);
                         setSubmitSuccess(null);
+                        setDeletePassword("");
                       }, 1500);
                     } catch (e: any) {
-                      setSubmitError(e?.message || "Data Gagal di Hapus");
+                      setDeleteError(e?.message || "Data Gagal di Hapus");
+                      setSubmitError(null); 
+                      // If making request failed globally, we can setSubmitError, but deleteError renders in modal inline
                     } finally {
                       setDeleteLoading(false);
                       setSubmitting(false);

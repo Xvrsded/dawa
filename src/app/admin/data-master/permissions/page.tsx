@@ -35,6 +35,11 @@ export default function PermissionsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [saveConfirm, setSaveConfirm] = useState<{
+    show: boolean;
+    password: string;
+    passwordError?: string;
+  }>({ show: false, password: "" });
   const superAdminRoleIds = useMemo(
     () =>
       roles
@@ -156,13 +161,24 @@ export default function PermissionsPage() {
     );
   };
 
-  const handleSave = async () => {
+  const handleSaveClick = () => {
     if (!isDirty) return;
+    setSaveConfirm({ show: true, password: "", passwordError: "" });
+  };
+
+  const handleConfirmSave = async () => {
+    if (!saveConfirm.password) {
+      setSaveConfirm(prev => ({ ...prev, passwordError: "Password verifikasi wajib diisi!" }));
+      return;
+    }
+    
     setIsSaving(true);
+    setSaveConfirm(prev => ({ ...prev, show: false }));
     setErrorMessage(null);
     setSuccessMessage(null);
     try {
       const payload = {
+        password: saveConfirm.password,
         permissions: permissionRows.map((permission) => ({
           id: permission.id,
           roles: roles.map((role) => ({
@@ -199,6 +215,7 @@ export default function PermissionsPage() {
       setErrorMessage(error.message ?? "Gagal menyimpan data");
     } finally {
       setIsSaving(false);
+      setSaveConfirm({ show: false, password: "" });
     }
   };
 
@@ -376,7 +393,7 @@ export default function PermissionsPage() {
               : "Semua Perubahan Telah Tersimpan."}
           </div>
           <button
-            onClick={handleSave}
+            onClick={handleSaveClick}
             disabled={!isDirty || isSaving || isLoading}
             className={`px-6 py-2 rounded-lg text-sm font-semibold transition-colors ${
               !isDirty || isSaving || isLoading
@@ -388,6 +405,69 @@ export default function PermissionsPage() {
           </button>
         </div>
       </div>
+
+      {/* Save Confirm Modal */}
+      {saveConfirm.show && (
+        <div className="fixed inset-0 z-[10005] flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md text-gray-800 flex flex-col">
+            <h3 className="text-lg font-semibold text-gray-800 mb-4">
+              Konfirmasi Simpan Permissions
+            </h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Apakah Anda Yakin Ingin Menyimpan Perubahan Hak Akses?
+            </p>
+            {saveConfirm.passwordError && (
+              <div className="mb-4 bg-red-50 text-red-600 text-sm p-3 rounded-lg border border-red-200">
+                {saveConfirm.passwordError}
+              </div>
+            )}
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Verifikasi Password Super Admin <span className="text-red-500">*</span>
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 flex items-center pl-3">
+                  <svg
+                    className="w-5 h-5 text-gray-400"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                    />
+                  </svg>
+                </span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={saveConfirm.password}
+                  onChange={(e) => setSaveConfirm(prev => ({ ...prev, password: e.target.value, passwordError: "" }))}
+                  className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-300 rounded-lg text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  placeholder="Masukkan password admin..."
+                />
+              </div>
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={() => setSaveConfirm({ show: false, password: "", passwordError: "" })}
+                className="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800"
+              >
+                Batal
+              </button>
+              <button
+                onClick={handleConfirmSave}
+                className="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white"
+              >
+                Simpan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -187,19 +187,33 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const url = new URL(req.url);
-    const idParam = url.searchParams.get("id");
+    // Read body first (password + ids)
+    const body = await req.json().catch(() => ({}));
+    const password = typeof body?.password === "string" ? body.password : "";
+
+    if (!password) {
+      return NextResponse.json(
+        { error: "password is required" },
+        { status: 400 }
+      );
+    }
+
+    const dbUser = await findUserById(user.id);
+    if (!dbUser) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    const ok = await verifyPasswordBcrypt(password, dbUser.password);
+    if (!ok) {
+      return NextResponse.json({ error: "Password salah" }, { status: 401 });
+    }
 
     let idsToDelete: string[] = [];
 
-    if (idParam) {
-      idsToDelete = [idParam];
-    } else {
-      // Try to read JSON body for bulk delete
-      const body = await req.json().catch(() => ({}));
-      if (Array.isArray(body?.ids) && body.ids.length > 0) {
-        idsToDelete = body.ids;
-      }
+    if (typeof body?.id === "string" && body.id) {
+      idsToDelete = [body.id];
+    } else if (Array.isArray(body?.ids) && body.ids.length > 0) {
+      idsToDelete = body.ids;
     }
 
     if (idsToDelete.length === 0) {
@@ -208,8 +222,7 @@ export async function DELETE(req: NextRequest) {
 
     await client.query("BEGIN");
 
-    // Delete transaction items items first
-    // Use ANY($1) for array handling
+    // Delete transaction items first due to foreign key constraints
     await client.query(`DELETE FROM transaction_item WHERE transaction_id = ANY($1)`, [idsToDelete]);
 
     // Then delete transactions
@@ -217,8 +230,6 @@ export async function DELETE(req: NextRequest) {
 
     if (res.rowCount === 0) {
       await client.query("ROLLBACK");
-      // If single ID was requested and not found, return 404. For bulk, return success with 0 deleted? 
-      // Let's stick to success: true for bulk even if 0 found (idempotent).
       if (idsToDelete.length === 1) {
         return NextResponse.json({ error: "Transaction not found" }, { status: 404 });
       }

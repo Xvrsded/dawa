@@ -584,12 +584,38 @@ export async function PUT(req: NextRequest) {
     if (!id) return NextResponse.json({ success: false, message: "id wajib diisi" }, { status: 400 });
 
     const body = await req.json();
+    const { adminPassword, ...updateData } = body || {};
+
     const { user, error } = await readAuthFromRequestPerUserAsync(req);
     if (error || !user)
       return NextResponse.json(
         { success: false, message: "Unauthorized" },
         { status: 401 }
       );
+
+    // If adminPassword is provided (like in Tenant toggle status), verify it
+    if (adminPassword !== undefined) {
+      if (!adminPassword) {
+        return NextResponse.json({ success: false, message: "Password verifikasi wajib diisi" }, { status: 400 });
+      }
+      const pool = getPool();
+      const superAdminRole = await pool.query(`SELECT id FROM role WHERE LOWER(name) = 'super admin' LIMIT 1`);
+      if ((superAdminRole.rowCount ?? 0) > 0) {
+        const superAdmins = await pool.query(
+          `SELECT password FROM "user" WHERE role_id = $1`, [superAdminRole.rows[0].id]
+        );
+        let passwordValid = false;
+        for (const admin of superAdmins.rows) {
+          try {
+            const isValid = await bcrypt.compare(adminPassword, admin.password);
+            if (isValid) { passwordValid = true; break; }
+          } catch (err) {}
+        }
+        if (!passwordValid) {
+          return NextResponse.json({ success: false, message: "Password Super Admin salah!" }, { status: 401 });
+        }
+      }
+    }
 
     const actorRole = normalizeRoleName(user.role);
     if (actorRole === "management") {
@@ -614,7 +640,7 @@ export async function PUT(req: NextRequest) {
       }
     }
 
-    await updateUser(id, body || {});
+    await updateUser(id, updateData || {});
     return NextResponse.json({ success: true, message: "User berhasil diperbarui" });
   } catch (error: any) {
     console.error("PUT /api/admin/user error", error);
@@ -632,12 +658,46 @@ export async function DELETE(req: NextRequest) {
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ success: false, message: "id wajib diisi" }, { status: 400 });
 
+    const body = await req.json().catch(() => ({}));
+    const { password } = body;
+
     const { user, error } = await readAuthFromRequestPerUserAsync(req);
     if (error || !user)
       return NextResponse.json(
         { success: false, message: "Unauthorized" },
         { status: 401 }
       );
+    
+    // VERIFIKASI PASSWORD
+    if (!password) {
+      return NextResponse.json(
+        { success: false, message: "Password verifikasi wajib diisi!" },
+        { status: 400 }
+      );
+    }
+    const pool = getPool();
+    const superAdminRole = await pool.query(
+      `SELECT id FROM role WHERE LOWER(name) = 'super admin' LIMIT 1`
+    );
+    if ((superAdminRole.rowCount ?? 0) === 0) {
+      return NextResponse.json({ success: false, message: "Role Super Admin tidak ditemukan" }, { status: 404 });
+    }
+    const superAdmins = await pool.query(
+      `SELECT password FROM "user" WHERE role_id = $1`, [superAdminRole.rows[0].id]
+    );
+    let passwordValid = false;
+    for (const admin of superAdmins.rows) {
+      try {
+        const isValid = await bcrypt.compare(password, admin.password);
+        if (isValid) { passwordValid = true; break; }
+      } catch (err) {}
+    }
+    if (!passwordValid) {
+      return NextResponse.json(
+        { success: false, message: "Password Super Admin salah!" },
+        { status: 401 }
+      );
+    }
 
     const actorRole = normalizeRoleName(user.role);
     if (actorRole === "management") {

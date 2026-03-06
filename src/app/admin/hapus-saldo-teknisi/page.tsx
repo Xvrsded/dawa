@@ -135,7 +135,7 @@ export default function HapusSaldoTeknisiPage() {
               <label className="text-sm font-semibold text-gray-800">
                 Search:
               </label>
-              <input
+              <input autoComplete="off" 
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -240,7 +240,7 @@ export default function HapusSaldoTeknisiPage() {
                 <label className="text-sm font-semibold text-gray-800">
                   Password Superadmin
                 </label>
-                <input
+                <input autoComplete="new-password" 
                   type="password"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}

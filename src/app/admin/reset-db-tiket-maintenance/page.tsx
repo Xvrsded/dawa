@@ -254,7 +254,7 @@ export default function ResetDbTiketMaintenancePage() {
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider bg-blue-500 w-12">
-                    <input
+                    <input autoComplete="off" 
                       type="checkbox"
                       checked={selectAll}
                       onChange={handleSelectAllChange}
@@ -295,7 +295,7 @@ export default function ResetDbTiketMaintenancePage() {
                   rows.map((r: any, idx: number) => (
                     <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
-                        <input
+                        <input autoComplete="off" 
                           type="checkbox"
                           checked={selectedIds.has(r.id)}
                           onChange={() => handleCheckboxChange(r.id)}
@@ -334,7 +334,7 @@ export default function ResetDbTiketMaintenancePage() {
 
               <div className="mt-4">
                 <label className="text-sm font-semibold text-gray-800">Password Akun Login</label>
-                <input
+                <input autoComplete="new-password" 
                   type="password"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
