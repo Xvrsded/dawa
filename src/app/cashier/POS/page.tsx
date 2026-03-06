@@ -26,7 +26,10 @@ import SaveStrukKasirAndCustomer from "../components/SaveStrukKasirAndCustomer";
 import PackagingUsedModal from "../components/PackagingUsedModal";
 import { loadPrinterSettings } from "../utils/printerUtilsUpdated";
 
-const SaveTransactionProgressModal = dynamic(() => import("../components/SaveTransactionProgressModal"), { ssr: false });
+const SaveTransactionProgressModal = dynamic(
+  () => import("../components/SaveTransactionProgressModal"),
+  { ssr: false },
+);
 
 interface ReceiptData {
   header: string;
@@ -87,10 +90,10 @@ export default function POSPage() {
 
   // Image loading placeholders (top-level hooks)
   const [gridImgLoaded, setGridImgLoaded] = useState<Record<string, boolean>>(
-    {}
+    {},
   );
   const [promoImgLoaded, setPromoImgLoaded] = useState<Record<string, boolean>>(
-    {}
+    {},
   );
   const [selectedImgLoaded, setSelectedImgLoaded] = useState<boolean>(false);
 
@@ -124,7 +127,9 @@ export default function POSPage() {
   >([]);
 
   // ===== Transaction Mode State =====
-  const [transactionMode, setTransactionMode] = useState<"transaction" | "cancel">("transaction");
+  const [transactionMode, setTransactionMode] = useState<
+    "transaction" | "cancel"
+  >("transaction");
 
   const pendingAddToCartRef = useRef<null | (() => void)>(null);
   const pendingBlockActionRef = useRef<null | (() => void)>(null);
@@ -146,8 +151,10 @@ export default function POSPage() {
 
   // Draft State
   const [showDraftSaveModal, setShowDraftSaveModal] = useState<boolean>(false);
-  const [draftSaveStatus, setDraftSaveStatus] = useState<'loading' | 'success' | 'error'>('loading');
-  const [draftSaveMessage, setDraftSaveMessage] = useState<string>('');
+  const [draftSaveStatus, setDraftSaveStatus] = useState<
+    "loading" | "success" | "error"
+  >("loading");
+  const [draftSaveMessage, setDraftSaveMessage] = useState<string>("");
 
   // Animasi titik-titik pada tombol "Memasukan ke keranjang..."
   useEffect(() => {
@@ -175,7 +182,7 @@ export default function POSPage() {
         onBlock?: () => void;
         onCancel?: () => void;
         order_type?: "DINE_IN" | "TAKE_AWAY"; // Tambah order_type
-      }
+      },
     ) => {
       try {
         if (!menuId || !plannedQty || plannedQty <= 0) {
@@ -219,11 +226,11 @@ export default function POSPage() {
 
         const menusPayload = Array.from(menuQtyMap.entries())
           .map(([key, qty]) => {
-            const [menu_id, order_type] = key.split(':');
+            const [menu_id, order_type] = key.split(":");
             return {
               menu_id,
               qty,
-              order_type: order_type as "DINE_IN" | "TAKE_AWAY"
+              order_type: order_type as "DINE_IN" | "TAKE_AWAY",
             };
           })
           .filter((m) => m.qty > 0);
@@ -243,7 +250,8 @@ export default function POSPage() {
         const json: any = await res.json().catch(() => ({}));
         if (!res.ok || !json?.success || !json?.status) {
           console.error("Stock check failed:", json);
-          if (!res.ok) alert(`System Error: ${json?.message || "Unknown error"}`);
+          if (!res.ok)
+            alert(`System Error: ${json?.message || "Unknown error"}`);
           // Jika API gagal, fallback: tetap izinkan tambah ke keranjang agar tidak memblokir penjualan
           pendingAddToCartRef.current?.();
           return;
@@ -258,8 +266,7 @@ export default function POSPage() {
         const willExhaust = details.filter((d: any) => {
           const r = typeof d?.remaining === "number" ? d.remaining : NaN;
           const s =
-            d?.safety_stock === null ||
-              typeof d?.safety_stock === "undefined"
+            d?.safety_stock === null || typeof d?.safety_stock === "undefined"
               ? null
               : Number(d.safety_stock);
 
@@ -293,8 +300,7 @@ export default function POSPage() {
                 ? d.remaining
                 : Number(d?.remaining ?? 0) || 0;
             const safety_stockRaw =
-              d?.safety_stock === null ||
-                typeof d?.safety_stock === "undefined"
+              d?.safety_stock === null || typeof d?.safety_stock === "undefined"
                 ? null
                 : Number(d.safety_stock);
             const safety_stock =
@@ -324,7 +330,7 @@ export default function POSPage() {
           pendingCancelActionRef.current = options?.onCancel ?? null;
           setStockWarningMode("warning");
           setStockWarningMessage(
-            "Beberapa stok bahan untuk produk ini akan melewati batas aman (safety stock). Lanjutkan tambah ke keranjang?"
+            "Beberapa stok bahan untuk produk ini akan melewati batas aman (safety stock). Lanjutkan tambah ke keranjang?",
           );
           setShowStockWarningModal(true);
           return;
@@ -333,7 +339,7 @@ export default function POSPage() {
         if (status === "block") {
           setStockWarningMode("block");
           setStockWarningMessage(
-            "Stok bahan untuk produk ini tidak mencukupi dan akan habis jika transaksi dilanjutkan. Silakan kurangi jumlah pesanan atau cek stok terlebih dahulu."
+            "Stok bahan untuk produk ini tidak mencukupi dan akan habis jika transaksi dilanjutkan. Silakan kurangi jumlah pesanan atau cek stok terlebih dahulu.",
           );
 
           if (options?.onBlock) {
@@ -357,7 +363,7 @@ export default function POSPage() {
         pendingAddToCartRef.current?.();
       }
     },
-    []
+    [],
   );
 
   // Jenis struk & overlay kontrol
@@ -405,11 +411,11 @@ export default function POSPage() {
   const productMatchesSelectedPromo = (productId: string): boolean => {
     if (!selectedPromoId) return false;
     const promo = promos.find(
-      (p: any) => String(p.id) === String(selectedPromoId)
+      (p: any) => String(p.id) === String(selectedPromoId),
     );
     if (!promo || !Array.isArray(promo.items)) return false;
     return promo.items.some(
-      (it: any) => String(it.menu_id) === String(productId)
+      (it: any) => String(it.menu_id) === String(productId),
     );
   };
 
@@ -420,7 +426,7 @@ export default function POSPage() {
     setLastPromoClickTs(now);
 
     setSelectedPromoId((prev) =>
-      prev && prev === String(promoId) ? null : String(promoId)
+      prev && prev === String(promoId) ? null : String(promoId),
     );
   };
 
@@ -495,8 +501,7 @@ export default function POSPage() {
 
         variants.push({
           menu_promo_id: String(it.menu_promo_id),
-          menu_promo_item_id:
-            it.id != null ? String(it.id) : undefined,
+          menu_promo_item_id: it.id != null ? String(it.id) : undefined,
           promo_price: it.promo_price ? Number(it.promo_price) : undefined,
           note: it.note || undefined,
           promo_name: p.name || "Promo",
@@ -510,10 +515,19 @@ export default function POSPage() {
   };
 
   // Packaging modal handlers
-  const handlePackagingConfirm = async (data: { packagingItems: any[], packagingRequirements: { item_id: string; quantity: number; name: string; }[] }) => {
-    console.log('DEBUG POS: handlePackagingConfirm called with data:', data);
+  const handlePackagingConfirm = async (data: {
+    packagingItems: any[];
+    packagingRequirements: {
+      item_id: string;
+      quantity: number;
+      name: string;
+    }[];
+  }) => {
+    console.log("DEBUG POS: handlePackagingConfirm called with data:", data);
     if (!pendingProductData || !selectedProduct) {
-      console.log('DEBUG POS: handlePackagingConfirm early return - missing data');
+      console.log(
+        "DEBUG POS: handlePackagingConfirm early return - missing data",
+      );
       return;
     }
 
@@ -529,8 +543,8 @@ export default function POSPage() {
         {
           menu_id: String(selectedProduct.id),
           qty: pendingProductData.takeAwayQty,
-          order_type: "TAKE_AWAY"
-        }
+          order_type: "TAKE_AWAY",
+        },
       ];
 
       // Build custom_quantities that properly multiply packaging usage by selected quantities
@@ -538,10 +552,10 @@ export default function POSPage() {
         // Add any existing raw material custom quantities (if any)
         ...(rawMaterialStockData?.metadata?.custom_quantities || []),
         // Add packaging requirements with proper quantity multiplication
-        ...packagingRequirements.map(req => ({
+        ...packagingRequirements.map((req) => ({
           item_id: req.item_id,
-          qty: req.quantity // This is the selected quantity for packaging
-        }))
+          qty: req.quantity, // This is the selected quantity for packaging
+        })),
       ];
 
       // Build comprehensive payload with both raw material and packaging data
@@ -549,19 +563,21 @@ export default function POSPage() {
         mode: "check" as const,
         menus: combinedMenusToCheck,
         focus_menu_id: String(selectedProduct.id),
-        custom_quantities: combinedCustomQuantities
+        custom_quantities: combinedCustomQuantities,
       };
 
       const combinedCheckRes = await fetch("/api/stock-outlet-system", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(combinedPayload)
+        body: JSON.stringify(combinedPayload),
       });
 
       const combinedCheckJson = await combinedCheckRes.json();
 
       if (!combinedCheckJson?.success || combinedCheckJson.status !== "ok") {
-        alert("Stok gabungan (bahan + kemasan) tidak mencukupi. Silakan periksa kembali jumlah penggunaan.");
+        alert(
+          "Stok gabungan (bahan + kemasan) tidak mencukupi. Silakan periksa kembali jumlah penggunaan.",
+        );
         return;
       }
 
@@ -577,33 +593,42 @@ export default function POSPage() {
         order_type: pendingProductData.dineInQty > 0 ? "DINE_IN" : "TAKE_AWAY",
         promoType: selectedPromoVariant ? "promo" : "normal",
         menu_promo_id: selectedPromoVariant?.menu_promo_id || null,
-        notes: productNotes
+        notes: productNotes,
       };
 
       // Add to cart
-      setCartItems(prev => {
-        const existing = prev.filter(item =>
-          String(item.id) === String(selectedProduct.id) &&
-          (item as any).promoType === (selectedPromoVariant ? "promo" : "normal") &&
-          (item as any).menu_promo_id === (selectedPromoVariant?.menu_promo_id || null) &&
-          (item as any).order_type === cartItem.order_type
+      setCartItems((prev) => {
+        const existing = prev.filter(
+          (item) =>
+            String(item.id) === String(selectedProduct.id) &&
+            (item as any).promoType ===
+            (selectedPromoVariant ? "promo" : "normal") &&
+            (item as any).menu_promo_id ===
+            (selectedPromoVariant?.menu_promo_id || null) &&
+            (item as any).order_type === cartItem.order_type,
         );
 
         if (existing.length > 0 && !modalOverrideExistingQty) {
           // Add to existing quantity
-          return prev.map(item => {
-            const isMatch = String(item.id) === String(selectedProduct.id) &&
-              (item as any).promoType === (selectedPromoVariant ? "promo" : "normal") &&
-              (item as any).menu_promo_id === (selectedPromoVariant?.menu_promo_id || null) &&
+          return prev.map((item) => {
+            const isMatch =
+              String(item.id) === String(selectedProduct.id) &&
+              (item as any).promoType ===
+              (selectedPromoVariant ? "promo" : "normal") &&
+              (item as any).menu_promo_id ===
+              (selectedPromoVariant?.menu_promo_id || null) &&
               (item as any).order_type === cartItem.order_type;
 
             if (isMatch) {
               return {
                 ...item,
                 quantity: Number(item.quantity || 0) + cartItem.quantity,
-                dineInQuantity: Number(item.dineInQuantity || 0) + cartItem.dineInQuantity,
-                takeAwayQuantity: Number(item.takeAwayQuantity || 0) + cartItem.takeAwayQuantity,
-                packagingItems: data.packagingItems
+                dineInQuantity:
+                  Number(item.dineInQuantity || 0) + cartItem.dineInQuantity,
+                takeAwayQuantity:
+                  Number(item.takeAwayQuantity || 0) +
+                  cartItem.takeAwayQuantity,
+                packagingItems: data.packagingItems,
               };
             }
             return item;
@@ -611,11 +636,14 @@ export default function POSPage() {
         } else {
           // Add new item or replace existing (edit mode)
           const filtered = modalOverrideExistingQty
-            ? prev.filter(item =>
-              String(item.id) !== String(selectedProduct.id) ||
-              (item as any).promoType !== (selectedPromoVariant ? "promo" : "normal") ||
-              (item as any).menu_promo_id !== (selectedPromoVariant?.menu_promo_id || null) ||
-              (item as any).order_type !== cartItem.order_type
+            ? prev.filter(
+              (item) =>
+                String(item.id) !== String(selectedProduct.id) ||
+                (item as any).promoType !==
+                (selectedPromoVariant ? "promo" : "normal") ||
+                (item as any).menu_promo_id !==
+                (selectedPromoVariant?.menu_promo_id || null) ||
+                (item as any).order_type !== cartItem.order_type,
             )
             : prev;
 
@@ -631,7 +659,6 @@ export default function POSPage() {
       setPackagingItems([]);
       setRawMaterialStockData(null);
       closeProductModal();
-
     } catch (error) {
       console.error("Error confirming packaging:", error);
       alert("Terjadi kesalahan saat memproses kemasan. Silakan coba lagi.");
@@ -697,7 +724,7 @@ export default function POSPage() {
     if (promoForcedFetchInFlightRef.current) {
       // Sudah ada forced refresh yang berjalan; anggap ok saja
       console.debug(
-        "[POS] forceRefreshPromosIfNeeded: already in-flight, skip new fetch"
+        "[POS] forceRefreshPromosIfNeeded: already in-flight, skip new fetch",
       );
       return true;
     }
@@ -798,7 +825,7 @@ export default function POSPage() {
   const guardPrintOrGoToSettings = (onContinue?: () => void) => {
     if (!checkPrinterConnected()) {
       const go = window.confirm(
-        "Anda belum menghubungkan Printer!! pergi ke Pengaturan dan Setting printer nya"
+        "Anda belum menghubungkan Printer!! pergi ke Pengaturan dan Setting printer nya",
       );
       if (go) {
         router.push("/cashier/pengaturan");
@@ -832,28 +859,25 @@ export default function POSPage() {
   const [payerNameError, setPayerNameError] = useState("");
   const [payerWhatsappError, setPayerWhatsappError] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
-  const [selectedPromoVariant, setSelectedPromoVariant] = useState<
-    | {
-      menu_promo_id: string;
-      promo_price?: number;
-      note?: string;
-      promo_name?: string;
-      qty?: number;
-      used_qty?: number;
-      remaining?: number;
-      menu_promo_item_id?: string;
-    }
-    | null
-  >(null);
+  const [selectedPromoVariant, setSelectedPromoVariant] = useState<{
+    menu_promo_id: string;
+    promo_price?: number;
+    note?: string;
+    promo_name?: string;
+    qty?: number;
+    used_qty?: number;
+    remaining?: number;
+    menu_promo_item_id?: string;
+  } | null>(null);
 
   // Ref untuk menyimpan nilai awal quantity saat modal dibuka
   const initialQuantityRef = useRef<{
     dineIn: string;
     takeAway: string;
-  }>({ dineIn: '', takeAway: '' });
+  }>({ dineIn: "", takeAway: "" });
   const [productQuantity, setProductQuantity] = useState(1);
-  const [dineInQuantity, setDineInQuantity] = useState('');
-  const [takeAwayQuantity, setTakeAwayQuantity] = useState('');
+  const [dineInQuantity, setDineInQuantity] = useState("");
+  const [takeAwayQuantity, setTakeAwayQuantity] = useState("");
   const [productNotes, setProductNotes] = useState("");
   const [showPromoBreakdown, setShowPromoBreakdown] = useState(false);
   const [showCartPage, setShowCartPage] = useState(false);
@@ -864,9 +888,9 @@ export default function POSPage() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
   const [showCashPayment, setShowCashPayment] = useState(false);
-  const [cashPaymentMethod, setCashPaymentMethod] = useState<"CASH" | "QRIS" | "GOFOOD">(
-    "CASH"
-  );
+  const [cashPaymentMethod, setCashPaymentMethod] = useState<
+    "CASH" | "QRIS" | "GOFOOD"
+  >("CASH");
   const [lastPaymentStep, setLastPaymentStep] = useState<
     "cash" | "method" | null
   >(null);
@@ -882,13 +906,13 @@ export default function POSPage() {
   // Accordion states for receipt
   const [expandedSections, setExpandedSections] = useState({
     TAKE_AWAY: true,
-    DINE_IN: true
+    DINE_IN: true,
   });
   const [expandedTypes, setExpandedTypes] = useState({
-    'TAKE_AWAY_NORMAL': true,
-    'TAKE_AWAY_PROMO': true,
-    'DINE_IN_NORMAL': true,
-    'DINE_IN_PROMO': true
+    TAKE_AWAY_NORMAL: true,
+    TAKE_AWAY_PROMO: true,
+    DINE_IN_NORMAL: true,
+    DINE_IN_PROMO: true,
   });
 
   // Refs for hold functionality
@@ -899,10 +923,10 @@ export default function POSPage() {
   useEffect(() => {
     const forceScrollbar = () => {
       // Remove existing if any
-      const existing = document.getElementById('force-scrollbar');
+      const existing = document.getElementById("force-scrollbar");
       if (existing) existing.remove();
 
-      const style = document.createElement('style');
+      const style = document.createElement("style");
       style.textContent = `
         /* Main content scrollbar - always visible */
         #main-content::-webkit-scrollbar { width: 8px !important; height: 8px !important; }
@@ -920,7 +944,7 @@ export default function POSPage() {
         .overflow-y-auto::-webkit-scrollbar-corner { background: #f1f1f1 !important; }
         .overflow-y-auto { scrollbar-width: thin !important; scrollbar-color: #c1c1c1 #f1f1f1 !important; }
       `;
-      style.id = 'force-scrollbar';
+      style.id = "force-scrollbar";
       document.head.appendChild(style);
     };
 
@@ -974,7 +998,9 @@ export default function POSPage() {
   const [payerWhatsapp, setPayerWhatsapp] = useState("");
 
   // Customer Selection State
-  const [customerSelectionMode, setCustomerSelectionMode] = useState<'choice' | 'new' | 'existing'>('choice');
+  const [customerSelectionMode, setCustomerSelectionMode] = useState<
+    "choice" | "new" | "existing"
+  >("choice");
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
   const [customers, setCustomers] = useState<any[]>([]);
   const [customersLoading, setCustomersLoading] = useState(false);
@@ -982,7 +1008,9 @@ export default function POSPage() {
   const [customerPage, setCustomerPage] = useState(1);
   const [customerTotalPages, setCustomerTotalPages] = useState(0);
   const [hasSelectedModeBefore, setHasSelectedModeBefore] = useState(false); // Track if user has selected mode before
-  const [lastSelectedMode, setLastSelectedMode] = useState<'new' | 'existing' | null>(null); // Remember last selected mode
+  const [lastSelectedMode, setLastSelectedMode] = useState<
+    "new" | "existing" | null
+  >(null); // Remember last selected mode
   const [searchTimeout, setSearchTimeout] = useState<any>(null); // For debouncing
   const [showAutoSaveNotification, setShowAutoSaveNotification] =
     useState(false);
@@ -999,7 +1027,7 @@ export default function POSPage() {
   const [promoExhaustData, setPromoExhaustData] = useState<any | null>(null);
   const [forceIgnorePromo, setForceIgnorePromo] = useState(false);
   const [promoRemovedMessage, setPromoRemovedMessage] = useState<string | null>(
-    null
+    null,
   );
   const [ignorePromoIds, setIgnorePromoIds] = useState<string[]>([]);
   // Pilihan per-produk saat promo exhausted: "normal" | "split" | "change"
@@ -1023,14 +1051,14 @@ export default function POSPage() {
   // Note tidak lagi dipakai untuk menghitung diskon.
   const computePromoPriceFromNote = (
     _rawNote: string | undefined,
-    _basePrice: number
+    _basePrice: number,
   ): number | null => {
     return null;
   };
 
   const getEffectivePromoPrice = (
     productId: string,
-    _basePrice: number
+    _basePrice: number,
   ): number | null => {
     const p = promoByProduct[String(productId)];
     if (!p || p.promo_price == null) return null;
@@ -1042,7 +1070,7 @@ export default function POSPage() {
   // Promo helpers
   const getConsumedPromoQty = (productId: string) => {
     const base = Number(
-      products.find((p) => String(p.id) === String(productId))?.price ?? 0
+      products.find((p) => String(p.id) === String(productId))?.price ?? 0,
     );
     const effective = getEffectivePromoPrice(String(productId), base);
     if (!effective) return 0;
@@ -1050,14 +1078,14 @@ export default function POSPage() {
       .filter(
         (ci) =>
           String(ci.id) === String(productId) &&
-          Number(ci.price) === Number(effective)
+          Number(ci.price) === Number(effective),
       )
       .reduce((sum, ci) => sum + (Number(ci.quantity) || 0), 0);
   };
   const getRemainingPromoQty = (productId: string) => {
     const promo = promoByProduct[String(productId)];
     const base = Number(
-      products.find((p) => String(p.id) === String(productId))?.price ?? 0
+      products.find((p) => String(p.id) === String(productId))?.price ?? 0,
     );
     const effective = getEffectivePromoPrice(String(productId), base);
     if (!promo || !effective) return 0;
@@ -1099,9 +1127,8 @@ export default function POSPage() {
     | "needCheckIn"
     | "alreadyCheckedOut"
     | "unknown";
-  const [attendanceGateMessage, setAttendanceGateMessage] = useState<string>(
-    ""
-  );
+  const [attendanceGateMessage, setAttendanceGateMessage] =
+    useState<string>("");
   const [showAttendanceGateModal, setShowAttendanceGateModal] = useState(false);
   const hasAutoShownAttendanceGateRef = useRef(false);
 
@@ -1156,7 +1183,8 @@ export default function POSPage() {
 
         if (response.ok) {
           const data = await response.json();
-          const outletName = data.data?.name || data.name || data.outlet_name || "Dawa Kasira";
+          const outletName =
+            data.data?.name || data.name || data.outlet_name || "Dawa Kasira";
           const outletId = data.data?.id || data.id || data.outlet_id || "";
           setOutletName(outletName);
           setOutletId(String(outletId));
@@ -1226,7 +1254,9 @@ export default function POSPage() {
         return new Date(s);
       };
 
-      const [inH, inM] = scheduleIn.split(":").map((x: string) => Number(x) || 0);
+      const [inH, inM] = scheduleIn
+        .split(":")
+        .map((x: string) => Number(x) || 0);
       const [outH, outM] = scheduleOut
         .split(":")
         .map((x: string) => Number(x) || 0);
@@ -1242,7 +1272,9 @@ export default function POSPage() {
       let baseYMD = getJakartaYMD(now);
       if (nowMinutes < inMinutes) {
         const baseMidnightJakarta = new Date(`${baseYMD}T00:00:00+07:00`);
-        const prev = new Date(baseMidnightJakarta.getTime() - 24 * 60 * 60 * 1000);
+        const prev = new Date(
+          baseMidnightJakarta.getTime() - 24 * 60 * 60 * 1000,
+        );
         baseYMD = getJakartaYMD(prev);
       }
 
@@ -1252,7 +1284,9 @@ export default function POSPage() {
         ? new Date(scheduleOutTodayRaw.getTime() + 24 * 60 * 60 * 1000)
         : scheduleOutTodayRaw;
 
-      const nextScheduleIn = new Date(scheduleInToday.getTime() + 24 * 60 * 60 * 1000);
+      const nextScheduleIn = new Date(
+        scheduleInToday.getTime() + 24 * 60 * 60 * 1000,
+      );
 
       const windowStart = scheduleInToday;
       const windowEnd = nextScheduleIn;
@@ -1322,16 +1356,17 @@ export default function POSPage() {
     }
   }, []);
 
-  const ensureAttendanceForTransaction = useCallback(async (): Promise<boolean> => {
-    const gate = await evaluateAttendanceGate();
-    setAttendanceGateMessage(gate.message);
+  const ensureAttendanceForTransaction =
+    useCallback(async (): Promise<boolean> => {
+      const gate = await evaluateAttendanceGate();
+      setAttendanceGateMessage(gate.message);
 
-    if (gate.status !== "ok") {
-      setShowAttendanceGateModal(true);
-      return false;
-    }
-    return true;
-  }, [evaluateAttendanceGate]);
+      if (gate.status !== "ok") {
+        setShowAttendanceGateModal(true);
+        return false;
+      }
+      return true;
+    }, [evaluateAttendanceGate]);
 
   useEffect(() => {
     if (!isClient) return;
@@ -1388,16 +1423,21 @@ export default function POSPage() {
 
   // Auto-select mode based on previous selection
   useEffect(() => {
-    if (showPrePaymentForm && customerSelectionMode === 'choice') {
+    if (showPrePaymentForm && customerSelectionMode === "choice") {
       if (hasSelectedModeBefore && lastSelectedMode) {
         // Auto-select last used mode
         setCustomerSelectionMode(lastSelectedMode);
-        if (lastSelectedMode === 'existing') {
-          fetchCustomers(1, '');
+        if (lastSelectedMode === "existing") {
+          fetchCustomers(1, "");
         }
       }
     }
-  }, [showPrePaymentForm, customerSelectionMode, hasSelectedModeBefore, lastSelectedMode]);
+  }, [
+    showPrePaymentForm,
+    customerSelectionMode,
+    hasSelectedModeBefore,
+    lastSelectedMode,
+  ]);
 
   // Cleanup search timeout on unmount
   useEffect(() => {
@@ -1409,10 +1449,12 @@ export default function POSPage() {
   }, [searchTimeout]);
 
   // Fetch customers untuk existing customer selection
-  const fetchCustomers = async (page = 1, search = '') => {
+  const fetchCustomers = async (page = 1, search = "") => {
     try {
       setCustomersLoading(true);
-      const response = await fetch(`/api/customer-all?page=${page}&limit=10&search=${search}`);
+      const response = await fetch(
+        `/api/customer-all?page=${page}&limit=10&search=${search}`,
+      );
       const data = await response.json();
 
       if (data.success) {
@@ -1524,12 +1566,12 @@ export default function POSPage() {
   const makeDraftVisible = () => {
     if (activeDraftId) {
       const existingDrafts = JSON.parse(
-        localStorage.getItem("posDrafts") || "[]"
+        localStorage.getItem("posDrafts") || "[]",
       );
       const currentUser = user?.username || user?.id || "unknown";
       const draftIndex = existingDrafts.findIndex(
         (d: any) =>
-          d.id === activeDraftId && (d.kasir === currentUser || !d.kasir)
+          d.id === activeDraftId && (d.kasir === currentUser || !d.kasir),
       );
       if (draftIndex >= 0) {
         existingDrafts[draftIndex].isVisible = true;
@@ -1538,10 +1580,9 @@ export default function POSPage() {
         // Update drafts state to show the newly visible draft (filtered by current user)
         const visibleDrafts = existingDrafts.filter(
           (d: any) =>
-            d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+            d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
         );
         setDrafts(visibleDrafts);
-
       }
     }
   };
@@ -1550,12 +1591,12 @@ export default function POSPage() {
   const hideActiveDraft = () => {
     if (activeDraftId) {
       const existingDrafts = JSON.parse(
-        localStorage.getItem("posDrafts") || "[]"
+        localStorage.getItem("posDrafts") || "[]",
       );
       const currentUser = user?.username || user?.id || "unknown";
       const draftIndex = existingDrafts.findIndex(
         (d: any) =>
-          d.id === activeDraftId && (d.kasir === currentUser || !d.kasir)
+          d.id === activeDraftId && (d.kasir === currentUser || !d.kasir),
       );
       if (draftIndex >= 0) {
         existingDrafts[draftIndex].isVisible = false;
@@ -1564,10 +1605,9 @@ export default function POSPage() {
         // Update drafts state to hide the draft (filtered by current user)
         const visibleDrafts = existingDrafts.filter(
           (d: any) =>
-            d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+            d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
         );
         setDrafts(visibleDrafts);
-
       }
     }
   };
@@ -1579,16 +1619,20 @@ export default function POSPage() {
 
     // Show modal with loading status
     setShowDraftSaveModal(true);
-    setDraftSaveStatus('loading');
-    setDraftSaveMessage('');
+    setDraftSaveStatus("loading");
+    setDraftSaveMessage("");
 
     try {
-
       // Generate order number with outlet ID for draft
-      const draftOrderNumber = await generateOrderNumberTransaction(outletId, 'draft', selectedPaymentMethod);
+      const draftOrderNumber = await generateOrderNumberTransaction(
+        outletId,
+        "draft",
+        selectedPaymentMethod,
+      );
 
       // Calculate totals
-      const { subtotalAll, sumPromoAfterAll, totalAll } = getCartTotalsWithDiscount();
+      const { subtotalAll, sumPromoAfterAll, totalAll } =
+        getCartTotalsWithDiscount();
 
       // Build transaction items
       const draftTransactionItems = buildTransactionItems();
@@ -1596,9 +1640,7 @@ export default function POSPage() {
       // Prepare payload for draft
       const payload = {
         customer_name: payerName?.trim() || "",
-        wa_number: normalizeToPlus62(
-          payerWhatsapp || whatsappReceipt || ""
-        ),
+        wa_number: normalizeToPlus62(payerWhatsapp || whatsappReceipt || ""),
         customer_id: selectedCustomer?.id || null,
         order_number: draftOrderNumber,
         total_amount: subtotalAll,
@@ -1628,18 +1670,21 @@ export default function POSPage() {
       const result = await response.json();
 
       // Show success modal
-      setDraftSaveStatus('success');
-      setDraftSaveMessage('Draft berhasil disimpan ke database');
+      setDraftSaveStatus("success");
+      setDraftSaveMessage("Draft berhasil disimpan ke database");
 
       // Hide active draft after successful save
       hideActiveDraft();
 
       await notifyWithVibration("success", "Draft berhasil disimpan!");
-
     } catch (error) {
       console.error("Error saving draft:", error);
-      setDraftSaveStatus('error');
-      setDraftSaveMessage(error instanceof Error ? error.message : "Gagal menyimpan draft ke database");
+      setDraftSaveStatus("error");
+      setDraftSaveMessage(
+        error instanceof Error
+          ? error.message
+          : "Gagal menyimpan draft ke database",
+      );
       await notifyWithVibration("error", "Gagal menyimpan draft");
     }
   };
@@ -1647,13 +1692,13 @@ export default function POSPage() {
   // Close draft save modal
   const closeDraftSaveModal = () => {
     // If draft was successfully saved, reset the transaction
-    if (draftSaveStatus === 'success') {
+    if (draftSaveStatus === "success") {
       resetPaymentProcess();
     }
 
     setShowDraftSaveModal(false);
-    setDraftSaveStatus('loading');
-    setDraftSaveMessage('');
+    setDraftSaveStatus("loading");
+    setDraftSaveMessage("");
   };
 
   // Retry draft save
@@ -1672,11 +1717,11 @@ export default function POSPage() {
 
   const loadDraft = (draftId: string) => {
     const existingDrafts = JSON.parse(
-      localStorage.getItem("posDrafts") || "[]"
+      localStorage.getItem("posDrafts") || "[]",
     );
     const loggedInUser = user?.username || user?.id || "unknown";
     const draft = existingDrafts.find(
-      (d: any) => d.id === draftId && (d.kasir === loggedInUser || !d.kasir) // Only load drafts from current user
+      (d: any) => d.id === draftId && (d.kasir === loggedInUser || !d.kasir), // Only load drafts from current user
     );
 
     if (!draft) return false;
@@ -1690,7 +1735,7 @@ export default function POSPage() {
       showCashPayment
     ) {
       const confirm = window.confirm(
-        "Selesaikan Proses Pembayaran yang sedang anda lakukan Baru lanjut ke Proses Pembayaran Ini!"
+        "Selesaikan Proses Pembayaran yang sedang anda lakukan Baru lanjut ke Proses Pembayaran Ini!",
       );
       if (!confirm) return false;
     }
@@ -1704,9 +1749,7 @@ export default function POSPage() {
 
     // Load draft data dengan normalisasi ulang terhadap promo yang masih berlaku
     const normalizedItems = (draft.cartItems || []).map((item: any) => {
-      const product = products.find(
-        (p) => String(p.id) === String(item.id)
-      );
+      const product = products.find((p) => String(p.id) === String(item.id));
       const basePrice = Number(product?.price ?? item.price ?? 0);
       const promo = promoByProduct[String(item.id)];
       const hasPromoNow =
@@ -1756,7 +1799,7 @@ export default function POSPage() {
     // Update drafts state to hide the loaded draft and filter by current user
     const visibleDrafts = updatedDrafts.filter(
       (d: any) =>
-        d.isVisible !== false && (d.kasir === loggedInUser || !d.kasir)
+        d.isVisible !== false && (d.kasir === loggedInUser || !d.kasir),
     );
     setDrafts(visibleDrafts);
 
@@ -1765,12 +1808,12 @@ export default function POSPage() {
 
   const deleteDraft = (draftId: string) => {
     const existingDrafts = JSON.parse(
-      localStorage.getItem("posDrafts") || "[]"
+      localStorage.getItem("posDrafts") || "[]",
     );
     const currentUser = user?.username || user?.id || "unknown";
     // Only allow deleting drafts from current user
     const draft = existingDrafts.find(
-      (d: any) => d.id === draftId && (d.kasir === currentUser || !d.kasir)
+      (d: any) => d.id === draftId && (d.kasir === currentUser || !d.kasir),
     );
     if (!draft) return; // Don't delete if not owned by current user
 
@@ -1779,33 +1822,35 @@ export default function POSPage() {
 
     // Update drafts state to show only visible drafts and filter by current user
     const visibleDrafts = updatedDrafts.filter(
-      (d: any) => d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+      (d: any) =>
+        d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
     );
     setDrafts(visibleDrafts);
   };
 
   const deleteAllDraftsForCurrentUser = () => {
     const existingDrafts = JSON.parse(
-      localStorage.getItem("posDrafts") || "[]"
+      localStorage.getItem("posDrafts") || "[]",
     );
     const currentUser = user?.username || user?.id || "unknown";
 
     // Hanya hapus draft milik user saat ini (atau draft lama tanpa kasir)
     const updatedDrafts = existingDrafts.filter(
-      (d: any) => !(d.kasir === currentUser || !d.kasir)
+      (d: any) => !(d.kasir === currentUser || !d.kasir),
     );
 
     localStorage.setItem("posDrafts", JSON.stringify(updatedDrafts));
 
     const visibleDrafts = updatedDrafts.filter(
-      (d: any) => d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+      (d: any) =>
+        d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
     );
     setDrafts(visibleDrafts);
 
     // Reset activeDraftId jika draft aktif milik user ini ikut terhapus
     if (activeDraftId) {
       const stillExists = updatedDrafts.some(
-        (d: any) => d.id === activeDraftId
+        (d: any) => d.id === activeDraftId,
       );
       if (!stillExists) {
         setActiveDraftId(null);
@@ -1829,7 +1874,8 @@ export default function POSPage() {
         // Find and ensure the draft is visible (only if owned by current user)
         const draftIndex = savedDrafts.findIndex(
           (d: any) =>
-            d.id === lastVisibleDraftId && (d.kasir === currentUser || !d.kasir)
+            d.id === lastVisibleDraftId &&
+            (d.kasir === currentUser || !d.kasir),
         );
         if (draftIndex >= 0) {
           savedDrafts[draftIndex].isVisible = true;
@@ -1901,7 +1947,7 @@ export default function POSPage() {
           draft.items &&
           Array.isArray(draft.items) &&
           draft.items.length > 0 &&
-          draft.total > 0
+          draft.total > 0,
       );
       if (validOldDrafts.length !== oldDrafts.length) {
         localStorage.setItem("drafts", JSON.stringify(validOldDrafts));
@@ -2183,7 +2229,7 @@ export default function POSPage() {
       if (inPaymentProcess) {
         try {
           const existingDrafts = JSON.parse(
-            localStorage.getItem("posDrafts") || "[]"
+            localStorage.getItem("posDrafts") || "[]",
           );
 
           // Determine current payment step
@@ -2215,7 +2261,7 @@ export default function POSPage() {
           };
 
           const existingDraftIndex = existingDrafts.findIndex(
-            (d: any) => d.id === draftId
+            (d: any) => d.id === draftId,
           );
 
           if (existingDraftIndex >= 0) {
@@ -2232,7 +2278,6 @@ export default function POSPage() {
           // Also save a backup flag to ensure draft is visible after reload
           localStorage.setItem("draftMadeVisible", "true");
           localStorage.setItem("lastVisibleDraftId", draftId);
-
         } catch (error) {
           console.error("Error saving draft on unload:", error);
         }
@@ -2289,7 +2334,7 @@ export default function POSPage() {
         // Allow scroll interactions inside whitelisted modal containers.
         // This prevents global scroll-lock from breaking modal internal scrolling.
         const allowed = (target as any).closest(
-          "[data-scroll-lock-ignore='true']"
+          "[data-scroll-lock-ignore='true']",
         );
         if (allowed) return;
       }
@@ -2351,7 +2396,12 @@ export default function POSPage() {
     body.style.right = "";
     body.style.width = "";
     return;
-  }, [showDraftPage, showMergeModal, showProductModal, showAttendanceGateModal]);
+  }, [
+    showDraftPage,
+    showMergeModal,
+    showProductModal,
+    showAttendanceGateModal,
+  ]);
 
   // Check preserve cart data when cart items change from >0 to 0
   useEffect(() => {
@@ -2371,9 +2421,7 @@ export default function POSPage() {
   // Update quantity function for CartItem component
   const updateQuantity = (id: string, quantity: number) => {
     setCartItems((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, quantity } : item
-      )
+      prev.map((item) => (item.id === id ? { ...item, quantity } : item)),
     );
   };
 
@@ -2385,27 +2433,36 @@ export default function POSPage() {
     if (!isCartEmpty) return;
 
     // Cek apakah ada data yang perlu dipreserve
-    const hasNote = orderNotes && orderNotes.trim() !== '';
-    const hasCustomerMode = customerSelectionMode !== 'choice' || hasSelectedModeBefore;
-    const hasCustomerName = customerSelectionMode === 'new' ? true : (selectedCustomer !== null);
-    const hasCustomerWhatsapp = customerSelectionMode === 'new' ? (payerWhatsapp && payerWhatsapp.trim() !== '') : (selectedCustomer?.wa_number);
-    const hasPaymentMethod = selectedPaymentMethod && selectedPaymentMethod !== '';
-    const hasCashInput = cashInput && cashInput.trim() !== '';
+    const hasNote = orderNotes && orderNotes.trim() !== "";
+    const hasCustomerMode =
+      customerSelectionMode !== "choice" || hasSelectedModeBefore;
+    const hasCustomerName =
+      customerSelectionMode === "new" ? true : selectedCustomer !== null;
+    const hasCustomerWhatsapp =
+      customerSelectionMode === "new"
+        ? payerWhatsapp && payerWhatsapp.trim() !== ""
+        : selectedCustomer?.wa_number;
+    const hasPaymentMethod =
+      selectedPaymentMethod && selectedPaymentMethod !== "";
+    const hasCashInput = cashInput && cashInput.trim() !== "";
 
     // Jika ada note atau data form yang berarti, set preserve flag
     // Hanya hitung sebagai data berarti jika ada note ATAU customer info lengkap ATAU payment info lengkap
-    const hasMeaningfulData = hasNote ||
+    const hasMeaningfulData =
+      hasNote ||
       (hasCustomerMode && hasCustomerName && hasCustomerWhatsapp) ||
       (hasPaymentMethod && hasCashInput);
-
 
     // Set preserve flag berdasarkan apakah ada data berarti
     setPreserveCartData(hasMeaningfulData);
   };
 
   // Remove from cart function for CartItem component
-  const removeFromCart = (id: string, itemType?: string, orderType?: string) => {
-
+  const removeFromCart = (
+    id: string,
+    itemType?: string,
+    orderType?: string,
+  ) => {
     setCartItems((prev) => {
       let newItems;
 
@@ -2423,8 +2480,8 @@ export default function POSPage() {
         newItems = prev.filter((item) => item.id !== id);
       }
 
-      console.log('New cartItems length:', newItems.length);
-      console.log('Previous cartItems length:', prev.length);
+      console.log("New cartItems length:", newItems.length);
+      console.log("Previous cartItems length:", prev.length);
 
       // Jika ini adalah produk terakhir dan keranjang akan kosong, cek kondisi untuk preserve cart data
       if (newItems.length === 0 && prev.length > 0) {
@@ -2446,8 +2503,8 @@ export default function POSPage() {
               quantity: item.quantity + 1,
               totalPrice: item.price * (item.quantity + 1),
             }
-            : item
-        )
+            : item,
+        ),
       );
     } else {
       const newItem = {
@@ -2471,7 +2528,7 @@ export default function POSPage() {
       qty?: number;
       used_qty?: number;
       remaining?: number;
-    } | null
+    } | null,
   ) => {
     const ok = await ensureAttendanceForTransaction();
     if (!ok) return;
@@ -2483,9 +2540,10 @@ export default function POSPage() {
   const getGlobalPromoRemaining = (productId: string, promoVariant: any) => {
     if (!promoVariant) return undefined;
 
-    const totalQuota = promoVariant.remaining != null
-      ? Number(promoVariant.remaining)
-      : undefined;
+    const totalQuota =
+      promoVariant.remaining != null
+        ? Number(promoVariant.remaining)
+        : undefined;
 
     if (totalQuota === undefined || !Number.isFinite(totalQuota)) {
       return undefined;
@@ -2518,7 +2576,7 @@ export default function POSPage() {
       qty?: number;
       used_qty?: number;
       remaining?: number;
-    } | null = null
+    } | null = null,
   ) => {
     // Ensure no other modals are open
     if (showDraftModal || showCartPage || showCancelModal || showPaymentModal) {
@@ -2527,12 +2585,12 @@ export default function POSPage() {
 
     // Cek apakah produk sudah ada di cart
     const existingItems = cartItems.filter(
-      (item) => String(item.id) === String(product.id)
+      (item) => String(item.id) === String(product.id),
     );
 
     // Default values
-    let dineInQty = '';
-    let takeAwayQty = '';
+    let dineInQty = "";
+    let takeAwayQty = "";
     let shouldOverride = false;
 
     if (existingItems.length > 0) {
@@ -2551,9 +2609,9 @@ export default function POSPage() {
 
         if (isSameItem) {
           if (orderType === "DINE_IN") {
-            dineInQty = String(item.quantity || '');
+            dineInQty = String(item.quantity || "");
           } else if (orderType === "TAKE_AWAY") {
-            takeAwayQty = String(item.quantity || '');
+            takeAwayQty = String(item.quantity || "");
           }
         }
       });
@@ -2570,7 +2628,7 @@ export default function POSPage() {
     // Simpan nilai awal quantity untuk revert logic
     initialQuantityRef.current = {
       dineIn: dineInQty,
-      takeAway: takeAwayQty
+      takeAway: takeAwayQty,
     };
 
     setSelectedProduct(product);
@@ -2589,17 +2647,18 @@ export default function POSPage() {
     setSelectedPromoVariant(null);
     setModalOverrideExistingQty(false);
     setProductQuantity(1);
-    setDineInQuantity('');
-    setTakeAwayQuantity('');
+    setDineInQuantity("");
+    setTakeAwayQuantity("");
     setProductNotes("");
 
     // Update drafts state to show only visible drafts (filtered by current user)
     const existingDrafts = JSON.parse(
-      localStorage.getItem("posDrafts") || "[]"
+      localStorage.getItem("posDrafts") || "[]",
     );
     const currentUser = user?.username || user?.id || "unknown";
     const visibleDrafts = existingDrafts.filter(
-      (d: any) => d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+      (d: any) =>
+        d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
     );
     setDrafts(visibleDrafts);
   };
@@ -2623,8 +2682,8 @@ export default function POSPage() {
 
     // Jika modal dibuka untuk mengedit item yang ada, hapus dulu item lama
     if (modalOverrideExistingQty) {
-      setCartItems(prev => {
-        return prev.filter(item => {
+      setCartItems((prev) => {
+        return prev.filter((item) => {
           const itemType = (item as any).promoType || "normal";
           const orderType = (item as any).order_type || "DINE_IN";
           const itemPromoId = (item as any).menu_promo_id || "";
@@ -2636,10 +2695,7 @@ export default function POSPage() {
             String(item.id) === String(selectedProduct.id) &&
             itemType === (selectedPromoVariant ? "promo" : "normal") &&
             itemPromoId === variantPromoId &&
-            (
-              orderType === "DINE_IN" ||
-              orderType === "TAKE_AWAY"
-            );
+            (orderType === "DINE_IN" || orderType === "TAKE_AWAY");
 
           return !shouldRemove;
         });
@@ -2648,12 +2704,24 @@ export default function POSPage() {
 
     // Add Dine In items if any
     if (dineInQty > 0) {
-      addProductWithOrderType(selectedProduct, dineInQty, productNotes || "", selectedPromoVariant, 'DINE_IN');
+      addProductWithOrderType(
+        selectedProduct,
+        dineInQty,
+        productNotes || "",
+        selectedPromoVariant,
+        "DINE_IN",
+      );
     }
 
     // Add Take Away items if any
     if (takeAwayQty > 0) {
-      addProductWithOrderType(selectedProduct, takeAwayQty, productNotes || "", selectedPromoVariant, 'TAKE_AWAY');
+      addProductWithOrderType(
+        selectedProduct,
+        takeAwayQty,
+        productNotes || "",
+        selectedPromoVariant,
+        "TAKE_AWAY",
+      );
     }
 
     closeProductModal();
@@ -2665,10 +2733,10 @@ export default function POSPage() {
     qty: number,
     notes: string,
     variant: any,
-    orderType: 'DINE_IN' | 'TAKE_AWAY'
+    orderType: "DINE_IN" | "TAKE_AWAY",
   ) => {
     const unitPrice = variant?.promo_price || product.price || 0;
-    const itemType = variant ? 'PROMO' : 'NORMAL';
+    const itemType = variant ? "PROMO" : "NORMAL";
 
     const newItem = {
       ...product,
@@ -2685,7 +2753,7 @@ export default function POSPage() {
       menu_promo_item_id: variant?.menu_promo_item_id || null,
     };
 
-    setCartItems(prev => [...prev, newItem]);
+    setCartItems((prev) => [...prev, newItem]);
   };
 
   // Helper untuk menambah atau menaikkan item - sekarang bedakan normal vs promo per varian
@@ -2700,7 +2768,7 @@ export default function POSPage() {
       promo_name?: string | null;
       promo_price?: number | null;
       menu_promo_item_id?: string | null;
-    }
+    },
   ) => {
     setCartItems((prev) => {
       // Cari item dengan product id + tipe promo yang sama
@@ -2735,19 +2803,19 @@ export default function POSPage() {
           menu_promo_id:
             meta?.menu_promo_id !== undefined
               ? meta.menu_promo_id
-              : (item as any).menu_promo_id ?? null,
+              : ((item as any).menu_promo_id ?? null),
           menu_promo_item_id:
             meta?.menu_promo_item_id !== undefined
               ? meta.menu_promo_item_id
-              : (item as any).menu_promo_item_id ?? null,
+              : ((item as any).menu_promo_item_id ?? null),
           promo_name:
             meta?.promo_name !== undefined
               ? meta.promo_name
-              : (item as any).promo_name ?? null,
+              : ((item as any).promo_name ?? null),
           promo_price:
             meta?.promo_price !== undefined
               ? meta.promo_price
-              : (item as any).promo_price ?? null,
+              : ((item as any).promo_price ?? null),
         };
         return next;
       }
@@ -2785,7 +2853,7 @@ export default function POSPage() {
       used_qty?: number;
       remaining?: number;
       menu_promo_item_id?: string;
-    } | null
+    } | null,
   ) => {
     const normalPrice = Number(product.price);
 
@@ -2846,15 +2914,16 @@ export default function POSPage() {
         product.category === selectedCategory;
       return matchesSearch && matchesCategory;
     })
-    .filter((product, index, self) =>
-      // Remove duplicates by ID
-      self.findIndex(item => item.id === product.id) === index
+    .filter(
+      (product, index, self) =>
+        // Remove duplicates by ID
+        self.findIndex((item) => item.id === product.id) === index,
     );
 
   // Calculate total quantity of all items in cart
   const totalCartQuantity = cartItems.reduce(
     (total, item) => total + item.quantity,
-    0
+    0,
   );
 
   const keypadButtons = [
@@ -2918,7 +2987,7 @@ export default function POSPage() {
         const variants = getPromoVariantsForProduct(String(item.id));
         const currentPromoId = (item as any).menu_promo_id ?? null;
         const v = variants.find(
-          (vv) => String(vv.menu_promo_id) === String(currentPromoId || "")
+          (vv) => String(vv.menu_promo_id) === String(currentPromoId || ""),
         );
 
         if (v) {
@@ -2929,7 +2998,11 @@ export default function POSPage() {
           // Prioritas: gunakan remaining jika tersedia
           if (v.remaining != null) {
             rem = Number(v.remaining);
-          } else if (baseQty !== undefined && Number.isFinite(baseQty) && baseQty > 0) {
+          } else if (
+            baseQty !== undefined &&
+            Number.isFinite(baseQty) &&
+            baseQty > 0
+          ) {
             rem = baseQty - (Number.isFinite(used) ? used : 0);
           }
 
@@ -3002,10 +3075,7 @@ export default function POSPage() {
     //   quantity: item.quantity
     // })));
 
-    const grouped: Record<
-      string,
-      any[]
-    > = {};
+    const grouped: Record<string, any[]> = {};
 
     // Kelompokkan cartItems per produk + order_type + promo_type
     cartItems.forEach((item) => {
@@ -3026,21 +3096,18 @@ export default function POSPage() {
     const itemsPayload: any[] = [];
 
     Object.entries(grouped).forEach(([key, items]) => {
-      const [productId, orderType, promoType] = key.split('|'); // Pisahkan komponen dengan |
+      const [productId, orderType, promoType] = key.split("|"); // Pisahkan komponen dengan |
       const product = products.find((p) => String(p.id) === String(productId));
 
-      const normalPrice = Number(
-        product?.price ??
-        (items[0]?.price ?? 0)
-      );
+      const normalPrice = Number(product?.price ?? items[0]?.price ?? 0);
       const unitCost = Number(
         // unit_cost sudah ada di products dari API (modal_plus_head)
-        product?.unit_cost || 0
+        product?.unit_cost || 0,
       );
 
       const totalQty = items.reduce(
         (sum, it) => sum + Number(it.quantity || 0),
-        0
+        0,
       );
 
       if (totalQty <= 0) return;
@@ -3069,7 +3136,9 @@ export default function POSPage() {
         itemsPayload.push(payloadItem);
       } else {
         // Promo items (DINE_IN atau TAKE_AWAY)
-        const promoPrice = Number((items[0] as any)?.promo_price || normalPrice);
+        const promoPrice = Number(
+          (items[0] as any)?.promo_price || normalPrice,
+        );
         // Discount = promo_price × qty (sesuai requirement)
         const discount = promoPrice * totalQty;
 
@@ -3162,7 +3231,7 @@ export default function POSPage() {
     setEmailReceipt("");
 
     // Reset customer selection states
-    setCustomerSelectionMode('choice');
+    setCustomerSelectionMode("choice");
     setSelectedCustomer(null);
     setCustomers([]);
     setCustomerSearch("");
@@ -3188,24 +3257,24 @@ export default function POSPage() {
     // Delete active draft
     if (activeDraftId) {
       const existingDrafts = JSON.parse(
-        localStorage.getItem("posDrafts") || "[]"
+        localStorage.getItem("posDrafts") || "[]",
       );
       const loggedInUser = user?.username || user?.id || "unknown";
       // Only delete if draft belongs to current user
       const draft = existingDrafts.find(
         (d: any) =>
-          d.id === activeDraftId && (d.kasir === loggedInUser || !d.kasir)
+          d.id === activeDraftId && (d.kasir === loggedInUser || !d.kasir),
       );
       if (draft) {
         const updatedDrafts = existingDrafts.filter(
-          (d: any) => d.id !== activeDraftId
+          (d: any) => d.id !== activeDraftId,
         );
         localStorage.setItem("posDrafts", JSON.stringify(updatedDrafts));
 
         // Update drafts state to show only visible drafts (filtered by current user)
         const visibleDrafts = updatedDrafts.filter(
           (d: any) =>
-            d.isVisible !== false && (d.kasir === loggedInUser || !d.kasir)
+            d.isVisible !== false && (d.kasir === loggedInUser || !d.kasir),
         );
         setDrafts(visibleDrafts);
       }
@@ -3231,12 +3300,12 @@ export default function POSPage() {
 
     // Update drafts state to show only visible drafts (filtered by current user)
     const existingDrafts = JSON.parse(
-      localStorage.getItem("posDrafts") || "[]"
+      localStorage.getItem("posDrafts") || "[]",
     );
     const currentUser = user?.username || user?.id || "unknown";
     const visibleDrafts = existingDrafts.filter(
       (d: any) =>
-        d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+        d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
     );
     setDrafts(visibleDrafts);
   };
@@ -3284,10 +3353,15 @@ export default function POSPage() {
         setSaveTxError(undefined);
 
         // Generate order number for cancelled transaction
-        const cancelOrderNumber = await generateOrderNumberTransaction(outletId, 'cancelled', selectedPaymentMethod);
+        const cancelOrderNumber = await generateOrderNumberTransaction(
+          outletId,
+          "cancelled",
+          selectedPaymentMethod,
+        );
 
         // Hitung subtotal & diskon seperti di tampilan, untuk dikirim ke backend
-        const { subtotalAll, sumPromoAfterAll, totalAll } = getCartTotalsWithDiscount();
+        const { subtotalAll, sumPromoAfterAll, totalAll } =
+          getCartTotalsWithDiscount();
 
         // Helper: bangun item transaksi ter-group per produk
         const buildTransactionItems = () => {
@@ -3321,21 +3395,23 @@ export default function POSPage() {
           Object.entries(grouped).forEach(([productId, group]) => {
             const { normalItems, promoItems } = group;
             const product = products.find(
-              (p) => String(p.id) === String(productId)
+              (p) => String(p.id) === String(productId),
             );
 
             const normalPrice = Number(
               product?.price ??
-              (normalItems[0]?.price ?? promoItems[0]?.price ?? 0)
+              normalItems[0]?.price ??
+              promoItems[0]?.price ??
+              0,
             );
             const unitCost = Number(
               // unit_cost sudah ada di products dari API (modal_plus_head)
-              product?.unit_cost || 0
+              product?.unit_cost || 0,
             );
 
             const totalNormalQty = normalItems.reduce(
               (sum, it) => sum + Number(it.quantity || 0),
-              0
+              0,
             );
 
             if (!promoItems.length) {
@@ -3382,7 +3458,7 @@ export default function POSPage() {
 
             const primaryPromoQty = primaryPromo.items.reduce(
               (sum, it) => sum + Number(it.quantity || 0),
-              0
+              0,
             );
             const primaryPromoPrice = primaryPromo.promoPrice;
 
@@ -3408,7 +3484,7 @@ export default function POSPage() {
             otherPromos.forEach(([, grp]) => {
               const promoQty = grp.items.reduce(
                 (sum, it) => sum + Number(it.quantity || 0),
-                0
+                0,
               );
               if (promoQty <= 0) return;
 
@@ -3434,9 +3510,7 @@ export default function POSPage() {
 
         const payload = {
           customer_name: payerName?.trim() || "",
-          wa_number: normalizeToPlus62(
-            payerWhatsapp || whatsappReceipt || ""
-          ),
+          wa_number: normalizeToPlus62(payerWhatsapp || whatsappReceipt || ""),
           customer_id: selectedCustomer?.id || null,
           // order_number hanya informasi; backend akan pakai id transaksi sebagai order_number
           order_number: cancelOrderNumber,
@@ -3451,12 +3525,12 @@ export default function POSPage() {
           status: "cancelled",
           items: cartItems.map((item) => {
             const product = products.find(
-              (p) => String(p.id) === String(item.id)
+              (p) => String(p.id) === String(item.id),
             );
             const normalPrice = Number(product?.price ?? item.price ?? 0);
             const promoPrice = getEffectivePromoPrice(
               String(item.id),
-              normalPrice
+              normalPrice,
             );
             const hasPromo = promoPrice != null && promoPrice < normalPrice;
             const qty = Number(item.quantity || 0);
@@ -3470,7 +3544,8 @@ export default function POSPage() {
             }
 
             const unitCost = Number(
-              (products.find((p) => p.id === item.id)?.unit_cost as number) || 0
+              (products.find((p) => p.id === item.id)?.unit_cost as number) ||
+              0,
             );
 
             return {
@@ -3496,7 +3571,6 @@ export default function POSPage() {
           json = await resp.json();
         } catch { }
 
-
         // Handle promo exhausted (409) juga untuk pembatalan jika backend mengirim kode ini
         if (resp.status === 409 && json?.code === "PROMO_EXHAUSTED") {
           setShowSaveTxModal(false);
@@ -3508,12 +3582,13 @@ export default function POSPage() {
 
             // Cari semua cart items dengan menu_id ini
             const cartItemsForMenu = cartItems.filter(
-              (ci) => String(ci.id) === menuId && (ci as any).promoType === "promo"
+              (ci) =>
+                String(ci.id) === menuId && (ci as any).promoType === "promo",
             );
 
             // Group by order_type
             const groupedByOrderType: Record<string, any[]> = {};
-            cartItemsForMenu.forEach(ci => {
+            cartItemsForMenu.forEach((ci) => {
               const orderType = (ci as any).order_type || "DINE_IN";
               if (!groupedByOrderType[orderType]) {
                 groupedByOrderType[orderType] = [];
@@ -3523,7 +3598,10 @@ export default function POSPage() {
 
             // Buat exhausted item untuk setiap order_type
             Object.entries(groupedByOrderType).forEach(([orderType, items]) => {
-              const totalRequested = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+              const totalRequested = items.reduce(
+                (sum, item) => sum + Number(item.quantity || 0),
+                0,
+              );
 
               const enrichedItem = {
                 ...ex,
@@ -3539,7 +3617,7 @@ export default function POSPage() {
           // Update promoExhaustData dengan exhausted items yang sudah diperkaya
           const enrichedJson = {
             ...json,
-            exhausted_items: enrichedExhaustedItems
+            exhausted_items: enrichedExhaustedItems,
           };
 
           setPromoExhaustData(enrichedJson);
@@ -3550,7 +3628,7 @@ export default function POSPage() {
 
         if (!resp.ok) {
           throw new Error(
-            json?.message || json?.error || "Gagal menyimpan pembatalan"
+            json?.message || json?.error || "Gagal menyimpan pembatalan",
           );
         }
 
@@ -3573,10 +3651,13 @@ export default function POSPage() {
 
       // Simpan ke localStorage (simulasi database)
       const existingTransactions = JSON.parse(
-        localStorage.getItem("transactions") || "[]"
+        localStorage.getItem("transactions") || "[]",
       );
       existingTransactions.unshift(cancelledTransaction);
-      localStorage.setItem("transactions", JSON.stringify(existingTransactions));
+      localStorage.setItem(
+        "transactions",
+        JSON.stringify(existingTransactions),
+      );
 
       // Reset cart
       setCartItems([]);
@@ -3589,18 +3670,17 @@ export default function POSPage() {
 
       // Update drafts state to show only visible drafts (filtered by current user)
       const existingDrafts = JSON.parse(
-        localStorage.getItem("posDrafts") || "[]"
+        localStorage.getItem("posDrafts") || "[]",
       );
       const currentUser = user?.username || user?.id || "unknown";
       const visibleDrafts = existingDrafts.filter(
         (d: any) =>
-          d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+          d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
       );
       setDrafts(visibleDrafts);
 
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
       await notifyWithVibration("success", "Pesanan berhasil dibatalkan!");
-
     } catch (e: any) {
       console.error("Error canceling order:", e);
 
@@ -3625,7 +3705,7 @@ export default function POSPage() {
 
       // Create initial hidden draft
       const existingDrafts = JSON.parse(
-        localStorage.getItem("posDrafts") || "[]"
+        localStorage.getItem("posDrafts") || "[]",
       );
 
       const initialDraft = {
@@ -3648,7 +3728,7 @@ export default function POSPage() {
       const currentUser = user?.username || user?.id || "unknown";
       const visibleDrafts = existingDrafts.filter(
         (d: any) =>
-          d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+          d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
       );
       setDrafts(visibleDrafts);
     }
@@ -3666,12 +3746,12 @@ export default function POSPage() {
     setLastPaymentStep(null);
 
     const existingDrafts = JSON.parse(
-      localStorage.getItem("posDrafts") || "[]"
+      localStorage.getItem("posDrafts") || "[]",
     );
     const currentUser = user?.username || user?.id || "unknown";
     const visibleDrafts = existingDrafts.filter(
       (d: any) =>
-        d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+        d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
     );
     setDrafts(visibleDrafts);
   };
@@ -3680,18 +3760,18 @@ export default function POSPage() {
     setShowPrePaymentForm(false);
 
     const existingDrafts = JSON.parse(
-      localStorage.getItem("posDrafts") || "[]"
+      localStorage.getItem("posDrafts") || "[]",
     );
     const currentUser = user?.username || user?.id || "unknown";
     const visibleDrafts = existingDrafts.filter(
       (d: any) =>
-        d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+        d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
     );
     setDrafts(visibleDrafts);
   };
 
   const handlePrePaymentNext = async () => {
-    if (customerSelectionMode === 'existing') {
+    if (customerSelectionMode === "existing") {
       if (!selectedCustomer) {
         await notifyWithVibration("error", "Pilih pelanggan terlebih dahulu");
         return;
@@ -3715,7 +3795,7 @@ export default function POSPage() {
     // Nama Pembeli opsional. Jika diisi, validasi minimal 3 huruf (tidak termasuk spasi dan simbol)
     const payerNameTrimmed = (payerName || "").trim();
     if (payerNameTrimmed) {
-      const lettersOnly = payerNameTrimmed.replace(/[^a-zA-Z]/g, '');
+      const lettersOnly = payerNameTrimmed.replace(/[^a-zA-Z]/g, "");
       if (lettersOnly.length < 3) {
         setPayerNameError("Nama minimal harus 3 huruf");
         hasError = true;
@@ -3727,7 +3807,7 @@ export default function POSPage() {
       const digits = whatsappValue.replace(/\D/g, "");
       if (!digits.startsWith("62") && !digits.startsWith("0")) {
         setPayerWhatsappError(
-          "Nomor WhatsApp harus diawali dengan 62 atau 0 dan hanya berisi angka"
+          "Nomor WhatsApp harus diawali dengan 62 atau 0 dan hanya berisi angka",
         );
         hasError = true;
       } else if (digits.length < 10) {
@@ -3773,7 +3853,7 @@ export default function POSPage() {
       const currentUser = user?.username || user?.id || "unknown";
       if (currentUser) {
         const filteredDrafts = drafts.filter(
-          (draft) => draft.user_id === currentUser
+          (draft) => draft.user_id === currentUser,
         );
         setDrafts(filteredDrafts);
       }
@@ -3792,18 +3872,22 @@ export default function POSPage() {
       if (!promoOk) {
         await notifyWithVibration(
           "error",
-          "Gagal menyegarkan data promo, coba lagi sebentar lagi."
+          "Gagal menyegarkan data promo, coba lagi sebentar lagi.",
         );
         return;
       }
 
       setSelectedPaymentMethod(method);
       setLastPaymentStep(
-        method === "CASH" || method === "QRIS" ? "cash" : "method"
+        method === "CASH" || method === "QRIS" ? "cash" : "method",
       );
 
       // Generate order number with outlet ID
-      const generatedOrderNumber = await generateOrderNumberTransaction(outletId, 'success', method);
+      const generatedOrderNumber = await generateOrderNumberTransaction(
+        outletId,
+        "success",
+        method,
+      );
       setOrderNumber(generatedOrderNumber);
 
       const { subtotalAll, sumPromoAfterAll, totalAll } =
@@ -3818,10 +3902,14 @@ export default function POSPage() {
         kasir: user?.username || "Kasir",
         buyerName: payerName?.trim() || "",
         buyerWhatsapp: normalizeToPlus62(
-          payerWhatsapp || whatsappReceipt || ""
+          payerWhatsapp || whatsappReceipt || "",
         ),
         items: cartItems.map((item) => {
-          const itemName = (item?.name || (item as any)?.nama || "Unknown Item").trim();
+          const itemName = (
+            item?.name ||
+            (item as any)?.nama ||
+            "Unknown Item"
+          ).trim();
 
           const matchingProduct = products.find((p) => {
             const productIdMatches =
@@ -3835,11 +3923,11 @@ export default function POSPage() {
             (item as any)?.harga_normal ??
             item?.price ??
             (item as any)?.harga ??
-            0
+            0,
           );
 
           const actualUnitPrice = Number(
-            item?.price ?? (item as any)?.unit_price ?? normalUnitPrice
+            item?.price ?? (item as any)?.unit_price ?? normalUnitPrice,
           );
 
           return {
@@ -3856,7 +3944,8 @@ export default function POSPage() {
         discountType: "rp" as const,
         total: cartTotal,
         paymentMethod: method,
-        cashReceived: method === "CASH" ? parseInt(cashInput) : getEvaluatedCashInput(),
+        cashReceived:
+          method === "CASH" ? parseInt(cashInput) : getEvaluatedCashInput(),
         change:
           method === "CASH"
             ? Math.max(0, parseInt(cashInput) - cartTotal)
@@ -3884,15 +3973,15 @@ export default function POSPage() {
           paymentMethod: transaction.paymentMethod,
           cashReceived: transaction.cashReceived,
           change: transaction.change,
-          paid_amount: getEvaluatedCashInput()
+          paid_amount: getEvaluatedCashInput(),
         },
         payloadData: {
           total_amount: subtotalAll,
           discount_amount: sumPromoAfterAll,
           paid_amount: getEvaluatedCashInput(),
           change_amount: Math.max(0, getEvaluatedCashInput() - totalAll),
-          payment_method_code: method
-        }
+          payment_method_code: method,
+        },
       });
       console.log("[POS PAYMENT] === PAYMENT DEBUG END ===");
 
@@ -3902,9 +3991,7 @@ export default function POSPage() {
 
       const payload = {
         customer_name: payerName?.trim() || "",
-        wa_number: normalizeToPlus62(
-          payerWhatsapp || whatsappReceipt || ""
-        ),
+        wa_number: normalizeToPlus62(payerWhatsapp || whatsappReceipt || ""),
         customer_id: selectedCustomer?.id || null,
         order_number: generatedOrderNumber,
         total_amount: subtotalAll,
@@ -3941,7 +4028,6 @@ export default function POSPage() {
         }
       }
 
-
       if (saveRes.status === 409 && saveJson?.code === "PROMO_EXHAUSTED") {
         const now = Date.now();
         const EXHAUST_SKIP_THRESHOLD = 5 * 60 * 1000; // dalam ms
@@ -3953,11 +4039,12 @@ export default function POSPage() {
           const menuId = String(ex.menu_id);
 
           const cartItemsForMenu = cartItems.filter(
-            (ci) => String(ci.id) === menuId && (ci as any).promoType === "promo"
+            (ci) =>
+              String(ci.id) === menuId && (ci as any).promoType === "promo",
           );
 
           const groupedByOrderType: Record<string, any[]> = {};
-          cartItemsForMenu.forEach(ci => {
+          cartItemsForMenu.forEach((ci) => {
             const orderType = (ci as any).order_type || "DINE_IN";
             if (!groupedByOrderType[orderType]) {
               groupedByOrderType[orderType] = [];
@@ -3966,13 +4053,16 @@ export default function POSPage() {
           });
 
           Object.entries(groupedByOrderType).forEach(([orderType, items]) => {
-            const totalRequested = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+            const totalRequested = items.reduce(
+              (sum, item) => sum + Number(item.quantity || 0),
+              0,
+            );
 
             const enrichedItem = {
               ...ex,
               order_type: orderType,
               requested_qty: totalRequested,
-              available_qty: ex.available_qty
+              available_qty: ex.available_qty,
             };
 
             enrichedItems.push(enrichedItem);
@@ -3990,17 +4080,17 @@ export default function POSPage() {
 
         if (allItemsOld && exhaustedItems.length > 0) {
           const exhaustedIds = exhaustedItems.map((ex: any) =>
-            String(ex.menu_id)
+            String(ex.menu_id),
           );
 
           setCartItems((prev) =>
             prev.map((ci) => {
               if (!exhaustedIds.includes(String(ci.id))) return ci;
               const baseProduct = products.find(
-                (p) => String(p.id) === String(ci.id)
+                (p) => String(p.id) === String(ci.id),
               );
               const normalUnitPrice = Number(
-                baseProduct?.price ?? ci.price ?? 0
+                baseProduct?.price ?? ci.price ?? 0,
               );
               const qty = Number(ci.quantity || 0);
               return {
@@ -4008,7 +4098,7 @@ export default function POSPage() {
                 price: normalUnitPrice,
                 totalPrice: normalUnitPrice * qty,
               };
-            })
+            }),
           );
 
           setPromoByProduct((prev) => {
@@ -4020,7 +4110,7 @@ export default function POSPage() {
           });
 
           setIgnorePromoIds((prev) =>
-            Array.from(new Set([...prev, ...exhaustedIds]))
+            Array.from(new Set([...prev, ...exhaustedIds])),
           );
 
           const retryPayload = {
@@ -4050,8 +4140,7 @@ export default function POSPage() {
           await new Promise((r) => setTimeout(r, 2000));
           setShowSaveTxModal(false);
 
-          const backendTransactionId =
-            retryJson?.data?.transaction_id;
+          const backendTransactionId = retryJson?.data?.transaction_id;
 
           const finalTransaction = {
             ...transaction,
@@ -4065,7 +4154,7 @@ export default function POSPage() {
             kasir: user?.username || "Kasir",
             buyerName: (payerName || "")?.trim(),
             buyerWhatsapp: normalizeToPlus62(
-              payerWhatsapp || whatsappReceipt || ""
+              payerWhatsapp || whatsappReceipt || "",
             ),
             items: cartItems.map((item) => ({
               name: item.name,
@@ -4076,7 +4165,8 @@ export default function POSPage() {
             subtotal: cartTotal,
             total: cartTotal,
             paymentMethod: method,
-            cashReceived: method === "CASH" ? parseInt(cashInput) : getEvaluatedCashInput(),
+            cashReceived:
+              method === "CASH" ? parseInt(cashInput) : getEvaluatedCashInput(),
             change:
               method === "CASH"
                 ? Math.max(0, parseInt(cashInput) - cartTotal)
@@ -4099,17 +4189,17 @@ export default function POSPage() {
 
           if (activeDraftId) {
             const existingDrafts = JSON.parse(
-              localStorage.getItem("posDrafts") || "[]"
+              localStorage.getItem("posDrafts") || "[]",
             );
             const updatedDrafts = existingDrafts.filter(
-              (d: any) => d.id !== activeDraftId
+              (d: any) => d.id !== activeDraftId,
             );
             localStorage.setItem("posDrafts", JSON.stringify(updatedDrafts));
 
             const currentUser = user?.username || user?.id || "unknown";
             const visibleDrafts = updatedDrafts.filter(
               (d: any) =>
-                d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+                d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
             );
             setDrafts(visibleDrafts);
           }
@@ -4136,13 +4226,13 @@ export default function POSPage() {
           const menuId = String(ex.menu_id);
 
           const cartItemsForMenu = cartItems.filter(
-            (ci) => String(ci.id) === menuId && (ci as any).promoType === "promo"
+            (ci) =>
+              String(ci.id) === menuId && (ci as any).promoType === "promo",
           );
-
 
           // Group by order_type
           const groupedByOrderType: Record<string, any[]> = {};
-          cartItemsForMenu.forEach(ci => {
+          cartItemsForMenu.forEach((ci) => {
             const orderType = (ci as any).order_type || "DINE_IN";
             if (!groupedByOrderType[orderType]) {
               groupedByOrderType[orderType] = [];
@@ -4150,27 +4240,28 @@ export default function POSPage() {
             groupedByOrderType[orderType].push(ci);
           });
 
-
           // Buat exhausted item untuk setiap order_type
           Object.entries(groupedByOrderType).forEach(([orderType, items]) => {
-            const totalRequested = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+            const totalRequested = items.reduce(
+              (sum, item) => sum + Number(item.quantity || 0),
+              0,
+            );
 
             const enrichedItem = {
               ...ex,
               order_type: orderType,
               requested_qty: totalRequested,
-              available_qty: ex.available_qty
+              available_qty: ex.available_qty,
             };
 
             enrichedItemsForSave.push(enrichedItem);
           });
         });
 
-
         // Update promoExhaustData dengan exhausted items yang sudah diperkaya
         const enrichedSaveJson = {
           ...saveJson,
-          exhausted_items: enrichedItemsForSave
+          exhausted_items: enrichedItemsForSave,
         };
 
         setShowSaveTxModal(false);
@@ -4191,8 +4282,7 @@ export default function POSPage() {
       setShowSaveTxModal(false);
 
       // Gunakan UUID v4 dari backend sebagai ID transaksi final
-      const backendTransactionId =
-        saveJson?.data?.transaction_id;
+      const backendTransactionId = saveJson?.data?.transaction_id;
 
       const finalTransaction = {
         ...transaction,
@@ -4202,7 +4292,7 @@ export default function POSPage() {
         kasir: user?.username || "Kasir",
         buyerName: (payerName || "")?.trim(),
         buyerWhatsapp: normalizeToPlus62(
-          payerWhatsapp || whatsappReceipt || ""
+          payerWhatsapp || whatsappReceipt || "",
         ),
         items: cartItems.map((item) => ({
           name: item.name,
@@ -4215,7 +4305,8 @@ export default function POSPage() {
         subtotal: cartTotal,
         total: cartTotal,
         paymentMethod: method,
-        cashReceived: method === "CASH" ? parseInt(cashInput) : getEvaluatedCashInput(), // QRIS: use cash input
+        cashReceived:
+          method === "CASH" ? parseInt(cashInput) : getEvaluatedCashInput(), // QRIS: use cash input
         change:
           method === "CASH"
             ? Math.max(0, parseInt(cashInput) - cartTotal)
@@ -4242,10 +4333,10 @@ export default function POSPage() {
       // Delete the draft since payment is successful
       if (activeDraftId) {
         const existingDrafts = JSON.parse(
-          localStorage.getItem("posDrafts") || "[]"
+          localStorage.getItem("posDrafts") || "[]",
         );
         const updatedDrafts = existingDrafts.filter(
-          (d: any) => d.id !== activeDraftId
+          (d: any) => d.id !== activeDraftId,
         );
         localStorage.setItem("posDrafts", JSON.stringify(updatedDrafts));
 
@@ -4253,7 +4344,7 @@ export default function POSPage() {
         const currentUser = user?.username || user?.id || "unknown";
         const visibleDrafts = updatedDrafts.filter(
           (d: any) =>
-            d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+            d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
         );
         setDrafts(visibleDrafts);
       }
@@ -4284,7 +4375,7 @@ export default function POSPage() {
 
   // Terapkan pilihan per-produk saat promo exhausted, lalu lanjut ke Cart Page
   const handlePromoExhaustApplyChoices = async (
-    overrideChoices?: Record<string, "normal" | "split" | "change">
+    overrideChoices?: Record<string, "normal" | "split" | "change">,
   ) => {
     if (!promoExhaustData || !Array.isArray(promoExhaustData.exhausted_items)) {
       setShowPromoExhaustModal(false);
@@ -4301,7 +4392,6 @@ export default function POSPage() {
 
     setCartItems((prevCart) => {
       let nextCart = [...prevCart];
-
 
       exhaustedItems.forEach((ex: any) => {
         const menuId = String(ex.menu_id);
@@ -4327,19 +4417,15 @@ export default function POSPage() {
         const normalFromAll = choice === "normal" ? requested : 0;
         const normalQty = normalFromAll + normalFromExcess;
 
-
         // Cari semua baris cart untuk produk ini dengan order_type yang sesuai
         const promoLinesIdx: number[] = [];
         const normalLinesIdx: number[] = [];
-
 
         nextCart.forEach((ci, idx) => {
           if (String(ci.id) !== menuId) return;
           const type = (ci as any).promoType || "normal";
           const orderType = (ci as any).order_type || "DINE_IN";
-
         });
-
 
         // Tidak ada baris promo untuk menu ini -> abaikan (normal produk tidak dianggap exhausted)
         if (promoLinesIdx.length === 0) return;
@@ -4374,21 +4460,19 @@ export default function POSPage() {
           }
         });
 
-
         // Hapus baris dengan qty 0 dari belakang ke depan untuk menghindari index shift
-        Array.from(promoLinesToRemove).sort((a, b) => b - a).forEach(idx => {
-          nextCart.splice(idx, 1);
-        });
-
+        Array.from(promoLinesToRemove)
+          .sort((a, b) => b - a)
+          .forEach((idx) => {
+            nextCart.splice(idx, 1);
+          });
 
         if (normalQty > 0) {
           // Tambahkan qty normal ke produk normal dengan order_type yang sesuai
-          const baseProduct = products.find(
-            (p) => String(p.id) === menuId
-          );
+          const baseProduct = products.find((p) => String(p.id) === menuId);
           const normalUnitPrice = Number(baseProduct?.price || 0);
 
-          // 
+          //
           const baseExcessQty = Math.max(0, requested - basePromoQty);
 
           // Cari baris normal existing untuk produk ini dengan order_type yang sama
@@ -4397,7 +4481,8 @@ export default function POSPage() {
             if (String(ci.id) !== menuId) return ci;
             const type = (ci as any).promoType || "normal";
             const orderType = (ci as any).order_type || "DINE_IN";
-            if (type !== "normal" || orderType !== exhaustedOrderType) return ci;
+            if (type !== "normal" || orderType !== exhaustedOrderType)
+              return ci;
 
             const currentQty = Number(ci.quantity || 0);
             const newQty = currentQty + normalQty;
@@ -4436,9 +4521,11 @@ export default function POSPage() {
           });
 
           // Hapus baris promo dari belakang ke depan untuk menghindari index shift
-          Array.from(promoLinesToRemove).sort((a, b) => b - a).forEach(idx => {
-            nextCart.splice(idx, 1);
-          });
+          Array.from(promoLinesToRemove)
+            .sort((a, b) => b - a)
+            .forEach((idx) => {
+              nextCart.splice(idx, 1);
+            });
 
           // Jika ini adalah produk terakhir dan keranjang akan kosong, cek kondisi untuk preserve cart data
           if (nextCart.length === 0 && prevCart.length > 0) {
@@ -4450,8 +4537,6 @@ export default function POSPage() {
 
       return nextCart;
     });
-
-
 
     // Tutup modal dan reset pilihan
     setShowPromoExhaustModal(false);
@@ -4477,11 +4562,12 @@ export default function POSPage() {
 
     // Update drafts state to show only visible drafts (filtered by current user)
     const existingDrafts = JSON.parse(
-      localStorage.getItem("posDrafts") || "[]"
+      localStorage.getItem("posDrafts") || "[]",
     );
     const currentUser = user?.username || user?.id || "unknown";
     const visibleDrafts = existingDrafts.filter(
-      (d: any) => d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+      (d: any) =>
+        d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
     );
     setDrafts(visibleDrafts);
 
@@ -4557,7 +4643,7 @@ export default function POSPage() {
         if (prev && !hasBalancedParentheses(prev)) {
           notifyWithVibration(
             "error",
-            "Tanda kurung tidak valid, periksa kembali ekspresi Anda."
+            "Tanda kurung tidak valid, periksa kembali ekspresi Anda.",
           );
           return prev;
         }
@@ -4659,7 +4745,9 @@ export default function POSPage() {
       const ok = await ensureAttendanceForTransaction();
       if (!ok) return;
 
-      const selectedPaymentMethodData = paymentMethods.find(pm => pm.code === cashPaymentMethod);
+      const selectedPaymentMethodData = paymentMethods.find(
+        (pm) => pm.code === cashPaymentMethod,
+      );
 
       if (selectedPaymentMethodData?.code === "CASH") {
         const cashReceived = getEvaluatedCashInput();
@@ -4671,7 +4759,7 @@ export default function POSPage() {
             "error",
             `Uang tidak cukup! Kekurangan: Rp ${(
               total - cashReceived
-            ).toLocaleString("id-ID")}`
+            ).toLocaleString("id-ID")}`,
           );
           return;
         }
@@ -4721,11 +4809,12 @@ export default function POSPage() {
 
     // Update drafts state to show only visible drafts (filtered by current user)
     const existingDrafts = JSON.parse(
-      localStorage.getItem("posDrafts") || "[]"
+      localStorage.getItem("posDrafts") || "[]",
     );
     const currentUser = user?.username || user?.id || "unknown";
     const visibleDrafts = existingDrafts.filter(
-      (d: any) => d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+      (d: any) =>
+        d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
     );
     setDrafts(visibleDrafts);
 
@@ -4767,11 +4856,12 @@ export default function POSPage() {
 
     // Update drafts state to show only visible drafts (filtered by current user)
     const existingDrafts = JSON.parse(
-      localStorage.getItem("posDrafts") || "[]"
+      localStorage.getItem("posDrafts") || "[]",
     );
     const currentUser = user?.username || user?.id || "unknown";
     const visibleDrafts = existingDrafts.filter(
-      (d: any) => d.isVisible !== false && (d.kasir === currentUser || !d.kasir)
+      (d: any) =>
+        d.isVisible !== false && (d.kasir === currentUser || !d.kasir),
     );
     setDrafts(visibleDrafts);
 
@@ -4784,7 +4874,7 @@ export default function POSPage() {
 
   // Helper function untuk mengkonversi items dengan aman
   const convertItemsToArray = (
-    items: any
+    items: any,
   ): Array<{ name: string; qty: number; price: number }> => {
     if (!items) return [];
 
@@ -4827,14 +4917,13 @@ export default function POSPage() {
       cancelPrintRef.current = false;
 
       // Load printer settings to check auto/manual mode
-      const { loadPrinterSettings } = await import(
-        "../utils/printerUtilsUpdated"
-      );
+      const { loadPrinterSettings } =
+        await import("../utils/printerUtilsUpdated");
       printerSettings = loadPrinterSettings();
 
       if (!printerSettings || !printerSettings.printerName) {
         const go = window.confirm(
-          "Belum ada Printer yg di hubungkan, Cek dan atur di Pengaturan"
+          "Belum ada Printer yg di hubungkan, Cek dan atur di Pengaturan",
         );
         if (go) {
           router.push("/cashier/pengaturan");
@@ -4846,7 +4935,7 @@ export default function POSPage() {
       if (printerSettings.autoPrintManual) {
         const confirmPrint = await notifyWithVibration(
           "info",
-          "Cetak struk pembayaran sekarang?"
+          "Cetak struk pembayaran sekarang?",
         );
         if (!confirmPrint) return;
       }
@@ -4854,7 +4943,7 @@ export default function POSPage() {
       if (!successTransaction) {
         await notifyWithVibration(
           "error",
-          "Tidak ada transaksi untuk dicetak!"
+          "Tidak ada transaksi untuk dicetak!",
         );
         return;
       }
@@ -4934,7 +5023,7 @@ export default function POSPage() {
         ? successTransaction.items_data.reduce((sum: number, item: any) => {
           const normalPrice = Number(item.unit_price || 0);
           const qty = Number(item.qty || 0);
-          return sum + (normalPrice * qty);
+          return sum + normalPrice * qty;
         }, 0)
         : 0;
 
@@ -4942,7 +5031,10 @@ export default function POSPage() {
       const subtotalForPrint = calculatedSubtotal;
 
       // Total untuk print: subtotal - discount
-      const totalForPrint = Math.max(0, calculatedSubtotal - rawDiscountForPrint);
+      const totalForPrint = Math.max(
+        0,
+        calculatedSubtotal - rawDiscountForPrint,
+      );
 
       const enhancedReceiptData: EnhancedReceiptData = {
         transactionId: successTransaction.transactionId,
@@ -4955,9 +5047,16 @@ export default function POSPage() {
         items: Array.isArray(successTransaction.items_data)
           ? successTransaction.items_data.map((it: any, index: number) => {
             // Get name from successTransaction.items (has name field)
-            const itemsArray = Array.isArray(successTransaction.items) ? successTransaction.items : [];
+            const itemsArray = Array.isArray(successTransaction.items)
+              ? successTransaction.items
+              : [];
             const correspondingItem = itemsArray[index];
-            const itemName = (correspondingItem?.name || it?.name || it?.nama || "Unknown Item").trim();
+            const itemName = (
+              correspondingItem?.name ||
+              it?.name ||
+              it?.nama ||
+              "Unknown Item"
+            ).trim();
 
             // Cari produk sumber di daftar products berdasarkan menu_id atau nama untuk
             // mendapatkan HARGA NORMAL (bukan harga promo).
@@ -4969,12 +5068,17 @@ export default function POSPage() {
             });
 
             const normalUnitPrice = Number(
-              matchingProduct?.price ?? it?.unit_cost ?? it?.harga_normal ?? it?.price ?? it?.harga ?? 0
+              matchingProduct?.price ??
+              it?.unit_cost ??
+              it?.harga_normal ??
+              it?.price ??
+              it?.harga ??
+              0,
             );
 
             // Harga aktual per unit yang tersimpan di transaksi (sudah termasuk promo jika ada)
             const actualUnitPrice = Number(
-              it?.unit_price ?? it?.price ?? normalUnitPrice
+              it?.unit_price ?? it?.price ?? normalUnitPrice,
             );
 
             const txDiscount = Number(it?.discount || 0);
@@ -5000,13 +5104,19 @@ export default function POSPage() {
             if (isPromoLine && txDiscount > 0) {
               // For promo items, calculate actual promo price
               promoDiscountPerUnit = txDiscount; // discount is already per unit
-              promoUnitPrice = Math.max(0, normalUnitPrice - promoDiscountPerUnit);
+              promoUnitPrice = Math.max(
+                0,
+                normalUnitPrice - promoDiscountPerUnit,
+              );
             } else if (isPromoLine) {
               promoUnitPrice = actualUnitPrice;
-              promoDiscountPerUnit = Math.max(0, normalUnitPrice - actualUnitPrice);
+              promoDiscountPerUnit = Math.max(
+                0,
+                normalUnitPrice - actualUnitPrice,
+              );
             }
 
-            const itemOrderType = it?.order_type || 'DINE_IN';
+            const itemOrderType = it?.order_type || "DINE_IN";
             const itemIsPromo = isPromoLine;
 
             return {
@@ -5014,10 +5124,11 @@ export default function POSPage() {
               qty: (it?.qty ?? it?.quantity ?? it?.jumlah ?? 0) as number,
               // price tetap dikirim sebagai harga normal agar kompatibel
               price: normalUnitPrice,
-              notes: it?.notes || it?.catatan || correspondingItem?.notes || "",
+              notes:
+                it?.notes || it?.catatan || correspondingItem?.notes || "",
               // Order and item type for grouping
               order_type: itemOrderType,
-              item_type: itemIsPromo ? 'PROMO' : 'NORMAL',
+              item_type: itemIsPromo ? "PROMO" : "NORMAL",
               // Price fields for receipt formatter
               normal_unit_price: normalUnitPrice,
               promo_unit_price: promoUnitPrice,
@@ -5054,7 +5165,7 @@ export default function POSPage() {
       const receiptData = await formatEnhancedReceipt(
         enhancedReceiptData,
         logoPath,
-        mode
+        mode,
       );
       // Jika user membatalkan saat proses formatting, hentikan di sini
       if (cancelPrintRef.current) {
@@ -5071,9 +5182,8 @@ export default function POSPage() {
       }
 
       // Use enhanced printing with Uint8Array data
-      const { printUint8ArrayData } = await import(
-        "../utils/printerUtilsUpdated"
-      );
+      const { printUint8ArrayData } =
+        await import("../utils/printerUtilsUpdated");
       // Satu kali lagi cek sebelum benar-benar mengirim ke printer
       if (cancelPrintRef.current) {
         throw new Error("__PRINT_CANCELLED__");
@@ -5129,7 +5239,7 @@ export default function POSPage() {
 
         await notifyWithVibration(
           "error",
-          "Error saat mencetak resi: " + errorMessage
+          "Error saat mencetak resi: " + errorMessage,
         );
 
         // Recovery: setelah gagal print, tunggu sebentar lalu feed kertas sedikit
@@ -5138,9 +5248,8 @@ export default function POSPage() {
           await new Promise((resolve) => setTimeout(resolve, 5000));
 
           if (printerSettings) {
-            const { printUint8ArrayData } = await import(
-              "../utils/printerUtilsUpdated"
-            );
+            const { printUint8ArrayData } =
+              await import("../utils/printerUtilsUpdated");
             // Kirim beberapa baris LF agar kertas maju sedikit
             const feedBytes = new Uint8Array([0x0a, 0x0a, 0x0a, 0x0a]);
             await printUint8ArrayData(feedBytes, printerSettings);
@@ -5154,12 +5263,11 @@ export default function POSPage() {
     }
   };
 
-
   const handleGenerateEReceiptPdf = async () => {
     if (!successTransaction) {
       await notifyWithVibration(
         "error",
-        "Tidak ada transaksi yang dapat dicetak ke PDF!"
+        "Tidak ada transaksi yang dapat dicetak ke PDF!",
       );
       return;
     }
@@ -5188,9 +5296,10 @@ export default function POSPage() {
       // Calculate original subtotal before discount by summing all items
       const originalSubtotal = Array.isArray(successTransaction.items_data)
         ? successTransaction.items_data.reduce((sum: number, item: any) => {
-          const itemTotal = Number(item.unit_price || 0) * Number(item.qty || 0);
+          const itemTotal =
+            Number(item.unit_price || 0) * Number(item.qty || 0);
           console.log("[POS PDF] Item calculation:", {
-            name: item.name || item.product_name || 'Unknown',
+            name: item.name || item.product_name || "Unknown",
             unit_price: item.unit_price,
             qty: item.qty,
             itemTotal,
@@ -5198,7 +5307,7 @@ export default function POSPage() {
             allFields: Object.keys(item),
             discount: item.discount,
             item_type: item.item_type,
-            menu_promo_item_id: item.menu_promo_item_id
+            menu_promo_item_id: item.menu_promo_item_id,
           });
           return sum + itemTotal;
         }, 0)
@@ -5211,15 +5320,28 @@ export default function POSPage() {
             const originalItem = Array.isArray(successTransaction.items)
               ? (successTransaction.items as any[])[index]
               : {};
-            const qty = Number(
-              originalItem?.qty ?? it?.qty ?? originalItem?.quantity ?? it?.quantity ?? (originalItem as any)?.jumlah ?? 1
-            ) || 1;
+            const qty =
+              Number(
+                originalItem?.qty ??
+                it?.qty ??
+                originalItem?.quantity ??
+                it?.quantity ??
+                (originalItem as any)?.jumlah ??
+                1,
+              ) || 1;
 
             const normalUnitPrice = Number(
-              originalItem?.normal_unit_price ?? it?.normal_unit_price ?? originalItem?.price ?? it?.price ?? 0
+              originalItem?.normal_unit_price ??
+              it?.normal_unit_price ??
+              originalItem?.price ??
+              it?.price ??
+              0,
             );
             const promoUnitPrice = Number(
-              originalItem?.promo_unit_price ?? it?.promo_unit_price ?? it?.price ?? normalUnitPrice
+              originalItem?.promo_unit_price ??
+              it?.promo_unit_price ??
+              it?.price ??
+              normalUnitPrice,
             );
 
             // Calculate promo price and unit discount from available data
@@ -5227,7 +5349,6 @@ export default function POSPage() {
             const hasDiscount = it?.discount && it.discount > 0;
             let calculatedPromoPrice = promoUnitPrice;
             let unitDiscount = 0;
-
 
             if (hasDiscount) {
               // discount is total discount for all qty
@@ -5240,10 +5361,12 @@ export default function POSPage() {
             }
 
             const lineTotal = Number(
-              originalItem?.total ?? it?.total ?? originalItem?.line_total ??
+              originalItem?.total ??
+              it?.total ??
+              originalItem?.line_total ??
               (unitDiscount > 0
                 ? unitDiscount * qty
-                : calculatedPromoPrice * qty)
+                : calculatedPromoPrice * qty),
             );
 
             const isPromoLine = unitDiscount > 0;
@@ -5251,36 +5374,43 @@ export default function POSPage() {
             return {
               ...originalItem,
               ...it,
-              name: (originalItem?.name || it?.name),
+              name: originalItem?.name || it?.name,
               qty,
               price: calculatedPromoPrice, // Use calculated promo price
               total: lineTotal,
               normal_unit_price: normalUnitPrice,
               promo_unit_price: calculatedPromoPrice, // Use calculated promo price
-              order_type: originalItem?.order_type || it?.order_type || 'DINE_IN',
-              item_type: originalItem?.item_type || it?.item_type || 'NORMAL',
+              order_type:
+                originalItem?.order_type || it?.order_type || "DINE_IN",
+              item_type: originalItem?.item_type || it?.item_type || "NORMAL",
               menu_promo_item_id: originalItem?.menu_promo_item_id,
               promo_price: calculatedPromoPrice, // Send calculated promo price
               discount: originalItem?.discount,
               unitDiscount, // Send unit discount to API
-              unit_cost: originalItem?.unit_cost
+              unit_cost: originalItem?.unit_cost,
             };
           })
           : [],
         subtotal: originalSubtotal, // Use calculated original subtotal before discount
         discount: Number((successTransaction as any).discount ?? 0),
-        total: originalSubtotal - Number((successTransaction as any).discount ?? 0),
+        total:
+          originalSubtotal - Number((successTransaction as any).discount ?? 0),
         cashReceived: successTransaction.cashReceived,
-        change: successTransaction.cashReceived - (originalSubtotal - Number((successTransaction as any).discount ?? 0)),
+        change:
+          successTransaction.cashReceived -
+          (originalSubtotal -
+            Number((successTransaction as any).discount ?? 0)),
         paid_amount: successTransaction.cashReceived,
-        paymentMethod: successTransaction.paymentMethod || successTransaction.metode,
+        paymentMethod:
+          successTransaction.paymentMethod || successTransaction.metode,
       };
 
       const payload = {
         transaction: {
           ...transactionForPdf,
           orderNumber: successTransaction.orderNumber || orderNumber,
-          notes: successTransaction.notes || successTransaction.keterangan || "",
+          notes:
+            successTransaction.notes || successTransaction.keterangan || "",
         },
         items: transactionForPdf.items, // Tambahkan items di level root juga
         outlet: {
@@ -5341,21 +5471,20 @@ export default function POSPage() {
 
       await notifyWithVibration(
         "success",
-        "Struk berhasil dicetak ke dalam PDF"
+        "Struk berhasil dicetak ke dalam PDF",
       );
     } catch (error: any) {
       console.error("Error generate E-Struk PDF:", error);
       setPdfStatus("error");
       setPdfError(
-        error?.message || "Terjadi kesalahan saat mencetak struk ke PDF"
+        error?.message || "Terjadi kesalahan saat mencetak struk ke PDF",
       );
       await notifyWithVibration("error", "Struk gagal dicetak ke dalam PDF");
     }
   };
 
   const buildEReceiptFileName = () => {
-    const customerName =
-      successTransaction.orderNumber || "Pelanggan";
+    const customerName = successTransaction.orderNumber || "Pelanggan";
     const kode = String(customerName)
       .trim()
       .replace(/[\\/:*?"<>|]/g, "-");
@@ -5372,7 +5501,10 @@ export default function POSPage() {
         "Hallo Pelanggan Setia Dawa, Terima kasih atas kunjungannya hari ini, berikut struk belanja anda";
 
       const ua = (navigator && navigator.userAgent) || "";
-      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+      const isMobile =
+        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+          ua,
+        );
 
       // Ambil nomor WhatsApp pelanggan
       const buyerWhatsappRaw =
@@ -5421,15 +5553,14 @@ export default function POSPage() {
       if (!isMobile) {
         await notifyWithVibration(
           "info",
-          "PDF terdownload! Silakan drag & drop file PDF ke WhatsApp Web."
+          "PDF terdownload! Silakan drag & drop file PDF ke WhatsApp Web.",
         );
       }
-
     } catch (error) {
       console.error("Error share E-Struk PDF:", error);
       await notifyWithVibration(
         "error",
-        "Gagal membuka WhatsApp untuk mengirim E-Struk"
+        "Gagal membuka WhatsApp untuk mengirim E-Struk",
       );
     } finally {
       setIsSharingPdf(false);
@@ -5460,8 +5591,6 @@ export default function POSPage() {
     // Jika ingin lebih ketat, bisa tambahkan timeout untuk revokeObjectURL.
   };
 
-
-
   // Loading UI
   if (isLoading || productsLoading) {
     return (
@@ -5476,16 +5605,14 @@ export default function POSPage() {
 
   return (
     <>
-      <div className={`flex-1 w-full min-w-0 overflow-x-hidden min-h-screen relative ${showAttendanceGateModal ? "overflow-hidden" : ""} ${isDarkMode ? "pos-dark bg-[#0f172a]" : "bg-white"}`} id="main-content">
+      <div
+        className={`flex-1 w-full min-w-0 overflow-x-hidden min-h-screen relative ${showAttendanceGateModal ? "overflow-hidden" : ""} ${isDarkMode ? "pos-dark bg-[#0f172a]" : "bg-white"}`}
+        id="main-content"
+      >
         <style jsx global>{`
           /* Promo animations only */
           .promo-animated-bg {
-            background: linear-gradient(
-              120deg,
-              #dbeafe,
-              #bfdbfe,
-              #e0f2fe
-            );
+            background: linear-gradient(120deg, #dbeafe, #bfdbfe, #e0f2fe);
             background-size: 200% 200%;
             animation: promoGradient 6s ease-in-out infinite;
           }
@@ -5677,7 +5804,7 @@ export default function POSPage() {
                                       (p: Record<string, boolean>) => ({
                                         ...p,
                                         [String(promo.id)]: true,
-                                      })
+                                      }),
                                     )
                                   }
                                   onError={(e) => {
@@ -5737,7 +5864,7 @@ export default function POSPage() {
                             setPromoDescVisible(false);
                             setTimeout(() => {
                               setActivePromoIndex((prev) =>
-                                prev === 0 ? promos.length - 1 : prev - 1
+                                prev === 0 ? promos.length - 1 : prev - 1,
                               );
                               setTimeout(() => setPromoDescVisible(true), 100);
                             }, 300);
@@ -5748,7 +5875,7 @@ export default function POSPage() {
                             setPromoDescVisible(false);
                             setTimeout(() => {
                               setActivePromoIndex(
-                                (prev) => (prev + 1) % promos.length
+                                (prev) => (prev + 1) % promos.length,
                               );
                               setTimeout(() => setPromoDescVisible(true), 100);
                             }, 300);
@@ -5780,7 +5907,7 @@ export default function POSPage() {
                                       (p: Record<string, boolean>) => ({
                                         ...p,
                                         [String(current.id)]: true,
-                                      })
+                                      }),
                                     )
                                   }
                                   onError={(e) => {
@@ -5869,7 +5996,7 @@ export default function POSPage() {
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
                       {filteredProducts.map((product) => {
                         const variants = getPromoVariantsForProduct(
-                          String(product.id)
+                          String(product.id),
                         );
 
                         return (
@@ -5895,7 +6022,7 @@ export default function POSPage() {
                                       (p: Record<string, boolean>) => ({
                                         ...p,
                                         [String(product.id)]: true,
-                                      })
+                                      }),
                                     )
                                   }
                                   onError={(e) => {
@@ -5916,12 +6043,16 @@ export default function POSPage() {
                             {/* Promo variant cards */}
                             {variants.map((variant) => {
                               const rem = Number(variant.remaining ?? 0);
-                              if (!Number.isFinite(rem) || rem <= 0) return null;
+                              if (!Number.isFinite(rem) || rem <= 0)
+                                return null;
 
                               const normal = Number(product.price);
                               const promoPrice =
                                 variant.promo_price ??
-                                getEffectivePromoPrice(String(product.id), normal);
+                                getEffectivePromoPrice(
+                                  String(product.id),
+                                  normal,
+                                );
                               const hasValidPromo =
                                 promoPrice != null && promoPrice < normal;
                               const discountAmount = hasValidPromo
@@ -5961,11 +6092,12 @@ export default function POSPage() {
                                           (p: Record<string, boolean>) => ({
                                             ...p,
                                             [String(product.id)]: true,
-                                          })
+                                          }),
                                         )
                                       }
                                       onError={(e) => {
-                                        const target = e.target as HTMLImageElement;
+                                        const target =
+                                          e.target as HTMLImageElement;
                                         target.src =
                                           "/images/placeholders/150x150.svg";
                                       }}
@@ -6007,7 +6139,7 @@ export default function POSPage() {
 
       {/* Footer Cart Bar */}
       <div
-        className={`fixed bottom-0 right-0 bg-green-600 text-white shadow-lg z-40 transition-all duration-300 ${sidebarOpen ? "left-60 lg:left-72" : "sm:left-16 left-0"
+        className={`fixed bottom-0 right-0 bg-green-600 text-white shadow-lg z-40 transition-all duration-300 ${sidebarOpen ? "left-0 sm:left-60 lg:left-72" : "left-0 sm:left-16"
           }`}
       >
         <div
@@ -6101,33 +6233,30 @@ export default function POSPage() {
       </div>
 
       {/* Add bottom padding to account for fixed cart bar */}
-      <div className="h-10 sm:h-12"></div>
+      <div className="h-16 sm:h-20"></div>
 
       {/* PAYMENT FLOW */}
 
       {/* 1. Product Modal */}
       {showProductModal && selectedProduct && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
+        <div
+          className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
           onClick={() => {
             setProductQuantity(1);
             closeProductModal();
           }}
           style={{
             zIndex: 9999,
-            scrollbarWidth: 'thin',
-            scrollbarColor: '#c1c1c1 #f1f1f1'
+            scrollbarWidth: "thin",
+            scrollbarColor: "#c1c1c1 #f1f1f1",
           }}
         >
           <div
-            className="bg-white rounded-lg max-w-md w-full max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-lg max-w-md w-full max-h-[95vh] sm:max-h-[90vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
-            style={{
-              scrollbarWidth: 'thin',
-              scrollbarColor: '#c1c1c1 #f1f1f1'
-            }}
           >
-            <div className="px-4 py-3 sm:px-5 sm:py-4">
-              <div className="flex items-center justify-between mb-2">
+            <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-gray-200 shrink-0">
+              <div className="flex items-center justify-between">
                 <div className="flex flex-col gap-0.5 min-w-0">
                   <h3 className="text-lg font-semibold text-gray-900">
                     {selectedProduct.name}
@@ -6159,284 +6288,326 @@ export default function POSPage() {
                   </svg>
                 </button>
               </div>
+            </div>
 
-              <div className="aspect-square bg-gray-100 rounded-lg mb-3 flex items-center justify-center max-w-[180px] mx-auto">
-                <img
-                  src={
-                    selectedProduct.image || "/images/placeholders/150x150.svg"
-                  }
-                  alt={selectedProduct.name}
-                  className="w-full h-full object-cover rounded-lg"
-                  onError={(e) => {
-                    const target = e.target as HTMLImageElement;
-                    target.src = "/images/placeholders/150x150.svg";
-                  }}
-                />
+            <div
+              className="flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5"
+              style={{
+                scrollbarWidth: "thin",
+                scrollbarColor: "#c1c1c1 #f1f1f1",
+              }}
+            >
+              <div className="flex flex-row items-center sm:items-start gap-4 sm:gap-6">
+                <div className="aspect-square bg-gray-100 rounded-lg flex-shrink-0 flex items-center justify-center w-24 h-24 sm:w-32 sm:h-32">
+                  <img
+                    src={
+                      selectedProduct.image ||
+                      "/images/placeholders/150x150.svg"
+                    }
+                    alt={selectedProduct.name}
+                    className="w-full h-full object-cover rounded-lg"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement;
+                      target.src = "/images/placeholders/150x150.svg";
+                    }}
+                  />
+                </div>
+
+                <div className="space-y-4 flex flex-1 flex-col justify-center min-w-0">
+                  {/* Dine In Quantity */}
+                  <div className="flex flex-col justify-start gap-1">
+                    <label className="block text-sm sm:text-[15px] font-semibold text-gray-700">
+                      Jumlah Produk Dine In:
+                    </label>
+                    <div className="flex items-center space-x-2 text-gray-600 font-semibold">
+                      {(() => {
+                        const variant = selectedPromoVariant;
+                        const globalRemaining = getGlobalPromoRemaining(
+                          String(selectedProduct?.id || ""),
+                          variant,
+                        );
+                        const maxQty = globalRemaining;
+                        const clampToMax = (val: number) => {
+                          if (
+                            maxQty !== undefined &&
+                            Number.isFinite(maxQty) &&
+                            maxQty > 0
+                          ) {
+                            const otherOrderTypeQty =
+                              parseInt(takeAwayQuantity) || 0;
+                            const availableForThisOrderType = Math.max(
+                              0,
+                              maxQty - otherOrderTypeQty,
+                            );
+                            return Math.min(val, availableForThisOrderType);
+                          }
+                          return val;
+                        };
+                        const isAtMax =
+                          maxQty !== undefined &&
+                          Number.isFinite(maxQty) &&
+                          maxQty > 0 &&
+                          (parseInt(dineInQuantity) || 0) +
+                          (parseInt(takeAwayQuantity) || 0) >=
+                          maxQty;
+
+                        const displayValue = dineInQuantity || "";
+                        const charLen = displayValue.length || 1;
+
+                        return (
+                          <>
+                            <button
+                              onClick={() =>
+                                setDineInQuantity((prev) => {
+                                  const currentVal = parseInt(prev) || 0;
+                                  return currentVal > 1
+                                    ? String(currentVal - 1)
+                                    : "";
+                                })
+                              }
+                              onMouseDown={() =>
+                                startHold(() =>
+                                  setDineInQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return currentVal > 1
+                                      ? String(currentVal - 1)
+                                      : "";
+                                  }),
+                                )
+                              }
+                              onMouseUp={stopHold}
+                              onMouseLeave={stopHold}
+                              onTouchStart={() =>
+                                startHold(() =>
+                                  setDineInQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return currentVal > 1
+                                      ? String(currentVal - 1)
+                                      : "";
+                                  }),
+                                )
+                              }
+                              onTouchEnd={stopHold}
+                              className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300 cursor-pointer"
+                            >
+                              -
+                            </button>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={displayValue}
+                              onChange={(e) => {
+                                const raw = e.target.value || "";
+                                const digits = raw.replace(/\D+/g, "");
+                                if (!digits) {
+                                  setDineInQuantity("");
+                                  return;
+                                }
+                                const val = parseInt(digits, 10);
+                                if (!Number.isFinite(val) || val < 0) {
+                                  setDineInQuantity("");
+                                  return;
+                                }
+                                setDineInQuantity(String(clampToMax(val)));
+                              }}
+                              className="text-center border border-gray-300 rounded px-1 text-lg text-gray-800"
+                              style={{
+                                minWidth: "3ch",
+                                width: `${charLen + 2}ch`,
+                              }}
+                            />
+                            <button
+                              disabled={isAtMax}
+                              onClick={() => {
+                                if (isAtMax) return;
+                                setDineInQuantity((prev) => {
+                                  const currentVal = parseInt(prev) || 0;
+                                  return String(clampToMax(currentVal + 1));
+                                });
+                              }}
+                              onMouseDown={() => {
+                                if (isAtMax) return;
+                                startHold(() =>
+                                  setDineInQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return String(clampToMax(currentVal + 1));
+                                  }),
+                                );
+                              }}
+                              onMouseUp={stopHold}
+                              onMouseLeave={stopHold}
+                              onTouchStart={() => {
+                                if (isAtMax) return;
+                                startHold(() =>
+                                  setDineInQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return String(clampToMax(currentVal + 1));
+                                  }),
+                                );
+                              }}
+                              onTouchEnd={stopHold}
+                              className={`w-8 h-8 rounded-full flex items-center justify-center ${isAtMax
+                                ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                                : "bg-gray-200 hover:bg-gray-300 cursor-pointer"
+                                }`}
+                            >
+                              +
+                            </button>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  </div>
+
+                  {/* Take Away Quantity */}
+                  <div className="flex flex-col justify-start gap-1">
+                    <label className="block text-sm sm:text-[15px] font-semibold text-gray-700">
+                      Jumlah Produk Take Away:
+                    </label>
+                    <div className="flex items-center space-x-2 text-gray-600 font-semibold">
+                      {(() => {
+                        const variant = selectedPromoVariant;
+                        const globalRemaining = getGlobalPromoRemaining(
+                          String(selectedProduct?.id || ""),
+                          variant,
+                        );
+                        const maxQty = globalRemaining;
+                        const clampToMax = (val: number) => {
+                          if (
+                            maxQty !== undefined &&
+                            Number.isFinite(maxQty) &&
+                            maxQty > 0
+                          ) {
+                            const otherOrderTypeQty =
+                              parseInt(dineInQuantity) || 0;
+                            const availableForThisOrderType = Math.max(
+                              0,
+                              maxQty - otherOrderTypeQty,
+                            );
+                            return Math.min(val, availableForThisOrderType);
+                          }
+                          return val;
+                        };
+                        const isAtMax =
+                          maxQty !== undefined &&
+                          Number.isFinite(maxQty) &&
+                          maxQty > 0 &&
+                          (parseInt(dineInQuantity) || 0) +
+                          (parseInt(takeAwayQuantity) || 0) >=
+                          maxQty;
+
+                        const displayValue = takeAwayQuantity || "";
+                        const charLen = displayValue.length || 1;
+
+                        return (
+                          <>
+                            <button
+                              onClick={() =>
+                                setTakeAwayQuantity((prev) => {
+                                  const currentVal = parseInt(prev) || 0;
+                                  return currentVal > 1
+                                    ? String(currentVal - 1)
+                                    : "";
+                                })
+                              }
+                              onMouseDown={() =>
+                                startHold(() =>
+                                  setTakeAwayQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return currentVal > 1
+                                      ? String(currentVal - 1)
+                                      : "";
+                                  }),
+                                )
+                              }
+                              onMouseUp={stopHold}
+                              onMouseLeave={stopHold}
+                              onTouchStart={() =>
+                                startHold(() =>
+                                  setTakeAwayQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return currentVal > 1
+                                      ? String(currentVal - 1)
+                                      : "";
+                                  }),
+                                )
+                              }
+                              onTouchEnd={stopHold}
+                              className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300 cursor-pointer"
+                            >
+                              -
+                            </button>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={displayValue}
+                              onChange={(e) => {
+                                const raw = e.target.value || "";
+                                const digits = raw.replace(/\D+/g, "");
+                                if (!digits) {
+                                  setTakeAwayQuantity("");
+                                  return;
+                                }
+                                const val = parseInt(digits, 10);
+                                if (!Number.isFinite(val) || val < 0) {
+                                  setTakeAwayQuantity("");
+                                  return;
+                                }
+                                setTakeAwayQuantity(String(clampToMax(val)));
+                              }}
+                              className="text-center border border-gray-300 rounded px-1 text-lg text-gray-800"
+                              style={{
+                                minWidth: "3ch",
+                                width: `${charLen + 2}ch`,
+                              }}
+                            />
+                            <button
+                              disabled={isAtMax}
+                              onClick={() => {
+                                if (isAtMax) return;
+                                setTakeAwayQuantity((prev) => {
+                                  const currentVal = parseInt(prev) || 0;
+                                  return String(clampToMax(currentVal + 1));
+                                });
+                              }}
+                              onMouseDown={() => {
+                                if (isAtMax) return;
+                                startHold(() =>
+                                  setTakeAwayQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return String(clampToMax(currentVal + 1));
+                                  }),
+                                );
+                              }}
+                              onMouseUp={stopHold}
+                              onMouseLeave={stopHold}
+                              onTouchStart={() => {
+                                if (isAtMax) return;
+                                startHold(() =>
+                                  setTakeAwayQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return String(clampToMax(currentVal + 1));
+                                  }),
+                                );
+                              }}
+                              onTouchEnd={stopHold}
+                              className={`w-8 h-8 rounded-full flex items-center justify-center ${isAtMax
+                                ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                                : "bg-gray-200 hover:bg-gray-300 cursor-pointer"
+                                }`}
+                            >
+                              +
+                            </button>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-3 flex flex-col justify-between">
-                {/* Dine In Quantity */}
-                <div className="flex flex-row sm:flex-col justify-between sm:justify-start">
-                  <label className="block text-sm sm:text-[15px] translate-y-1.5 sm:translate-y-0 font-semibold text-gray-700 mb-1.5">
-                    Jumlah Produk Dine In:
-                  </label>
-                  <div className="flex items-center space-x-2 text-gray-600 font-semibold">
-                    {(() => {
-                      const variant = selectedPromoVariant;
-                      const globalRemaining = getGlobalPromoRemaining(String(selectedProduct?.id || ""), variant);
-                      const maxQty = globalRemaining;
-                      const clampToMax = (val: number) => {
-                        if (
-                          maxQty !== undefined &&
-                          Number.isFinite(maxQty) &&
-                          maxQty > 0
-                        ) {
-                          const otherOrderTypeQty = parseInt(takeAwayQuantity) || 0;
-                          const availableForThisOrderType = Math.max(0, maxQty - otherOrderTypeQty);
-                          return Math.min(val, availableForThisOrderType);
-                        }
-                        return val;
-                      };
-                      const isAtMax =
-                        maxQty !== undefined &&
-                        Number.isFinite(maxQty) &&
-                        maxQty > 0 &&
-                        ((parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0)) >= maxQty;
-
-                      const displayValue = dineInQuantity || '';
-                      const charLen = displayValue.length || 1;
-
-                      return (
-                        <>
-                          <button
-                            onClick={() =>
-                              setDineInQuantity((prev) => {
-                                const currentVal = parseInt(prev) || 0;
-                                return currentVal > 1 ? String(currentVal - 1) : '';
-                              })
-                            }
-                            onMouseDown={() =>
-                              startHold(() =>
-                                setDineInQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return currentVal > 1 ? String(currentVal - 1) : '';
-                                })
-                              )
-                            }
-                            onMouseUp={stopHold}
-                            onMouseLeave={stopHold}
-                            onTouchStart={() =>
-                              startHold(() =>
-                                setDineInQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return currentVal > 1 ? String(currentVal - 1) : '';
-                                })
-                              )
-                            }
-                            onTouchEnd={stopHold}
-                            className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300 cursor-pointer"
-                          >
-                            -
-                          </button>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            value={displayValue}
-                            onChange={(e) => {
-                              const raw = e.target.value || "";
-                              const digits = raw.replace(/\D+/g, "");
-                              if (!digits) {
-                                setDineInQuantity('');
-                                return;
-                              }
-                              const val = parseInt(digits, 10);
-                              if (!Number.isFinite(val) || val < 0) {
-                                setDineInQuantity('');
-                                return;
-                              }
-                              setDineInQuantity(String(clampToMax(val)));
-                            }}
-                            className="text-center border border-gray-300 rounded px-1 text-lg text-gray-800"
-                            style={{
-                              minWidth: "3ch",
-                              width: `${charLen + 2}ch`,
-                            }}
-                          />
-                          <button
-                            disabled={isAtMax}
-                            onClick={() => {
-                              if (isAtMax) return;
-                              setDineInQuantity((prev) => {
-                                const currentVal = parseInt(prev) || 0;
-                                return String(clampToMax(currentVal + 1));
-                              });
-                            }}
-                            onMouseDown={() => {
-                              if (isAtMax) return;
-                              startHold(() =>
-                                setDineInQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return String(clampToMax(currentVal + 1));
-                                })
-                              );
-                            }}
-                            onMouseUp={stopHold}
-                            onMouseLeave={stopHold}
-                            onTouchStart={() => {
-                              if (isAtMax) return;
-                              startHold(() =>
-                                setDineInQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return String(clampToMax(currentVal + 1));
-                                })
-                              );
-                            }}
-                            onTouchEnd={stopHold}
-                            className={`w-8 h-8 rounded-full flex items-center justify-center ${isAtMax
-                              ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                              : "bg-gray-200 hover:bg-gray-300 cursor-pointer"
-                              }`}
-                          >
-                            +
-                          </button>
-                        </>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                {/* Take Away Quantity */}
-                <div className="flex flex-row sm:flex-col justify-between sm:justify-start">
-                  <label className="block text-sm sm:text-[15px] translate-y-1.5 sm:translate-y-0 font-semibold text-gray-700 mb-1.5">
-                    Jumlah Produk Take Away:
-                  </label>
-                  <div className="flex items-center space-x-2 text-gray-600 font-semibold">
-                    {(() => {
-                      const variant = selectedPromoVariant;
-                      const globalRemaining = getGlobalPromoRemaining(String(selectedProduct?.id || ""), variant);
-                      const maxQty = globalRemaining;
-                      const clampToMax = (val: number) => {
-                        if (
-                          maxQty !== undefined &&
-                          Number.isFinite(maxQty) &&
-                          maxQty > 0
-                        ) {
-                          const otherOrderTypeQty = parseInt(dineInQuantity) || 0;
-                          const availableForThisOrderType = Math.max(0, maxQty - otherOrderTypeQty);
-                          return Math.min(val, availableForThisOrderType);
-                        }
-                        return val;
-                      };
-                      const isAtMax =
-                        maxQty !== undefined &&
-                        Number.isFinite(maxQty) &&
-                        maxQty > 0 &&
-                        ((parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0)) >= maxQty;
-
-                      const displayValue = takeAwayQuantity || '';
-                      const charLen = displayValue.length || 1;
-
-                      return (
-                        <>
-                          <button
-                            onClick={() =>
-                              setTakeAwayQuantity((prev) => {
-                                const currentVal = parseInt(prev) || 0;
-                                return currentVal > 1 ? String(currentVal - 1) : '';
-                              })
-                            }
-                            onMouseDown={() =>
-                              startHold(() =>
-                                setTakeAwayQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return currentVal > 1 ? String(currentVal - 1) : '';
-                                })
-                              )
-                            }
-                            onMouseUp={stopHold}
-                            onMouseLeave={stopHold}
-                            onTouchStart={() =>
-                              startHold(() =>
-                                setTakeAwayQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return currentVal > 1 ? String(currentVal - 1) : '';
-                                })
-                              )
-                            }
-                            onTouchEnd={stopHold}
-                            className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300 cursor-pointer"
-                          >
-                            -
-                          </button>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            value={displayValue}
-                            onChange={(e) => {
-                              const raw = e.target.value || "";
-                              const digits = raw.replace(/\D+/g, "");
-                              if (!digits) {
-                                setTakeAwayQuantity('');
-                                return;
-                              }
-                              const val = parseInt(digits, 10);
-                              if (!Number.isFinite(val) || val < 0) {
-                                setTakeAwayQuantity('');
-                                return;
-                              }
-                              setTakeAwayQuantity(String(clampToMax(val)));
-                            }}
-                            className="text-center border border-gray-300 rounded px-1 text-lg text-gray-800"
-                            style={{
-                              minWidth: "3ch",
-                              width: `${charLen + 2}ch`,
-                            }}
-                          />
-                          <button
-                            disabled={isAtMax}
-                            onClick={() => {
-                              if (isAtMax) return;
-                              setTakeAwayQuantity((prev) => {
-                                const currentVal = parseInt(prev) || 0;
-                                return String(clampToMax(currentVal + 1));
-                              });
-                            }}
-                            onMouseDown={() => {
-                              if (isAtMax) return;
-                              startHold(() =>
-                                setTakeAwayQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return String(clampToMax(currentVal + 1));
-                                })
-                              );
-                            }}
-                            onMouseUp={stopHold}
-                            onMouseLeave={stopHold}
-                            onTouchStart={() => {
-                              if (isAtMax) return;
-                              startHold(() =>
-                                setTakeAwayQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return String(clampToMax(currentVal + 1));
-                                })
-                              );
-                            }}
-                            onTouchEnd={stopHold}
-                            className={`w-8 h-8 rounded-full flex items-center justify-center ${isAtMax
-                              ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                              : "bg-gray-200 hover:bg-gray-300 cursor-pointer"
-                              }`}
-                          >
-                            +
-                          </button>
-                        </>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                {/* Note table menu_promo_item (Opttional) */}
-                {/* {(() => {
+              {/* Note table menu_promo_item (Opttional) */}
+              {/* {(() => {
                   const variant = selectedPromoVariant;
                   const noteFromVariant = variant?.note;
                   const baseNote =
@@ -6448,203 +6619,218 @@ export default function POSPage() {
                     </div>
                   ) : null;
                 })()} */}
+            </div>
 
-                <div className="sticky bottom-0 bg-white border-t border-gray-300 pt-3 pb-3 -mb-3 sm:pb-4 sm:-mb-4 z-10 -mx-4 px-4 sm:-mx-5 sm:px-5 shadow-[0_-15px_15px_-15px_rgba(0,0,0,0.1)] ">
-                  <div className="space-y-1 mb-3">
-                    {(() => {
-                      const basePromo =
-                        promoByProduct[String(selectedProduct.id)];
-                      const variant = selectedPromoVariant;
-                      const normalPrice = Number(selectedProduct?.price ?? 0);
+            <div className="p-4 sm:p-5 border-t border-gray-200 bg-white rounded-b-lg shrink-0 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+              <div className="space-y-1 mb-3">
+                {(() => {
+                  const basePromo = promoByProduct[String(selectedProduct.id)];
+                  const variant = selectedPromoVariant;
+                  const normalPrice = Number(selectedProduct?.price ?? 0);
 
-                      const promoPrice =
-                        variant?.promo_price != null
-                          ? Number(variant.promo_price)
-                          : basePromo?.promo_price
-                            ? Number(basePromo.promo_price)
-                            : null;
+                  const promoPrice =
+                    variant?.promo_price != null
+                      ? Number(variant.promo_price)
+                      : basePromo?.promo_price
+                        ? Number(basePromo.promo_price)
+                        : null;
 
-                      const remFromVariant =
-                        variant?.remaining != null
-                          ? Number(variant.remaining)
-                          : undefined;
-                      const rem =
-                        remFromVariant !== undefined &&
-                          Number.isFinite(remFromVariant)
-                          ? remFromVariant
-                          : getRemainingPromoQty(String(selectedProduct.id));
+                  const remFromVariant =
+                    variant?.remaining != null
+                      ? Number(variant.remaining)
+                      : undefined;
+                  const rem =
+                    remFromVariant !== undefined &&
+                      Number.isFinite(remFromVariant)
+                      ? remFromVariant
+                      : getRemainingPromoQty(String(selectedProduct.id));
 
-                      const qty = (parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0);
-                      const totalNormal = normalPrice * qty;
+                  const qty =
+                    (parseInt(dineInQuantity) || 0) +
+                    (parseInt(takeAwayQuantity) || 0);
+                  const totalNormal = normalPrice * qty;
 
-                      if (promoPrice && rem > 0 && variant) {
-                        const promoQty = Math.min(rem, qty);
-                        const normalQty = Math.max(0, qty - promoQty);
-                        const totalPromo = promoPrice * promoQty;
-                        const totalAfterNormal = totalNormal - totalPromo;
+                  if (promoPrice && rem > 0 && variant) {
+                    const promoQty = Math.min(rem, qty);
+                    const normalQty = Math.max(0, qty - promoQty);
+                    const totalPromo = promoPrice * promoQty;
+                    const totalAfterNormal = totalNormal - totalPromo;
 
-                        return (
+                    return (
+                      <>
+                        {(parseInt(dineInQuantity) || 0) +
+                          (parseInt(takeAwayQuantity) || 0) >=
+                          rem && (
+                            <p className="text-xs text-gray-500">
+                              Batas Maksimal Pemesanan hanya sampai {rem} Produk!
+                            </p>
+                          )}
+                        {showPromoBreakdown && totalPromo > 0 && (
                           <>
-                            {(parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0) >= rem && (
-                              <p className="text-xs text-gray-500">
-                                Batas Maksimal Pemesanan hanya sampai {rem} Produk!
-                              </p>
-                            )}
-                            {showPromoBreakdown && totalPromo > 0 && (
+                            <div className="flex justify-between text-sm sm:text-base text-red-600">
+                              <span className="font-semibold">Diskon:</span>
+                              <span className="font-medium">
+                                -Rp {Number(totalPromo).toLocaleString("id-ID")}
+                              </span>
+                            </div>
+                            <div className="flex justify-between text-sm sm:text-base text-gray-700">
+                              <span className="font-semibold">
+                                Harga Normal:
+                              </span>
+                              <span className="font-medium">
+                                Rp {Number(totalNormal).toLocaleString("id-ID")}
+                              </span>
+                            </div>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setShowPromoBreakdown((prev) => !prev)}
+                          className="w-full mt-1 flex justify-between items-end text-left"
+                        >
+                          <span className="text-base sm:text-lg font-bold text-gray-900">
+                            Total
+                          </span>
+                          <div className="text-right">
+                            {showPromoBreakdown && (
                               <>
-                                <div className="flex justify-between text-sm sm:text-base text-red-600">
-                                  <span className="font-semibold">Diskon:</span>
-                                  <span className="font-medium">
-                                    -Rp {Number(totalPromo).toLocaleString("id-ID")}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between text-sm sm:text-base text-gray-700">
-                                  <span className="font-semibold">Harga Normal:</span>
-                                  <span className="font-medium">
-                                    Rp {Number(totalNormal).toLocaleString("id-ID")}
-                                  </span>
+                                <hr className="border border-gray-400 mb-1" />
+                                <div className="text-sm sm:text-base text-gray-400 line-through">
+                                  Rp{" "}
+                                  {Number(totalNormal).toLocaleString("id-ID")}
                                 </div>
                               </>
                             )}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setShowPromoBreakdown((prev) => !prev)
-                              }
-                              className="w-full mt-1 flex justify-between items-end text-left"
-                            >
-                              <span className="text-base sm:text-lg font-bold text-gray-900">
-                                Total
-                              </span>
-                              <div className="text-right">
-                                {showPromoBreakdown && (
-                                  <>
-                                    <hr className="border border-gray-400 mb-1" />
-                                    <div className="text-sm sm:text-base text-gray-400 line-through">
-                                      Rp {Number(totalNormal).toLocaleString("id-ID")}
-                                    </div>
-                                  </>
-                                )}
-                                <div className="text-lg font-bold text-[#1283e3]">
-                                  Rp{" "}
-                                  {Number(totalAfterNormal).toLocaleString(
-                                    "id-ID"
-                                  )}
-                                </div>
-                              </div>
-                            </button>
-                          </>
-                        );
-                      }
+                            <div className="text-lg font-bold text-[#1283e3]">
+                              Rp{" "}
+                              {Number(totalAfterNormal).toLocaleString("id-ID")}
+                            </div>
+                          </div>
+                        </button>
+                      </>
+                    );
+                  }
 
-                      return (
-                        <div className="flex justify-between text-lg font-bold">
-                          <span className="text-gray-900">Total</span>
-                          <span className="text-[#1283e3]">
-                            Rp {Number(totalNormal).toLocaleString("id-ID")}
-                          </span>
-                        </div>
-                      );
-                    })()}
-                  </div>
-
-                  <button
-                    disabled={isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)}
-                    onClick={async () => {
-                      // Early return jika disabled conditions terpenuhi
-                      if (isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)) {
-                        return;
-                      }
-
-                      const ok = await ensureAttendanceForTransaction();
-                      if (!ok) return;
-
-                      try {
-                        setIsAddingToCart(true);
-                        if (!selectedProduct) {
-                          return;
-                        }
-
-                        const dineInQty = parseInt(dineInQuantity) || 0;
-                        const takeAwayQty = parseInt(takeAwayQuantity) || 0;
-                        const totalQuantity = dineInQty + takeAwayQty;
-
-                        // Simpan nilai quantity asli untuk revert jika block
-                        // Logic smart: cek apakah user sudah mengubah nilai dari default
-                        const getOriginalQuantity = () => {
-                          const initialDineIn = initialQuantityRef.current.dineIn;
-                          const initialTakeAway = initialQuantityRef.current.takeAway;
-
-                          if (modalOverrideExistingQty) {
-                            // Edit mode: gunakan nilai dari cart (initialDineIn/initialTakeAway)
-                            return { originalDineIn: initialDineIn, originalTakeAway: initialTakeAway };
-                          } else {
-                            // New item: original quantity adalah empty string (belum ada input)
-                            const defaultDineIn = '';
-                            const defaultTakeAway = '';
-
-                            return {
-                              originalDineIn: defaultDineIn, // Selalu empty string untuk new item
-                              originalTakeAway: defaultTakeAway // Selalu empty string untuk new item
-                            };
-                          }
-                        };
-
-                        const { originalDineIn, originalTakeAway } = getOriginalQuantity();
-
-                        // console.log('DEBUG: Stock check logic:', {
-                        //   dineInQuantity,
-                        //   takeAwayQuantity,
-                        //   dineInQty,
-                        //   takeAwayQty,
-                        //   originalDineIn,
-                        //   originalTakeAway,
-                        //   modalOverrideExistingQty,
-                        //   totalQuantity
-                        // });
-
-                        if (totalQuantity <= 0) {
-                          return;
-                        }
-
-                        // Cek apakah ada perubahan quantity
-                        // Jika tidak ada perubahan, tidak perlu lakukan stock check
-                        const hasQuantityChanged =
-                          dineInQuantity !== originalDineIn ||
-                          takeAwayQuantity !== originalTakeAway;
-
-                        // Special case: untuk new item, jika dari kosong ke ada nilai, tetap lakukan stock check
-                        const isNewItemWithQuantity =
-                          !modalOverrideExistingQty && // New item mode
-                          ((originalDineIn === '' && dineInQty > 0) ||
-                            (originalTakeAway === '' && takeAwayQty > 0));
-
-
-                        // Jika tidak ada perubahan quantity DAN bukan new item dengan quantity, langsung tambah ke cart tanpa stock check
-                        if (!hasQuantityChanged && !isNewItemWithQuantity) {
-                          saveProductToCart();
-                          return;
-                        }
-
-                        saveProductToCart();
-                      } finally {
-                        setIsAddingToCart(false);
-                      }
-                    }}
-                    className={`w-full text-[15px] py-3 px-4 rounded-lg font-semibold transition-colors ${isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)
-                      ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                      : "bg-[#1283e3] text-white hover:bg-[#0f6bb8] cursor-pointer"
-                      }`}
-                  >
-                    {isAddingToCart
-                      ? (() => {
-                        const dots = ".".repeat(addToCartDots || 1);
-                        return `Memasukan ke keranjang${dots}`;
-                      })()
-                      : "Tambah ke Keranjang"}
-                  </button>
-                </div>
+                  return (
+                    <div className="flex justify-between text-lg font-bold">
+                      <span className="text-gray-900">Total</span>
+                      <span className="text-[#1283e3]">
+                        Rp {Number(totalNormal).toLocaleString("id-ID")}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
+
+              <button
+                disabled={
+                  isAddingToCart ||
+                  ((parseInt(dineInQuantity) || 0) <= 0 &&
+                    (parseInt(takeAwayQuantity) || 0) <= 0)
+                }
+                onClick={async () => {
+                  // Early return jika disabled conditions terpenuhi
+                  if (
+                    isAddingToCart ||
+                    ((parseInt(dineInQuantity) || 0) <= 0 &&
+                      (parseInt(takeAwayQuantity) || 0) <= 0)
+                  ) {
+                    return;
+                  }
+
+                  const ok = await ensureAttendanceForTransaction();
+                  if (!ok) return;
+
+                  try {
+                    setIsAddingToCart(true);
+                    if (!selectedProduct) {
+                      return;
+                    }
+
+                    const dineInQty = parseInt(dineInQuantity) || 0;
+                    const takeAwayQty = parseInt(takeAwayQuantity) || 0;
+                    const totalQuantity = dineInQty + takeAwayQty;
+
+                    // Simpan nilai quantity asli untuk revert jika block
+                    // Logic smart: cek apakah user sudah mengubah nilai dari default
+                    const getOriginalQuantity = () => {
+                      const initialDineIn = initialQuantityRef.current.dineIn;
+                      const initialTakeAway =
+                        initialQuantityRef.current.takeAway;
+
+                      if (modalOverrideExistingQty) {
+                        // Edit mode: gunakan nilai dari cart (initialDineIn/initialTakeAway)
+                        return {
+                          originalDineIn: initialDineIn,
+                          originalTakeAway: initialTakeAway,
+                        };
+                      } else {
+                        // New item: original quantity adalah empty string (belum ada input)
+                        const defaultDineIn = "";
+                        const defaultTakeAway = "";
+
+                        return {
+                          originalDineIn: defaultDineIn, // Selalu empty string untuk new item
+                          originalTakeAway: defaultTakeAway, // Selalu empty string untuk new item
+                        };
+                      }
+                    };
+
+                    const { originalDineIn, originalTakeAway } =
+                      getOriginalQuantity();
+
+                    // console.log('DEBUG: Stock check logic:', {
+                    //   dineInQuantity,
+                    //   takeAwayQuantity,
+                    //   dineInQty,
+                    //   takeAwayQty,
+                    //   originalDineIn,
+                    //   originalTakeAway,
+                    //   modalOverrideExistingQty,
+                    //   totalQuantity
+                    // });
+
+                    if (totalQuantity <= 0) {
+                      return;
+                    }
+
+                    // Cek apakah ada perubahan quantity
+                    // Jika tidak ada perubahan, tidak perlu lakukan stock check
+                    const hasQuantityChanged =
+                      dineInQuantity !== originalDineIn ||
+                      takeAwayQuantity !== originalTakeAway;
+
+                    // Special case: untuk new item, jika dari kosong ke ada nilai, tetap lakukan stock check
+                    const isNewItemWithQuantity =
+                      !modalOverrideExistingQty && // New item mode
+                      ((originalDineIn === "" && dineInQty > 0) ||
+                        (originalTakeAway === "" && takeAwayQty > 0));
+
+                    // Jika tidak ada perubahan quantity DAN bukan new item dengan quantity, langsung tambah ke cart tanpa stock check
+                    if (!hasQuantityChanged && !isNewItemWithQuantity) {
+                      saveProductToCart();
+                      return;
+                    }
+
+                    saveProductToCart();
+                  } finally {
+                    setIsAddingToCart(false);
+                  }
+                }}
+                className={`w-full text-[15px] py-3 px-4 rounded-lg font-semibold transition-colors ${isAddingToCart ||
+                  ((parseInt(dineInQuantity) || 0) <= 0 &&
+                    (parseInt(takeAwayQuantity) || 0) <= 0)
+                  ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                  : "bg-[#1283e3] text-white hover:bg-[#0f6bb8] cursor-pointer"
+                  }`}
+              >
+                {isAddingToCart
+                  ? (() => {
+                    const dots = ".".repeat(addToCartDots || 1);
+                    return `Memasukan ke keranjang${dots}`;
+                  })()
+                  : "Tambah ke Keranjang"}
+              </button>
             </div>
           </div>
         </div>
@@ -6655,9 +6841,9 @@ export default function POSPage() {
         isVisible={showPackagingModal}
         onClose={handlePackagingCancel}
         onConfirm={handlePackagingConfirm}
-        productName={selectedProduct?.name || ''}
+        productName={selectedProduct?.name || ""}
         isPromo={!!selectedPromoVariant}
-        productId={selectedProduct?.id || ''}
+        productId={selectedProduct?.id || ""}
         takeAwayQty={pendingProductData?.takeAwayQty || 0}
       />
 
@@ -6668,7 +6854,8 @@ export default function POSPage() {
         !showPrePaymentForm &&
         !showPaymentModal &&
         !showCashPayment && (
-          <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}
+          <div
+            className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}
             onClick={() => {
               // Jika cart kosong dan preserveCartData false, langsung tutup
               if (cartItems.length === 0 && !preserveCartData) {
@@ -6692,7 +6879,7 @@ export default function POSPage() {
                         // Jika cart kosong dan preserveCartData true, tampilkan peringatan
                         if (cartItems.length === 0 && preserveCartData) {
                           const ok = window.confirm(
-                            "Perhatian! Anda memiliki Data yang Tersimpan (Catatan, Informasi Pelanggan, atau Pembayaran). Apakah Anda Yakin ingin Menutup dan Menghapus Semua Data?"
+                            "Perhatian! Anda memiliki Data yang Tersimpan (Catatan, Informasi Pelanggan, atau Pembayaran). Apakah Anda Yakin ingin Menutup dan Menghapus Semua Data?",
                           );
                           if (ok) {
                             setShowCartPage(false);
@@ -6717,7 +6904,7 @@ export default function POSPage() {
 
                         // Jika cart ada isinya, tampilkan konfirmasi
                         const ok = window.confirm(
-                          "Apakah Anda yakin ingin menutup keranjang? Proses pembayaran akan direset dan draft akan dihapus."
+                          "Apakah Anda yakin ingin menutup keranjang? Proses pembayaran akan direset dan draft akan dihapus.",
                         );
                         if (ok) {
                           resetPaymentProcess();
@@ -6749,29 +6936,39 @@ export default function POSPage() {
                       // Group cart items by order_type and item_type
                       const groupedItems = {
                         DINE_IN: {
-                          NORMAL: cartItems.filter(item =>
-                            (item as any).order_type === 'DINE_IN' &&
-                            ((item as any).item_type === 'NORMAL' || !(item as any).item_type)
+                          NORMAL: cartItems.filter(
+                            (item) =>
+                              (item as any).order_type === "DINE_IN" &&
+                              ((item as any).item_type === "NORMAL" ||
+                                !(item as any).item_type),
                           ),
-                          PROMO: cartItems.filter(item =>
-                            (item as any).order_type === 'DINE_IN' &&
-                            (item as any).item_type === 'PROMO'
-                          )
+                          PROMO: cartItems.filter(
+                            (item) =>
+                              (item as any).order_type === "DINE_IN" &&
+                              (item as any).item_type === "PROMO",
+                          ),
                         },
                         TAKE_AWAY: {
-                          NORMAL: cartItems.filter(item =>
-                            (item as any).order_type === 'TAKE_AWAY' &&
-                            ((item as any).item_type === 'NORMAL' || !(item as any).item_type)
+                          NORMAL: cartItems.filter(
+                            (item) =>
+                              (item as any).order_type === "TAKE_AWAY" &&
+                              ((item as any).item_type === "NORMAL" ||
+                                !(item as any).item_type),
                           ),
-                          PROMO: cartItems.filter(item =>
-                            (item as any).order_type === 'TAKE_AWAY' &&
-                            (item as any).item_type === 'PROMO'
-                          )
-                        }
+                          PROMO: cartItems.filter(
+                            (item) =>
+                              (item as any).order_type === "TAKE_AWAY" &&
+                              (item as any).item_type === "PROMO",
+                          ),
+                        },
                       };
 
-                      const hasDineInItems = groupedItems.DINE_IN.NORMAL.length > 0 || groupedItems.DINE_IN.PROMO.length > 0;
-                      const hasTakeAwayItems = groupedItems.TAKE_AWAY.NORMAL.length > 0 || groupedItems.TAKE_AWAY.PROMO.length > 0;
+                      const hasDineInItems =
+                        groupedItems.DINE_IN.NORMAL.length > 0 ||
+                        groupedItems.DINE_IN.PROMO.length > 0;
+                      const hasTakeAwayItems =
+                        groupedItems.TAKE_AWAY.NORMAL.length > 0 ||
+                        groupedItems.TAKE_AWAY.PROMO.length > 0;
 
                       return (
                         <>
@@ -6789,29 +6986,51 @@ export default function POSPage() {
                                     Normal:
                                   </h5>
                                   <div className="space-y-3">
-                                    {groupedItems.DINE_IN.NORMAL.map((item, index) => (
-                                      <CartItem
-                                        key={`dinein-normal-${index}`}
-                                        item={item}
-                                        index={index}
-                                        products={products}
-                                        getEffectivePromoPrice={getEffectivePromoPrice}
-                                        getPromoVariantsForProduct={getPromoVariantsForProduct}
-                                        updateQuantity={updateQuantity}
-                                        removeFromCart={removeFromCart}
-                                        formatRupiah={formatRupiah}
-                                        cartItems={cartItems}
-                                        setCartItems={setCartItems}
-                                        runStockCheckForMenu={runStockCheckForMenu}
-                                        cartQtyUpdateInFlightPerMenuRef={cartQtyUpdateInFlightPerMenuRef}
-                                        lastValidQtyPerMenuRef={lastValidQtyPerMenuRef}
-                                        pendingCartInputQtyRef={pendingCartInputQtyRef}
-                                        pendingCartInputRawRef={pendingCartInputRawRef}
-                                        setCartInputRevision={setCartInputRevision}
-                                        setPreserveCartData={setPreserveCartData}
-                                        checkAndSetPreserveCartData={checkAndSetPreserveCartData}
-                                      />
-                                    ))}
+                                    {groupedItems.DINE_IN.NORMAL.map(
+                                      (item, index) => (
+                                        <CartItem
+                                          key={`dinein-normal-${index}`}
+                                          item={item}
+                                          index={index}
+                                          products={products}
+                                          getEffectivePromoPrice={
+                                            getEffectivePromoPrice
+                                          }
+                                          getPromoVariantsForProduct={
+                                            getPromoVariantsForProduct
+                                          }
+                                          updateQuantity={updateQuantity}
+                                          removeFromCart={removeFromCart}
+                                          formatRupiah={formatRupiah}
+                                          cartItems={cartItems}
+                                          setCartItems={setCartItems}
+                                          runStockCheckForMenu={
+                                            runStockCheckForMenu
+                                          }
+                                          cartQtyUpdateInFlightPerMenuRef={
+                                            cartQtyUpdateInFlightPerMenuRef
+                                          }
+                                          lastValidQtyPerMenuRef={
+                                            lastValidQtyPerMenuRef
+                                          }
+                                          pendingCartInputQtyRef={
+                                            pendingCartInputQtyRef
+                                          }
+                                          pendingCartInputRawRef={
+                                            pendingCartInputRawRef
+                                          }
+                                          setCartInputRevision={
+                                            setCartInputRevision
+                                          }
+                                          setPreserveCartData={
+                                            setPreserveCartData
+                                          }
+                                          checkAndSetPreserveCartData={
+                                            checkAndSetPreserveCartData
+                                          }
+                                        />
+                                      ),
+                                    )}
                                   </div>
                                 </div>
                               )}
@@ -6823,29 +7042,51 @@ export default function POSPage() {
                                     Promo:
                                   </h5>
                                   <div className="space-y-3">
-                                    {groupedItems.DINE_IN.PROMO.map((item, index) => (
-                                      <CartItem
-                                        key={`dinein-promo-${index}`}
-                                        item={item}
-                                        index={index}
-                                        products={products}
-                                        getEffectivePromoPrice={getEffectivePromoPrice}
-                                        getPromoVariantsForProduct={getPromoVariantsForProduct}
-                                        updateQuantity={updateQuantity}
-                                        removeFromCart={removeFromCart}
-                                        formatRupiah={formatRupiah}
-                                        cartItems={cartItems}
-                                        setCartItems={setCartItems}
-                                        runStockCheckForMenu={runStockCheckForMenu}
-                                        cartQtyUpdateInFlightPerMenuRef={cartQtyUpdateInFlightPerMenuRef}
-                                        lastValidQtyPerMenuRef={lastValidQtyPerMenuRef}
-                                        pendingCartInputQtyRef={pendingCartInputQtyRef}
-                                        pendingCartInputRawRef={pendingCartInputRawRef}
-                                        setCartInputRevision={setCartInputRevision}
-                                        setPreserveCartData={setPreserveCartData}
-                                        checkAndSetPreserveCartData={checkAndSetPreserveCartData}
-                                      />
-                                    ))}
+                                    {groupedItems.DINE_IN.PROMO.map(
+                                      (item, index) => (
+                                        <CartItem
+                                          key={`dinein-promo-${index}`}
+                                          item={item}
+                                          index={index}
+                                          products={products}
+                                          getEffectivePromoPrice={
+                                            getEffectivePromoPrice
+                                          }
+                                          getPromoVariantsForProduct={
+                                            getPromoVariantsForProduct
+                                          }
+                                          updateQuantity={updateQuantity}
+                                          removeFromCart={removeFromCart}
+                                          formatRupiah={formatRupiah}
+                                          cartItems={cartItems}
+                                          setCartItems={setCartItems}
+                                          runStockCheckForMenu={
+                                            runStockCheckForMenu
+                                          }
+                                          cartQtyUpdateInFlightPerMenuRef={
+                                            cartQtyUpdateInFlightPerMenuRef
+                                          }
+                                          lastValidQtyPerMenuRef={
+                                            lastValidQtyPerMenuRef
+                                          }
+                                          pendingCartInputQtyRef={
+                                            pendingCartInputQtyRef
+                                          }
+                                          pendingCartInputRawRef={
+                                            pendingCartInputRawRef
+                                          }
+                                          setCartInputRevision={
+                                            setCartInputRevision
+                                          }
+                                          setPreserveCartData={
+                                            setPreserveCartData
+                                          }
+                                          checkAndSetPreserveCartData={
+                                            checkAndSetPreserveCartData
+                                          }
+                                        />
+                                      ),
+                                    )}
                                   </div>
                                 </div>
                               )}
@@ -6866,29 +7107,51 @@ export default function POSPage() {
                                     Normal:
                                   </h5>
                                   <div className="space-y-3">
-                                    {groupedItems.TAKE_AWAY.NORMAL.map((item, index) => (
-                                      <CartItem
-                                        key={`takeaway-normal-${index}`}
-                                        item={item}
-                                        index={index}
-                                        products={products}
-                                        getEffectivePromoPrice={getEffectivePromoPrice}
-                                        getPromoVariantsForProduct={getPromoVariantsForProduct}
-                                        updateQuantity={updateQuantity}
-                                        removeFromCart={removeFromCart}
-                                        formatRupiah={formatRupiah}
-                                        cartItems={cartItems}
-                                        setCartItems={setCartItems}
-                                        runStockCheckForMenu={runStockCheckForMenu}
-                                        cartQtyUpdateInFlightPerMenuRef={cartQtyUpdateInFlightPerMenuRef}
-                                        lastValidQtyPerMenuRef={lastValidQtyPerMenuRef}
-                                        pendingCartInputQtyRef={pendingCartInputQtyRef}
-                                        pendingCartInputRawRef={pendingCartInputRawRef}
-                                        setCartInputRevision={setCartInputRevision}
-                                        setPreserveCartData={setPreserveCartData}
-                                        checkAndSetPreserveCartData={checkAndSetPreserveCartData}
-                                      />
-                                    ))}
+                                    {groupedItems.TAKE_AWAY.NORMAL.map(
+                                      (item, index) => (
+                                        <CartItem
+                                          key={`takeaway-normal-${index}`}
+                                          item={item}
+                                          index={index}
+                                          products={products}
+                                          getEffectivePromoPrice={
+                                            getEffectivePromoPrice
+                                          }
+                                          getPromoVariantsForProduct={
+                                            getPromoVariantsForProduct
+                                          }
+                                          updateQuantity={updateQuantity}
+                                          removeFromCart={removeFromCart}
+                                          formatRupiah={formatRupiah}
+                                          cartItems={cartItems}
+                                          setCartItems={setCartItems}
+                                          runStockCheckForMenu={
+                                            runStockCheckForMenu
+                                          }
+                                          cartQtyUpdateInFlightPerMenuRef={
+                                            cartQtyUpdateInFlightPerMenuRef
+                                          }
+                                          lastValidQtyPerMenuRef={
+                                            lastValidQtyPerMenuRef
+                                          }
+                                          pendingCartInputQtyRef={
+                                            pendingCartInputQtyRef
+                                          }
+                                          pendingCartInputRawRef={
+                                            pendingCartInputRawRef
+                                          }
+                                          setCartInputRevision={
+                                            setCartInputRevision
+                                          }
+                                          setPreserveCartData={
+                                            setPreserveCartData
+                                          }
+                                          checkAndSetPreserveCartData={
+                                            checkAndSetPreserveCartData
+                                          }
+                                        />
+                                      ),
+                                    )}
                                   </div>
                                 </div>
                               )}
@@ -6900,29 +7163,51 @@ export default function POSPage() {
                                     Promo:
                                   </h5>
                                   <div className="space-y-3">
-                                    {groupedItems.TAKE_AWAY.PROMO.map((item, index) => (
-                                      <CartItem
-                                        key={`takeaway-promo-${index}`}
-                                        item={item}
-                                        index={index}
-                                        products={products}
-                                        getEffectivePromoPrice={getEffectivePromoPrice}
-                                        getPromoVariantsForProduct={getPromoVariantsForProduct}
-                                        updateQuantity={updateQuantity}
-                                        removeFromCart={removeFromCart}
-                                        formatRupiah={formatRupiah}
-                                        cartItems={cartItems}
-                                        setCartItems={setCartItems}
-                                        runStockCheckForMenu={runStockCheckForMenu}
-                                        cartQtyUpdateInFlightPerMenuRef={cartQtyUpdateInFlightPerMenuRef}
-                                        lastValidQtyPerMenuRef={lastValidQtyPerMenuRef}
-                                        pendingCartInputQtyRef={pendingCartInputQtyRef}
-                                        pendingCartInputRawRef={pendingCartInputRawRef}
-                                        setCartInputRevision={setCartInputRevision}
-                                        setPreserveCartData={setPreserveCartData}
-                                        checkAndSetPreserveCartData={checkAndSetPreserveCartData}
-                                      />
-                                    ))}
+                                    {groupedItems.TAKE_AWAY.PROMO.map(
+                                      (item, index) => (
+                                        <CartItem
+                                          key={`takeaway-promo-${index}`}
+                                          item={item}
+                                          index={index}
+                                          products={products}
+                                          getEffectivePromoPrice={
+                                            getEffectivePromoPrice
+                                          }
+                                          getPromoVariantsForProduct={
+                                            getPromoVariantsForProduct
+                                          }
+                                          updateQuantity={updateQuantity}
+                                          removeFromCart={removeFromCart}
+                                          formatRupiah={formatRupiah}
+                                          cartItems={cartItems}
+                                          setCartItems={setCartItems}
+                                          runStockCheckForMenu={
+                                            runStockCheckForMenu
+                                          }
+                                          cartQtyUpdateInFlightPerMenuRef={
+                                            cartQtyUpdateInFlightPerMenuRef
+                                          }
+                                          lastValidQtyPerMenuRef={
+                                            lastValidQtyPerMenuRef
+                                          }
+                                          pendingCartInputQtyRef={
+                                            pendingCartInputQtyRef
+                                          }
+                                          pendingCartInputRawRef={
+                                            pendingCartInputRawRef
+                                          }
+                                          setCartInputRevision={
+                                            setCartInputRevision
+                                          }
+                                          setPreserveCartData={
+                                            setPreserveCartData
+                                          }
+                                          checkAndSetPreserveCartData={
+                                            checkAndSetPreserveCartData
+                                          }
+                                        />
+                                      ),
+                                    )}
                                   </div>
                                 </div>
                               )}
@@ -6937,7 +7222,6 @@ export default function POSPage() {
                     <p className="text-gray-500">Keranjang kosong</p>
                   </div>
                 )}
-
 
                 {/* Note */}
                 {(cartItems.length > 0 || preserveCartData) && (
@@ -6988,7 +7272,9 @@ export default function POSPage() {
                               <p className="text-lg sm:text-xl font-bold text-[#1283e3]">
                                 Total:
                               </p>
-                              <p className={`text-lg sm:text-xl font-bold text-right ${totalAll === 0 ? 'text-red-600' : 'text-[#1283e3]'}`}>
+                              <p
+                                className={`text-lg sm:text-xl font-bold text-right ${totalAll === 0 ? "text-red-600" : "text-[#1283e3]"}`}
+                              >
                                 <span className="mr-1">
                                   Rp.{totalAll.toLocaleString("id-ID")}
                                 </span>{" "}
@@ -7006,7 +7292,9 @@ export default function POSPage() {
                             <span className="text-md sm:text-lg text-gray-700 font-semibold">
                               Total:
                             </span>
-                            <span className={`text-lg sm:text-xl font-bold ${subtotalAll === 0 ? 'text-red-600' : 'text-[#1283e3]'}`}>
+                            <span
+                              className={`text-lg sm:text-xl font-bold ${subtotalAll === 0 ? "text-red-600" : "text-[#1283e3]"}`}
+                            >
                               Rp{formatRupiah(subtotalAll)}
                             </span>
                           </>
@@ -7046,7 +7334,9 @@ export default function POSPage() {
 
       {/* 3.2 Cancel Modal */}
       {showCancelModal && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}>
+        <div
+          className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}
+        >
           <div className="bg-white rounded-lg w-full sm:max-w-2xl h-[100vh] sm:h-auto max-h-[37vh] sm:max-h-[48vh] md:max-h-[90vh] overflow-y-auto modal-enter">
             <div className="p-4 sm:p-6">
               <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-8">
@@ -7101,22 +7391,23 @@ export default function POSPage() {
           </div>
         </div>
       )}
-
       {/* 3.1 Pre-Payment Form Modal */}
       {showPrePaymentForm && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 sm:p-7 transition-opacity duration-200`}>
+        <div
+          className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 sm:p-7 transition-opacity duration-200`}
+        >
           <div className="bg-white rounded-lg w-full sm:max-w-2xl max-h-[90vh] overflow-y-auto modal-enter">
             <div className="p-4 sm:p-6">
-              <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-8">
+              <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 sm:mb-6">
                 Informasi Pembeli
               </h3>
 
               {/* Choice Mode ( Default Mode ) */}
-              {customerSelectionMode === 'choice' && !hasSelectedModeBefore && (
-                <div className="space-y-4">
-                  <div className="text-center mb-6">
+              {customerSelectionMode === "choice" && !hasSelectedModeBefore && (
+                <div className="space-y-2 sm:space-y-4">
+                  <div className="text-center mb-4 sm:mb-6">
                     {/* Panduan Kasir */}
-                    <div className="text-left bg-blue-50 border-l-4 border-blue-500 p-4 mb-6 rounded-r-lg">
+                    <div className="text-left bg-blue-50 border-l-4 border-blue-500 p-3 sm:p-4 mb-4 sm:mb-6 rounded-r-lg">
                       <div className="flex items-start">
                         <div className="flex-shrink-0">
                           <svg className="h-5 w-5 text-blue-500 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
@@ -7124,34 +7415,41 @@ export default function POSPage() {
                           </svg>
                         </div>
                         <div className="ml-3">
-                          <h4 className="text-sm font-bold text-blue-800">Panduan Menawarkan Member:</h4>
-                          <div className="mt-1 text-sm text-blue-700 space-y-1">
+                          <h4 className="text-xs sm:text-sm font-bold text-blue-800">Panduan Menawarkan Member:</h4>
+                          <div className="mt-1 text-xs sm:text-sm text-blue-700 space-y-1">
                             <p>1. Sapa pelanggan dengan ramah dan senyum.</p>
-                            <p>2. Tawarkan: <i>"Kak, boleh dibantu nama sama nomor WA-nya? Biar nanti ke depannya bisa dapetin info diskon sama promo spesial lho."</i></p>
-                            <p>3. Jika pelanggan <b>menolak minta dilewati</b>, tidak apa-apa. Langsung klik tombol <b>"Skip Gamau Daftar Member"</b> di bawah.</p>
+                            <p>2. Tawarkan: <i>&quot;Kak, boleh dibantu nama sama nomor WA-nya? Biar nanti ke depannya bisa dapetin info diskon sama promo spesial lho.&quot;</i></p>
+                            <p>3. Jika pelanggan <b>menolak minta dilewati</b>, tidak apa-apa. Langsung klik tombol <b>&quot;Skip Gamau Daftar Member&quot;</b> di bawah.</p>
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    {/* <p className="text-gray-700 text-lg font-semibold mb-6">Pilih salah satu opsi untuk melanjutkan:</p> */}
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                       {/* Tambah Pelanggan Baru */}
                       <button
                         onClick={() => {
-                          setCustomerSelectionMode('new');
+                          setCustomerSelectionMode("new");
                           setHasSelectedModeBefore(true);
-                          setLastSelectedMode('new');
+                          setLastSelectedMode("new");
                         }}
-                        className="group bg-gradient-to-r from-blue-50 to-blue-100 border-2 border-blue-200 rounded-xl p-6 hover:from-blue-100 hover:to-blue-200 transition-all duration-300 transform hover:scale-105 cursor-pointer"
+                        className="group bg-gradient-to-r from-blue-50 to-blue-100 border-2 border-blue-200 rounded-xl p-4 sm:p-6 hover:from-blue-100 hover:to-blue-200 transition-all duration-300 transform hover:scale-105 cursor-pointer"
                       >
                         <div className="text-center">
-                          <div className="text-4xl mb-3">👤</div>
-                          <h4 className="text-lg font-bold text-blue-800 mb-2">Tambah Pelanggan Baru</h4>
-                          <p className="text-sm text-blue-600">Tambahkan Nama dan Nomor WhatsApp untuk Pelanggan Baru</p>
-                          <div className="mt-4 text-blue-500 group-hover:text-blue-700 transition-colors">
-                            <span className="text-sm font-font-semibold">Lanjutkan →</span>
+                          <div className="text-3xl sm:text-4xl mb-2 sm:mb-3">
+                            👤
+                          </div>
+                          <h4 className="text-base sm:text-lg font-bold text-blue-800 mb-1 sm:mb-2">
+                            Tambah Pelanggan Baru
+                          </h4>
+                          <p className="text-xs sm:text-sm text-blue-600">
+                            Tambahkan Nama dan Nomor WhatsApp untuk Pelanggan
+                            Baru
+                          </p>
+                          <div className="mt-2 sm:mt-4 text-blue-500 group-hover:text-blue-700 transition-colors">
+                            <span className="text-xs sm:text-sm font-semibold">
+                              Lanjutkan →
+                            </span>
                           </div>
                         </div>
                       </button>
@@ -7159,31 +7457,39 @@ export default function POSPage() {
                       {/* Pilih Pelanggan */}
                       <button
                         onClick={() => {
-                          setCustomerSelectionMode('existing');
+                          setCustomerSelectionMode("existing");
                           setHasSelectedModeBefore(true);
-                          setLastSelectedMode('existing');
-                          fetchCustomers(1, '');
+                          setLastSelectedMode("existing");
+                          fetchCustomers(1, "");
                         }}
-                        className="group bg-gradient-to-r from-blue-50 to-blue-100 border-2 border-blue-200 rounded-xl p-6 hover:from-blue-100 hover:to-blue-200 transition-all duration-300 transform hover:scale-105 cursor-pointer"
+                        className="group bg-gradient-to-r from-blue-50 to-blue-100 border-2 border-blue-200 rounded-xl p-4 sm:p-6 hover:from-blue-100 hover:to-blue-200 transition-all duration-300 transform hover:scale-105 cursor-pointer"
                       >
                         <div className="text-center">
-                          <div className="text-4xl mb-3">👥</div>
-                          <h4 className="text-lg font-bold text-blue-800 mb-2">Pilih Pelanggan</h4>
-                          <p className="text-sm text-blue-600">Pilih dari Daftar Pelanggan yang Sudah Ada</p>
-                          <div className="mt-4 text-blue-500 group-hover:text-blue-700 transition-colors">
-                            <span className="text-sm font-semibold">Lanjutkan →</span>
+                          <div className="text-3xl sm:text-4xl mb-2 sm:mb-3">
+                            👥
+                          </div>
+                          <h4 className="text-base sm:text-lg font-bold text-blue-800 mb-1 sm:mb-2">
+                            Pilih Pelanggan
+                          </h4>
+                          <p className="text-xs sm:text-sm text-blue-600">
+                            Pilih dari Daftar Pelanggan yang Sudah Ada
+                          </p>
+                          <div className="mt-2 sm:mt-4 text-blue-500 group-hover:text-blue-700 transition-colors">
+                            <span className="text-xs sm:text-sm font-semibold">
+                              Lanjutkan →
+                            </span>
                           </div>
                         </div>
                       </button>
                     </div>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row gap-2 sm:space-x-3 mt-6">
+                  <div className="flex flex-col sm:flex-row gap-2 sm:space-x-3 mt-4 sm:mt-6 pt-2">
                     <button
                       onClick={() => {
                         setShowPrePaymentForm(false);
                         setShowCartPage(true);
-                        setCustomerSelectionMode('choice');
+                        setCustomerSelectionMode("choice");
                         setHasSelectedModeBefore(false); // Reset untuk next time
                         setLastSelectedMode(null);
                       }}
@@ -7216,92 +7522,101 @@ export default function POSPage() {
               )}
 
               {/* New Customer Mode */}
-              {customerSelectionMode === 'new' && (
-                <div className="space-y-4">
-                  <div className="mb-4">
-                    <h4 className="text-lg font-semibold text-gray-800">Tambah Pelanggan Baru</h4>
+              {customerSelectionMode === "new" && (
+                <div className="space-y-3 sm:space-y-4">
+                  <div className="mb-2 sm:mb-4 hidden sm:block">
+                    <h4 className="text-lg font-semibold text-gray-800">
+                      Tambah Pelanggan Baru
+                    </h4>
                   </div>
 
-                  {/* Nama */}
-                  <div>
-                    <label className="block text-[15px] sm:text-[16px] font-semibold text-gray-700 mb-2">
-                      Nama Pembeli: (opsional)
-                    </label>
-                    <input
-                      type="text"
-                      value={payerName}
-                      onChange={(e) => {
-                        // Hanya menerima huruf, spasi, titik, koma, apostrofe, dan strip
-                        const validNamePattern = /^[a-zA-Z\s\.,'\-]*$/;
-                        let value = e.target.value;
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    {/* Nama */}
+                    <div>
+                      <label className="block text-sm sm:text-[15px] font-semibold text-gray-700 mb-1 sm:mb-2">
+                        Nama Pembeli: (opsional)
+                      </label>
+                      <input
+                        type="text"
+                        value={payerName}
+                        onChange={(e) => {
+                          // Hanya menerima huruf, spasi, titik, koma, apostrofe, dan strip
+                          const validNamePattern = /^[a-zA-Z\s\.,'\-]*$/;
+                          let value = e.target.value;
 
-                        // Validasi karakter yang diperbolehkan
-                        if (!validNamePattern.test(value)) {
-                          // Hapus karakter yang tidak valid
-                          value = value.replace(/[^a-zA-Z\s\.,'\-]/g, '');
-                        }
+                          // Validasi karakter yang diperbolehkan
+                          if (!validNamePattern.test(value)) {
+                            // Hapus karakter yang tidak valid
+                            value = value.replace(/[^a-zA-Z\s\.,'\-]/g, "");
+                          }
 
-                        setPayerName(value);
+                          setPayerName(value);
 
-                        // Validasi minimal 3 huruf (tidak termasuk spasi dan simbol)
-                        const lettersOnly = value.replace(/[^a-zA-Z]/g, '');
-                        if (lettersOnly.length < 3 && value.length > 0) {
-                          setPayerNameError("Nama minimal harus 3 huruf");
-                        } else {
-                          setPayerNameError(""); // Clear error on change
-                        }
+                          // Validasi minimal 3 huruf (tidak termasuk spasi dan simbol)
+                          const lettersOnly = value.replace(/[^a-zA-Z]/g, "");
+                          if (lettersOnly.length < 3 && value.length > 0) {
+                            setPayerNameError("Nama minimal harus 3 huruf");
+                          } else {
+                            setPayerNameError(""); // Clear error on change
+                          }
 
-                        // Cek kondisi untuk preserve cart data
-                        checkAndSetPreserveCartData();
-                      }}
-                      placeholder="Masukkan Nama Pembeli..."
-                      className={`w-full text-[15px] sm:text-[16px] px-3 py-2 text-gray-700 border-2 ${payerNameError ? "border-red-500" : "border-gray-400"
-                        } rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none`}
-                    />
-                    {payerNameError && (
-                      <p className="text-red-600 text-xs sm:text-sm mt-1">
-                        {payerNameError}
-                      </p>
-                    )}
+                          // Cek kondisi untuk preserve cart data
+                          checkAndSetPreserveCartData();
+                        }}
+                        placeholder="Masukkan Nama Pembeli..."
+                        className={`w-full text-[15px] sm:text-[16px] px-3 py-2 text-gray-700 border-2 ${payerNameError ? "border-red-500" : "border-gray-400"
+                          } rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none`}
+                      />
+                      {payerNameError && (
+                        <p className="text-red-600 text-xs sm:text-sm mt-1">
+                          {payerNameError}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Whatsapp */}
+                    <div>
+                      <label className="block text-sm sm:text-[15px] font-semibold text-gray-700 mb-1 sm:mb-2">
+                        Nomor WhatsApp: (opsional)
+                      </label>
+                      <input
+                        type="tel"
+                        value={payerWhatsapp}
+                        onChange={(e) => {
+                          const digitsOnly = e.target.value.replace(
+                            /[^0-9]/g,
+                            "",
+                          );
+                          setPayerWhatsapp(digitsOnly);
+                          setPayerWhatsappError(""); // Clear error on change
+
+                          // Cek kondisi untuk preserve cart data
+                          checkAndSetPreserveCartData();
+                        }}
+                        placeholder="Masukkan Nomor WhatsApp..."
+                        className={`w-full text-[15px] sm:text-[16px] px-3 py-2 text-gray-700 border-2 ${payerWhatsappError
+                          ? "border-red-500"
+                          : "border-gray-400"
+                          } rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none`}
+                      />
+                      {payerWhatsappError && (
+                        <p className="text-red-600 text-xs sm:text-sm mt-1">
+                          {payerWhatsappError}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Whatsapp */}
-                  <div>
-                    <label className="block text-[15px] sm:text-[16px] font-semibold text-gray-700 mb-2">
-                      Nomor WhatsApp: (opsional)
-                    </label>
-                    <input
-                      type="tel"
-                      value={payerWhatsapp}
-                      onChange={(e) => {
-                        const digitsOnly = e.target.value.replace(/[^0-9]/g, "");
-                        setPayerWhatsapp(digitsOnly);
-                        setPayerWhatsappError(""); // Clear error on change
-
-                        // Cek kondisi untuk preserve cart data
-                        checkAndSetPreserveCartData();
-                      }}
-                      placeholder="Masukkan Nomor WhatsApp..."
-                      className={`w-full text-[15px] sm:text-[16px] px-3 py-2 text-gray-700 border-2 ${payerWhatsappError ? "border-red-500" : "border-gray-400"
-                        } rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none`}
-                    />
-                    {payerWhatsappError && (
-                      <p className="text-red-600 text-xs sm:text-sm mt-1">
-                        {payerWhatsappError}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2 sm:space-x-3 mt-6">
+                  <div className="flex flex-col sm:flex-row gap-2 sm:space-x-3 mt-4 sm:mt-6 pt-2">
                     <button
                       onClick={() => {
                         setShowPrePaymentForm(false);
                         setShowCartPage(true);
-                        setCustomerSelectionMode('choice');
+                        setCustomerSelectionMode("choice");
                         setSelectedCustomer(null);
                         // Reset error messages
-                        setPayerNameError('');
-                        setPayerWhatsappError('');
+                        setPayerNameError("");
+                        setPayerWhatsappError("");
                         // Keep tracking states untuk next time
                       }}
                       className="flex-1 bg-gray-200 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors"
@@ -7311,21 +7626,25 @@ export default function POSPage() {
                     <button
                       onClick={() => {
                         // Check if there's any input or selection
-                        const hasInputOrSelection = payerName.trim() !== '' || payerWhatsapp.trim() !== '';
+                        const hasInputOrSelection =
+                          payerName.trim() !== "" ||
+                          payerWhatsapp.trim() !== "";
 
                         if (hasInputOrSelection) {
-                          const confirmChange = window.confirm("Apakah Anda yakin ingin mengganti Pilihan ini?");
+                          const confirmChange = window.confirm(
+                            "Apakah Anda yakin ingin mengganti Pilihan ini?",
+                          );
                           if (confirmChange) {
                             // Reset inputs
-                            setPayerName('');
-                            setPayerWhatsapp('');
-                            setPayerNameError('');
-                            setPayerWhatsappError('');
+                            setPayerName("");
+                            setPayerWhatsapp("");
+                            setPayerNameError("");
+                            setPayerWhatsappError("");
                             // Reset tracking to show choice mode
                             setHasSelectedModeBefore(false);
                             setLastSelectedMode(null);
                             // Change mode
-                            setCustomerSelectionMode('choice');
+                            setCustomerSelectionMode("choice");
                           }
                           // If cancel, do nothing
                         } else {
@@ -7333,9 +7652,9 @@ export default function POSPage() {
                           setHasSelectedModeBefore(false);
                           setLastSelectedMode(null);
                           // Reset error messages
-                          setPayerNameError('');
-                          setPayerWhatsappError('');
-                          setCustomerSelectionMode('choice');
+                          setPayerNameError("");
+                          setPayerWhatsappError("");
+                          setCustomerSelectionMode("choice");
                         }
                       }}
                       className="flex-1 bg-blue-100 text-blue-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 transition-colors"
@@ -7353,10 +7672,12 @@ export default function POSPage() {
               )}
 
               {/* Existing Customer Mode */}
-              {customerSelectionMode === 'existing' && (
-                <div className="space-y-4">
-                  <div className="mb-4">
-                    <h4 className="text-lg font-semibold text-gray-800">Pilih Pelanggan</h4>
+              {customerSelectionMode === "existing" && (
+                <div className="space-y-3 sm:space-y-4">
+                  <div className="mb-2 sm:mb-4 hidden sm:block">
+                    <h4 className="text-lg font-semibold text-gray-800">
+                      Pilih Pelanggan
+                    </h4>
                   </div>
 
                   {/* Search */}
@@ -7389,7 +7710,7 @@ export default function POSPage() {
                   </div>
 
                   {/* Customer List */}
-                  <div className="max-h-64 overflow-y-auto space-y-2">
+                  <div className="max-h-[30vh] sm:max-h-64 overflow-y-auto space-y-2">
                     {customersLoading ? (
                       <div className="text-center py-8">
                         <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
@@ -7398,18 +7719,20 @@ export default function POSPage() {
                     ) : customers.length === 0 ? (
                       <div className="text-center py-8">
                         <div className="text-4xl mb-2">🔍</div>
-                        <p className="text-gray-700 font-semibold">Tidak ada Pelanggan Ditemukan</p>
+                        <p className="text-gray-700 font-semibold">
+                          Tidak ada Pelanggan Ditemukan
+                        </p>
                         <button
                           onClick={() => {
                             // Reset search
-                            setCustomerSearch('');
+                            setCustomerSearch("");
                             setCustomerPage(1);
                             setCustomers([]);
                             // Set tracking to new mode
                             setHasSelectedModeBefore(true);
-                            setLastSelectedMode('new');
+                            setLastSelectedMode("new");
                             // Change to new mode
-                            setCustomerSelectionMode('new');
+                            setCustomerSelectionMode("new");
                           }}
                           className="mt-3 text-blue-600 hover:text-blue-800 text-sm font-medium cursor-pointer"
                         >
@@ -7422,8 +7745,8 @@ export default function POSPage() {
                           key={customer.id}
                           onClick={() => setSelectedCustomer(customer)}
                           className={`border-2 rounded-lg p-4 cursor-pointer transition-all duration-200 ${selectedCustomer?.id === customer.id
-                            ? 'border-blue-500 bg-blue-50'
-                            : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50'
+                            ? "border-blue-500 bg-blue-50"
+                            : "border-gray-200 hover:border-blue-300 hover:bg-gray-50"
                             }`}
                         >
                           <div className="flex items-center space-x-4">
@@ -7441,15 +7764,21 @@ export default function POSPage() {
 
                             {/* Info Pelanggan */}
                             <div className="flex-grow">
-                              <h5 className="font-semibold text-gray-800 text-base">{customer.full_name}</h5>
-                              <p className="text-sm text-gray-600">{customer.wa_number}</p>
+                              <h5 className="font-semibold text-gray-800 text-base">
+                                {customer.full_name}
+                              </h5>
+                              <p className="text-sm text-gray-600">
+                                {customer.wa_number}
+                              </p>
                             </div>
 
                             {/* Selected Indicator */}
                             <div className="flex-shrink-0">
                               {selectedCustomer?.id === customer.id && (
                                 <div className="w-6 h-6 rounded-full bg-blue-500 flex items-center justify-center shadow-sm">
-                                  <span className="text-white text-xs font-bold">✓</span>
+                                  <span className="text-white text-xs font-bold">
+                                    ✓
+                                  </span>
                                 </div>
                               )}
                             </div>
@@ -7461,9 +7790,11 @@ export default function POSPage() {
 
                   {/* Pagination */}
                   {customerTotalPages > 1 && (
-                    <div className="flex items-center justify-center space-x-2 mt-4">
+                    <div className="flex items-center justify-center space-x-2 mt-2 sm:mt-4">
                       <button
-                        onClick={() => fetchCustomers(customerPage - 1, customerSearch)}
+                        onClick={() =>
+                          fetchCustomers(customerPage - 1, customerSearch)
+                        }
                         disabled={customerPage <= 1}
                         className="px-3 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
@@ -7473,7 +7804,9 @@ export default function POSPage() {
                         Halaman {customerPage} dari {customerTotalPages}
                       </span>
                       <button
-                        onClick={() => fetchCustomers(customerPage + 1, customerSearch)}
+                        onClick={() =>
+                          fetchCustomers(customerPage + 1, customerSearch)
+                        }
                         disabled={customerPage >= customerTotalPages}
                         className="px-3 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
@@ -7482,15 +7815,15 @@ export default function POSPage() {
                     </div>
                   )}
 
-                  <div className="flex flex-col sm:flex-row gap-2 sm:space-x-3 mt-6">
+                  <div className="flex flex-col sm:flex-row gap-2 sm:space-x-3 mt-4 sm:mt-6 pt-2">
                     <button
                       onClick={() => {
                         setShowPrePaymentForm(false);
                         setShowCartPage(true);
-                        setCustomerSelectionMode('choice');
+                        setCustomerSelectionMode("choice");
                         // Reset error messages
-                        setPayerNameError('');
-                        setPayerWhatsappError('');
+                        setPayerNameError("");
+                        setPayerWhatsappError("");
                         // Keep tracking states untuk next time
                       }}
                       className="flex-1 bg-gray-200 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors"
@@ -7503,19 +7836,21 @@ export default function POSPage() {
                         const hasSelection = selectedCustomer !== null;
 
                         if (hasSelection) {
-                          const confirmChange = window.confirm("Apakah Anda yakin ingin mengganti Pilihan ini?");
+                          const confirmChange = window.confirm(
+                            "Apakah Anda yakin ingin mengganti Pilihan ini?",
+                          );
                           if (confirmChange) {
                             // Reset selection
                             setSelectedCustomer(null);
-                            setCustomerSearch('');
+                            setCustomerSearch("");
                             // Reset error messages
-                            setPayerNameError('');
-                            setPayerWhatsappError('');
+                            setPayerNameError("");
+                            setPayerWhatsappError("");
                             // Reset tracking to show choice mode
                             setHasSelectedModeBefore(false);
                             setLastSelectedMode(null);
                             // Change mode
-                            setCustomerSelectionMode('choice');
+                            setCustomerSelectionMode("choice");
                           }
                           // If cancel, do nothing
                         } else {
@@ -7523,9 +7858,9 @@ export default function POSPage() {
                           setHasSelectedModeBefore(false);
                           setLastSelectedMode(null);
                           // Reset error messages
-                          setPayerNameError('');
-                          setPayerWhatsappError('');
-                          setCustomerSelectionMode('choice');
+                          setPayerNameError("");
+                          setPayerWhatsappError("");
+                          setCustomerSelectionMode("choice");
                         }
                       }}
                       className="flex-1 bg-blue-100 text-blue-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 transition-colors"
@@ -7536,11 +7871,11 @@ export default function POSPage() {
                       onClick={handlePrePaymentNext}
                       disabled={!selectedCustomer}
                       className={`flex-1 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg transition-colors ${selectedCustomer
-                        ? 'bg-[#1283e3] text-white hover:bg-[#0f6bb8]'
-                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                        ? "bg-[#1283e3] text-white hover:bg-[#0f6bb8]"
+                        : "bg-gray-300 text-gray-500 cursor-not-allowed"
                         }`}
                     >
-                      {selectedCustomer ? 'Berikutnya' : 'Pilih Pelanggan'}
+                      {selectedCustomer ? "Berikutnya" : "Pilih Pelanggan"}
                     </button>
                   </div>
                 </div>
@@ -7552,7 +7887,9 @@ export default function POSPage() {
 
       {/* 4. Payment Method Modal */}
       {showPaymentModal && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}>
+        <div
+          className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}
+        >
           <div className="bg-white rounded-lg w-full sm:max-w-md max-h-[90vh] overflow-y-auto modal-enter">
             <div className="p-4 sm:p-6">
               <h3 className="text-md sm:text-lg font-semibold text-gray-900 mb-4">
@@ -7562,7 +7899,9 @@ export default function POSPage() {
                 {paymentMethodsLoading ? (
                   <div className="flex flex-col items-center justify-center text-center py-8 h-88">
                     <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto"></div>
-                    <p className="text-gray-500 mt-4">Memuat metode pembayaran...</p>
+                    <p className="text-gray-500 mt-4">
+                      Memuat metode pembayaran...
+                    </p>
                   </div>
                 ) : (
                   paymentMethods.map((method) => {
@@ -7607,7 +7946,9 @@ export default function POSPage() {
                           )}
                           {!isSelected && (
                             <svg
-                              className={`w-5 h-5 font-semibold text-[14px] sm:text-[15px] ${method.is_active ? "text-gray-700" : "text-gray-400"
+                              className={`w-5 h-5 font-semibold text-[14px] sm:text-[15px] ${method.is_active
+                                ? "text-gray-700"
+                                : "text-gray-400"
                                 }`}
                               fill="none"
                               stroke="currentColor"
@@ -7655,11 +7996,15 @@ export default function POSPage() {
 
       {/* 5. Cash Payment Method Page (Opsional) */}
       {showCashPayment && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}>
+        <div
+          className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}
+        >
           <div className="bg-white rounded-lg w-full sm:max-w-md max-h-[90vh] overflow-y-auto modal-enter">
             <div className="p-4 sm:p-6">
               <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4">
-                Pembayaran {paymentMethods.find(pm => pm.code === cashPaymentMethod)?.name || cashPaymentMethod}
+                Pembayaran{" "}
+                {paymentMethods.find((pm) => pm.code === cashPaymentMethod)
+                  ?.name || cashPaymentMethod}
               </h3>
               <div className="space-y-3">
                 <div>
@@ -7679,7 +8024,10 @@ export default function POSPage() {
                               Rp.{formatRupiah(totalAll)}
                             </span>{" "}
                             <span className="line-through text-xl sm:text-2xl font-bold text-gray-500">
-                              Rp.{(totals.subtotalAll || 0).toLocaleString("id-ID")}
+                              Rp.
+                              {(totals.subtotalAll || 0).toLocaleString(
+                                "id-ID",
+                              )}
                             </span>
                           </span>
                         );
@@ -7728,12 +8076,18 @@ export default function POSPage() {
                     const paid = getEvaluatedCashInput();
 
                     // Tampilkan kembalian jika ada kelebihan
-                    if (!Number.isFinite(paid) || paid <= totalAll || totalAll <= 0)
+                    if (
+                      !Number.isFinite(paid) ||
+                      paid <= totalAll ||
+                      totalAll <= 0
+                    )
                       return null;
 
                     return (
                       <div className="pr-3 py-2 text-gray-800 flex flex-col justify-start items-start">
-                        <div className="text-[14px] sm:text-[15px] text-gray-700 font-semibold mr-2 mb-1">Kembalian:</div>
+                        <div className="text-[14px] sm:text-[15px] text-gray-700 font-semibold mr-2 mb-1">
+                          Kembalian:
+                        </div>
                         <div className="text-lg sm:text-xl font-semibold text-green-700">
                           Rp.
                           {formatRupiah(paid - totalAll)}
@@ -7744,15 +8098,16 @@ export default function POSPage() {
 
                   <div className="grid grid-cols-4 gap-2 border-t-2 border-gray-600 pt-4 mb-6">
                     {keypadButtons.map((btn) => {
-                      const baseClasses =
-                        `p-1.5 sm:p-3 border-2 rounded-lg ${btn === "⌫" ? "font-bold" : "font-semibold"
+                      const baseClasses = `p-1.5 sm:p-3 border-2 rounded-lg ${btn === "⌫" ? "font-bold" : "font-semibold"
                         } cursor-pointer transform transition-colors transition-transform duration-150 active:scale-95`;
                       const colorClasses =
                         btn === "C"
                           ? "border-red-400 bg-red-50 text-red-600 hover:bg-red-100 active:bg-red-200"
                           : btn === "="
                             ? "border-green-400 bg-green-50 text-green-700 hover:bg-green-100 active:bg-green-200"
-                            : btn === "⌫" ? `border-orange-400 bg-orange-50 text-orange-700 hover:bg-orange-100 active:bg-orange-200` : `border-blue-400 bg-blue-50 text-blue-700 hover:bg-blue-100 active:bg-blue-200`;
+                            : btn === "⌫"
+                              ? `border-orange-400 bg-orange-50 text-orange-700 hover:bg-orange-100 active:bg-orange-200`
+                              : `border-blue-400 bg-blue-50 text-blue-700 hover:bg-blue-100 active:bg-blue-200`;
                       return (
                         <button
                           key={btn}
@@ -7800,7 +8155,10 @@ export default function POSPage() {
                   const totalAll = totals.totalAll || 0;
                   const paid = getEvaluatedCashInput();
                   const canPay =
-                    Number.isFinite(paid) && paid >= totalAll && totalAll > 0 && !isProcessingPayment;
+                    Number.isFinite(paid) &&
+                    paid >= totalAll &&
+                    totalAll > 0 &&
+                    !isProcessingPayment;
 
                   return (
                     <button
@@ -7844,7 +8202,12 @@ export default function POSPage() {
                   stroke="currentColor"
                   viewBox="0 0 24 24"
                 >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
                 </svg>
               </button>
               {/* Success Header */}
@@ -7896,44 +8259,73 @@ export default function POSPage() {
                       // Debug logs untuk receipt items
 
                       // Group items by order_type and item_type
-                      const groupedItems: Record<string, Record<string, any[]>> = {
+                      const groupedItems: Record<
+                        string,
+                        Record<string, any[]>
+                      > = {
                         TAKE_AWAY: { NORMAL: [], PROMO: [] },
-                        DINE_IN: { NORMAL: [], PROMO: [] }
+                        DINE_IN: { NORMAL: [], PROMO: [] },
                       };
 
                       // Process successTransaction items
-                      const itemsDataSource = successTransaction.items_data || successTransaction.items || [];
+                      const itemsDataSource =
+                        successTransaction.items_data ||
+                        successTransaction.items ||
+                        [];
 
                       if (itemsDataSource && Array.isArray(itemsDataSource)) {
-
                         // Use items_data from backend response (contains order_type and item_type)
                         itemsDataSource.forEach((itemData: any) => {
                           // Handle both items_data (backend) and items (cart) structures
                           const menuId = itemData.menu_id || itemData.id;
                           const qty = itemData.qty || itemData.quantity;
-                          const orderType = itemData.order_type || 'DINE_IN';
-                          const itemType = itemData.item_type || (itemData.promoType === 'promo' ? 'PROMO' : 'NORMAL');
+                          const orderType = itemData.order_type || "DINE_IN";
+                          const itemType =
+                            itemData.item_type ||
+                            (itemData.promoType === "promo"
+                              ? "PROMO"
+                              : "NORMAL");
 
-                          const sourceProduct = products.find((p) => String(p.id) === String(menuId));
+                          const sourceProduct = products.find(
+                            (p) => String(p.id) === String(menuId),
+                          );
 
-                          const normalUnitPrice = Number(sourceProduct?.price ?? 0);
+                          const normalUnitPrice = Number(
+                            sourceProduct?.price ?? 0,
+                          );
 
                           // For promo items, try to get promo_price from menu_promo_item or use unit_price as fallback
-                          let actualUnitPrice = Number(itemData.unit_price ?? itemData.price ?? normalUnitPrice);
+                          let actualUnitPrice = Number(
+                            itemData.unit_price ??
+                            itemData.price ??
+                            normalUnitPrice,
+                          );
 
                           // If it's a promo item and unit_price equals normal price, try alternative approaches
-                          if (itemType === 'PROMO' && actualUnitPrice === normalUnitPrice) {
-
+                          if (
+                            itemType === "PROMO" &&
+                            actualUnitPrice === normalUnitPrice
+                          ) {
                             // Try to find the promo variant to get the promo_price
-                            const promoVariants = getPromoVariantsForProduct(String(menuId));
-
-                            const matchingVariant = promoVariants.find(variant =>
-                              variant.promo_name && variant.promo_price && variant.promo_price > 0 && variant.promo_price < normalUnitPrice
+                            const promoVariants = getPromoVariantsForProduct(
+                              String(menuId),
                             );
 
+                            const matchingVariant = promoVariants.find(
+                              (variant) =>
+                                variant.promo_name &&
+                                variant.promo_price &&
+                                variant.promo_price > 0 &&
+                                variant.promo_price < normalUnitPrice,
+                            );
 
-                            if (matchingVariant && matchingVariant.promo_price) {
-                              actualUnitPrice = Number(matchingVariant.promo_price);
+                            if (
+                              matchingVariant &&
+                              matchingVariant.promo_price
+                            ) {
+                              actualUnitPrice = Number(
+                                matchingVariant.promo_price,
+                              );
                             } else {
                               // Alternative: Try to calculate from discount if available
                               // console.log("Discount data:", {
@@ -7946,7 +8338,10 @@ export default function POSPage() {
 
                               if (itemData.discount && itemData.discount > 0) {
                                 // If discount is available, calculate actual price
-                                const calculatedPrice = Math.max(0, normalUnitPrice - itemData.discount);
+                                const calculatedPrice = Math.max(
+                                  0,
+                                  normalUnitPrice - itemData.discount,
+                                );
                                 // console.log("Price calculation:", {
                                 //   normalUnitPrice: normalUnitPrice,
                                 //   discount: itemData.discount,
@@ -7954,14 +8349,21 @@ export default function POSPage() {
                                 //   isValid: calculatedPrice < normalUnitPrice && calculatedPrice > 0
                                 // });
 
-                                if (calculatedPrice < normalUnitPrice && calculatedPrice > 0) {
+                                if (
+                                  calculatedPrice < normalUnitPrice &&
+                                  calculatedPrice > 0
+                                ) {
                                   actualUnitPrice = calculatedPrice;
                                 } else {
                                   // Alternative: Try to calculate from line_total / qty
                                   if (itemData.line_total && itemData.qty) {
-                                    const priceFromLineTotal = itemData.line_total / itemData.qty;
+                                    const priceFromLineTotal =
+                                      itemData.line_total / itemData.qty;
 
-                                    if (priceFromLineTotal < normalUnitPrice && priceFromLineTotal > 0) {
+                                    if (
+                                      priceFromLineTotal < normalUnitPrice &&
+                                      priceFromLineTotal > 0
+                                    ) {
                                       actualUnitPrice = priceFromLineTotal;
                                     } else {
                                     }
@@ -7975,7 +8377,7 @@ export default function POSPage() {
 
                           // Use order_type and item_type from backend data (already defined above)
                           const normalizedOrderType = orderType;
-                          const isPromo = itemType === 'PROMO';
+                          const isPromo = itemType === "PROMO";
 
                           // console.log("Receipt item mapping:", {
                           //   menu_id: menuId,
@@ -7990,29 +8392,33 @@ export default function POSPage() {
                           //   calculatedDiscount: Math.max(0, normalUnitPrice - actualUnitPrice)
                           // });
 
-                          if (groupedItems[normalizedOrderType] && groupedItems[normalizedOrderType][itemType]) {
+                          if (
+                            groupedItems[normalizedOrderType] &&
+                            groupedItems[normalizedOrderType][itemType]
+                          ) {
                             // Calculate discount properly for promo items
                             let calculatedDiscount = 0;
                             if (isPromo) {
                               // Use promo_price from cart item if available, otherwise calculate from actualUnitPrice
-                              const promoPrice = (itemData as any)?.promo_price || actualUnitPrice;
+                              const promoPrice =
+                                (itemData as any)?.promo_price ||
+                                actualUnitPrice;
                               calculatedDiscount = promoPrice; // For display, use the actual promo price
                             }
 
                             groupedItems[normalizedOrderType][itemType].push({
                               ...itemData,
-                              name: sourceProduct?.name || 'Unknown',
+                              name: sourceProduct?.name || "Unknown",
                               normalUnitPrice,
                               actualUnitPrice,
                               isPromo,
                               unitDiscount: calculatedDiscount,
                               calculatedDiscount: calculatedDiscount, // Add calculatedDiscount for rendering
                               qty: qty,
-                              quantity: qty // Add both for compatibility
+                              quantity: qty, // Add both for compatibility
                             });
                           }
                         });
-
                       } else {
                       }
 
@@ -8026,7 +8432,12 @@ export default function POSPage() {
                             promoItems={groupedItems.DINE_IN.PROMO}
                             orderType="DINE_IN"
                             isExpanded={expandedSections.DINE_IN}
-                            onToggle={() => setExpandedSections(prev => ({ ...prev, DINE_IN: !prev.DINE_IN }))}
+                            onToggle={() =>
+                              setExpandedSections((prev) => ({
+                                ...prev,
+                                DINE_IN: !prev.DINE_IN,
+                              }))
+                            }
                             expandedTypes={expandedTypes}
                             setExpandedTypes={setExpandedTypes}
                           />
@@ -8039,7 +8450,12 @@ export default function POSPage() {
                             promoItems={groupedItems.TAKE_AWAY.PROMO}
                             orderType="TAKE_AWAY"
                             isExpanded={expandedSections.TAKE_AWAY}
-                            onToggle={() => setExpandedSections(prev => ({ ...prev, TAKE_AWAY: !prev.TAKE_AWAY }))}
+                            onToggle={() =>
+                              setExpandedSections((prev) => ({
+                                ...prev,
+                                TAKE_AWAY: !prev.TAKE_AWAY,
+                              }))
+                            }
                             expandedTypes={expandedTypes}
                             setExpandedTypes={setExpandedTypes}
                           />
@@ -8096,10 +8512,21 @@ export default function POSPage() {
                       Rp
                       {(() => {
                         // Calculate subtotal from items_data
-                        if (successTransaction.items_data && Array.isArray(successTransaction.items_data)) {
-                          const calculatedSubtotal = successTransaction.items_data.reduce((sum: number, item: any) => {
-                            return sum + (Number(item.unit_price || 0) * Number(item.qty || 0));
-                          }, 0);
+                        if (
+                          successTransaction.items_data &&
+                          Array.isArray(successTransaction.items_data)
+                        ) {
+                          const calculatedSubtotal =
+                            successTransaction.items_data.reduce(
+                              (sum: number, item: any) => {
+                                return (
+                                  sum +
+                                  Number(item.unit_price || 0) *
+                                  Number(item.qty || 0)
+                                );
+                              },
+                              0,
+                            );
                           return formatRupiah(calculatedSubtotal);
                         }
                         return formatRupiah(successTransaction.total || 0);
@@ -8115,7 +8542,7 @@ export default function POSPage() {
                       <span className="text-red-600 font-semibold text-sm sm:text-lg">
                         Rp.
                         {Number(
-                          successTransaction.discount || 0
+                          successTransaction.discount || 0,
                         ).toLocaleString("id-ID")}
                       </span>
                     </div>
@@ -8127,14 +8554,29 @@ export default function POSPage() {
                     </span>
                     <div className="flex flex-row items-end gap-4">
                       <span className="text-[#1283e3] font-bold text-sm sm:text-lg">
-                        Rp{(() => {
+                        Rp
+                        {(() => {
                           // Calculate total as subtotal - discount
-                          if (successTransaction.items_data && Array.isArray(successTransaction.items_data)) {
-                            const calculatedSubtotal = successTransaction.items_data.reduce((sum: number, item: any) => {
-                              return sum + (Number(item.unit_price || 0) * Number(item.qty || 0));
-                            }, 0);
-                            const discount = Number(successTransaction.discount || 0);
-                            const calculatedTotal = calculatedSubtotal - discount;
+                          if (
+                            successTransaction.items_data &&
+                            Array.isArray(successTransaction.items_data)
+                          ) {
+                            const calculatedSubtotal =
+                              successTransaction.items_data.reduce(
+                                (sum: number, item: any) => {
+                                  return (
+                                    sum +
+                                    Number(item.unit_price || 0) *
+                                    Number(item.qty || 0)
+                                  );
+                                },
+                                0,
+                              );
+                            const discount = Number(
+                              successTransaction.discount || 0,
+                            );
+                            const calculatedTotal =
+                              calculatedSubtotal - discount;
                             return formatRupiah(calculatedTotal);
                           }
                           return formatRupiah(successTransaction.total || 0);
@@ -8145,14 +8587,29 @@ export default function POSPage() {
                           Rp.
                           {(() => {
                             // Calculate subtotal from items_data for strikethrough
-                            if (successTransaction.items_data && Array.isArray(successTransaction.items_data)) {
-                              const calculatedSubtotal = successTransaction.items_data.reduce((sum: number, item: any) => {
-                                return sum + (Number(item.unit_price || 0) * Number(item.qty || 0));
-                              }, 0);
+                            if (
+                              successTransaction.items_data &&
+                              Array.isArray(successTransaction.items_data)
+                            ) {
+                              const calculatedSubtotal =
+                                successTransaction.items_data.reduce(
+                                  (sum: number, item: any) => {
+                                    return (
+                                      sum +
+                                      Number(item.unit_price || 0) *
+                                      Number(item.qty || 0)
+                                    );
+                                  },
+                                  0,
+                                );
                               return calculatedSubtotal.toLocaleString("id-ID");
                             }
-                            const disc = Number(successTransaction.discount || 0);
-                            const sub = Number((successTransaction.total || 0) + disc);
+                            const disc = Number(
+                              successTransaction.discount || 0,
+                            );
+                            const sub = Number(
+                              (successTransaction.total || 0) + disc,
+                            );
                             return sub.toLocaleString("id-ID");
                           })()}
                         </span>
@@ -8165,7 +8622,12 @@ export default function POSPage() {
                       Metode Payment:
                     </span>
                     <span className="text-gray-900 font-semibold text-sm sm:text-lg">
-                      {paymentMethods.find(pm => pm.code === (successTransaction.paymentMethod || successTransaction.metode))?.name ||
+                      {paymentMethods.find(
+                        (pm) =>
+                          pm.code ===
+                          (successTransaction.paymentMethod ||
+                            successTransaction.metode),
+                      )?.name ||
                         successTransaction.paymentMethod ||
                         successTransaction.metode}
                     </span>
@@ -8176,33 +8638,60 @@ export default function POSPage() {
                       Jumlah Uang:
                     </span>
                     <span className="text-gray-900 font-semibold text-sm sm:text-lg">
-                      Rp{formatRupiah(
+                      Rp
+                      {formatRupiah(
                         (() => {
                           // Untuk QRIS, gunakan cashReceived dari transaction object (dari processPayment)
                           // Untuk CASH, gunakan cashReceived dari transaction object
-                          const amount = successTransaction.paymentMethod === "QRIS"
-                            ? (successTransaction.cashReceived || getEvaluatedCashInput() || successTransaction.total || 0)
-                            : (successTransaction.cashReceived || getEvaluatedCashInput() || successTransaction.total || 0);
+                          const amount =
+                            successTransaction.paymentMethod === "QRIS"
+                              ? successTransaction.cashReceived ||
+                              getEvaluatedCashInput() ||
+                              successTransaction.total ||
+                              0
+                              : successTransaction.cashReceived ||
+                              getEvaluatedCashInput() ||
+                              successTransaction.total ||
+                              0;
 
                           // Debug data yang ditampilkan
 
                           return amount;
-                        })()
+                        })(),
                       )}
                     </span>
                   </div>
 
                   {(() => {
                     // Calculate change correctly
-                    const cashReceived = successTransaction.paymentMethod === "QRIS"
-                      ? (successTransaction.cashReceived || getEvaluatedCashInput() || successTransaction.total || 0)  // QRIS: use cashReceived
-                      : (successTransaction.cashReceived || getEvaluatedCashInput() || 0);
+                    const cashReceived =
+                      successTransaction.paymentMethod === "QRIS"
+                        ? successTransaction.cashReceived ||
+                        getEvaluatedCashInput() ||
+                        successTransaction.total ||
+                        0 // QRIS: use cashReceived
+                        : successTransaction.cashReceived ||
+                        getEvaluatedCashInput() ||
+                        0;
                     const total = (() => {
-                      if (successTransaction.items_data && Array.isArray(successTransaction.items_data)) {
-                        const calculatedSubtotal = successTransaction.items_data.reduce((sum: number, item: any) => {
-                          return sum + (Number(item.unit_price || 0) * Number(item.qty || 0));
-                        }, 0);
-                        const discount = Number(successTransaction.discount || 0);
+                      if (
+                        successTransaction.items_data &&
+                        Array.isArray(successTransaction.items_data)
+                      ) {
+                        const calculatedSubtotal =
+                          successTransaction.items_data.reduce(
+                            (sum: number, item: any) => {
+                              return (
+                                sum +
+                                Number(item.unit_price || 0) *
+                                Number(item.qty || 0)
+                              );
+                            },
+                            0,
+                          );
+                        const discount = Number(
+                          successTransaction.discount || 0,
+                        );
                         return calculatedSubtotal - discount;
                       }
                       return Number(successTransaction.total || 0);
@@ -8210,15 +8699,18 @@ export default function POSPage() {
                     const calculatedChange = cashReceived - total;
 
                     // Tampilkan kembalian hanya untuk CASH dan jika ada kelebihan
-                    return successTransaction.paymentMethod && calculatedChange > 0 && (
-                      <div className="flex justify-between py-2 bg-green-50 rounded px-2">
-                        <span className="text-green-700 font-bold text-sm sm:text-lg">
-                          Kembalian:
-                        </span>
-                        <span className="text-green-700 font-bold text-sm sm:text-lg">
-                          Rp{formatRupiah(calculatedChange)}
-                        </span>
-                      </div>
+                    return (
+                      successTransaction.paymentMethod &&
+                      calculatedChange > 0 && (
+                        <div className="flex justify-between py-2 bg-green-50 rounded px-2">
+                          <span className="text-green-700 font-bold text-sm sm:text-lg">
+                            Kembalian:
+                          </span>
+                          <span className="text-green-700 font-bold text-sm sm:text-lg">
+                            Rp{formatRupiah(calculatedChange)}
+                          </span>
+                        </div>
+                      )
                     );
                   })()}
                 </div>
@@ -8233,36 +8725,29 @@ export default function POSPage() {
 
               {/* Action Buttons */}
               <div className="space-y-3">
-                {(() => {
-                  const canPrint = checkPrinterConnected();
-                  return (
-                    <>
-                      <button
-                        onClick={canPrint ? handlePrintButtonClick : undefined}
-                        disabled={!canPrint}
-                        className={`w-full text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg transition-colors cursor-pointer ${canPrint
-                          ? "bg-blue-600 text-white hover:bg-blue-700"
-                          : "bg-gray-300 text-gray-500 cursor-not-allowed"
-                          }`}
-                      >
-                        🖨️ Cetak Struk
-                      </button>
-                      {!canPrint && (
-                        <p className="text-xs sm:text-sm text-red-600 text-center mt-1">
-                          Untuk melakukan Print, koneksikan printer di halaman{" "}
-                          <button
-                            type="button"
-                            onClick={() => router.push("/cashier/pengaturan")}
-                            className="underline-none font-semibold text-red-600"
-                          >
-                            "⚙️ Pengaturan"
-                          </button>
-                          .
-                        </p>
-                      )}
-                    </>
-                  );
-                })()}
+                <button
+                  onClick={checkPrinterConnected() ? handlePrintButtonClick : undefined}
+                  disabled={!checkPrinterConnected()}
+                  className={`w-full text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg transition-colors cursor-pointer ${checkPrinterConnected()
+                    ? "bg-blue-600 text-white hover:bg-blue-700"
+                    : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                    }`}
+                >
+                  🖨️ Cetak Struk
+                </button>
+                {!checkPrinterConnected() && (
+                  <p className="text-xs sm:text-sm text-red-600 text-center mt-1">
+                    Untuk melakukan Print, koneksikan printer di halaman{" "}
+                    <button
+                      type="button"
+                      onClick={() => router.push("/cashier/pengaturan")}
+                      className="underline-none font-semibold text-red-600"
+                    >
+                      "⚙️ Pengaturan"
+                    </button>
+                    .
+                  </p>
+                )}
                 <button
                   onClick={handleGenerateEReceiptPdf}
                   className="w-full bg-red-500 text-white text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg hover:bg-red-600 transition-colors cursor-pointer"
@@ -8312,7 +8797,9 @@ export default function POSPage() {
         }}
         onContinue={() => {
           const nextMode: ReceiptPrintMode =
-            lastPrintedMode === "customer" ? ("cashier" as ReceiptPrintMode) : ("customer" as ReceiptPrintMode);
+            lastPrintedMode === "customer"
+              ? ("cashier" as ReceiptPrintMode)
+              : ("customer" as ReceiptPrintMode);
           setShowFollowupReceiptOverlay(false);
           printReceiptWithMode(nextMode);
         }}
@@ -8320,15 +8807,23 @@ export default function POSPage() {
 
       {/* 6.2 Promo Exhausted Modal */}
       {showPromoExhaustModal && promoExhaustData && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}>
+        <div
+          className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
+        >
           <div className="bg-white rounded-lg w-full sm:max-w-3xl max-h-[85vh] overflow-y-auto p-4 sm:p-6">
             <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-2">
               Promo yang Anda Pesan Sudah Habis!
             </h3>
             <p className="text-sm sm:text-[15px] text-gray-700 mb-4">
-              Beberapa produk yang Anda beli sudah kehabisan kuota promo. Pilih untuk
-              <span className="font-semibold"> membeli dengan harga normal</span> atau
-              <span className="font-semibold"> mengganti produk</span> untuk setiap produk di bawah ini.
+              Beberapa produk yang Anda beli sudah kehabisan kuota promo. Pilih
+              untuk
+              <span className="font-semibold">
+                {" "}
+                membeli dengan harga normal
+              </span>{" "}
+              atau
+              <span className="font-semibold"> mengganti produk</span> untuk
+              setiap produk di bawah ini.
             </p>
 
             {Array.isArray(promoExhaustData.exhausted_items) &&
@@ -8345,117 +8840,136 @@ export default function POSPage() {
                       <div className="px-3 py-2 border-b sm:border-b-0 sm:border-r text-center hidden sm:block">
                         Pakai Sisa Promo
                       </div>
-                      <div className="px-3 py-2 text-center hidden sm:block">Ganti Produk</div>
+                      <div className="px-3 py-2 text-center hidden sm:block">
+                        Ganti Produk
+                      </div>
                     </div>
 
-                    {promoExhaustData.exhausted_items.map((ex: any, idx: number) => {
-                      const menuId = String(ex.menu_id);
-                      const exhaustedOrderType = ex.order_type || "DINE_IN";
-                      const choiceKey = `${menuId}_${exhaustedOrderType}`; // Key unik berdasarkan menu_id + order_type
+                    {promoExhaustData.exhausted_items.map(
+                      (ex: any, idx: number) => {
+                        const menuId = String(ex.menu_id);
+                        const exhaustedOrderType = ex.order_type || "DINE_IN";
+                        const choiceKey = `${menuId}_${exhaustedOrderType}`; // Key unik berdasarkan menu_id + order_type
 
-                      // Cari cart item yang sesuai dengan menu_id DAN order_type
-                      const cartItem = cartItems.find(
-                        (ci) => String(ci.id) === menuId && (ci as any).order_type === exhaustedOrderType
-                      ) || cartItems.find(
-                        (ci) => String(ci.id) === menuId // Fallback jika tidak ada yang cocok dengan order_type
-                      );
-                      const requested = Number(ex.requested_qty || 0);
-                      const available = Number(ex.available_qty || 0);
-                      const basePromoQty = Math.max(0, Math.min(requested, available));
-                      const baseExcessQty = Math.max(0, requested - basePromoQty);
-                      const hasPartialPromo = basePromoQty > 0 && baseExcessQty > 0;
-                      const choice =
-                        promoExhaustChoices[choiceKey] ||
-                        (hasPartialPromo ? "split" : "normal");
+                        // Cari cart item yang sesuai dengan menu_id DAN order_type
+                        const cartItem =
+                          cartItems.find(
+                            (ci) =>
+                              String(ci.id) === menuId &&
+                              (ci as any).order_type === exhaustedOrderType,
+                          ) ||
+                          cartItems.find(
+                            (ci) => String(ci.id) === menuId, // Fallback jika tidak ada yang cocok dengan order_type
+                          );
+                        const requested = Number(ex.requested_qty || 0);
+                        const available = Number(ex.available_qty || 0);
+                        const basePromoQty = Math.max(
+                          0,
+                          Math.min(requested, available),
+                        );
+                        const baseExcessQty = Math.max(
+                          0,
+                          requested - basePromoQty,
+                        );
+                        const hasPartialPromo =
+                          basePromoQty > 0 && baseExcessQty > 0;
+                        const choice =
+                          promoExhaustChoices[choiceKey] ||
+                          (hasPartialPromo ? "split" : "normal");
 
-                      return (
-                        <div
-                          key={idx}
-                          className="grid grid-cols-1 sm:grid-cols-4 text-xs sm:text-[13px] border-t border-gray-200"
-                        >
-                          <div className="px-3 py-2 sm:border-r flex flex-col gap-0.5">
-                            <div className="font-semibold text-gray-900">
-                              {cartItem?.name || `Produk ${menuId}`}
-                              <span className="ml-2 text-xs text-blue-600 font-normal">
-                                ({exhaustedOrderType === 'TAKE_AWAY' ? 'Take Away' : 'Dine In'})
-                              </span>
+                        return (
+                          <div
+                            key={idx}
+                            className="grid grid-cols-1 sm:grid-cols-4 text-xs sm:text-[13px] border-t border-gray-200"
+                          >
+                            <div className="px-3 py-2 sm:border-r flex flex-col gap-0.5">
+                              <div className="font-semibold text-gray-900">
+                                {cartItem?.name || `Produk ${menuId}`}
+                                <span className="ml-2 text-xs text-blue-600 font-normal">
+                                  (
+                                  {exhaustedOrderType === "TAKE_AWAY"
+                                    ? "Take Away"
+                                    : "Dine In"}
+                                  )
+                                </span>
+                              </div>
+                              <div className="text-gray-600">
+                                Pembelian: {requested}
+                              </div>
+                              <div className="text-gray-600">
+                                Tersedia kuota promo: {available}
+                              </div>
                             </div>
-                            <div className="text-gray-600">
-                              Pembelian: {requested}
-                            </div>
-                            <div className="text-gray-600">
-                              Tersedia kuota promo: {available}
-                            </div>
-                          </div>
 
-                          <div className="px-3 py-1 sm:py-2 sm:border-r flex items-center justify-start sm:justify-center">
-                            <label className="inline-flex items-center space-x-2 cursor-pointer">
-                              <input
-                                type="radio"
-                                name={`promo-choice-${choiceKey}`}
-                                className="form-radio text-[#1283e3]"
-                                checked={choice === "normal"}
-                                onChange={() =>
-                                  setPromoExhaustChoices((prev) => ({
-                                    ...prev,
-                                    [choiceKey]: "normal",
-                                  }))
-                                }
-                              />
-                              <span className="text-xs sm:text-[13px] text-gray-800">
-                                Beli harga normal
-                              </span>
-                            </label>
-                          </div>
-
-                          {hasPartialPromo ? (
                             <div className="px-3 py-1 sm:py-2 sm:border-r flex items-center justify-start sm:justify-center">
                               <label className="inline-flex items-center space-x-2 cursor-pointer">
                                 <input
                                   type="radio"
                                   name={`promo-choice-${choiceKey}`}
-                                  className="form-radio text-amber-500"
-                                  checked={choice === "split"}
+                                  className="form-radio text-[#1283e3]"
+                                  checked={choice === "normal"}
                                   onChange={() =>
                                     setPromoExhaustChoices((prev) => ({
                                       ...prev,
-                                      [choiceKey]: "split",
+                                      [choiceKey]: "normal",
                                     }))
                                   }
                                 />
                                 <span className="text-xs sm:text-[13px] text-gray-800">
-                                  {`${basePromoQty} Promo, ${baseExcessQty} Normal`}
+                                  Beli harga normal
                                 </span>
                               </label>
                             </div>
-                          ) : (
-                            <div className="px-3 py-2 sm:border-r hidden sm:flex items-center justify-center text-xs sm:text-[13px] text-gray-500">
-                              Tidak ada sisa promo
-                            </div>
-                          )}
 
-                          <div className="px-3 py-1 sm:py-2 flex items-center justify-start sm:justify-center">
-                            <label className="inline-flex items-center space-x-2 cursor-pointer">
-                              <input
-                                type="radio"
-                                name={`promo-choice-${choiceKey}`}
-                                className="form-radio text-red-500"
-                                checked={choice === "change"}
-                                onChange={() =>
-                                  setPromoExhaustChoices((prev) => ({
-                                    ...prev,
-                                    [choiceKey]: "change",
-                                  }))
-                                }
-                              />
-                              <span className="text-xs sm:text-[13px] text-gray-800">
-                                Ganti Produk
-                              </span>
-                            </label>
+                            {hasPartialPromo ? (
+                              <div className="px-3 py-1 sm:py-2 sm:border-r flex items-center justify-start sm:justify-center">
+                                <label className="inline-flex items-center space-x-2 cursor-pointer">
+                                  <input
+                                    type="radio"
+                                    name={`promo-choice-${choiceKey}`}
+                                    className="form-radio text-amber-500"
+                                    checked={choice === "split"}
+                                    onChange={() =>
+                                      setPromoExhaustChoices((prev) => ({
+                                        ...prev,
+                                        [choiceKey]: "split",
+                                      }))
+                                    }
+                                  />
+                                  <span className="text-xs sm:text-[13px] text-gray-800">
+                                    {`${basePromoQty} Promo, ${baseExcessQty} Normal`}
+                                  </span>
+                                </label>
+                              </div>
+                            ) : (
+                              <div className="px-3 py-2 sm:border-r hidden sm:flex items-center justify-center text-xs sm:text-[13px] text-gray-500">
+                                Tidak ada sisa promo
+                              </div>
+                            )}
+
+                            <div className="px-3 py-1 sm:py-2 flex items-center justify-start sm:justify-center">
+                              <label className="inline-flex items-center space-x-2 cursor-pointer">
+                                <input
+                                  type="radio"
+                                  name={`promo-choice-${choiceKey}`}
+                                  className="form-radio text-red-500"
+                                  checked={choice === "change"}
+                                  onChange={() =>
+                                    setPromoExhaustChoices((prev) => ({
+                                      ...prev,
+                                      [choiceKey]: "change",
+                                    }))
+                                  }
+                                />
+                                <span className="text-xs sm:text-[13px] text-gray-800">
+                                  Ganti Produk
+                                </span>
+                              </label>
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      },
+                    )}
                   </div>
                 </div>
               )}
@@ -8510,7 +9024,8 @@ export default function POSPage() {
 
       {/* Stock Warning Modal */}
       {showStockWarningModal && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
+        <div
+          className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
           onClick={() => {
             // Klik overlay hanya menutup untuk mode block; untuk warning biarkan user pilih tombol
             if (stockWarningMode === "block") {
@@ -8548,7 +9063,8 @@ export default function POSPage() {
             {stockWarningExhaustList.length > 0 && (
               <div className="mb-5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
                 <p className="text-xs font-semibold text-amber-800 mb-1">
-                  Bahan yang stoknya berpotensi habis jika transaksi ini dilanjutkan:
+                  Bahan yang stoknya berpotensi habis jika transaksi ini
+                  dilanjutkan:
                 </p>
                 <ul className="space-y-1">
                   {stockWarningExhaustList.map((it, idx) => {
@@ -8652,7 +9168,8 @@ export default function POSPage() {
 
       {/* Draft Page */}
       {showDraftPage && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
+        <div
+          className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
           onClick={() => setShowDraftPage(false)}
         >
           <div
@@ -8669,7 +9186,7 @@ export default function POSPage() {
                     onClick={() => {
                       if (
                         window.confirm(
-                          "Hapus semua draft pesanan untuk kasir ini?"
+                          "Hapus semua draft pesanan untuk kasir ini?",
                         )
                       ) {
                         deleteAllDraftsForCurrentUser();
@@ -8736,7 +9253,7 @@ export default function POSPage() {
                               </span>
                               <p className="text-sm text-gray-500">
                                 {new Date(draft.timestamp).toLocaleString(
-                                  "id-ID"
+                                  "id-ID",
                                 )}
                               </p>
                             </div>
@@ -8781,7 +9298,7 @@ export default function POSPage() {
                                   {index <
                                     Math.min(
                                       (draft.cartItems || []).length,
-                                      2
+                                      2,
                                     ) -
                                     1 && ", "}
                                 </span>

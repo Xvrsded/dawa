@@ -68,6 +68,11 @@ export function emitToast(detail: ToastEventDetail) {
 export default function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const timersRef = useRef<Record<string, number>>({});
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -143,16 +148,16 @@ export default function ToastProvider({ children }: { children: React.ReactNode 
   return (
     <>
       {children}
-      {typeof document !== 'undefined'
+      {isMounted && typeof document !== 'undefined'
         ? createPortal(
-            <div
-              className="fixed right-4 top-4 flex flex-col gap-3 pointer-events-none"
-              style={{ zIndex: 2147483647 }}
-            >
-              {rendered}
-            </div>,
-            document.body
-          )
+          <div
+            className="fixed right-4 top-4 flex flex-col gap-3 pointer-events-none"
+            style={{ zIndex: 2147483647 }}
+          >
+            {rendered}
+          </div>,
+          document.body
+        )
         : null}
     </>
   );
