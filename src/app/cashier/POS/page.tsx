@@ -2387,7 +2387,7 @@ export default function POSPage() {
     // Cek apakah ada data yang perlu dipreserve
     const hasNote = orderNotes && orderNotes.trim() !== '';
     const hasCustomerMode = customerSelectionMode !== 'choice' || hasSelectedModeBefore;
-    const hasCustomerName = customerSelectionMode === 'new' ? (payerName && payerName.trim() !== '') : (selectedCustomer !== null);
+    const hasCustomerName = customerSelectionMode === 'new' ? true : (selectedCustomer !== null);
     const hasCustomerWhatsapp = customerSelectionMode === 'new' ? (payerWhatsapp && payerWhatsapp.trim() !== '') : (selectedCustomer?.wa_number);
     const hasPaymentMethod = selectedPaymentMethod && selectedPaymentMethod !== '';
     const hasCashInput = cashInput && cashInput.trim() !== '';
@@ -3712,12 +3712,10 @@ export default function POSPage() {
 
     let hasError = false;
 
-    if (!(payerName || "").trim()) {
-      setPayerNameError("Nama lengkap wajib diisi");
-      hasError = true;
-    } else {
-      // Validasi minimal 3 huruf (tidak termasuk spasi dan simbol)
-      const lettersOnly = (payerName || "").replace(/[^a-zA-Z]/g, '');
+    // Nama Pembeli opsional. Jika diisi, validasi minimal 3 huruf (tidak termasuk spasi dan simbol)
+    const payerNameTrimmed = (payerName || "").trim();
+    if (payerNameTrimmed) {
+      const lettersOnly = payerNameTrimmed.replace(/[^a-zA-Z]/g, '');
       if (lettersOnly.length < 3) {
         setPayerNameError("Nama minimal harus 3 huruf");
         hasError = true;
@@ -7188,7 +7186,7 @@ export default function POSPage() {
                   {/* Nama */}
                   <div>
                     <label className="block text-[15px] sm:text-[16px] font-semibold text-gray-700 mb-2">
-                      Nama Pembeli:
+                      Nama Pembeli: (opsional)
                     </label>
                     <input
                       type="text"
@@ -7231,7 +7229,7 @@ export default function POSPage() {
                   {/* Whatsapp */}
                   <div>
                     <label className="block text-[15px] sm:text-[16px] font-semibold text-gray-700 mb-2">
-                      Nomor WhatsApp:
+                      Nomor WhatsApp: (opsional)
                     </label>
                     <input
                       type="tel"
