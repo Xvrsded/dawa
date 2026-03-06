@@ -404,10 +404,6 @@ export default function ForecastingWarehousePage() {
                     <div className={`bg-white p-4 rounded-lg shadow-sm border ${missingPrice ? 'border-amber-300' : 'border-gray-200'}`}>
                       <div className="flex flex-col">
                         <h3 className="text-sm font-medium text-gray-500 truncate">Total Rekomendasi Belanja</h3>
-                        {dateRangeLabel
-                          ? <span className="text-[10px] text-emerald-600 mt-0.5">{dateRangeLabel}</span>
-                          : <span className="text-[10px] text-blue-600 mt-0.5">(Mingguan)</span>
-                        }
                       </div>
                       <p className={`text-2xl font-semibold mt-1 ${missingPrice ? 'text-amber-500' : 'text-gray-900'}`}>
                         {formatRupiah(totalRp)}
