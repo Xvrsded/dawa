@@ -1,0 +1,32 @@
+﻿.next/dev/types/validator.ts(1043,39): error TS2306: File 'C:/laragon/www/Le-dawa-v-beta-1.0/src/app/api/inventory/so-bahan-alat/route.ts' is not a module.
+next.config.ts(27,3): error TS1117: An object literal cannot have multiple properties with the same name.
+src/app/api/admin/reset-outlet-attendance/route.ts(122,37): error TS7006: Parameter '_' implicitly has an 'any' type.
+src/app/api/admin/reset-outlet-attendance/route.ts(122,40): error TS7006: Parameter 'index' implicitly has an 'any' type.
+src/app/api/admin/reset-outlet-attendance/route.ts(127,7): error TS2322: Type 'number | null' is not assignable to type 'number'.
+  Type 'null' is not assignable to type 'number'.
+src/app/api/goods-issue-item/route.ts(21,30): error TS2558: Expected 0 type arguments, but got 1.
+src/app/api/goods-issue-item/route.ts(46,30): error TS2558: Expected 0 type arguments, but got 1.
+src/app/api/goods-issue-item/route.ts(62,30): error TS2558: Expected 0 type arguments, but got 1.
+src/app/api/goods-issue-item/route.ts(79,30): error TS2558: Expected 0 type arguments, but got 1.
+src/app/api/profit-loss-report/route.ts(127,34): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-report/route.ts(146,32): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-report/route.ts(212,26): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-report/route.ts(258,11): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-report/route.ts(262,13): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-report/route.ts(265,28): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-report/route.ts(268,15): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-report/route.ts(275,13): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-report/route.ts(283,13): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-variable/route.ts(68,31): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-variable/route.ts(88,33): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-variable/route.ts(134,32): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-variable/route.ts(152,34): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-variable/route.ts(206,26): error TS2304: Cannot find name 'db'.
+src/app/api/profit-loss-variable/route.ts(248,26): error TS2304: Cannot find name 'db'.
+src/app/api/warehouse/complaint/route.ts(235,13): error TS18047: 'saleInfo.rowCount' is possibly 'null'.
+src/app/cashier/inventory/laporan/[code]/page.tsx(114,33): error TS2322: Type 'undefined' is not assignable to type '{ hasReportedToday: boolean; isTodayValidSO: boolean; } | null'.
+src/app/components/DatabaseStatus.tsx(208,61): error TS2339: Property 'helpfulTip' does not exist on type '{ currentTime?: string | undefined; version?: string | undefined; config?: { host: string; port: number; database: string; user: string; } | undefined; error?: string | undefined; code?: string | undefined; }'.
+src/app/dashboard/components/CustomersSuppliersPage.tsx(698,18): error TS2304: Cannot find name 'XLSX'.
+src/app/dashboard/components/CustomersSuppliersPage.tsx(699,18): error TS2304: Cannot find name 'XLSX'.
+src/app/dashboard/components/CustomersSuppliersPage.tsx(700,7): error TS2304: Cannot find name 'XLSX'.
+src/app/dashboard/components/CustomersSuppliersPage.tsx(708,7): error TS2304: Cannot find name 'XLSX'.

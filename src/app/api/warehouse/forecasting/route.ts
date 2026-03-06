@@ -33,6 +33,8 @@ export async function GET(req: NextRequest) {
 
     const outletId = url.searchParams.get("outlet_id");
     const rawOpnameType = url.searchParams.get("opname_type") || "bahan_baku";
+    const month = url.searchParams.get("month"); // format: YYYY-MM
+    const week = url.searchParams.get("week"); // 1, 2, 3, 4, last
     const multiplierRaw = url.searchParams.get("multiplier_factor");
     const multiplierFactor = (() => {
       if (!multiplierRaw) return 1;
@@ -107,8 +109,21 @@ export async function GET(req: NextRequest) {
       const queryParams: any[] = [outletId, opnameTypeCodes];
 
       if (stockOpnameId) {
-        soWaitQuery += ` AND so.id = $3`;
+        soWaitQuery += ` AND so.id = $${queryParams.length + 1}`;
         queryParams.push(stockOpnameId);
+      } else if (month) {
+        soWaitQuery += ` AND TO_CHAR(COALESCE(sos.opname_date, so.created_at), 'YYYY-MM') = $${queryParams.length + 1}`;
+        queryParams.push(month);
+        
+        if (week === '1') {
+          soWaitQuery += ` AND EXTRACT(DAY FROM COALESCE(sos.opname_date, so.created_at)) <= 7`;
+        } else if (week === '2') {
+          soWaitQuery += ` AND EXTRACT(DAY FROM COALESCE(sos.opname_date, so.created_at)) BETWEEN 8 AND 14`;
+        } else if (week === '3') {
+          soWaitQuery += ` AND EXTRACT(DAY FROM COALESCE(sos.opname_date, so.created_at)) BETWEEN 15 AND 21`;
+        } else if (week === '4') {
+          soWaitQuery += ` AND EXTRACT(DAY FROM COALESCE(sos.opname_date, so.created_at)) >= 22`;
+        }
       }
 
       soWaitQuery += ` ORDER BY COALESCE(sos.opname_date, so.created_at) DESC, so.created_at DESC LIMIT 1`;
