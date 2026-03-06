@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CheckCircle2, Info, AlertTriangle, XCircle, X } from 'lucide-react';
 
 export type AppToastType = 'success' | 'error' | 'warning' | 'info';
@@ -142,9 +143,17 @@ export default function ToastProvider({ children }: { children: React.ReactNode 
   return (
     <>
       {children}
-      <div className="fixed right-4 top-4 z-[9999] flex flex-col gap-3 pointer-events-none">
-        {rendered}
-      </div>
+      {typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              className="fixed right-4 top-4 flex flex-col gap-3 pointer-events-none"
+              style={{ zIndex: 2147483647 }}
+            >
+              {rendered}
+            </div>,
+            document.body
+          )
+        : null}
     </>
   );
 }

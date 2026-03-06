@@ -182,10 +182,15 @@ export default function OutletCrudPage() {
   };
 
   const filteredOutlets = outlets
-    .filter((outlet) =>
-      outlet.namaOutlet.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      outlet.namaPenjaga.toLowerCase().includes(searchQuery.toLowerCase())
-    )
+    .filter((outlet) => {
+      const sq = searchQuery.toLowerCase();
+      return (
+        outlet.namaOutlet.toLowerCase().includes(sq) ||
+        outlet.namaPenjaga.toLowerCase().includes(sq) ||
+        (outlet.code || "").toLowerCase().includes(sq) ||
+        (outlet.alamatOutlet || "").toLowerCase().includes(sq)
+      );
+    })
     .filter((outlet) => {
       if (!Array.isArray(categoryFilterIds) || categoryFilterIds.length === 0) return true;
       const ids = Array.isArray(outlet.categoryIds) ? outlet.categoryIds : [];
@@ -1606,7 +1611,19 @@ export default function OutletCrudPage() {
   };
 
   const handleSetDefaultKeeperPassword = () => {
-    const defaultPassword = "P@ssword!1";
+    const rawUsername = formData.akunPenjagaUsername || "";
+    const rawCode = formData.code || "";
+
+    if (!rawUsername || !rawCode) {
+      alert("Mohon isi Kode Outlet dan Username Penjaga terlebih dahulu untuk menggunakan password default!");
+      return;
+    }
+
+    const capitalizedUsername = rawUsername.charAt(0).toUpperCase() + rawUsername.slice(1).toLowerCase();
+    const last3Digits = rawCode.slice(-3);
+
+    const defaultPassword = `@${capitalizedUsername}!${last3Digits}`;
+
     setFormData(prev => ({
       ...(prev as any),
       akunPenjagaPassword: defaultPassword,
@@ -1937,7 +1954,7 @@ export default function OutletCrudPage() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari outlet atau nama penjaga..."
+                  placeholder="Cari nama, penjaga, kode, atau alamat..."
                   className="w-full pl-10 pr-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                 />
               </div>
@@ -2563,7 +2580,14 @@ export default function OutletCrudPage() {
                     <input
                       type="text"
                       value={formData.namaPenjaga}
-                      onChange={(e) => setFormData(prev => ({ ...prev, namaPenjaga: e.target.value }))}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData(prev => ({
+                          ...prev,
+                          namaPenjaga: val,
+                          akunPenjagaFullName: val
+                        }));
+                      }}
                       placeholder="Masukkan nama penjaga..."
                       className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                       required
@@ -3004,7 +3028,8 @@ export default function OutletCrudPage() {
                           value={formData.akunPenjagaFullName}
                           onChange={(e) => setFormData(prev => ({ ...prev, akunPenjagaFullName: e.target.value }))}
                           placeholder="Nama lengkap penjaga untuk akun"
-                          className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                          readOnly
+                          className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg bg-gray-50 text-gray-700 cursor-not-allowed"
                           required={!editingOutlet}
                         />
                       </div>
@@ -3213,33 +3238,58 @@ export default function OutletCrudPage() {
                     <thead>
                       <tr className="bg-[#f8fafc]">
                         <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">NO.</th>
-                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">NAMA ROLE</th>
-                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">KUOTA (LIMIT)</th>
-                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">TOTAL TERDAFTAR</th>
+                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">KATEGORI</th>
+                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">TERDAFTAR</th>
                       </tr>
                     </thead>
-                    <tbody>
-                      <tr className="hover:bg-[#f8fafc]">
-                        <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">1</td>
-                        <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">Outlet</td>
-                        <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">200</td>
-                        <td className="border border-[#e6eef7] px-4 py-3 text-sm font-semibold text-[#1d2430]">{outlets.length}</td>
-                      </tr>
-                      <tr className="bg-[#f8fafc] font-semibold">
-                        <td colSpan={3} className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430] text-right">
-                          JUMLAH TOTAL OUTLET TERDAFTAR:
-                        </td>
-                        <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1283e3] font-bold">
-                          {outlets.length}
-                        </td>
-                      </tr>
-                    </tbody>
+                    {(() => {
+                      const uncategorizedCount = outlets.filter((o) => !o.categoryIds || o.categoryIds.length === 0).length;
+                      const categoryStats = outletCategories.map((c) => ({
+                        name: c.name,
+                        count: outlets.filter((o) => o.categoryIds && o.categoryIds.includes(c.id)).length,
+                      }));
+                      let index = 1;
+
+                      return (
+                        <tbody>
+                          {uncategorizedCount > 0 && (
+                            <tr className="hover:bg-[#f8fafc]">
+                              <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">{index++}</td>
+                              <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">Belum diketahui</td>
+                              <td className="border border-[#e6eef7] px-4 py-3 text-sm font-semibold text-[#1d2430]">
+                                {uncategorizedCount}
+                              </td>
+                            </tr>
+                          )}
+                          {categoryStats.map((stat) => (
+                            <tr key={stat.name} className="hover:bg-[#f8fafc]">
+                              <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">{index++}</td>
+                              <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">{stat.name}</td>
+                              <td className="border border-[#e6eef7] px-4 py-3 text-sm font-semibold text-[#1d2430]">
+                                {stat.count}
+                              </td>
+                            </tr>
+                          ))}
+                          {categoryStats.length === 0 && uncategorizedCount === 0 && (
+                            <tr className="hover:bg-[#f8fafc]">
+                              <td colSpan={3} className="border border-[#e6eef7] px-4 py-3 text-sm text-center text-[#7a8190]">
+                                Tidak ada data outlet
+                              </td>
+                            </tr>
+                          )}
+                          <tr className="bg-[#f8fafc] font-semibold">
+                            <td colSpan={2} className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430] text-right">
+                              JUMLAH TOTAL OUTLET TERDAFTAR:
+                            </td>
+                            <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1283e3] font-bold">
+                              {outlets.length}
+                            </td>
+                          </tr>
+                        </tbody>
+                      );
+                    })()}
                   </table>
                 </div>
-
-                <p className="mt-4 text-xs text-[#7a8190] italic">
-                  * Masukkan angka 0 jika ingin kuota tidak terbatas (unlimited).
-                </p>
 
                 <div className="flex justify-end mt-6">
                   <button

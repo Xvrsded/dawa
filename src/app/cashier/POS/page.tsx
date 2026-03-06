@@ -858,6 +858,7 @@ export default function POSPage() {
   const [showPromoBreakdown, setShowPromoBreakdown] = useState(false);
   const [showCartPage, setShowCartPage] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const [isCancelProcessing, setIsCancelProcessing] = useState(false);
   const [cancelNote, setCancelNote] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -2386,7 +2387,7 @@ export default function POSPage() {
     // Cek apakah ada data yang perlu dipreserve
     const hasNote = orderNotes && orderNotes.trim() !== '';
     const hasCustomerMode = customerSelectionMode !== 'choice' || hasSelectedModeBefore;
-    const hasCustomerName = customerSelectionMode === 'new' ? (payerName && payerName.trim() !== '') : (selectedCustomer !== null);
+    const hasCustomerName = customerSelectionMode === 'new' ? true : (selectedCustomer !== null);
     const hasCustomerWhatsapp = customerSelectionMode === 'new' ? (payerWhatsapp && payerWhatsapp.trim() !== '') : (selectedCustomer?.wa_number);
     const hasPaymentMethod = selectedPaymentMethod && selectedPaymentMethod !== '';
     const hasCashInput = cashInput && cashInput.trim() !== '';
@@ -3226,6 +3227,7 @@ export default function POSPage() {
     setShowCancelModal(false);
     setCancelNote("");
     setCancelNoteError("");
+    setIsCancelProcessing(false);
 
     // Update drafts state to show only visible drafts (filtered by current user)
     const existingDrafts = JSON.parse(
@@ -3246,6 +3248,7 @@ export default function POSPage() {
   };
 
   const confirmCancelOrder = async () => {
+    if (isCancelProcessing) return;
     setTransactionMode("cancel");
     setPromosRefreshFast(true);
     try {
@@ -3257,6 +3260,7 @@ export default function POSPage() {
       }
 
       setCancelNoteError("");
+      setIsCancelProcessing(true);
 
       // Simpan transaksi yang dibatalkan (untuk localStorage/riwayat lokal)
       const cancelledTransaction = {
@@ -3552,8 +3556,14 @@ export default function POSPage() {
 
         // Success - show success state
         setSaveTxStatus("success");
-        await new Promise((r) => setTimeout(r, 5000)); // Show success for 5 seconds
-        setShowSaveTxModal(false);
+        // Untuk mode cancel, modal progress sebaiknya langsung hilang setelah sukses
+        // agar layar kembali ke POS dan notifikasi sukses bisa muncul tanpa menahan overlay.
+        if (transactionMode === "cancel") {
+          setShowSaveTxModal(false);
+        } else {
+          await new Promise((r) => setTimeout(r, 5000)); // Show success for 5 seconds
+          setShowSaveTxModal(false);
+        }
       } catch (e: any) {
         setSaveTxStatus("error");
         setSaveTxError(String(e?.message || e));
@@ -3588,6 +3598,7 @@ export default function POSPage() {
       );
       setDrafts(visibleDrafts);
 
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
       await notifyWithVibration("success", "Pesanan berhasil dibatalkan!");
 
     } catch (e: any) {
@@ -3598,6 +3609,7 @@ export default function POSPage() {
       setSaveTxError(String(e?.message || e));
       await notifyWithVibration("error", "Gagal membatalkan pesanan");
     } finally {
+      setIsCancelProcessing(false);
       setPromosRefreshFast(false);
     }
   };
@@ -3700,12 +3712,10 @@ export default function POSPage() {
 
     let hasError = false;
 
-    if (!(payerName || "").trim()) {
-      setPayerNameError("Nama lengkap wajib diisi");
-      hasError = true;
-    } else {
-      // Validasi minimal 3 huruf (tidak termasuk spasi dan simbol)
-      const lettersOnly = (payerName || "").replace(/[^a-zA-Z]/g, '');
+    // Nama Pembeli opsional. Jika diisi, validasi minimal 3 huruf (tidak termasuk spasi dan simbol)
+    const payerNameTrimmed = (payerName || "").trim();
+    if (payerNameTrimmed) {
+      const lettersOnly = payerNameTrimmed.replace(/[^a-zA-Z]/g, '');
       if (lettersOnly.length < 3) {
         setPayerNameError("Nama minimal harus 3 huruf");
         hasError = true;
@@ -7064,6 +7074,7 @@ export default function POSPage() {
                     }}
                     placeholder="Masukkan alasan pembatalan..."
                     rows={3}
+                    disabled={isCancelProcessing}
                     className={`text-gray-700 text-[15px] sm:text-[16px] w-full px-3 py-2 border-2 ${cancelNoteError ? "border-red-500" : "border-gray-400"
                       } rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none resize-none`}
                   />
@@ -7076,24 +7087,31 @@ export default function POSPage() {
                 <div className="flex space-x-3">
                   <button
                     onClick={closeCancelModal}
-                    className="flex-1 bg-gray-300 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors"
+                    disabled={isCancelProcessing}
+                    className={`flex-1 bg-gray-300 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors ${isCancelProcessing ? "opacity-60 cursor-not-allowed" : ""}`}
                   >
                     Kembali
                   </button>
                   <button
                     onClick={confirmCancelOrder}
-                    className="flex-1 bg-red-600 text-white text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-red-700 transition-colors"
+                    disabled={isCancelProcessing}
+                    className={`flex-1 bg-red-600 text-white text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-red-700 transition-colors ${isCancelProcessing ? "opacity-60 cursor-not-allowed" : ""}`}
                   >
-                    Konfirmasi
+                    {isCancelProcessing ? (
+                      <span className="inline-flex items-center justify-center gap-2">
+                        <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></span>
+                        Memproses...
+                      </span>
+                    ) : (
+                      "Konfirmasi"
+                    )}
                   </button>
                 </div>
               </div>
             </div>
           </div>
         )
-      }
-
-      {/* 3.1 Pre-Payment Form Modal */}
+      }{/* 3.1 Pre-Payment Form Modal */}
       {
         showPrePaymentForm && (
           <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 sm:p-7 transition-opacity duration-200`}>
@@ -7179,7 +7197,7 @@ export default function POSPage() {
                       {/* Nama */}
                       <div>
                         <label className="block text-sm sm:text-[15px] font-semibold text-gray-700 mb-1 sm:mb-2">
-                          Nama Pembeli:
+                          Nama Pembeli: (opsional)
                         </label>
                         <input
                           type="text"
@@ -7222,7 +7240,7 @@ export default function POSPage() {
                       {/* Whatsapp */}
                       <div>
                         <label className="block text-sm sm:text-[15px] font-semibold text-gray-700 mb-1 sm:mb-2">
-                          Nomor WhatsApp:
+                          Nomor WhatsApp: (opsional)
                         </label>
                         <input
                           type="tel"
