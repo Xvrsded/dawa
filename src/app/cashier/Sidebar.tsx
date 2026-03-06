@@ -661,100 +661,109 @@ export default function CashierSidebar() {
   };
 
   return (
-    <div
-      className={`${sidebarOpen ? "w-60 lg:w-72" : "w-16"
-        } fixed left-0 top-0 z-50 transition-all duration-300 ease-smooth shadow-lg lg:z-auto h-screen overflow-hidden ${!sidebarOpen ? "hidden sm:block" : ""
-        } ${isDarkMode
-          ? "bg-[#1e293b] border-r border-[#334155]"
-          : "bg-white"
-        }`}
-    >
+    <>
+      {/* Mobile Backdrop */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-[390] sm:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
       <div
-        className={`h-full flex flex-col ${sidebarOpen ? "cursor-grab sm:cursor-default" : ""
+        className={`${sidebarOpen ? "w-60 lg:w-72" : "w-16"
+          } fixed left-0 top-0 z-[400] transition-all duration-300 ease-smooth shadow-lg lg:z-[400] h-screen overflow-hidden ${!sidebarOpen ? "hidden sm:block" : ""
+          } ${isDarkMode
+            ? "bg-[#1e293b] border-r border-[#334155]"
+            : "bg-white"
           }`}
-        onTouchStart={(e) => {
-          (e.currentTarget as any)._touchX = e.touches[0].clientX;
-        }}
-        onTouchMove={(e) => {
-          const startX = (e.currentTarget as any)._touchX;
-          if (startX !== undefined) {
-            const deltaX = e.touches[0].clientX - startX;
-            if (deltaX < -40) {
-              setSidebarOpen(false);
-            }
-          }
-        }}
-        onMouseDown={(e) => {
-          (e.currentTarget as any)._mouseX = e.clientX;
-          (e.currentTarget as any)._dragging = true;
-        }}
-        onMouseMove={(e) => {
-          const dragging = (e.currentTarget as any)._dragging;
-          if (!dragging) return;
-          const startX = (e.currentTarget as any)._mouseX;
-          if (startX !== undefined) {
-            const deltaX = e.clientX - startX;
-            if (deltaX < -60) {
-              setSidebarOpen(false);
-              (e.currentTarget as any)._dragging = false;
-            }
-          }
-        }}
-        onMouseUp={(e) => {
-          (e.currentTarget as any)._dragging = false;
-        }}
       >
-        {/* Sidebar Header - White Section */}
-        <SidebarUser sidebarOpen={sidebarOpen} />
+        <div
+          className={`h-full flex flex-col ${sidebarOpen ? "cursor-grab sm:cursor-default" : ""
+            }`}
+          onTouchStart={(e) => {
+            (e.currentTarget as any)._touchX = e.touches[0].clientX;
+          }}
+          onTouchMove={(e) => {
+            const startX = (e.currentTarget as any)._touchX;
+            if (startX !== undefined) {
+              const deltaX = e.touches[0].clientX - startX;
+              if (deltaX < -40) {
+                setSidebarOpen(false);
+              }
+            }
+          }}
+          onMouseDown={(e) => {
+            (e.currentTarget as any)._mouseX = e.clientX;
+            (e.currentTarget as any)._dragging = true;
+          }}
+          onMouseMove={(e) => {
+            const dragging = (e.currentTarget as any)._dragging;
+            if (!dragging) return;
+            const startX = (e.currentTarget as any)._mouseX;
+            if (startX !== undefined) {
+              const deltaX = e.clientX - startX;
+              if (deltaX < -60) {
+                setSidebarOpen(false);
+                (e.currentTarget as any)._dragging = false;
+              }
+            }
+          }}
+          onMouseUp={(e) => {
+            (e.currentTarget as any)._dragging = false;
+          }}
+        >
+          {/* Sidebar Header - White Section */}
+          <SidebarUser sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
 
-        {/* Sidebar Menu */}
-        <div className={`flex-1 overflow-hidden flex flex-col min-h-0 ${isDarkMode ? "bg-[#1e293b]" : "bg-white"
-          }`}>
-          <div className="flex-1 p-2 pt-0 lg:p-4 lg:pt-0 space-y-1 overflow-y-auto overflow-x-hidden scrollbar-hide scroll-smooth">
-            {renderMenuItems(menuItems)}
-          </div>
-          {/* Bluetooth Status Indicator */}
-          <div
-            className={`px-2 lg:px-4 py-2 border-t border-b flex justify-center transition-all duration-300 ease-in-out ${isDarkMode ? "border-[#334155]" : "border-gray-200"
-              }`}
-          >
+          {/* Sidebar Menu */}
+          <div className={`flex-1 overflow-hidden flex flex-col min-h-0 ${isDarkMode ? "bg-[#1e293b]" : "bg-white"
+            }`}>
+            <div className="flex-1 p-2 pt-0 lg:p-4 lg:pt-0 space-y-1 overflow-y-auto overflow-x-hidden scrollbar-hide scroll-smooth">
+              {renderMenuItems(menuItems)}
+            </div>
+            {/* Bluetooth Status Indicator */}
             <div
-              className={`flex items-center ${sidebarOpen ? "space-x-2" : "justify-center"
+              className={`px-2 lg:px-4 py-2 border-t border-b flex justify-center transition-all duration-300 ease-in-out ${isDarkMode ? "border-[#334155]" : "border-gray-200"
                 }`}
             >
               <div
-                className={`w-3 h-3 rounded-full ${bluetoothStatus === "connected"
-                  ? "bg-green-500"
-                  : bluetoothStatus === "connecting" ||
-                    bluetoothStatus === "reconnecting"
-                    ? "bg-yellow-500 animate-pulse"
-                    : "bg-red-500 animate-blink-1_5s"
+                className={`flex items-center ${sidebarOpen ? "space-x-2" : "justify-center"
                   }`}
-                title={
-                  bluetoothStatus === "connected"
-                    ? "Printer Terhubung"
+              >
+                <div
+                  className={`w-3 h-3 rounded-full ${bluetoothStatus === "connected"
+                    ? "bg-green-500"
                     : bluetoothStatus === "connecting" ||
                       bluetoothStatus === "reconnecting"
-                      ? "Menghubungkan..."
-                      : "Printer Belum Terhubung"
-                }
-              ></div>
+                      ? "bg-yellow-500 animate-pulse"
+                      : "bg-red-500 animate-blink-1_5s"
+                    }`}
+                  title={
+                    bluetoothStatus === "connected"
+                      ? "Printer Terhubung"
+                      : bluetoothStatus === "connecting" ||
+                        bluetoothStatus === "reconnecting"
+                        ? "Menghubungkan..."
+                        : "Printer Belum Terhubung"
+                  }
+                ></div>
 
-              {sidebarOpen && (
-                <span className={`text-xs font-medium ${isDarkMode ? "text-slate-400" : "text-gray-600"
-                  }`}>
-                  {bluetoothStatus === "connected"
-                    ? "Printer Terhubung"
-                    : bluetoothStatus === "connecting" ||
-                      bluetoothStatus === "reconnecting"
-                      ? "Menghubungkan..."
-                      : "Printer Belum Terhubung"}
-                </span>
-              )}
+                {sidebarOpen && (
+                  <span className={`text-xs font-medium ${isDarkMode ? "text-slate-400" : "text-gray-600"
+                    }`}>
+                    {bluetoothStatus === "connected"
+                      ? "Printer Terhubung"
+                      : bluetoothStatus === "connecting" ||
+                        bluetoothStatus === "reconnecting"
+                        ? "Menghubungkan..."
+                        : "Printer Belum Terhubung"}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

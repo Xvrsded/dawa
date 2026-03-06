@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import { useAuth } from "../../../../contexts/AuthContext";
 import { useCashierState } from "../../../StateContext";
 import TableStockOpname from "../../../components/Inventory/TableStockOpname";
@@ -46,6 +46,7 @@ export default function DynamicLaporanPage() {
   const [saveProgressStatus, setSaveProgressStatus] = useState<"loading" | "success" | "error">("loading");
   const [saveProgressError, setSaveProgressError] = useState<string>("");
   const [isSavingReport, setIsSavingReport] = useState(false);
+  const isSavingReportRef = useRef(false);
 
   // State untuk SO Results
   const [soResultsLoading, setSoResultsLoading] = useState(false);
@@ -111,7 +112,7 @@ export default function DynamicLaporanPage() {
       }
     | null
   > => {
-    if (!user || !params?.code) return;
+    if (!user || !params?.code) return null;
 
     try {
       const apiCode = (params?.code as string).replace(/-/g, "_");
@@ -1817,13 +1818,16 @@ export default function DynamicLaporanPage() {
 
   // Handler untuk menyimpan laporan (POST untuk baru, PUT untuk update draft)
   const handleSaveReport = async () => {
-    if (isSavingReport) return; // Pencegahan spam klik
+    if (isSavingReportRef.current) return; // Pencegahan spam klik (sync lock)
+    if (isSavingReport) return; // Pencegahan spam klik (state)
 
     // Validasi apakah inventoryTypes sudah terisi
     if (!inventoryTypes || inventoryTypes.length === 0) {
       alert('Data kategori stock opname belum dimuat. Silakan tunggu beberapa saat dan coba lagi.');
       return;
     }
+
+    isSavingReportRef.current = true;
 
     setIsSavingReport(true);
     setShowSaveProgressModal(true);
@@ -2097,6 +2101,7 @@ export default function DynamicLaporanPage() {
       setSaveProgressError("Terjadi kesalahan saat menyimpan laporan. Silakan coba lagi.");
     } finally {
       setIsSavingReport(false);
+      isSavingReportRef.current = false;
     }
   };
 
@@ -2981,10 +2986,17 @@ export default function DynamicLaporanPage() {
                           : 'bg-green-600 text-white border-2 border-green-600 hover:bg-green-700 hover:border-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 cursor-pointer'
                           }`}
                       >
-                        {isCheckingStatus ? 'Memeriksa...' :
-                          hasReportToday ? 'Sudah Laporan' :
-                            !isSOTimeValid ? 'Belum Waktunya' :
-                              isSavingReport ? 'Menyimpan...' : 'Kirim Laporan'}
+                        <span className="inline-flex items-center gap-2">
+                          {isSavingReport && (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          )}
+                          <span>
+                            {isCheckingStatus ? 'Memeriksa...' :
+                              hasReportToday ? 'Sudah Laporan' :
+                                !isSOTimeValid ? 'Belum Waktunya' :
+                                  isSavingReport ? 'Mengirim...' : 'Kirim Laporan'}
+                          </span>
+                        </span>
                       </button>
                     </div>
                   </div>
