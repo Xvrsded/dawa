@@ -180,9 +180,12 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
 });
 
 // --- UI COMPONENTS ---
-const SummaryCard = ({ title, value, unit = "" }: { title: string; value: string | number; unit?: string; }) => (
+const SummaryCard = ({ title, value, unit = "", subLabel }: { title: string; value: string | number; unit?: string; subLabel?: React.ReactNode; }) => (
   <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-    <h3 className="text-sm font-medium text-gray-500 truncate">{title}</h3>
+    <div className="flex flex-col">
+      <h3 className="text-sm font-medium text-gray-500 truncate">{title}</h3>
+      {subLabel && <span className="text-[10px] text-emerald-600 mt-0.5">{subLabel}</span>}
+    </div>
     <p className="text-2xl font-semibold text-gray-900 mt-1">
       {value} <span className="text-base font-normal text-gray-600">{unit}</span>
     </p>
@@ -375,29 +378,51 @@ export default function ForecastingWarehousePage() {
             <div className="col-span-full bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded"><strong className="font-bold">Error:</strong><span className="ml-2">{error}</span></div>
           ) : displayedData && (
             <>
-              <SummaryCard title="Total Kebutuhan Mingguan" value={formatRupiah(displayedData.summary.totalKebutuhanMingguan)} />
-
-              {/* Total Rekomendasi Belanja — with warning if Rp 0 but items exist */}
+              {/* Shared date range label for summary cards */}
               {(() => {
+                const isCustom = !!(customStartDate && customEndDate);
+                const fmt = (dateStr: string) => new Date(`${dateStr}T00:00:00+07:00`)
+                  .toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+                const dateRangeLabel = isCustom
+                  ? `(${fmt(customStartDate)} \u2013 ${fmt(customEndDate)})`
+                  : null;
+
                 const totalRp = displayedData.summary.totalRekomendasiKirim;
                 const itemsNeedBuying = displayedData.details.filter(d => d.rekomendasiKirim > 0).length;
                 const missingPrice = totalRp === 0 && itemsNeedBuying > 0;
+
                 return (
-                  <div className={`bg-white p-4 rounded-lg shadow-sm border ${missingPrice ? 'border-amber-300' : 'border-gray-200'}`}>
-                    <h3 className="text-sm font-medium text-gray-500 truncate">Total Rekomendasi Belanja</h3>
-                    <p className={`text-2xl font-semibold mt-1 ${missingPrice ? 'text-amber-500' : 'text-gray-900'}`}>
-                      {formatRupiah(totalRp)}
-                    </p>
-                    {missingPrice && (
-                      <div className="mt-2 flex items-start gap-1.5">
-                        <span className="text-amber-500 text-sm mt-0.5 flex-shrink-0">⚠️</span>
-                        <p className="text-[11px] text-amber-700 leading-snug">
-                          <span className="font-semibold">{itemsNeedBuying} item</span> perlu dibeli tapi harga beli belum diatur di sistem gudang.
-                          Isi <span className="font-semibold">Harga Beli (base_cost)</span> agar estimasi muncul.
-                        </p>
+                  <>
+                    {/* Total Kebutuhan */}
+                    <SummaryCard
+                      title="Total Kebutuhan"
+                      value={formatRupiah(displayedData.summary.totalKebutuhanMingguan)}
+                      subLabel={dateRangeLabel ?? '(Mingguan)'}
+                    />
+
+                    {/* Total Rekomendasi Belanja — with warning if Rp 0 but items exist */}
+                    <div className={`bg-white p-4 rounded-lg shadow-sm border ${missingPrice ? 'border-amber-300' : 'border-gray-200'}`}>
+                      <div className="flex flex-col">
+                        <h3 className="text-sm font-medium text-gray-500 truncate">Total Rekomendasi Belanja</h3>
+                        {dateRangeLabel
+                          ? <span className="text-[10px] text-emerald-600 mt-0.5">{dateRangeLabel}</span>
+                          : <span className="text-[10px] text-blue-600 mt-0.5">(Mingguan)</span>
+                        }
                       </div>
-                    )}
-                  </div>
+                      <p className={`text-2xl font-semibold mt-1 ${missingPrice ? 'text-amber-500' : 'text-gray-900'}`}>
+                        {formatRupiah(totalRp)}
+                      </p>
+                      {missingPrice && (
+                        <div className="mt-2 flex items-start gap-1.5">
+                          <span className="text-amber-500 text-sm mt-0.5 flex-shrink-0">⚠️</span>
+                          <p className="text-[11px] text-amber-700 leading-snug">
+                            <span className="font-semibold">{itemsNeedBuying} item</span> perlu dibeli tapi harga beli belum diatur di sistem gudang.
+                            Isi <span className="font-semibold">Harga Beli (base_cost)</span> agar estimasi muncul.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </>
                 );
               })()}
 
