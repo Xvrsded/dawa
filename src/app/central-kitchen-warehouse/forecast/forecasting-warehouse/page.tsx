@@ -99,10 +99,10 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
                     <span className="ml-1 text-gray-500">{item.unitBasic}</span>
                   )}
                 </td>
-                <td className="px-4 py-4 whitespace-nowrap text-sm text-center font-bold text-blue-600">
+                <td className={`px-4 py-4 whitespace-nowrap text-sm text-center font-bold ${item.rekomendasiKirim > 0 ? 'text-red-600' : 'text-blue-600'}`}>
                   {item.rekomendasiKirim.toLocaleString('id-ID')}
                   {item.unitBasic && (
-                    <span className="ml-1 text-blue-500 font-normal">{item.unitBasic}</span>
+                    <span className={`ml-1 font-normal ${item.rekomendasiKirim > 0 ? 'text-red-400' : 'text-blue-500'}`}>{item.unitBasic}</span>
                   )}
                 </td>
               </tr>
@@ -189,6 +189,9 @@ export default function ForecastingWarehousePage() {
     }
     // 'current_view' and 'all_sku' do not add extra filter here;
     // 'all_sku' behavior is handled explicitly in export so table still respects search.
+
+    // Sort by Rekomendasi Belanja: highest to lowest
+    rows.sort((a, b) => b.rekomendasiKirim - a.rekomendasiKirim);
 
     return rows;
   }, [displayedData, searchTerm, exportMode]);
