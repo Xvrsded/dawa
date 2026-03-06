@@ -1,8 +1,0 @@
-src/app/cashier/POS/page.tsx(7115,7): error TS17015: Expected corresponding closing tag for JSX fragment.
-src/app/cashier/POS/page.tsx(7116,13): error TS1109: Expression expected.
-src/app/cashier/POS/page.tsx(7117,11): error TS1109: Expression expected.
-src/app/cashier/POS/page.tsx(7118,9): error TS1109: Expression expected.
-src/app/cashier/POS/page.tsx(8853,5): error TS1128: Declaration or statement expected.
-src/app/cashier/POS/page.tsx(8853,7): error TS1109: Expression expected.
-src/app/cashier/POS/page.tsx(8854,3): error TS1109: Expression expected.
-src/app/cashier/POS/page.tsx(8855,1): error TS1128: Declaration or statement expected.
