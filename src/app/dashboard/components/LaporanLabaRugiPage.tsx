@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import * as XLSX from 'xlsx-js-style';
 
 import {
@@ -50,6 +50,12 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
   const [reportType, setReportType] = useState<"management" | "warehouse">(
     mode === "warehouse" ? "warehouse" : "management"
   );
+  const [outletDropdownOpen, setOutletDropdownOpen] = useState(false);
+  const [outletSearch, setOutletSearch] = useState("");
+  const outletDropdownRef = useRef<HTMLDivElement | null>(null);
+  const [warehouseDropdownOpen, setWarehouseDropdownOpen] = useState(false);
+  const [warehouseSearch, setWarehouseSearch] = useState("");
+  const warehouseDropdownRef = useRef<HTMLDivElement | null>(null);
   const [selectedAdmin, setSelectedAdmin] = useState("");
   const [currentUserId, setCurrentUserId] = useState<string>("");
   const [selectedStartDate, setSelectedStartDate] = useState("");
@@ -95,6 +101,10 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       setSelectedOutlet("");
       setSelectedWarehouse("");
       setSelectedAdmin("");
+      setOutletDropdownOpen(false);
+      setOutletSearch("");
+      setWarehouseDropdownOpen(false);
+      setWarehouseSearch("");
       setShowDataCheck(false);
       setDataComplete(false);
       setShowForm(false);
@@ -104,11 +114,39 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       setSelectedOutlet("");
       setSelectedWarehouse("");
       setSelectedAdmin("");
+      setOutletDropdownOpen(false);
+      setOutletSearch("");
+      setWarehouseDropdownOpen(false);
+      setWarehouseSearch("");
       setShowDataCheck(false);
       setDataComplete(false);
       setShowForm(false);
     }
   }, [mode, reportType]);
+
+  useEffect(() => {
+    if (!outletDropdownOpen) return;
+    const onDocMouseDown = (e: MouseEvent) => {
+      const root = outletDropdownRef.current;
+      if (!root) return;
+      if (root.contains(e.target as Node)) return;
+      setOutletDropdownOpen(false);
+    };
+    document.addEventListener("mousedown", onDocMouseDown);
+    return () => document.removeEventListener("mousedown", onDocMouseDown);
+  }, [outletDropdownOpen]);
+
+  useEffect(() => {
+    if (!warehouseDropdownOpen) return;
+    const onDocMouseDown = (e: MouseEvent) => {
+      const root = warehouseDropdownRef.current;
+      if (!root) return;
+      if (root.contains(e.target as Node)) return;
+      setWarehouseDropdownOpen(false);
+    };
+    document.addEventListener("mousedown", onDocMouseDown);
+    return () => document.removeEventListener("mousedown", onDocMouseDown);
+  }, [warehouseDropdownOpen]);
 
   useEffect(() => {
     if (reportType !== "warehouse") return;
@@ -221,6 +259,8 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
         pembelianBahanBaku: "",
         stokAkhir: "",
       }));
+      setOutletDropdownOpen(false);
+      setOutletSearch("");
       return;
     }
 
@@ -1116,44 +1156,168 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
           )}
           <div className="relative">
             {reportType === 'management' ? (
-              <select
-                value={selectedOutlet}
-                onChange={(e) => handleOutletSelect(e.target.value)}
-                className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none bg-white max-h-60 overflow-y-auto"
-                style={{
-                  maxHeight: '240px',
-                  overflowY: 'auto'
-                }}
-              >
-                <option value="">Pilih Outlet...</option>
-                {outlets.map((outlet) => (
-                  <option key={outlet.id} value={outlet.id}>
-                    {outlet.name} ({outlet.code})
-                  </option>
-                ))}
-              </select>
+              <div ref={outletDropdownRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setOutletDropdownOpen((v) => !v)}
+                  className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent bg-white flex items-center justify-between gap-2"
+                >
+                  <span className="truncate text-left">
+                    {selectedOutlet
+                      ? `${outlets.find((o) => String(o.id) === String(selectedOutlet))?.name || "-"} (${outlets.find((o) => String(o.id) === String(selectedOutlet))?.code || ""})`
+                      : "Pilih Outlet..."}
+                  </span>
+                  <span className="text-[#6e7787]">▾</span>
+                </button>
+
+                {outletDropdownOpen && (
+                  <div className="absolute z-50 mt-1 w-full rounded-lg border border-[#e6eef7] bg-white shadow-[0_8px_20px_rgba(15,23,42,0.10)]">
+                    <div className="p-2 border-b border-[#e6eef7]">
+                      <input
+                        value={outletSearch}
+                        onChange={(e) => setOutletSearch(e.target.value)}
+                        placeholder="Cari outlet..."
+                        className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                      />
+                    </div>
+                    <div className="max-h-60 overflow-auto py-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleOutletSelect("");
+                          setOutletDropdownOpen(false);
+                          setOutletSearch("");
+                        }}
+                        className={`w-full text-left px-3 py-2 text-sm hover:bg-[#f3f6fc] ${
+                          !selectedOutlet ? "bg-[#e9f6ff] text-[#1283e3]" : "text-[#1d2430]"
+                        }`}
+                      >
+                        Pilih Outlet...
+                      </button>
+
+                      {outlets
+                        .filter((o) => {
+                          const q = outletSearch.trim().toLowerCase();
+                          if (!q) return true;
+                          return (
+                            o.name.toLowerCase().includes(q) ||
+                            o.code.toLowerCase().includes(q)
+                          );
+                        })
+                        .map((outlet) => (
+                          <button
+                            key={outlet.id}
+                            type="button"
+                            onClick={() => {
+                              handleOutletSelect(outlet.id);
+                              setOutletDropdownOpen(false);
+                              setOutletSearch("");
+                            }}
+                            className={`w-full text-left px-3 py-2 text-sm hover:bg-[#f3f6fc] ${
+                              String(selectedOutlet) === String(outlet.id)
+                                ? "bg-[#e9f6ff] text-[#1283e3]"
+                                : "text-[#1d2430]"
+                            }`}
+                          >
+                            {outlet.name} ({outlet.code})
+                          </button>
+                        ))}
+
+                      {outlets.filter((o) => {
+                        const q = outletSearch.trim().toLowerCase();
+                        if (!q) return false;
+                        return !(
+                          o.name.toLowerCase().includes(q) ||
+                          o.code.toLowerCase().includes(q)
+                        );
+                      }).length === outlets.length && outletSearch.trim() !== "" && (
+                        <div className="px-3 py-2 text-sm text-[#7a8190]">Tidak ada outlet</div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               forcedWarehouseId ? (
                 <div className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg bg-[#f8fafc] text-[#1d2430]">
                   {warehouses.find((w) => String(w.id) === String(forcedWarehouseId))?.name || "-"}
                 </div>
               ) : (
-                <select
-                  value={selectedWarehouse}
-                  onChange={(e) => handleWarehouseSelect(e.target.value)}
-                  className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent appearance-none bg-white max-h-60 overflow-y-auto"
-                  style={{
-                    maxHeight: '240px',
-                    overflowY: 'auto'
-                  }}
-                >
-                  <option value="">Pilih Warehouse...</option>
-                  {warehouses.map((wh) => (
-                    <option key={wh.id} value={wh.id}>
-                      {wh.name}
-                    </option>
-                  ))}
-                </select>
+                <div ref={warehouseDropdownRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setWarehouseDropdownOpen((v) => !v)}
+                    className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent bg-white flex items-center justify-between gap-2"
+                  >
+                    <span className="truncate text-left">
+                      {selectedWarehouse
+                        ? `${warehouses.find((w) => String(w.id) === String(selectedWarehouse))?.name || "-"}`
+                        : "Pilih Warehouse..."}
+                    </span>
+                    <span className="text-[#6e7787]">▾</span>
+                  </button>
+
+                  {warehouseDropdownOpen && (
+                    <div className="absolute z-50 mt-1 w-full rounded-lg border border-[#e6eef7] bg-white shadow-[0_8px_20px_rgba(15,23,42,0.10)]">
+                      <div className="p-2 border-b border-[#e6eef7]">
+                        <input
+                          value={warehouseSearch}
+                          onChange={(e) => setWarehouseSearch(e.target.value)}
+                          placeholder="Cari warehouse..."
+                          className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                        />
+                      </div>
+                      <div className="max-h-60 overflow-auto py-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleWarehouseSelect("");
+                            setWarehouseDropdownOpen(false);
+                            setWarehouseSearch("");
+                          }}
+                          className={`w-full text-left px-3 py-2 text-sm hover:bg-[#f3f6fc] ${
+                            !selectedWarehouse ? "bg-[#e9f6ff] text-[#1283e3]" : "text-[#1d2430]"
+                          }`}
+                        >
+                          Pilih Warehouse...
+                        </button>
+
+                        {warehouses
+                          .filter((w) => {
+                            const q = warehouseSearch.trim().toLowerCase();
+                            if (!q) return true;
+                            return w.name.toLowerCase().includes(q);
+                          })
+                          .map((wh) => (
+                            <button
+                              key={wh.id}
+                              type="button"
+                              onClick={() => {
+                                handleWarehouseSelect(wh.id);
+                                setWarehouseDropdownOpen(false);
+                                setWarehouseSearch("");
+                              }}
+                              className={`w-full text-left px-3 py-2 text-sm hover:bg-[#f3f6fc] ${
+                                String(selectedWarehouse) === String(wh.id)
+                                  ? "bg-[#e9f6ff] text-[#1283e3]"
+                                  : "text-[#1d2430]"
+                              }`}
+                            >
+                              {wh.name}
+                            </button>
+                          ))}
+
+                        {warehouses.filter((w) => {
+                          const q = warehouseSearch.trim().toLowerCase();
+                          if (!q) return false;
+                          return !w.name.toLowerCase().includes(q);
+                        }).length === warehouses.length && warehouseSearch.trim() !== "" && (
+                          <div className="px-3 py-2 text-sm text-[#7a8190]">Tidak ada warehouse</div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
               )
             )}
             <BuildingIcon className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#7a8190] pointer-events-none" />
