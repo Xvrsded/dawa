@@ -873,6 +873,7 @@ export default function POSPage() {
   const [cashAmount, setCashAmount] = useState<string>("");
   const [cashInput, setCashInput] = useState("");
   const [showPaymentSuccess, setShowPaymentSuccess] = useState(false);
+  const [hasPrintedReceipt, setHasPrintedReceipt] = useState(false);
   const [successTransaction, setSuccessTransaction] = useState<any>(null);
   const [orderNumber, setOrderNumber] = useState<string>("");
   const [emailReceipt, setEmailReceipt] = useState("");
@@ -4715,6 +4716,7 @@ export default function POSPage() {
 
   const closePaymentSuccess = () => {
     setShowPaymentSuccess(false);
+    setHasPrintedReceipt(false);
     setSuccessTransaction(null);
     setEmailReceipt("");
     setWhatsappReceipt("");
@@ -4742,6 +4744,7 @@ export default function POSPage() {
     setShowProductModal(false);
     setShowAttendanceGateModal(false);
     setShowPaymentSuccess(false);
+    setHasPrintedReceipt(false);
     setSuccessTransaction(null);
     setShowCashPayment(false);
     setShowPaymentModal(false);
@@ -5094,6 +5097,7 @@ export default function POSPage() {
       setPrintStage("complete");
 
       await notifyWithVibration("success", "Resi berhasil dikirim ke printer!");
+      setHasPrintedReceipt(true);
 
       // Simpan mode terakhir dan tawarkan cetak struk versi satunya
       setLastPrintedMode(mode);
@@ -5338,6 +5342,7 @@ export default function POSPage() {
       const blob = new Blob([buffer], { type: "application/pdf" });
       setPdfBlob(blob);
       setPdfStatus("success");
+      setHasPrintedReceipt(true);
 
       await notifyWithVibration(
         "success",
@@ -7824,7 +7829,7 @@ export default function POSPage() {
       {/* 6.1 Payment Success Page */}
       {showPaymentSuccess && successTransaction && (
         <div
-          onClick={startNewTransaction}
+          onClick={hasPrintedReceipt ? startNewTransaction : undefined}
           className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
         >
           <div
