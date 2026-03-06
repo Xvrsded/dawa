@@ -261,8 +261,8 @@ function LayoutInner({ children }: { children: ReactNode }) {
         <Navigation />
       </Suspense>
       <div
-        className={`${sidebarOpen ? "ml-60 lg:ml-72" : "ml-0 sm:ml-16 lg:ml-16"
-          } flex-1 flex flex-col transition-all duration-300 pt-12 sm:pt-16 bg-[var(--cashier-bg)]`}
+        className={`${sidebarOpen ? "sm:ml-60 lg:ml-72" : "ml-0 sm:ml-16 lg:ml-16"
+          } flex-1 flex w-full flex-col transition-all duration-300 pt-12 sm:pt-16 bg-[var(--cashier-bg)]`}
       >
         <RouteChangeMonitor />
         {children}

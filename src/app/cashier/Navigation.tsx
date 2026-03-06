@@ -466,7 +466,7 @@ export default function Navigation() {
   return (
     <>
       {/* Top Navigation Bar - selalu tampil untuk tombol hamburger; elemen lain hanya di POS */}
-      <div className={`fixed top-0 bg-[#1283e3] text-white shadow-lg z-[300] transition-all duration-300 ease-smooth ${sidebarOpen ? 'left-60 lg:left-72' : 'sm:left-16 left-0'
+      <div className={`fixed top-0 bg-[#1283e3] text-white shadow-lg z-[300] transition-all duration-300 ease-smooth ${sidebarOpen ? 'left-0 sm:left-60 lg:left-72' : 'left-0 sm:left-16'
         }`}
         style={{
           right: '0'
@@ -719,8 +719,8 @@ export default function Navigation() {
                 {/* Dropdown Menu */}
                 {showProfileDropdown && (
                   <div className={`absolute right-0 top-full mt-2 w-56 rounded-lg shadow-lg border py-2 z-[210] animate-in fade-in slide-in-from-top-2 duration-200 ${isDarkMode
-                      ? "bg-[#1e293b] border-[#334155]"
-                      : "bg-white border-gray-200"
+                    ? "bg-[#1e293b] border-[#334155]"
+                    : "bg-white border-gray-200"
                     }`}>
                     {/* Profile Option */}
                     <button
@@ -971,10 +971,10 @@ export default function Navigation() {
         >
           <div
             className={`rounded-lg p-6 max-w-sm w-full mx-4 transform transition-all duration-300 ${isLogoutClosing
+              ? "scale-95 opacity-0"
+              : isLogoutOpening
                 ? "scale-95 opacity-0"
-                : isLogoutOpening
-                  ? "scale-95 opacity-0"
-                  : "scale-100 opacity-100"
+                : "scale-100 opacity-100"
               } ${isDarkMode ? "bg-[#1e293b]" : "bg-white"
               }`}
             onClick={(e) => e.stopPropagation()}
@@ -1007,8 +1007,8 @@ export default function Navigation() {
                 <button
                   onClick={closeLogoutModal}
                   className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors cursor-pointer ${isDarkMode
-                      ? "bg-slate-700 text-slate-200 hover:bg-slate-600"
-                      : "bg-gray-300 text-gray-700 hover:bg-gray-400"
+                    ? "bg-slate-700 text-slate-200 hover:bg-slate-600"
+                    : "bg-gray-300 text-gray-700 hover:bg-gray-400"
                     }`}
                 >
                   Batal

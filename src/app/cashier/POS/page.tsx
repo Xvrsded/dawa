@@ -5997,7 +5997,7 @@ export default function POSPage() {
 
       {/* Footer Cart Bar */}
       <div
-        className={`fixed bottom-0 right-0 bg-green-600 text-white shadow-lg z-40 transition-all duration-300 ${sidebarOpen ? "left-60 lg:left-72" : "sm:left-16 left-0"
+        className={`fixed bottom-0 right-0 bg-green-600 text-white shadow-lg z-40 transition-all duration-300 ${sidebarOpen ? "left-0 sm:left-60 lg:left-72" : "left-0 sm:left-16"
           }`}
       >
         <div
@@ -6091,7 +6091,7 @@ export default function POSPage() {
       </div>
 
       {/* Add bottom padding to account for fixed cart bar */}
-      <div className="h-10 sm:h-12"></div>
+      <div className="h-16 sm:h-20"></div>
 
       {/* PAYMENT FLOW */}
 
@@ -6109,15 +6109,11 @@ export default function POSPage() {
           }}
         >
           <div
-            className="bg-white rounded-lg max-w-md w-full max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-lg max-w-md w-full max-h-[95vh] sm:max-h-[90vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
-            style={{
-              scrollbarWidth: 'thin',
-              scrollbarColor: '#c1c1c1 #f1f1f1'
-            }}
           >
-            <div className="px-4 py-3 sm:px-5 sm:py-4">
-              <div className="flex items-center justify-between mb-2">
+            <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-gray-200 shrink-0">
+              <div className="flex items-center justify-between">
                 <div className="flex flex-col gap-0.5 min-w-0">
                   <h3 className="text-lg font-semibold text-gray-900">
                     {selectedProduct.name}
@@ -6149,284 +6145,294 @@ export default function POSPage() {
                   </svg>
                 </button>
               </div>
+            </div>
 
-              <div className="aspect-square bg-gray-100 rounded-lg mb-3 flex items-center justify-center max-w-[180px] mx-auto">
-                <img
-                  src={
-                    selectedProduct.image || "/images/placeholders/150x150.svg"
-                  }
-                  alt={selectedProduct.name}
-                  className="w-full h-full object-cover rounded-lg"
-                  onError={(e) => {
-                    const target = e.target as HTMLImageElement;
-                    target.src = "/images/placeholders/150x150.svg";
-                  }}
-                />
+            <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5"
+              style={{
+                scrollbarWidth: 'thin',
+                scrollbarColor: '#c1c1c1 #f1f1f1'
+              }}
+            >
+              <div className="flex flex-row items-center sm:items-start gap-4 sm:gap-6">
+                <div className="aspect-square bg-gray-100 rounded-lg flex-shrink-0 flex items-center justify-center w-24 h-24 sm:w-32 sm:h-32">
+                  <img
+                    src={
+                      selectedProduct.image || "/images/placeholders/150x150.svg"
+                    }
+                    alt={selectedProduct.name}
+                    className="w-full h-full object-cover rounded-lg"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement;
+                      target.src = "/images/placeholders/150x150.svg";
+                    }}
+                  />
+                </div>
+
+                <div className="space-y-4 flex flex-1 flex-col justify-center min-w-0">
+                  {/* Dine In Quantity */}
+                  <div className="flex flex-col justify-start gap-1">
+                    <label className="block text-sm sm:text-[15px] font-semibold text-gray-700">
+                      Jumlah Produk Dine In:
+                    </label>
+                    <div className="flex items-center space-x-2 text-gray-600 font-semibold">
+                      {(() => {
+                        const variant = selectedPromoVariant;
+                        const globalRemaining = getGlobalPromoRemaining(String(selectedProduct?.id || ""), variant);
+                        const maxQty = globalRemaining;
+                        const clampToMax = (val: number) => {
+                          if (
+                            maxQty !== undefined &&
+                            Number.isFinite(maxQty) &&
+                            maxQty > 0
+                          ) {
+                            const otherOrderTypeQty = parseInt(takeAwayQuantity) || 0;
+                            const availableForThisOrderType = Math.max(0, maxQty - otherOrderTypeQty);
+                            return Math.min(val, availableForThisOrderType);
+                          }
+                          return val;
+                        };
+                        const isAtMax =
+                          maxQty !== undefined &&
+                          Number.isFinite(maxQty) &&
+                          maxQty > 0 &&
+                          ((parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0)) >= maxQty;
+
+                        const displayValue = dineInQuantity || '';
+                        const charLen = displayValue.length || 1;
+
+                        return (
+                          <>
+                            <button
+                              onClick={() =>
+                                setDineInQuantity((prev) => {
+                                  const currentVal = parseInt(prev) || 0;
+                                  return currentVal > 1 ? String(currentVal - 1) : '';
+                                })
+                              }
+                              onMouseDown={() =>
+                                startHold(() =>
+                                  setDineInQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return currentVal > 1 ? String(currentVal - 1) : '';
+                                  })
+                                )
+                              }
+                              onMouseUp={stopHold}
+                              onMouseLeave={stopHold}
+                              onTouchStart={() =>
+                                startHold(() =>
+                                  setDineInQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return currentVal > 1 ? String(currentVal - 1) : '';
+                                  })
+                                )
+                              }
+                              onTouchEnd={stopHold}
+                              className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300 cursor-pointer"
+                            >
+                              -
+                            </button>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={displayValue}
+                              onChange={(e) => {
+                                const raw = e.target.value || "";
+                                const digits = raw.replace(/\D+/g, "");
+                                if (!digits) {
+                                  setDineInQuantity('');
+                                  return;
+                                }
+                                const val = parseInt(digits, 10);
+                                if (!Number.isFinite(val) || val < 0) {
+                                  setDineInQuantity('');
+                                  return;
+                                }
+                                setDineInQuantity(String(clampToMax(val)));
+                              }}
+                              className="text-center border border-gray-300 rounded px-1 text-lg text-gray-800"
+                              style={{
+                                minWidth: "3ch",
+                                width: `${charLen + 2}ch`,
+                              }}
+                            />
+                            <button
+                              disabled={isAtMax}
+                              onClick={() => {
+                                if (isAtMax) return;
+                                setDineInQuantity((prev) => {
+                                  const currentVal = parseInt(prev) || 0;
+                                  return String(clampToMax(currentVal + 1));
+                                });
+                              }}
+                              onMouseDown={() => {
+                                if (isAtMax) return;
+                                startHold(() =>
+                                  setDineInQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return String(clampToMax(currentVal + 1));
+                                  })
+                                );
+                              }}
+                              onMouseUp={stopHold}
+                              onMouseLeave={stopHold}
+                              onTouchStart={() => {
+                                if (isAtMax) return;
+                                startHold(() =>
+                                  setDineInQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return String(clampToMax(currentVal + 1));
+                                  })
+                                );
+                              }}
+                              onTouchEnd={stopHold}
+                              className={`w-8 h-8 rounded-full flex items-center justify-center ${isAtMax
+                                ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                                : "bg-gray-200 hover:bg-gray-300 cursor-pointer"
+                                }`}
+                            >
+                              +
+                            </button>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  </div>
+
+                  {/* Take Away Quantity */}
+                  <div className="flex flex-col justify-start gap-1">
+                    <label className="block text-sm sm:text-[15px] font-semibold text-gray-700">
+                      Jumlah Produk Take Away:
+                    </label>
+                    <div className="flex items-center space-x-2 text-gray-600 font-semibold">
+                      {(() => {
+                        const variant = selectedPromoVariant;
+                        const globalRemaining = getGlobalPromoRemaining(String(selectedProduct?.id || ""), variant);
+                        const maxQty = globalRemaining;
+                        const clampToMax = (val: number) => {
+                          if (
+                            maxQty !== undefined &&
+                            Number.isFinite(maxQty) &&
+                            maxQty > 0
+                          ) {
+                            const otherOrderTypeQty = parseInt(dineInQuantity) || 0;
+                            const availableForThisOrderType = Math.max(0, maxQty - otherOrderTypeQty);
+                            return Math.min(val, availableForThisOrderType);
+                          }
+                          return val;
+                        };
+                        const isAtMax =
+                          maxQty !== undefined &&
+                          Number.isFinite(maxQty) &&
+                          maxQty > 0 &&
+                          ((parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0)) >= maxQty;
+
+                        const displayValue = takeAwayQuantity || '';
+                        const charLen = displayValue.length || 1;
+
+                        return (
+                          <>
+                            <button
+                              onClick={() =>
+                                setTakeAwayQuantity((prev) => {
+                                  const currentVal = parseInt(prev) || 0;
+                                  return currentVal > 1 ? String(currentVal - 1) : '';
+                                })
+                              }
+                              onMouseDown={() =>
+                                startHold(() =>
+                                  setTakeAwayQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return currentVal > 1 ? String(currentVal - 1) : '';
+                                  })
+                                )
+                              }
+                              onMouseUp={stopHold}
+                              onMouseLeave={stopHold}
+                              onTouchStart={() =>
+                                startHold(() =>
+                                  setTakeAwayQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return currentVal > 1 ? String(currentVal - 1) : '';
+                                  })
+                                )
+                              }
+                              onTouchEnd={stopHold}
+                              className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300 cursor-pointer"
+                            >
+                              -
+                            </button>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={displayValue}
+                              onChange={(e) => {
+                                const raw = e.target.value || "";
+                                const digits = raw.replace(/\D+/g, "");
+                                if (!digits) {
+                                  setTakeAwayQuantity('');
+                                  return;
+                                }
+                                const val = parseInt(digits, 10);
+                                if (!Number.isFinite(val) || val < 0) {
+                                  setTakeAwayQuantity('');
+                                  return;
+                                }
+                                setTakeAwayQuantity(String(clampToMax(val)));
+                              }}
+                              className="text-center border border-gray-300 rounded px-1 text-lg text-gray-800"
+                              style={{
+                                minWidth: "3ch",
+                                width: `${charLen + 2}ch`,
+                              }}
+                            />
+                            <button
+                              disabled={isAtMax}
+                              onClick={() => {
+                                if (isAtMax) return;
+                                setTakeAwayQuantity((prev) => {
+                                  const currentVal = parseInt(prev) || 0;
+                                  return String(clampToMax(currentVal + 1));
+                                });
+                              }}
+                              onMouseDown={() => {
+                                if (isAtMax) return;
+                                startHold(() =>
+                                  setTakeAwayQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return String(clampToMax(currentVal + 1));
+                                  })
+                                );
+                              }}
+                              onMouseUp={stopHold}
+                              onMouseLeave={stopHold}
+                              onTouchStart={() => {
+                                if (isAtMax) return;
+                                startHold(() =>
+                                  setTakeAwayQuantity((prev) => {
+                                    const currentVal = parseInt(prev) || 0;
+                                    return String(clampToMax(currentVal + 1));
+                                  })
+                                );
+                              }}
+                              onTouchEnd={stopHold}
+                              className={`w-8 h-8 rounded-full flex items-center justify-center ${isAtMax
+                                ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                                : "bg-gray-200 hover:bg-gray-300 cursor-pointer"
+                                }`}
+                            >
+                              +
+                            </button>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-3 flex flex-col justify-between">
-                {/* Dine In Quantity */}
-                <div className="flex flex-row sm:flex-col justify-between sm:justify-start">
-                  <label className="block text-sm sm:text-[15px] translate-y-1.5 sm:translate-y-0 font-semibold text-gray-700 mb-1.5">
-                    Jumlah Produk Dine In:
-                  </label>
-                  <div className="flex items-center space-x-2 text-gray-600 font-semibold">
-                    {(() => {
-                      const variant = selectedPromoVariant;
-                      const globalRemaining = getGlobalPromoRemaining(String(selectedProduct?.id || ""), variant);
-                      const maxQty = globalRemaining;
-                      const clampToMax = (val: number) => {
-                        if (
-                          maxQty !== undefined &&
-                          Number.isFinite(maxQty) &&
-                          maxQty > 0
-                        ) {
-                          const otherOrderTypeQty = parseInt(takeAwayQuantity) || 0;
-                          const availableForThisOrderType = Math.max(0, maxQty - otherOrderTypeQty);
-                          return Math.min(val, availableForThisOrderType);
-                        }
-                        return val;
-                      };
-                      const isAtMax =
-                        maxQty !== undefined &&
-                        Number.isFinite(maxQty) &&
-                        maxQty > 0 &&
-                        ((parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0)) >= maxQty;
-
-                      const displayValue = dineInQuantity || '';
-                      const charLen = displayValue.length || 1;
-
-                      return (
-                        <>
-                          <button
-                            onClick={() =>
-                              setDineInQuantity((prev) => {
-                                const currentVal = parseInt(prev) || 0;
-                                return currentVal > 1 ? String(currentVal - 1) : '';
-                              })
-                            }
-                            onMouseDown={() =>
-                              startHold(() =>
-                                setDineInQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return currentVal > 1 ? String(currentVal - 1) : '';
-                                })
-                              )
-                            }
-                            onMouseUp={stopHold}
-                            onMouseLeave={stopHold}
-                            onTouchStart={() =>
-                              startHold(() =>
-                                setDineInQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return currentVal > 1 ? String(currentVal - 1) : '';
-                                })
-                              )
-                            }
-                            onTouchEnd={stopHold}
-                            className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300 cursor-pointer"
-                          >
-                            -
-                          </button>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            value={displayValue}
-                            onChange={(e) => {
-                              const raw = e.target.value || "";
-                              const digits = raw.replace(/\D+/g, "");
-                              if (!digits) {
-                                setDineInQuantity('');
-                                return;
-                              }
-                              const val = parseInt(digits, 10);
-                              if (!Number.isFinite(val) || val < 0) {
-                                setDineInQuantity('');
-                                return;
-                              }
-                              setDineInQuantity(String(clampToMax(val)));
-                            }}
-                            className="text-center border border-gray-300 rounded px-1 text-lg text-gray-800"
-                            style={{
-                              minWidth: "3ch",
-                              width: `${charLen + 2}ch`,
-                            }}
-                          />
-                          <button
-                            disabled={isAtMax}
-                            onClick={() => {
-                              if (isAtMax) return;
-                              setDineInQuantity((prev) => {
-                                const currentVal = parseInt(prev) || 0;
-                                return String(clampToMax(currentVal + 1));
-                              });
-                            }}
-                            onMouseDown={() => {
-                              if (isAtMax) return;
-                              startHold(() =>
-                                setDineInQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return String(clampToMax(currentVal + 1));
-                                })
-                              );
-                            }}
-                            onMouseUp={stopHold}
-                            onMouseLeave={stopHold}
-                            onTouchStart={() => {
-                              if (isAtMax) return;
-                              startHold(() =>
-                                setDineInQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return String(clampToMax(currentVal + 1));
-                                })
-                              );
-                            }}
-                            onTouchEnd={stopHold}
-                            className={`w-8 h-8 rounded-full flex items-center justify-center ${isAtMax
-                              ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                              : "bg-gray-200 hover:bg-gray-300 cursor-pointer"
-                              }`}
-                          >
-                            +
-                          </button>
-                        </>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                {/* Take Away Quantity */}
-                <div className="flex flex-row sm:flex-col justify-between sm:justify-start">
-                  <label className="block text-sm sm:text-[15px] translate-y-1.5 sm:translate-y-0 font-semibold text-gray-700 mb-1.5">
-                    Jumlah Produk Take Away:
-                  </label>
-                  <div className="flex items-center space-x-2 text-gray-600 font-semibold">
-                    {(() => {
-                      const variant = selectedPromoVariant;
-                      const globalRemaining = getGlobalPromoRemaining(String(selectedProduct?.id || ""), variant);
-                      const maxQty = globalRemaining;
-                      const clampToMax = (val: number) => {
-                        if (
-                          maxQty !== undefined &&
-                          Number.isFinite(maxQty) &&
-                          maxQty > 0
-                        ) {
-                          const otherOrderTypeQty = parseInt(dineInQuantity) || 0;
-                          const availableForThisOrderType = Math.max(0, maxQty - otherOrderTypeQty);
-                          return Math.min(val, availableForThisOrderType);
-                        }
-                        return val;
-                      };
-                      const isAtMax =
-                        maxQty !== undefined &&
-                        Number.isFinite(maxQty) &&
-                        maxQty > 0 &&
-                        ((parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0)) >= maxQty;
-
-                      const displayValue = takeAwayQuantity || '';
-                      const charLen = displayValue.length || 1;
-
-                      return (
-                        <>
-                          <button
-                            onClick={() =>
-                              setTakeAwayQuantity((prev) => {
-                                const currentVal = parseInt(prev) || 0;
-                                return currentVal > 1 ? String(currentVal - 1) : '';
-                              })
-                            }
-                            onMouseDown={() =>
-                              startHold(() =>
-                                setTakeAwayQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return currentVal > 1 ? String(currentVal - 1) : '';
-                                })
-                              )
-                            }
-                            onMouseUp={stopHold}
-                            onMouseLeave={stopHold}
-                            onTouchStart={() =>
-                              startHold(() =>
-                                setTakeAwayQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return currentVal > 1 ? String(currentVal - 1) : '';
-                                })
-                              )
-                            }
-                            onTouchEnd={stopHold}
-                            className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300 cursor-pointer"
-                          >
-                            -
-                          </button>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            value={displayValue}
-                            onChange={(e) => {
-                              const raw = e.target.value || "";
-                              const digits = raw.replace(/\D+/g, "");
-                              if (!digits) {
-                                setTakeAwayQuantity('');
-                                return;
-                              }
-                              const val = parseInt(digits, 10);
-                              if (!Number.isFinite(val) || val < 0) {
-                                setTakeAwayQuantity('');
-                                return;
-                              }
-                              setTakeAwayQuantity(String(clampToMax(val)));
-                            }}
-                            className="text-center border border-gray-300 rounded px-1 text-lg text-gray-800"
-                            style={{
-                              minWidth: "3ch",
-                              width: `${charLen + 2}ch`,
-                            }}
-                          />
-                          <button
-                            disabled={isAtMax}
-                            onClick={() => {
-                              if (isAtMax) return;
-                              setTakeAwayQuantity((prev) => {
-                                const currentVal = parseInt(prev) || 0;
-                                return String(clampToMax(currentVal + 1));
-                              });
-                            }}
-                            onMouseDown={() => {
-                              if (isAtMax) return;
-                              startHold(() =>
-                                setTakeAwayQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return String(clampToMax(currentVal + 1));
-                                })
-                              );
-                            }}
-                            onMouseUp={stopHold}
-                            onMouseLeave={stopHold}
-                            onTouchStart={() => {
-                              if (isAtMax) return;
-                              startHold(() =>
-                                setTakeAwayQuantity((prev) => {
-                                  const currentVal = parseInt(prev) || 0;
-                                  return String(clampToMax(currentVal + 1));
-                                })
-                              );
-                            }}
-                            onTouchEnd={stopHold}
-                            className={`w-8 h-8 rounded-full flex items-center justify-center ${isAtMax
-                              ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                              : "bg-gray-200 hover:bg-gray-300 cursor-pointer"
-                              }`}
-                          >
-                            +
-                          </button>
-                        </>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                {/* Note table menu_promo_item (Opttional) */}
-                {/* {(() => {
+              {/* Note table menu_promo_item (Opttional) */}
+              {/* {(() => {
                   const variant = selectedPromoVariant;
                   const noteFromVariant = variant?.note;
                   const baseNote =
@@ -6439,206 +6445,207 @@ export default function POSPage() {
                   ) : null;
                 })()} */}
 
-                <div className="sticky bottom-0 bg-white border-t border-gray-300 pt-3 pb-3 -mb-3 sm:pb-4 sm:-mb-4 z-10 -mx-4 px-4 sm:-mx-5 sm:px-5 shadow-[0_-15px_15px_-15px_rgba(0,0,0,0.1)] ">
-                  <div className="space-y-1 mb-3">
-                    {(() => {
-                      const basePromo =
-                        promoByProduct[String(selectedProduct.id)];
-                      const variant = selectedPromoVariant;
-                      const normalPrice = Number(selectedProduct?.price ?? 0);
+            </div>
 
-                      const promoPrice =
-                        variant?.promo_price != null
-                          ? Number(variant.promo_price)
-                          : basePromo?.promo_price
-                            ? Number(basePromo.promo_price)
-                            : null;
+            <div className="p-4 sm:p-5 border-t border-gray-200 bg-white rounded-b-lg shrink-0 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+              <div className="space-y-1 mb-3">
+                {(() => {
+                  const basePromo =
+                    promoByProduct[String(selectedProduct.id)];
+                  const variant = selectedPromoVariant;
+                  const normalPrice = Number(selectedProduct?.price ?? 0);
 
-                      const remFromVariant =
-                        variant?.remaining != null
-                          ? Number(variant.remaining)
-                          : undefined;
-                      const rem =
-                        remFromVariant !== undefined &&
-                          Number.isFinite(remFromVariant)
-                          ? remFromVariant
-                          : getRemainingPromoQty(String(selectedProduct.id));
+                  const promoPrice =
+                    variant?.promo_price != null
+                      ? Number(variant.promo_price)
+                      : basePromo?.promo_price
+                        ? Number(basePromo.promo_price)
+                        : null;
 
-                      const qty = (parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0);
-                      const totalNormal = normalPrice * qty;
+                  const remFromVariant =
+                    variant?.remaining != null
+                      ? Number(variant.remaining)
+                      : undefined;
+                  const rem =
+                    remFromVariant !== undefined &&
+                      Number.isFinite(remFromVariant)
+                      ? remFromVariant
+                      : getRemainingPromoQty(String(selectedProduct.id));
 
-                      if (promoPrice && rem > 0 && variant) {
-                        const promoQty = Math.min(rem, qty);
-                        const normalQty = Math.max(0, qty - promoQty);
-                        const totalPromo = promoPrice * promoQty;
-                        const totalAfterNormal = totalNormal - totalPromo;
+                  const qty = (parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0);
+                  const totalNormal = normalPrice * qty;
 
-                        return (
+                  if (promoPrice && rem > 0 && variant) {
+                    const promoQty = Math.min(rem, qty);
+                    const normalQty = Math.max(0, qty - promoQty);
+                    const totalPromo = promoPrice * promoQty;
+                    const totalAfterNormal = totalNormal - totalPromo;
+
+                    return (
+                      <>
+                        {(parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0) >= rem && (
+                          <p className="text-xs text-gray-500">
+                            Batas Maksimal Pemesanan hanya sampai {rem} Produk!
+                          </p>
+                        )}
+                        {showPromoBreakdown && totalPromo > 0 && (
                           <>
-                            {(parseInt(dineInQuantity) || 0) + (parseInt(takeAwayQuantity) || 0) >= rem && (
-                              <p className="text-xs text-gray-500">
-                                Batas Maksimal Pemesanan hanya sampai {rem} Produk!
-                              </p>
-                            )}
-                            {showPromoBreakdown && totalPromo > 0 && (
+                            <div className="flex justify-between text-sm sm:text-base text-red-600">
+                              <span className="font-semibold">Diskon:</span>
+                              <span className="font-medium">
+                                -Rp {Number(totalPromo).toLocaleString("id-ID")}
+                              </span>
+                            </div>
+                            <div className="flex justify-between text-sm sm:text-base text-gray-700">
+                              <span className="font-semibold">Harga Normal:</span>
+                              <span className="font-medium">
+                                Rp {Number(totalNormal).toLocaleString("id-ID")}
+                              </span>
+                            </div>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowPromoBreakdown((prev) => !prev)
+                          }
+                          className="w-full mt-1 flex justify-between items-end text-left"
+                        >
+                          <span className="text-base sm:text-lg font-bold text-gray-900">
+                            Total
+                          </span>
+                          <div className="text-right">
+                            {showPromoBreakdown && (
                               <>
-                                <div className="flex justify-between text-sm sm:text-base text-red-600">
-                                  <span className="font-semibold">Diskon:</span>
-                                  <span className="font-medium">
-                                    -Rp {Number(totalPromo).toLocaleString("id-ID")}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between text-sm sm:text-base text-gray-700">
-                                  <span className="font-semibold">Harga Normal:</span>
-                                  <span className="font-medium">
-                                    Rp {Number(totalNormal).toLocaleString("id-ID")}
-                                  </span>
+                                <hr className="border border-gray-400 mb-1" />
+                                <div className="text-sm sm:text-base text-gray-400 line-through">
+                                  Rp {Number(totalNormal).toLocaleString("id-ID")}
                                 </div>
                               </>
                             )}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setShowPromoBreakdown((prev) => !prev)
-                              }
-                              className="w-full mt-1 flex justify-between items-end text-left"
-                            >
-                              <span className="text-base sm:text-lg font-bold text-gray-900">
-                                Total
-                              </span>
-                              <div className="text-right">
-                                {showPromoBreakdown && (
-                                  <>
-                                    <hr className="border border-gray-400 mb-1" />
-                                    <div className="text-sm sm:text-base text-gray-400 line-through">
-                                      Rp {Number(totalNormal).toLocaleString("id-ID")}
-                                    </div>
-                                  </>
-                                )}
-                                <div className="text-lg font-bold text-[#1283e3]">
-                                  Rp{" "}
-                                  {Number(totalAfterNormal).toLocaleString(
-                                    "id-ID"
-                                  )}
-                                </div>
-                              </div>
-                            </button>
-                          </>
-                        );
-                      }
+                            <div className="text-lg font-bold text-[#1283e3]">
+                              Rp{" "}
+                              {Number(totalAfterNormal).toLocaleString(
+                                "id-ID"
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      </>
+                    );
+                  }
 
-                      return (
-                        <div className="flex justify-between text-lg font-bold">
-                          <span className="text-gray-900">Total</span>
-                          <span className="text-[#1283e3]">
-                            Rp {Number(totalNormal).toLocaleString("id-ID")}
-                          </span>
-                        </div>
-                      );
-                    })()}
-                  </div>
-
-                  <button
-                    disabled={isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)}
-                    onClick={async () => {
-                      // Early return jika disabled conditions terpenuhi
-                      if (isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)) {
-                        return;
-                      }
-
-                      const ok = await ensureAttendanceForTransaction();
-                      if (!ok) return;
-
-                      try {
-                        setIsAddingToCart(true);
-                        if (!selectedProduct) {
-                          return;
-                        }
-
-                        const dineInQty = parseInt(dineInQuantity) || 0;
-                        const takeAwayQty = parseInt(takeAwayQuantity) || 0;
-                        const totalQuantity = dineInQty + takeAwayQty;
-
-                        // Simpan nilai quantity asli untuk revert jika block
-                        // Logic smart: cek apakah user sudah mengubah nilai dari default
-                        const getOriginalQuantity = () => {
-                          const initialDineIn = initialQuantityRef.current.dineIn;
-                          const initialTakeAway = initialQuantityRef.current.takeAway;
-
-                          if (modalOverrideExistingQty) {
-                            // Edit mode: gunakan nilai dari cart (initialDineIn/initialTakeAway)
-                            return { originalDineIn: initialDineIn, originalTakeAway: initialTakeAway };
-                          } else {
-                            // New item: original quantity adalah empty string (belum ada input)
-                            const defaultDineIn = '';
-                            const defaultTakeAway = '';
-
-                            return {
-                              originalDineIn: defaultDineIn, // Selalu empty string untuk new item
-                              originalTakeAway: defaultTakeAway // Selalu empty string untuk new item
-                            };
-                          }
-                        };
-
-                        const { originalDineIn, originalTakeAway } = getOriginalQuantity();
-
-                        // console.log('DEBUG: Stock check logic:', {
-                        //   dineInQuantity,
-                        //   takeAwayQuantity,
-                        //   dineInQty,
-                        //   takeAwayQty,
-                        //   originalDineIn,
-                        //   originalTakeAway,
-                        //   modalOverrideExistingQty,
-                        //   totalQuantity
-                        // });
-
-                        if (totalQuantity <= 0) {
-                          return;
-                        }
-
-                        // Cek apakah ada perubahan quantity
-                        // Jika tidak ada perubahan, tidak perlu lakukan stock check
-                        const hasQuantityChanged =
-                          dineInQuantity !== originalDineIn ||
-                          takeAwayQuantity !== originalTakeAway;
-
-                        // Special case: untuk new item, jika dari kosong ke ada nilai, tetap lakukan stock check
-                        const isNewItemWithQuantity =
-                          !modalOverrideExistingQty && // New item mode
-                          ((originalDineIn === '' && dineInQty > 0) ||
-                            (originalTakeAway === '' && takeAwayQty > 0));
-
-
-                        // Jika tidak ada perubahan quantity DAN bukan new item dengan quantity, langsung tambah ke cart tanpa stock check
-                        if (!hasQuantityChanged && !isNewItemWithQuantity) {
-                          saveProductToCart();
-                          return;
-                        }
-
-                        saveProductToCart();
-                      } finally {
-                        setIsAddingToCart(false);
-                      }
-                    }}
-                    className={`w-full text-[15px] py-3 px-4 rounded-lg font-semibold transition-colors ${isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)
-                      ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                      : "bg-[#1283e3] text-white hover:bg-[#0f6bb8] cursor-pointer"
-                      }`}
-                  >
-                    {isAddingToCart
-                      ? (() => {
-                        const dots = ".".repeat(addToCartDots || 1);
-                        return `Memasukan ke keranjang${dots}`;
-                      })()
-                      : "Tambah ke Keranjang"}
-                  </button>
-                </div>
+                  return (
+                    <div className="flex justify-between text-lg font-bold">
+                      <span className="text-gray-900">Total</span>
+                      <span className="text-[#1283e3]">
+                        Rp {Number(totalNormal).toLocaleString("id-ID")}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
+
+              <button
+                disabled={isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)}
+                onClick={async () => {
+                  // Early return jika disabled conditions terpenuhi
+                  if (isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)) {
+                    return;
+                  }
+
+                  const ok = await ensureAttendanceForTransaction();
+                  if (!ok) return;
+
+                  try {
+                    setIsAddingToCart(true);
+                    if (!selectedProduct) {
+                      return;
+                    }
+
+                    const dineInQty = parseInt(dineInQuantity) || 0;
+                    const takeAwayQty = parseInt(takeAwayQuantity) || 0;
+                    const totalQuantity = dineInQty + takeAwayQty;
+
+                    // Simpan nilai quantity asli untuk revert jika block
+                    // Logic smart: cek apakah user sudah mengubah nilai dari default
+                    const getOriginalQuantity = () => {
+                      const initialDineIn = initialQuantityRef.current.dineIn;
+                      const initialTakeAway = initialQuantityRef.current.takeAway;
+
+                      if (modalOverrideExistingQty) {
+                        // Edit mode: gunakan nilai dari cart (initialDineIn/initialTakeAway)
+                        return { originalDineIn: initialDineIn, originalTakeAway: initialTakeAway };
+                      } else {
+                        // New item: original quantity adalah empty string (belum ada input)
+                        const defaultDineIn = '';
+                        const defaultTakeAway = '';
+
+                        return {
+                          originalDineIn: defaultDineIn, // Selalu empty string untuk new item
+                          originalTakeAway: defaultTakeAway // Selalu empty string untuk new item
+                        };
+                      }
+                    };
+
+                    const { originalDineIn, originalTakeAway } = getOriginalQuantity();
+
+                    // console.log('DEBUG: Stock check logic:', {
+                    //   dineInQuantity,
+                    //   takeAwayQuantity,
+                    //   dineInQty,
+                    //   takeAwayQty,
+                    //   originalDineIn,
+                    //   originalTakeAway,
+                    //   modalOverrideExistingQty,
+                    //   totalQuantity
+                    // });
+
+                    if (totalQuantity <= 0) {
+                      return;
+                    }
+
+                    // Cek apakah ada perubahan quantity
+                    // Jika tidak ada perubahan, tidak perlu lakukan stock check
+                    const hasQuantityChanged =
+                      dineInQuantity !== originalDineIn ||
+                      takeAwayQuantity !== originalTakeAway;
+
+                    // Special case: untuk new item, jika dari kosong ke ada nilai, tetap lakukan stock check
+                    const isNewItemWithQuantity =
+                      !modalOverrideExistingQty && // New item mode
+                      ((originalDineIn === '' && dineInQty > 0) ||
+                        (originalTakeAway === '' && takeAwayQty > 0));
+
+
+                    // Jika tidak ada perubahan quantity DAN bukan new item dengan quantity, langsung tambah ke cart tanpa stock check
+                    if (!hasQuantityChanged && !isNewItemWithQuantity) {
+                      saveProductToCart();
+                      return;
+                    }
+
+                    saveProductToCart();
+                  } finally {
+                    setIsAddingToCart(false);
+                  }
+                }}
+                className={`w-full text-[15px] py-3 px-4 rounded-lg font-semibold transition-colors ${isAddingToCart || ((parseInt(dineInQuantity) || 0) <= 0 && (parseInt(takeAwayQuantity) || 0) <= 0)
+                  ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                  : "bg-[#1283e3] text-white hover:bg-[#0f6bb8] cursor-pointer"
+                  }`}
+              >
+                {isAddingToCart
+                  ? (() => {
+                    const dots = ".".repeat(addToCartDots || 1);
+                    return `Memasukan ke keranjang${dots}`;
+                  })()
+                  : "Tambah ke Keranjang"}
+              </button>
             </div>
           </div>
-        </div>
-      )}
+        </div >
+      )
+      }
 
       {/* Packaging Used Modal */}
       <PackagingUsedModal
@@ -6652,7 +6659,8 @@ export default function POSPage() {
       />
 
       {/* 2 Cart Page */}
-      {showCartPage &&
+      {
+        showCartPage &&
         !showAttendanceGateModal &&
         !showCancelModal &&
         !showPrePaymentForm &&
@@ -7032,1209 +7040,1226 @@ export default function POSPage() {
               </div>
             </div>
           </div>
-        )}
+        )
+      }
 
       {/* 3.2 Cancel Modal */}
-      {showCancelModal && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}>
-          <div className="bg-white rounded-lg w-full sm:max-w-2xl h-[100vh] sm:h-auto max-h-[37vh] sm:max-h-[48vh] md:max-h-[90vh] overflow-y-auto modal-enter">
-            <div className="p-4 sm:p-6">
-              <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-8">
-                Batalkan Pesanan
-              </h3>
-              <div className="mb-4">
-                <label className="block text-[15px] sm:text-[16px] font-semibold text-gray-700 mb-3">
-                  Alasan Pembatalan:
-                </label>
-                <textarea
-                  value={cancelNote}
-                  onChange={(e) => {
-                    setCancelNote(e.target.value);
-                    setCancelNoteError(""); // Clear error on change
-                  }}
-                  placeholder="Masukkan alasan pembatalan..."
-                  rows={3}
-                  className={`text-gray-700 text-[15px] sm:text-[16px] w-full px-3 py-2 border-2 ${cancelNoteError ? "border-red-500" : "border-gray-400"
-                    } rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none resize-none`}
-                />
-                {cancelNoteError && (
-                  <p className="text-red-600 text-xs sm:text-sm mt-1">
-                    {cancelNoteError}
-                  </p>
-                )}
-              </div>
-              <div className="flex space-x-3">
-                <button
-                  onClick={closeCancelModal}
-                  className="flex-1 bg-gray-300 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors"
-                >
-                  Kembali
-                </button>
-                <button
-                  onClick={confirmCancelOrder}
-                  className="flex-1 bg-red-600 text-white text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-red-700 transition-colors"
-                >
-                  Konfirmasi
-                </button>
+      {
+        showCancelModal && (
+          <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}>
+            <div className="bg-white rounded-lg w-full sm:max-w-2xl h-[100vh] sm:h-auto max-h-[37vh] sm:max-h-[48vh] md:max-h-[90vh] overflow-y-auto modal-enter">
+              <div className="p-4 sm:p-6">
+                <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-8">
+                  Batalkan Pesanan
+                </h3>
+                <div className="mb-4">
+                  <label className="block text-[15px] sm:text-[16px] font-semibold text-gray-700 mb-3">
+                    Alasan Pembatalan:
+                  </label>
+                  <textarea
+                    value={cancelNote}
+                    onChange={(e) => {
+                      setCancelNote(e.target.value);
+                      setCancelNoteError(""); // Clear error on change
+                    }}
+                    placeholder="Masukkan alasan pembatalan..."
+                    rows={3}
+                    className={`text-gray-700 text-[15px] sm:text-[16px] w-full px-3 py-2 border-2 ${cancelNoteError ? "border-red-500" : "border-gray-400"
+                      } rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none resize-none`}
+                  />
+                  {cancelNoteError && (
+                    <p className="text-red-600 text-xs sm:text-sm mt-1">
+                      {cancelNoteError}
+                    </p>
+                  )}
+                </div>
+                <div className="flex space-x-3">
+                  <button
+                    onClick={closeCancelModal}
+                    className="flex-1 bg-gray-300 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-400 transition-colors"
+                  >
+                    Kembali
+                  </button>
+                  <button
+                    onClick={confirmCancelOrder}
+                    className="flex-1 bg-red-600 text-white text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-red-700 transition-colors"
+                  >
+                    Konfirmasi
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* 3.1 Pre-Payment Form Modal */}
-      {showPrePaymentForm && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 sm:p-7 transition-opacity duration-200`}>
-          <div className="bg-white rounded-lg w-full sm:max-w-2xl max-h-[90vh] overflow-y-auto modal-enter">
-            <div className="p-4 sm:p-6">
-              <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-8">
-                Informasi Pembeli
-              </h3>
+      {
+        showPrePaymentForm && (
+          <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 sm:p-7 transition-opacity duration-200`}>
+            <div className="bg-white rounded-lg w-full sm:max-w-2xl max-h-[90vh] overflow-y-auto modal-enter">
+              <div className="p-4 sm:p-6">
+                <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 sm:mb-6">
+                  Informasi Pembeli
+                </h3>
 
-              {/* Choice Mode ( Default Mode ) */}
-              {customerSelectionMode === 'choice' && !hasSelectedModeBefore && (
-                <div className="space-y-4">
-                  <div className="text-center mb-6">
-                    <p className="text-gray-700 text-lg font-semibold mb-6">Pilih salah satu opsi untuk melanjutkan:</p>
+                {/* Choice Mode ( Default Mode ) */}
+                {customerSelectionMode === 'choice' && !hasSelectedModeBefore && (
+                  <div className="space-y-2 sm:space-y-4">
+                    <div className="text-center mb-4 sm:mb-6">
+                      <p className="text-gray-700 text-base sm:text-lg font-semibold mb-4 sm:mb-6">Pilih salah satu opsi untuk melanjutkan:</p>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {/* Tambah Pelanggan Baru */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                        {/* Tambah Pelanggan Baru */}
+                        <button
+                          onClick={() => {
+                            setCustomerSelectionMode('new');
+                            setHasSelectedModeBefore(true);
+                            setLastSelectedMode('new');
+                          }}
+                          className="group bg-gradient-to-r from-blue-50 to-blue-100 border-2 border-blue-200 rounded-xl p-4 sm:p-6 hover:from-blue-100 hover:to-blue-200 transition-all duration-300 transform hover:scale-105 cursor-pointer"
+                        >
+                          <div className="text-center">
+                            <div className="text-3xl sm:text-4xl mb-2 sm:mb-3">👤</div>
+                            <h4 className="text-base sm:text-lg font-bold text-blue-800 mb-1 sm:mb-2">Tambah Pelanggan Baru</h4>
+                            <p className="text-xs sm:text-sm text-blue-600">Tambahkan Nama dan Nomor WhatsApp untuk Pelanggan Baru</p>
+                            <div className="mt-2 sm:mt-4 text-blue-500 group-hover:text-blue-700 transition-colors">
+                              <span className="text-xs sm:text-sm font-semibold">Lanjutkan →</span>
+                            </div>
+                          </div>
+                        </button>
+
+                        {/* Pilih Pelanggan */}
+                        <button
+                          onClick={() => {
+                            setCustomerSelectionMode('existing');
+                            setHasSelectedModeBefore(true);
+                            setLastSelectedMode('existing');
+                            fetchCustomers(1, '');
+                          }}
+                          className="group bg-gradient-to-r from-blue-50 to-blue-100 border-2 border-blue-200 rounded-xl p-4 sm:p-6 hover:from-blue-100 hover:to-blue-200 transition-all duration-300 transform hover:scale-105 cursor-pointer"
+                        >
+                          <div className="text-center">
+                            <div className="text-3xl sm:text-4xl mb-2 sm:mb-3">👥</div>
+                            <h4 className="text-base sm:text-lg font-bold text-blue-800 mb-1 sm:mb-2">Pilih Pelanggan</h4>
+                            <p className="text-xs sm:text-sm text-blue-600">Pilih dari Daftar Pelanggan yang Sudah Ada</p>
+                            <div className="mt-2 sm:mt-4 text-blue-500 group-hover:text-blue-700 transition-colors">
+                              <span className="text-xs sm:text-sm font-semibold">Lanjutkan →</span>
+                            </div>
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2 sm:space-x-3 mt-4 sm:mt-6 pt-2">
                       <button
                         onClick={() => {
-                          setCustomerSelectionMode('new');
-                          setHasSelectedModeBefore(true);
-                          setLastSelectedMode('new');
+                          setShowPrePaymentForm(false);
+                          setShowCartPage(true);
+                          setCustomerSelectionMode('choice');
+                          setHasSelectedModeBefore(false); // Reset untuk next time
+                          setLastSelectedMode(null);
                         }}
-                        className="group bg-gradient-to-r from-blue-50 to-blue-100 border-2 border-blue-200 rounded-xl p-6 hover:from-blue-100 hover:to-blue-200 transition-all duration-300 transform hover:scale-105 cursor-pointer"
+                        className="flex-1 bg-gray-200 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors"
                       >
-                        <div className="text-center">
-                          <div className="text-4xl mb-3">👤</div>
-                          <h4 className="text-lg font-bold text-blue-800 mb-2">Tambah Pelanggan Baru</h4>
-                          <p className="text-sm text-blue-600">Tambahkan Nama dan Nomor WhatsApp untuk Pelanggan Baru</p>
-                          <div className="mt-4 text-blue-500 group-hover:text-blue-700 transition-colors">
-                            <span className="text-sm font-font-semibold">Lanjutkan →</span>
-                          </div>
-                        </div>
-                      </button>
-
-                      {/* Pilih Pelanggan */}
-                      <button
-                        onClick={() => {
-                          setCustomerSelectionMode('existing');
-                          setHasSelectedModeBefore(true);
-                          setLastSelectedMode('existing');
-                          fetchCustomers(1, '');
-                        }}
-                        className="group bg-gradient-to-r from-blue-50 to-blue-100 border-2 border-blue-200 rounded-xl p-6 hover:from-blue-100 hover:to-blue-200 transition-all duration-300 transform hover:scale-105 cursor-pointer"
-                      >
-                        <div className="text-center">
-                          <div className="text-4xl mb-3">👥</div>
-                          <h4 className="text-lg font-bold text-blue-800 mb-2">Pilih Pelanggan</h4>
-                          <p className="text-sm text-blue-600">Pilih dari Daftar Pelanggan yang Sudah Ada</p>
-                          <div className="mt-4 text-blue-500 group-hover:text-blue-700 transition-colors">
-                            <span className="text-sm font-semibold">Lanjutkan →</span>
-                          </div>
-                        </div>
+                        Kembali
                       </button>
                     </div>
                   </div>
+                )}
 
-                  <div className="flex flex-col sm:flex-row gap-2 sm:space-x-3 mt-6">
-                    <button
-                      onClick={() => {
-                        setShowPrePaymentForm(false);
-                        setShowCartPage(true);
-                        setCustomerSelectionMode('choice');
-                        setHasSelectedModeBefore(false); // Reset untuk next time
-                        setLastSelectedMode(null);
-                      }}
-                      className="flex-1 bg-gray-200 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors"
-                    >
-                      Kembali
-                    </button>
-                  </div>
-                </div>
-              )}
+                {/* New Customer Mode */}
+                {customerSelectionMode === 'new' && (
+                  <div className="space-y-3 sm:space-y-4">
+                    <div className="mb-2 sm:mb-4 hidden sm:block">
+                      <h4 className="text-lg font-semibold text-gray-800">Tambah Pelanggan Baru</h4>
+                    </div>
 
-              {/* New Customer Mode */}
-              {customerSelectionMode === 'new' && (
-                <div className="space-y-4">
-                  <div className="mb-4">
-                    <h4 className="text-lg font-semibold text-gray-800">Tambah Pelanggan Baru</h4>
-                  </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                      {/* Nama */}
+                      <div>
+                        <label className="block text-sm sm:text-[15px] font-semibold text-gray-700 mb-1 sm:mb-2">
+                          Nama Pembeli:
+                        </label>
+                        <input
+                          type="text"
+                          value={payerName}
+                          onChange={(e) => {
+                            // Hanya menerima huruf, spasi, titik, koma, apostrofe, dan strip
+                            const validNamePattern = /^[a-zA-Z\s\.,'\-]*$/;
+                            let value = e.target.value;
 
-                  {/* Nama */}
-                  <div>
-                    <label className="block text-[15px] sm:text-[16px] font-semibold text-gray-700 mb-2">
-                      Nama Pembeli:
-                    </label>
-                    <input
-                      type="text"
-                      value={payerName}
-                      onChange={(e) => {
-                        // Hanya menerima huruf, spasi, titik, koma, apostrofe, dan strip
-                        const validNamePattern = /^[a-zA-Z\s\.,'\-]*$/;
-                        let value = e.target.value;
+                            // Validasi karakter yang diperbolehkan
+                            if (!validNamePattern.test(value)) {
+                              // Hapus karakter yang tidak valid
+                              value = value.replace(/[^a-zA-Z\s\.,'\-]/g, '');
+                            }
 
-                        // Validasi karakter yang diperbolehkan
-                        if (!validNamePattern.test(value)) {
-                          // Hapus karakter yang tidak valid
-                          value = value.replace(/[^a-zA-Z\s\.,'\-]/g, '');
-                        }
+                            setPayerName(value);
 
-                        setPayerName(value);
+                            // Validasi minimal 3 huruf (tidak termasuk spasi dan simbol)
+                            const lettersOnly = value.replace(/[^a-zA-Z]/g, '');
+                            if (lettersOnly.length < 3 && value.length > 0) {
+                              setPayerNameError("Nama minimal harus 3 huruf");
+                            } else {
+                              setPayerNameError(""); // Clear error on change
+                            }
 
-                        // Validasi minimal 3 huruf (tidak termasuk spasi dan simbol)
-                        const lettersOnly = value.replace(/[^a-zA-Z]/g, '');
-                        if (lettersOnly.length < 3 && value.length > 0) {
-                          setPayerNameError("Nama minimal harus 3 huruf");
-                        } else {
-                          setPayerNameError(""); // Clear error on change
-                        }
+                            // Cek kondisi untuk preserve cart data
+                            checkAndSetPreserveCartData();
+                          }}
+                          placeholder="Masukkan Nama Pembeli..."
+                          className={`w-full text-[15px] sm:text-[16px] px-3 py-2 text-gray-700 border-2 ${payerNameError ? "border-red-500" : "border-gray-400"
+                            } rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none`}
+                        />
+                        {payerNameError && (
+                          <p className="text-red-600 text-xs sm:text-sm mt-1">
+                            {payerNameError}
+                          </p>
+                        )}
+                      </div>
 
-                        // Cek kondisi untuk preserve cart data
-                        checkAndSetPreserveCartData();
-                      }}
-                      placeholder="Masukkan Nama Pembeli..."
-                      className={`w-full text-[15px] sm:text-[16px] px-3 py-2 text-gray-700 border-2 ${payerNameError ? "border-red-500" : "border-gray-400"
-                        } rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none`}
-                    />
-                    {payerNameError && (
-                      <p className="text-red-600 text-xs sm:text-sm mt-1">
-                        {payerNameError}
-                      </p>
-                    )}
-                  </div>
+                      {/* Whatsapp */}
+                      <div>
+                        <label className="block text-sm sm:text-[15px] font-semibold text-gray-700 mb-1 sm:mb-2">
+                          Nomor WhatsApp:
+                        </label>
+                        <input
+                          type="tel"
+                          value={payerWhatsapp}
+                          onChange={(e) => {
+                            const digitsOnly = e.target.value.replace(/[^0-9]/g, "");
+                            setPayerWhatsapp(digitsOnly);
+                            setPayerWhatsappError(""); // Clear error on change
 
-                  {/* Whatsapp */}
-                  <div>
-                    <label className="block text-[15px] sm:text-[16px] font-semibold text-gray-700 mb-2">
-                      Nomor WhatsApp:
-                    </label>
-                    <input
-                      type="tel"
-                      value={payerWhatsapp}
-                      onChange={(e) => {
-                        const digitsOnly = e.target.value.replace(/[^0-9]/g, "");
-                        setPayerWhatsapp(digitsOnly);
-                        setPayerWhatsappError(""); // Clear error on change
+                            // Cek kondisi untuk preserve cart data
+                            checkAndSetPreserveCartData();
+                          }}
+                          placeholder="Masukkan Nomor WhatsApp..."
+                          className={`w-full text-[15px] sm:text-[16px] px-3 py-2 text-gray-700 border-2 ${payerWhatsappError ? "border-red-500" : "border-gray-400"
+                            } rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none`}
+                        />
+                        {payerWhatsappError && (
+                          <p className="text-red-600 text-xs sm:text-sm mt-1">
+                            {payerWhatsappError}
+                          </p>
+                        )}
+                      </div>
+                    </div>
 
-                        // Cek kondisi untuk preserve cart data
-                        checkAndSetPreserveCartData();
-                      }}
-                      placeholder="Masukkan Nomor WhatsApp..."
-                      className={`w-full text-[15px] sm:text-[16px] px-3 py-2 text-gray-700 border-2 ${payerWhatsappError ? "border-red-500" : "border-gray-400"
-                        } rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none`}
-                    />
-                    {payerWhatsappError && (
-                      <p className="text-red-600 text-xs sm:text-sm mt-1">
-                        {payerWhatsappError}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2 sm:space-x-3 mt-6">
-                    <button
-                      onClick={() => {
-                        setShowPrePaymentForm(false);
-                        setShowCartPage(true);
-                        setCustomerSelectionMode('choice');
-                        setSelectedCustomer(null);
-                        // Reset error messages
-                        setPayerNameError('');
-                        setPayerWhatsappError('');
-                        // Keep tracking states untuk next time
-                      }}
-                      className="flex-1 bg-gray-200 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors"
-                    >
-                      Kembali
-                    </button>
-                    <button
-                      onClick={() => {
-                        // Check if there's any input or selection
-                        const hasInputOrSelection = payerName.trim() !== '' || payerWhatsapp.trim() !== '';
-
-                        if (hasInputOrSelection) {
-                          const confirmChange = window.confirm("Apakah Anda yakin ingin mengganti Pilihan ini?");
-                          if (confirmChange) {
-                            // Reset inputs
-                            setPayerName('');
-                            setPayerWhatsapp('');
-                            setPayerNameError('');
-                            setPayerWhatsappError('');
-                            // Reset tracking to show choice mode
-                            setHasSelectedModeBefore(false);
-                            setLastSelectedMode(null);
-                            // Change mode
-                            setCustomerSelectionMode('choice');
-                          }
-                          // If cancel, do nothing
-                        } else {
-                          // No input, just change mode but reset tracking to show choice
-                          setHasSelectedModeBefore(false);
-                          setLastSelectedMode(null);
+                    <div className="flex flex-col sm:flex-row gap-2 sm:space-x-3 mt-4 sm:mt-6 pt-2">
+                      <button
+                        onClick={() => {
+                          setShowPrePaymentForm(false);
+                          setShowCartPage(true);
+                          setCustomerSelectionMode('choice');
+                          setSelectedCustomer(null);
                           // Reset error messages
                           setPayerNameError('');
                           setPayerWhatsappError('');
-                          setCustomerSelectionMode('choice');
-                        }
-                      }}
-                      className="flex-1 bg-blue-100 text-blue-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 transition-colors"
-                    >
-                      Ganti Pilihan
-                    </button>
-                    <button
-                      onClick={handlePrePaymentNext}
-                      className="flex-1 bg-[#1283e3] text-white text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-[#0f6bb8] transition-colors"
-                    >
-                      Berikutnya
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Existing Customer Mode */}
-              {customerSelectionMode === 'existing' && (
-                <div className="space-y-4">
-                  <div className="mb-4">
-                    <h4 className="text-lg font-semibold text-gray-800">Pilih Pelanggan</h4>
-                  </div>
-
-                  {/* Search */}
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={customerSearch}
-                      onChange={(e) => {
-                        const searchValue = e.target.value;
-                        setCustomerSearch(searchValue);
-
-                        // Clear existing timeout
-                        if (searchTimeout) {
-                          clearTimeout(searchTimeout);
-                        }
-
-                        // Set new timeout for debouncing (500ms)
-                        const newTimeout = setTimeout(() => {
-                          fetchCustomers(1, searchValue);
-                        }, 500);
-
-                        setSearchTimeout(newTimeout);
-                      }}
-                      placeholder="Cari nama atau nomor WhatsApp..."
-                      className="w-full text-[15px] sm:text-[16px] px-4 py-2 pl-10 text-gray-700 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                    />
-                    <div className="absolute left-3 top-2.5 text-gray-400">
-                      🔍
-                    </div>
-                  </div>
-
-                  {/* Customer List */}
-                  <div className="max-h-64 overflow-y-auto space-y-2">
-                    {customersLoading ? (
-                      <div className="text-center py-8">
-                        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-                        <p className="text-gray-700 mt-2">Memuat data...</p>
-                      </div>
-                    ) : customers.length === 0 ? (
-                      <div className="text-center py-8">
-                        <div className="text-4xl mb-2">🔍</div>
-                        <p className="text-gray-700 font-semibold">Tidak ada Pelanggan Ditemukan</p>
-                        <button
-                          onClick={() => {
-                            // Reset search
-                            setCustomerSearch('');
-                            setCustomerPage(1);
-                            setCustomers([]);
-                            // Set tracking to new mode
-                            setHasSelectedModeBefore(true);
-                            setLastSelectedMode('new');
-                            // Change to new mode
-                            setCustomerSelectionMode('new');
-                          }}
-                          className="mt-3 text-blue-600 hover:text-blue-800 text-sm font-medium cursor-pointer"
-                        >
-                          Tambah pelanggan baru
-                        </button>
-                      </div>
-                    ) : (
-                      customers.map((customer) => (
-                        <div
-                          key={customer.id}
-                          onClick={() => setSelectedCustomer(customer)}
-                          className={`border-2 rounded-lg p-4 cursor-pointer transition-all duration-200 ${selectedCustomer?.id === customer.id
-                            ? 'border-blue-500 bg-blue-50'
-                            : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50'
-                            }`}
-                        >
-                          <div className="flex items-center space-x-4">
-                            {/* Nomor Urutan */}
-                            <div className="flex-shrink-0 w-2 h-8 bg-gray-100 rounded-full flex items-center justify-center">
-                              <span className="text-xs font-semibold text-gray-600">
-                                {customers.indexOf(customer) + 1}
-                              </span>
-                            </div>
-
-                            {/* Profile */}
-                            <div className="flex-shrink-0 w-12 h-12 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center shadow-md">
-                              <span className="text-white text-lg">👤</span>
-                            </div>
-
-                            {/* Info Pelanggan */}
-                            <div className="flex-grow">
-                              <h5 className="font-semibold text-gray-800 text-base">{customer.full_name}</h5>
-                              <p className="text-sm text-gray-600">{customer.wa_number}</p>
-                            </div>
-
-                            {/* Selected Indicator */}
-                            <div className="flex-shrink-0">
-                              {selectedCustomer?.id === customer.id && (
-                                <div className="w-6 h-6 rounded-full bg-blue-500 flex items-center justify-center shadow-sm">
-                                  <span className="text-white text-xs font-bold">✓</span>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-
-                  {/* Pagination */}
-                  {customerTotalPages > 1 && (
-                    <div className="flex items-center justify-center space-x-2 mt-4">
-                      <button
-                        onClick={() => fetchCustomers(customerPage - 1, customerSearch)}
-                        disabled={customerPage <= 1}
-                        className="px-3 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                          // Keep tracking states untuk next time
+                        }}
+                        className="flex-1 bg-gray-200 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors"
                       >
-                        ←
+                        Kembali
                       </button>
-                      <span className="text-sm text-gray-600">
-                        Halaman {customerPage} dari {customerTotalPages}
-                      </span>
                       <button
-                        onClick={() => fetchCustomers(customerPage + 1, customerSearch)}
-                        disabled={customerPage >= customerTotalPages}
-                        className="px-3 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        →
-                      </button>
-                    </div>
-                  )}
+                        onClick={() => {
+                          // Check if there's any input or selection
+                          const hasInputOrSelection = payerName.trim() !== '' || payerWhatsapp.trim() !== '';
 
-                  <div className="flex flex-col sm:flex-row gap-2 sm:space-x-3 mt-6">
-                    <button
-                      onClick={() => {
-                        setShowPrePaymentForm(false);
-                        setShowCartPage(true);
-                        setCustomerSelectionMode('choice');
-                        // Reset error messages
-                        setPayerNameError('');
-                        setPayerWhatsappError('');
-                        // Keep tracking states untuk next time
-                      }}
-                      className="flex-1 bg-gray-200 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors"
-                    >
-                      Kembali
-                    </button>
-                    <button
-                      onClick={() => {
-                        // Check if there's any selection
-                        const hasSelection = selectedCustomer !== null;
-
-                        if (hasSelection) {
-                          const confirmChange = window.confirm("Apakah Anda yakin ingin mengganti Pilihan ini?");
-                          if (confirmChange) {
-                            // Reset selection
-                            setSelectedCustomer(null);
-                            setCustomerSearch('');
+                          if (hasInputOrSelection) {
+                            const confirmChange = window.confirm("Apakah Anda yakin ingin mengganti Pilihan ini?");
+                            if (confirmChange) {
+                              // Reset inputs
+                              setPayerName('');
+                              setPayerWhatsapp('');
+                              setPayerNameError('');
+                              setPayerWhatsappError('');
+                              // Reset tracking to show choice mode
+                              setHasSelectedModeBefore(false);
+                              setLastSelectedMode(null);
+                              // Change mode
+                              setCustomerSelectionMode('choice');
+                            }
+                            // If cancel, do nothing
+                          } else {
+                            // No input, just change mode but reset tracking to show choice
+                            setHasSelectedModeBefore(false);
+                            setLastSelectedMode(null);
                             // Reset error messages
                             setPayerNameError('');
                             setPayerWhatsappError('');
-                            // Reset tracking to show choice mode
-                            setHasSelectedModeBefore(false);
-                            setLastSelectedMode(null);
-                            // Change mode
                             setCustomerSelectionMode('choice');
                           }
-                          // If cancel, do nothing
-                        } else {
-                          // No selection, just change mode but reset tracking to show choice
-                          setHasSelectedModeBefore(false);
-                          setLastSelectedMode(null);
+                        }}
+                        className="flex-1 bg-blue-100 text-blue-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 transition-colors"
+                      >
+                        Ganti Pilihan
+                      </button>
+                      <button
+                        onClick={handlePrePaymentNext}
+                        className="flex-1 bg-[#1283e3] text-white text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-[#0f6bb8] transition-colors"
+                      >
+                        Berikutnya
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Existing Customer Mode */}
+                {customerSelectionMode === 'existing' && (
+                  <div className="space-y-3 sm:space-y-4">
+                    <div className="mb-2 sm:mb-4 hidden sm:block">
+                      <h4 className="text-lg font-semibold text-gray-800">Pilih Pelanggan</h4>
+                    </div>
+
+                    {/* Search */}
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={customerSearch}
+                        onChange={(e) => {
+                          const searchValue = e.target.value;
+                          setCustomerSearch(searchValue);
+
+                          // Clear existing timeout
+                          if (searchTimeout) {
+                            clearTimeout(searchTimeout);
+                          }
+
+                          // Set new timeout for debouncing (500ms)
+                          const newTimeout = setTimeout(() => {
+                            fetchCustomers(1, searchValue);
+                          }, 500);
+
+                          setSearchTimeout(newTimeout);
+                        }}
+                        placeholder="Cari nama atau nomor WhatsApp..."
+                        className="w-full text-[15px] sm:text-[16px] px-4 py-2 pl-10 text-gray-700 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                      />
+                      <div className="absolute left-3 top-2.5 text-gray-400">
+                        🔍
+                      </div>
+                    </div>
+
+                    {/* Customer List */}
+                    <div className="max-h-[30vh] sm:max-h-64 overflow-y-auto space-y-2">
+                      {customersLoading ? (
+                        <div className="text-center py-8">
+                          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
+                          <p className="text-gray-700 mt-2">Memuat data...</p>
+                        </div>
+                      ) : customers.length === 0 ? (
+                        <div className="text-center py-8">
+                          <div className="text-4xl mb-2">🔍</div>
+                          <p className="text-gray-700 font-semibold">Tidak ada Pelanggan Ditemukan</p>
+                          <button
+                            onClick={() => {
+                              // Reset search
+                              setCustomerSearch('');
+                              setCustomerPage(1);
+                              setCustomers([]);
+                              // Set tracking to new mode
+                              setHasSelectedModeBefore(true);
+                              setLastSelectedMode('new');
+                              // Change to new mode
+                              setCustomerSelectionMode('new');
+                            }}
+                            className="mt-3 text-blue-600 hover:text-blue-800 text-sm font-medium cursor-pointer"
+                          >
+                            Tambah pelanggan baru
+                          </button>
+                        </div>
+                      ) : (
+                        customers.map((customer) => (
+                          <div
+                            key={customer.id}
+                            onClick={() => setSelectedCustomer(customer)}
+                            className={`border-2 rounded-lg p-4 cursor-pointer transition-all duration-200 ${selectedCustomer?.id === customer.id
+                              ? 'border-blue-500 bg-blue-50'
+                              : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50'
+                              }`}
+                          >
+                            <div className="flex items-center space-x-4">
+                              {/* Nomor Urutan */}
+                              <div className="flex-shrink-0 w-2 h-8 bg-gray-100 rounded-full flex items-center justify-center">
+                                <span className="text-xs font-semibold text-gray-600">
+                                  {customers.indexOf(customer) + 1}
+                                </span>
+                              </div>
+
+                              {/* Profile */}
+                              <div className="flex-shrink-0 w-12 h-12 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center shadow-md">
+                                <span className="text-white text-lg">👤</span>
+                              </div>
+
+                              {/* Info Pelanggan */}
+                              <div className="flex-grow">
+                                <h5 className="font-semibold text-gray-800 text-base">{customer.full_name}</h5>
+                                <p className="text-sm text-gray-600">{customer.wa_number}</p>
+                              </div>
+
+                              {/* Selected Indicator */}
+                              <div className="flex-shrink-0">
+                                {selectedCustomer?.id === customer.id && (
+                                  <div className="w-6 h-6 rounded-full bg-blue-500 flex items-center justify-center shadow-sm">
+                                    <span className="text-white text-xs font-bold">✓</span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    {/* Pagination */}
+                    {customerTotalPages > 1 && (
+                      <div className="flex items-center justify-center space-x-2 mt-2 sm:mt-4">
+                        <button
+                          onClick={() => fetchCustomers(customerPage - 1, customerSearch)}
+                          disabled={customerPage <= 1}
+                          className="px-3 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          ←
+                        </button>
+                        <span className="text-sm text-gray-600">
+                          Halaman {customerPage} dari {customerTotalPages}
+                        </span>
+                        <button
+                          onClick={() => fetchCustomers(customerPage + 1, customerSearch)}
+                          disabled={customerPage >= customerTotalPages}
+                          className="px-3 py-1 text-sm bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          →
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col sm:flex-row gap-2 sm:space-x-3 mt-4 sm:mt-6 pt-2">
+                      <button
+                        onClick={() => {
+                          setShowPrePaymentForm(false);
+                          setShowCartPage(true);
+                          setCustomerSelectionMode('choice');
                           // Reset error messages
                           setPayerNameError('');
                           setPayerWhatsappError('');
-                          setCustomerSelectionMode('choice');
-                        }
-                      }}
-                      className="flex-1 bg-blue-100 text-blue-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 transition-colors"
-                    >
-                      Ganti Pilihan
-                    </button>
-                    <button
-                      onClick={handlePrePaymentNext}
-                      disabled={!selectedCustomer}
-                      className={`flex-1 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg transition-colors ${selectedCustomer
-                        ? 'bg-[#1283e3] text-white hover:bg-[#0f6bb8]'
-                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                        }`}
-                    >
-                      {selectedCustomer ? 'Berikutnya' : 'Pilih Pelanggan'}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 4. Payment Method Modal */}
-      {showPaymentModal && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}>
-          <div className="bg-white rounded-lg w-full sm:max-w-md max-h-[90vh] overflow-y-auto modal-enter">
-            <div className="p-4 sm:p-6">
-              <h3 className="text-md sm:text-lg font-semibold text-gray-900 mb-4">
-                Pilih Metode Pembayaran
-              </h3>
-              <div className="space-y-3">
-                {paymentMethodsLoading ? (
-                  <div className="flex flex-col items-center justify-center text-center py-8 h-88">
-                    <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto"></div>
-                    <p className="text-gray-500 mt-4">Memuat metode pembayaran...</p>
-                  </div>
-                ) : (
-                  paymentMethods.map((method) => {
-                    const isSelected = selectedPaymentMethod === method.code;
-                    return (
-                      <button
-                        key={method.code}
-                        disabled={!method.is_active}
-                        onClick={() => choosePaymentMethod(method.code)}
-                        className={`w-full p-3 sm:p-4 border-2 rounded-lg text-left ${!method.is_active
-                          ? "border-gray-200 bg-gray-100 cursor-not-allowed opacity-50"
-                          : isSelected
-                            ? "border-blue-500 bg-blue-50 cursor-pointer"
-                            : "border-gray-300 hover:bg-gray-50 cursor-pointer"
-                          } transition-colors`}
+                          // Keep tracking states untuk next time
+                        }}
+                        className="flex-1 bg-gray-200 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors"
                       >
-                        <div className="flex items-center justify-between">
-                          <span
-                            className={`font-semibold text-[15px] sm:text-[16px] ${!method.is_active
-                              ? "text-gray-400"
-                              : isSelected
-                                ? "text-blue-700"
-                                : "text-gray-700"
-                              }`}
-                          >
-                            {method.name}
-                          </span>
-                          {isSelected && (
-                            <svg
-                              className="w-5 h-5 text-blue-600"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M5 13l4 4L19 7"
-                              />
-                            </svg>
-                          )}
-                          {!isSelected && (
-                            <svg
-                              className={`w-5 h-5 font-semibold text-[14px] sm:text-[15px] ${method.is_active ? "text-gray-700" : "text-gray-400"
-                                }`}
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M9 5l7 7-7 7"
-                              />
-                            </svg>
-                          )}
-                        </div>
+                        Kembali
                       </button>
-                    );
-                  })
+                      <button
+                        onClick={() => {
+                          // Check if there's any selection
+                          const hasSelection = selectedCustomer !== null;
+
+                          if (hasSelection) {
+                            const confirmChange = window.confirm("Apakah Anda yakin ingin mengganti Pilihan ini?");
+                            if (confirmChange) {
+                              // Reset selection
+                              setSelectedCustomer(null);
+                              setCustomerSearch('');
+                              // Reset error messages
+                              setPayerNameError('');
+                              setPayerWhatsappError('');
+                              // Reset tracking to show choice mode
+                              setHasSelectedModeBefore(false);
+                              setLastSelectedMode(null);
+                              // Change mode
+                              setCustomerSelectionMode('choice');
+                            }
+                            // If cancel, do nothing
+                          } else {
+                            // No selection, just change mode but reset tracking to show choice
+                            setHasSelectedModeBefore(false);
+                            setLastSelectedMode(null);
+                            // Reset error messages
+                            setPayerNameError('');
+                            setPayerWhatsappError('');
+                            setCustomerSelectionMode('choice');
+                          }
+                        }}
+                        className="flex-1 bg-blue-100 text-blue-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 transition-colors"
+                      >
+                        Ganti Pilihan
+                      </button>
+                      <button
+                        onClick={handlePrePaymentNext}
+                        disabled={!selectedCustomer}
+                        className={`flex-1 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg transition-colors ${selectedCustomer
+                          ? 'bg-[#1283e3] text-white hover:bg-[#0f6bb8]'
+                          : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                          }`}
+                      >
+                        {selectedCustomer ? 'Berikutnya' : 'Pilih Pelanggan'}
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
-              <div className="mt-6 space-y-3">
-                <button
-                  onClick={executePaymentMethod}
-                  disabled={!selectedPaymentMethod}
-                  className={`w-full py-3 px-4 rounded-lg font-semibold transition-colors ${selectedPaymentMethod
-                    ? "bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
-                    : "bg-gray-200 text-gray-400 cursor-not-allowed"
-                    }`}
-                >
-                  Berikutnya
-                </button>
-                <button
-                  onClick={() => {
-                    setShowPaymentModal(false);
-                    setShowPrePaymentForm(true);
-                  }}
-                  className="w-full bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer"
-                >
-                  Kembali
-                </button>
+            </div>
+          </div>
+        )
+      }
+
+      {/* 4. Payment Method Modal */}
+      {
+        showPaymentModal && (
+          <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}>
+            <div className="bg-white rounded-lg w-full sm:max-w-md max-h-[90vh] overflow-y-auto modal-enter">
+              <div className="p-4 sm:p-6">
+                <h3 className="text-md sm:text-lg font-semibold text-gray-900 mb-4">
+                  Pilih Metode Pembayaran
+                </h3>
+                <div className="space-y-3">
+                  {paymentMethodsLoading ? (
+                    <div className="flex flex-col items-center justify-center text-center py-8 h-88">
+                      <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto"></div>
+                      <p className="text-gray-500 mt-4">Memuat metode pembayaran...</p>
+                    </div>
+                  ) : (
+                    paymentMethods.map((method) => {
+                      const isSelected = selectedPaymentMethod === method.code;
+                      return (
+                        <button
+                          key={method.code}
+                          disabled={!method.is_active}
+                          onClick={() => choosePaymentMethod(method.code)}
+                          className={`w-full p-3 sm:p-4 border-2 rounded-lg text-left ${!method.is_active
+                            ? "border-gray-200 bg-gray-100 cursor-not-allowed opacity-50"
+                            : isSelected
+                              ? "border-blue-500 bg-blue-50 cursor-pointer"
+                              : "border-gray-300 hover:bg-gray-50 cursor-pointer"
+                            } transition-colors`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span
+                              className={`font-semibold text-[15px] sm:text-[16px] ${!method.is_active
+                                ? "text-gray-400"
+                                : isSelected
+                                  ? "text-blue-700"
+                                  : "text-gray-700"
+                                }`}
+                            >
+                              {method.name}
+                            </span>
+                            {isSelected && (
+                              <svg
+                                className="w-5 h-5 text-blue-600"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M5 13l4 4L19 7"
+                                />
+                              </svg>
+                            )}
+                            {!isSelected && (
+                              <svg
+                                className={`w-5 h-5 font-semibold text-[14px] sm:text-[15px] ${method.is_active ? "text-gray-700" : "text-gray-400"
+                                  }`}
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M9 5l7 7-7 7"
+                                />
+                              </svg>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+                <div className="mt-6 space-y-3">
+                  <button
+                    onClick={executePaymentMethod}
+                    disabled={!selectedPaymentMethod}
+                    className={`w-full py-3 px-4 rounded-lg font-semibold transition-colors ${selectedPaymentMethod
+                      ? "bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
+                      : "bg-gray-200 text-gray-400 cursor-not-allowed"
+                      }`}
+                  >
+                    Berikutnya
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowPaymentModal(false);
+                      setShowPrePaymentForm(true);
+                    }}
+                    className="w-full bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer"
+                  >
+                    Kembali
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* 5. Cash Payment Method Page (Opsional) */}
-      {showCashPayment && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}>
-          <div className="bg-white rounded-lg w-full sm:max-w-md max-h-[90vh] overflow-y-auto modal-enter">
-            <div className="p-4 sm:p-6">
-              <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4">
-                Pembayaran {paymentMethods.find(pm => pm.code === cashPaymentMethod)?.name || cashPaymentMethod}
-              </h3>
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-[14px] sm:text-[15px] font-semibold text-gray-700 mb-1">
-                    Total Pembayaran:
-                  </label>
-                  <div className="text-xl sm:text-2xl font-bold text-blue-600">
+      {
+        showCashPayment && (
+          <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4 transition-opacity duration-200`}>
+            <div className="bg-white rounded-lg w-full sm:max-w-md max-h-[90vh] overflow-y-auto modal-enter">
+              <div className="p-4 sm:p-6">
+                <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4">
+                  Pembayaran {paymentMethods.find(pm => pm.code === cashPaymentMethod)?.name || cashPaymentMethod}
+                </h3>
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-[14px] sm:text-[15px] font-semibold text-gray-700 mb-1">
+                      Total Pembayaran:
+                    </label>
+                    <div className="text-xl sm:text-2xl font-bold text-blue-600">
+                      {(() => {
+                        const totals = getCartTotalsWithDiscount();
+                        const totalAll = totals.totalAll || 0;
+                        const hasDiscount = totals.hasDiscount;
+
+                        if (hasDiscount) {
+                          return (
+                            <span>
+                              <span className="mr-1.5">
+                                Rp.{formatRupiah(totalAll)}
+                              </span>{" "}
+                              <span className="line-through text-xl sm:text-2xl font-bold text-gray-500">
+                                Rp.{(totals.subtotalAll || 0).toLocaleString("id-ID")}
+                              </span>
+                            </span>
+                          );
+                        }
+
+                        return <span>Rp{formatRupiah(totalAll)}</span>;
+                      })()}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[14px] sm:text-[15px] font-semibold text-gray-700 mb-1">
+                      {cashPaymentMethod === "QRIS"
+                        ? "Nominal Pembayaran:"
+                        : "Uang Diterima:"}
+                    </label>
+                    <div className="text-lg sm:text-xl font-semibold text-gray-900 mb-2">
+                      Rp.
+                      {(() => {
+                        const raw = (cashInput || "").trim();
+                        if (!raw) return "0";
+
+                        // Jika mengandung operator, tampilkan ekspresi dengan semua angka sudah diberi pemisah ribuan
+                        if (/[+xX÷\-()]/.test(raw)) {
+                          return raw.replace(/\d+/g, (num) => {
+                            const n = Number(num);
+                            if (!Number.isFinite(n)) return num;
+                            return n.toLocaleString("id-ID");
+                          });
+                        }
+
+                        const val = getEvaluatedCashInput();
+                        const MAX_CASH = 1_000_000_000_000_000_000_000;
+
+                        if (val >= MAX_CASH) {
+                          return "Maksimal 1.000.000.000.000.000.000";
+                        }
+
+                        return val.toLocaleString("id-ID");
+                      })()}
+                    </div>
+
+                    {/* Kembalian */}
                     {(() => {
                       const totals = getCartTotalsWithDiscount();
                       const totalAll = totals.totalAll || 0;
-                      const hasDiscount = totals.hasDiscount;
+                      const paid = getEvaluatedCashInput();
 
-                      if (hasDiscount) {
-                        return (
-                          <span>
-                            <span className="mr-1.5">
-                              Rp.{formatRupiah(totalAll)}
-                            </span>{" "}
-                            <span className="line-through text-xl sm:text-2xl font-bold text-gray-500">
-                              Rp.{(totals.subtotalAll || 0).toLocaleString("id-ID")}
-                            </span>
-                          </span>
-                        );
-                      }
+                      // Tampilkan kembalian jika ada kelebihan
+                      if (!Number.isFinite(paid) || paid <= totalAll || totalAll <= 0)
+                        return null;
 
-                      return <span>Rp{formatRupiah(totalAll)}</span>;
-                    })()}
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[14px] sm:text-[15px] font-semibold text-gray-700 mb-1">
-                    {cashPaymentMethod === "QRIS"
-                      ? "Nominal Pembayaran:"
-                      : "Uang Diterima:"}
-                  </label>
-                  <div className="text-lg sm:text-xl font-semibold text-gray-900 mb-2">
-                    Rp.
-                    {(() => {
-                      const raw = (cashInput || "").trim();
-                      if (!raw) return "0";
-
-                      // Jika mengandung operator, tampilkan ekspresi dengan semua angka sudah diberi pemisah ribuan
-                      if (/[+xX÷\-()]/.test(raw)) {
-                        return raw.replace(/\d+/g, (num) => {
-                          const n = Number(num);
-                          if (!Number.isFinite(n)) return num;
-                          return n.toLocaleString("id-ID");
-                        });
-                      }
-
-                      const val = getEvaluatedCashInput();
-                      const MAX_CASH = 1_000_000_000_000_000_000_000;
-
-                      if (val >= MAX_CASH) {
-                        return "Maksimal 1.000.000.000.000.000.000";
-                      }
-
-                      return val.toLocaleString("id-ID");
-                    })()}
-                  </div>
-
-                  {/* Kembalian */}
-                  {(() => {
-                    const totals = getCartTotalsWithDiscount();
-                    const totalAll = totals.totalAll || 0;
-                    const paid = getEvaluatedCashInput();
-
-                    // Tampilkan kembalian jika ada kelebihan
-                    if (!Number.isFinite(paid) || paid <= totalAll || totalAll <= 0)
-                      return null;
-
-                    return (
-                      <div className="pr-3 py-2 text-gray-800 flex flex-col justify-start items-start">
-                        <div className="text-[14px] sm:text-[15px] text-gray-700 font-semibold mr-2 mb-1">Kembalian:</div>
-                        <div className="text-lg sm:text-xl font-semibold text-green-700">
-                          Rp.
-                          {formatRupiah(paid - totalAll)}
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  <div className="grid grid-cols-4 gap-2 border-t-2 border-gray-600 pt-4 mb-6">
-                    {keypadButtons.map((btn) => {
-                      const baseClasses =
-                        `p-1.5 sm:p-3 border-2 rounded-lg ${btn === "⌫" ? "font-bold" : "font-semibold"
-                        } cursor-pointer transform transition-colors transition-transform duration-150 active:scale-95`;
-                      const colorClasses =
-                        btn === "C"
-                          ? "border-red-400 bg-red-50 text-red-600 hover:bg-red-100 active:bg-red-200"
-                          : btn === "="
-                            ? "border-green-400 bg-green-50 text-green-700 hover:bg-green-100 active:bg-green-200"
-                            : btn === "⌫" ? `border-orange-400 bg-orange-50 text-orange-700 hover:bg-orange-100 active:bg-orange-200` : `border-blue-400 bg-blue-50 text-blue-700 hover:bg-blue-100 active:bg-blue-200`;
                       return (
-                        <button
-                          key={btn}
-                          onClick={() => handleNumberInput(btn)}
-                          className={`${baseClasses} ${colorClasses}`}
-                        >
-                          {btn}
-                        </button>
+                        <div className="pr-3 py-2 text-gray-800 flex flex-col justify-start items-start">
+                          <div className="text-[14px] sm:text-[15px] text-gray-700 font-semibold mr-2 mb-1">Kembalian:</div>
+                          <div className="text-lg sm:text-xl font-semibold text-green-700">
+                            Rp.
+                            {formatRupiah(paid - totalAll)}
+                          </div>
+                        </div>
                       );
-                    })}
-                  </div>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-center mb-4">
-                    {quickAmountShortcuts.map((amount, index) => (
-                      <button
-                        key={`${amount}-${index}`}
-                        onClick={() => handleQuickAdd(amount)}
-                        className="p-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
-                      >
-                        {amount.toLocaleString("id-ID")}
-                      </button>
-                    ))}
+                    })()}
+
+                    <div className="grid grid-cols-4 gap-2 border-t-2 border-gray-600 pt-4 mb-6">
+                      {keypadButtons.map((btn) => {
+                        const baseClasses =
+                          `p-1.5 sm:p-3 border-2 rounded-lg ${btn === "⌫" ? "font-bold" : "font-semibold"
+                          } cursor-pointer transform transition-colors transition-transform duration-150 active:scale-95`;
+                        const colorClasses =
+                          btn === "C"
+                            ? "border-red-400 bg-red-50 text-red-600 hover:bg-red-100 active:bg-red-200"
+                            : btn === "="
+                              ? "border-green-400 bg-green-50 text-green-700 hover:bg-green-100 active:bg-green-200"
+                              : btn === "⌫" ? `border-orange-400 bg-orange-50 text-orange-700 hover:bg-orange-100 active:bg-orange-200` : `border-blue-400 bg-blue-50 text-blue-700 hover:bg-blue-100 active:bg-blue-200`;
+                        return (
+                          <button
+                            key={btn}
+                            onClick={() => handleNumberInput(btn)}
+                            className={`${baseClasses} ${colorClasses}`}
+                          >
+                            {btn}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-center mb-4">
+                      {quickAmountShortcuts.map((amount, index) => (
+                        <button
+                          key={`${amount}-${index}`}
+                          onClick={() => handleQuickAdd(amount)}
+                          className="p-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors text-xs sm:text-sm font-semibold cursor-pointer"
+                        >
+                          {amount.toLocaleString("id-ID")}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2 sm:space-x-2 mt-4">
-                <button
-                  onClick={() => {
-                    setShowCashPayment(false);
-                    setShowPaymentModal(true);
-                  }}
-                  className="flex-1 bg-gray-200 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer"
-                >
-                  Kembali
-                </button>
+                <div className="flex flex-col sm:flex-row gap-2 sm:space-x-2 mt-4">
+                  <button
+                    onClick={() => {
+                      setShowCashPayment(false);
+                      setShowPaymentModal(true);
+                    }}
+                    className="flex-1 bg-gray-200 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer"
+                  >
+                    Kembali
+                  </button>
 
-                {/* <button
+                  {/* <button
                   onClick={saveDraftToDatabase}
                   className="bg-blue-500 text-white text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg hover:bg-blue-600 transition-colors cursor-pointer"
                 >
                   Draft
                 </button> */}
 
-                {(() => {
-                  const totals = getCartTotalsWithDiscount();
-                  const totalAll = totals.totalAll || 0;
-                  const paid = getEvaluatedCashInput();
-                  const canPay =
-                    Number.isFinite(paid) && paid >= totalAll && totalAll > 0 && !isProcessingPayment;
+                  {(() => {
+                    const totals = getCartTotalsWithDiscount();
+                    const totalAll = totals.totalAll || 0;
+                    const paid = getEvaluatedCashInput();
+                    const canPay =
+                      Number.isFinite(paid) && paid >= totalAll && totalAll > 0 && !isProcessingPayment;
 
-                  return (
-                    <button
-                      onClick={canPay ? processCashPayment : undefined}
-                      disabled={!canPay}
-                      className={`flex-1 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg transition-colors ${canPay
-                        ? "bg-[#1283e3] text-white hover:bg-[#0f6bb8] cursor-pointer"
-                        : "bg-blue-200 text-blue-100 cursor-not-allowed"
-                        }`}
-                    >
-                      {isProcessingPayment ? "Memproses..." : "Bayar"}
-                    </button>
-                  );
-                })()}
+                    return (
+                      <button
+                        onClick={canPay ? processCashPayment : undefined}
+                        disabled={!canPay}
+                        className={`flex-1 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg transition-colors ${canPay
+                          ? "bg-[#1283e3] text-white hover:bg-[#0f6bb8] cursor-pointer"
+                          : "bg-blue-200 text-blue-100 cursor-not-allowed"
+                          }`}
+                      >
+                        {isProcessingPayment ? "Memproses..." : "Bayar"}
+                      </button>
+                    );
+                  })()}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* 6.1 Payment Success Page */}
-      {showPaymentSuccess && successTransaction && (
-        <div
-          onClick={startNewTransaction}
-          className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
-        >
+      {
+        showPaymentSuccess && successTransaction && (
           <div
-            onClick={(e) => e.stopPropagation()}
-            data-scroll-lock-ignore="true"
-            className="bg-white rounded-lg w-full sm:max-w-2xl h-[100vh] sm:h-auto max-h-[90vh] overflow-y-auto modal-enter"
+            onClick={startNewTransaction}
+            className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
           >
-            <div className="p-6 relative">
-              <button
-                onClick={startNewTransaction}
-                className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 focus:outline-none rounded-full p-1 transition-colors cursor-pointer"
-                aria-label="Tutup"
-              >
-                <svg
-                  className="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
+            <div
+              onClick={(e) => e.stopPropagation()}
+              data-scroll-lock-ignore="true"
+              className="bg-white rounded-lg w-full sm:max-w-2xl h-[100vh] sm:h-auto max-h-[90vh] overflow-y-auto modal-enter"
+            >
+              <div className="p-6 relative">
+                <button
+                  onClick={startNewTransaction}
+                  className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 focus:outline-none rounded-full p-1 transition-colors cursor-pointer"
+                  aria-label="Tutup"
                 >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-              {/* Success Header */}
-              <div className="text-center mb-4">
-                <div className="w-14 sm:w-16 h-14 sm:h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                   <svg
-                    className="w-7 sm:w-8 h-7 sm:h-8 text-green-600"
+                    className="w-6 h-6"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M5 13l4 4L19 7"
-                    />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                   </svg>
-                </div>
-                <h3 className="text-xl sm:text-2xl font-bold text-gray-900 mb-2">
-                  Pembayaran Berhasil!
-                </h3>
-
-                <div className="text-md sm:text-[17px] text-gray-500 mt-2 space-y-1">
-                  <p className="font-semibold">
-                    📍 Outlet {outletName || "Loading..."}
-                  </p>
-                  <p className="font-semibold mt-1">
-                    👤 Kasir {user?.full_name || "Dawa"}
-                  </p>
-                  <p className="font-semibold mt-1">
-                    ⌨️ {orderNumber || "Kode..."}
-                  </p>
-                  <p className="font-semibold mt-1">
-                    🕒 {successTransaction.date || successTransaction.waktu}
-                  </p>
-                </div>
-              </div>
-
-              {/* Receipt Content */}
-              <div className="border-2 border-gray-300 rounded-lg mb-4">
-                {/* Items Section */}
-                <div className="">
-                  <h4 className="bg-gradient-to-r from-blue-500 to-blue-600 text-white font-bold text-center text-lg sm:text-xl text-white border-b-2 border-blue-300 py-3 px-2 rounded-t-lg">
-                    📋 DAFTAR PESANAN
-                  </h4>
-                  <div className="bg-white space-y-4 p-4">
-                    {(() => {
-                      // Debug logs untuk receipt items
-
-                      // Group items by order_type and item_type
-                      const groupedItems: Record<string, Record<string, any[]>> = {
-                        TAKE_AWAY: { NORMAL: [], PROMO: [] },
-                        DINE_IN: { NORMAL: [], PROMO: [] }
-                      };
-
-                      // Process successTransaction items
-                      const itemsDataSource = successTransaction.items_data || successTransaction.items || [];
-
-                      if (itemsDataSource && Array.isArray(itemsDataSource)) {
-
-                        // Use items_data from backend response (contains order_type and item_type)
-                        itemsDataSource.forEach((itemData: any) => {
-                          // Handle both items_data (backend) and items (cart) structures
-                          const menuId = itemData.menu_id || itemData.id;
-                          const qty = itemData.qty || itemData.quantity;
-                          const orderType = itemData.order_type || 'DINE_IN';
-                          const itemType = itemData.item_type || (itemData.promoType === 'promo' ? 'PROMO' : 'NORMAL');
-
-                          const sourceProduct = products.find((p) => String(p.id) === String(menuId));
-
-                          const normalUnitPrice = Number(sourceProduct?.price ?? 0);
-
-                          // For promo items, try to get promo_price from menu_promo_item or use unit_price as fallback
-                          let actualUnitPrice = Number(itemData.unit_price ?? itemData.price ?? normalUnitPrice);
-
-                          // If it's a promo item and unit_price equals normal price, try alternative approaches
-                          if (itemType === 'PROMO' && actualUnitPrice === normalUnitPrice) {
-
-                            // Try to find the promo variant to get the promo_price
-                            const promoVariants = getPromoVariantsForProduct(String(menuId));
-
-                            const matchingVariant = promoVariants.find(variant =>
-                              variant.promo_name && variant.promo_price && variant.promo_price > 0 && variant.promo_price < normalUnitPrice
-                            );
-
-
-                            if (matchingVariant && matchingVariant.promo_price) {
-                              actualUnitPrice = Number(matchingVariant.promo_price);
-                            } else {
-                              // Alternative: Try to calculate from discount if available
-                              // console.log("Discount data:", {
-                              //   discount: itemData.discount,
-                              //   normalUnitPrice: normalUnitPrice,
-                              //   unit_price: itemData.unit_price,
-                              //   line_total: itemData.line_total,
-                              //   qty: itemData.qty
-                              // });
-
-                              if (itemData.discount && itemData.discount > 0) {
-                                // If discount is available, calculate actual price
-                                const calculatedPrice = Math.max(0, normalUnitPrice - itemData.discount);
-                                // console.log("Price calculation:", {
-                                //   normalUnitPrice: normalUnitPrice,
-                                //   discount: itemData.discount,
-                                //   calculatedPrice: calculatedPrice,
-                                //   isValid: calculatedPrice < normalUnitPrice && calculatedPrice > 0
-                                // });
-
-                                if (calculatedPrice < normalUnitPrice && calculatedPrice > 0) {
-                                  actualUnitPrice = calculatedPrice;
-                                } else {
-                                  // Alternative: Try to calculate from line_total / qty
-                                  if (itemData.line_total && itemData.qty) {
-                                    const priceFromLineTotal = itemData.line_total / itemData.qty;
-
-                                    if (priceFromLineTotal < normalUnitPrice && priceFromLineTotal > 0) {
-                                      actualUnitPrice = priceFromLineTotal;
-                                    } else {
-                                    }
-                                  } else {
-                                  }
-                                }
-                              } else {
-                              }
-                            }
-                          }
-
-                          // Use order_type and item_type from backend data (already defined above)
-                          const normalizedOrderType = orderType;
-                          const isPromo = itemType === 'PROMO';
-
-                          // console.log("Receipt item mapping:", {
-                          //   menu_id: menuId,
-                          //   name: sourceProduct?.name || 'Unknown',
-                          //   orderType,
-                          //   itemType,
-                          //   isPromo,
-                          //   normalUnitPrice,
-                          //   actualUnitPrice,
-                          //   discount: itemData.discount,
-                          //   unit_price: itemData.unit_price,
-                          //   calculatedDiscount: Math.max(0, normalUnitPrice - actualUnitPrice)
-                          // });
-
-                          if (groupedItems[normalizedOrderType] && groupedItems[normalizedOrderType][itemType]) {
-                            // Calculate discount properly for promo items
-                            let calculatedDiscount = 0;
-                            if (isPromo) {
-                              // Use promo_price from cart item if available, otherwise calculate from actualUnitPrice
-                              const promoPrice = (itemData as any)?.promo_price || actualUnitPrice;
-                              calculatedDiscount = promoPrice; // For display, use the actual promo price
-                            }
-
-                            groupedItems[normalizedOrderType][itemType].push({
-                              ...itemData,
-                              name: sourceProduct?.name || 'Unknown',
-                              normalUnitPrice,
-                              actualUnitPrice,
-                              isPromo,
-                              unitDiscount: calculatedDiscount,
-                              calculatedDiscount: calculatedDiscount, // Add calculatedDiscount for rendering
-                              qty: qty,
-                              quantity: qty // Add both for compatibility
-                            });
-                          }
-                        });
-
-                      } else {
-                      }
-
-                      return (
-                        <>
-                          {/* Dine In Section */}
-                          <OrderTypeSection
-                            title="Dine In"
-                            icon="🍽️"
-                            normalItems={groupedItems.DINE_IN.NORMAL}
-                            promoItems={groupedItems.DINE_IN.PROMO}
-                            orderType="DINE_IN"
-                            isExpanded={expandedSections.DINE_IN}
-                            onToggle={() => setExpandedSections(prev => ({ ...prev, DINE_IN: !prev.DINE_IN }))}
-                            expandedTypes={expandedTypes}
-                            setExpandedTypes={setExpandedTypes}
-                          />
-
-                          {/* Take Away Section */}
-                          <OrderTypeSection
-                            title="Take Away"
-                            icon="🥡"
-                            normalItems={groupedItems.TAKE_AWAY.NORMAL}
-                            promoItems={groupedItems.TAKE_AWAY.PROMO}
-                            orderType="TAKE_AWAY"
-                            isExpanded={expandedSections.TAKE_AWAY}
-                            onToggle={() => setExpandedSections(prev => ({ ...prev, TAKE_AWAY: !prev.TAKE_AWAY }))}
-                            expandedTypes={expandedTypes}
-                            setExpandedTypes={setExpandedTypes}
-                          />
-                        </>
-                      );
-                    })()}
+                </button>
+                {/* Success Header */}
+                <div className="text-center mb-4">
+                  <div className="w-14 sm:w-16 h-14 sm:h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg
+                      className="w-7 sm:w-8 h-7 sm:h-8 text-green-600"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M5 13l4 4L19 7"
+                      />
+                    </svg>
                   </div>
-                </div>
+                  <h3 className="text-xl sm:text-2xl font-bold text-gray-900 mb-2">
+                    Pembayaran Berhasil!
+                  </h3>
 
-                {/* Customer Info */}
-                {(successTransaction.buyerName ||
-                  successTransaction.buyerWhatsapp) && (
-                    <div className="border-b-2 border-gray-300">
-                      <h4 className="bg-gray-200 font-bold text-center text-sm sm:text-lg text-gray-900 border-b-2 border-gray-300 py-2">
-                        PELANGGAN
-                      </h4>
-                      {successTransaction.buyerName && (
-                        <p className="text-sm sm:text-[15px] text-gray-700 px-2 pt-4 pb-1">
-                          <span className="font-semibold">Nama:</span>{" "}
-                          {successTransaction.buyerName}
-                        </p>
-                      )}
-                      {successTransaction.buyerWhatsapp && (
-                        <p className="text-sm sm:text-[15px] text-gray-700 px-2 pb-4">
-                          <span className="font-semibold">WhatsApp:</span>{" "}
-                          {successTransaction.buyerWhatsapp}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                {/* Notes Section */}
-                {successTransaction.notes && (
-                  <div className="border-b-2 border-gray-300">
-                    <h4 className="bg-gray-200 font-bold text-center text-sm sm:text-lg text-gray-900 border-b-2 border-gray-300 py-2">
-                      CATATAN
-                    </h4>
-                    <p className="text-sm sm:text-[16px] text-gray-700 italic px-2 py-2 sm:py-4">
-                      {successTransaction.notes}
+                  <div className="text-md sm:text-[17px] text-gray-500 mt-2 space-y-1">
+                    <p className="font-semibold">
+                      📍 Outlet {outletName || "Loading..."}
+                    </p>
+                    <p className="font-semibold mt-1">
+                      👤 Kasir {user?.full_name || "Dawa"}
+                    </p>
+                    <p className="font-semibold mt-1">
+                      ⌨️ {orderNumber || "Kode..."}
+                    </p>
+                    <p className="font-semibold mt-1">
+                      🕒 {successTransaction.date || successTransaction.waktu}
                     </p>
                   </div>
-                )}
+                </div>
 
-                {/* Payment Summary */}
-                <div>
-                  <h4 className="bg-gray-200 font-bold text-center text-sm sm:text-lg text-gray-900 border-b-2 border-gray-300 py-2">
-                    PAYMENT
-                  </h4>
-                  <div className="flex justify-between py-1 sm:py-2 border-b-2 border-gray-300 px-2">
-                    <span className="text-gray-700 font-semibold text-sm sm:text-lg">
-                      Subtotal:
-                    </span>
-                    <span className="text-gray-900 font-semibold text-sm sm:text-lg">
-                      Rp
+                {/* Receipt Content */}
+                <div className="border-2 border-gray-300 rounded-lg mb-4">
+                  {/* Items Section */}
+                  <div className="">
+                    <h4 className="bg-gradient-to-r from-blue-500 to-blue-600 text-white font-bold text-center text-lg sm:text-xl text-white border-b-2 border-blue-300 py-3 px-2 rounded-t-lg">
+                      📋 DAFTAR PESANAN
+                    </h4>
+                    <div className="bg-white space-y-4 p-4">
                       {(() => {
-                        // Calculate subtotal from items_data
-                        if (successTransaction.items_data && Array.isArray(successTransaction.items_data)) {
-                          const calculatedSubtotal = successTransaction.items_data.reduce((sum: number, item: any) => {
-                            return sum + (Number(item.unit_price || 0) * Number(item.qty || 0));
-                          }, 0);
-                          return formatRupiah(calculatedSubtotal);
+                        // Debug logs untuk receipt items
+
+                        // Group items by order_type and item_type
+                        const groupedItems: Record<string, Record<string, any[]>> = {
+                          TAKE_AWAY: { NORMAL: [], PROMO: [] },
+                          DINE_IN: { NORMAL: [], PROMO: [] }
+                        };
+
+                        // Process successTransaction items
+                        const itemsDataSource = successTransaction.items_data || successTransaction.items || [];
+
+                        if (itemsDataSource && Array.isArray(itemsDataSource)) {
+
+                          // Use items_data from backend response (contains order_type and item_type)
+                          itemsDataSource.forEach((itemData: any) => {
+                            // Handle both items_data (backend) and items (cart) structures
+                            const menuId = itemData.menu_id || itemData.id;
+                            const qty = itemData.qty || itemData.quantity;
+                            const orderType = itemData.order_type || 'DINE_IN';
+                            const itemType = itemData.item_type || (itemData.promoType === 'promo' ? 'PROMO' : 'NORMAL');
+
+                            const sourceProduct = products.find((p) => String(p.id) === String(menuId));
+
+                            const normalUnitPrice = Number(sourceProduct?.price ?? 0);
+
+                            // For promo items, try to get promo_price from menu_promo_item or use unit_price as fallback
+                            let actualUnitPrice = Number(itemData.unit_price ?? itemData.price ?? normalUnitPrice);
+
+                            // If it's a promo item and unit_price equals normal price, try alternative approaches
+                            if (itemType === 'PROMO' && actualUnitPrice === normalUnitPrice) {
+
+                              // Try to find the promo variant to get the promo_price
+                              const promoVariants = getPromoVariantsForProduct(String(menuId));
+
+                              const matchingVariant = promoVariants.find(variant =>
+                                variant.promo_name && variant.promo_price && variant.promo_price > 0 && variant.promo_price < normalUnitPrice
+                              );
+
+
+                              if (matchingVariant && matchingVariant.promo_price) {
+                                actualUnitPrice = Number(matchingVariant.promo_price);
+                              } else {
+                                // Alternative: Try to calculate from discount if available
+                                // console.log("Discount data:", {
+                                //   discount: itemData.discount,
+                                //   normalUnitPrice: normalUnitPrice,
+                                //   unit_price: itemData.unit_price,
+                                //   line_total: itemData.line_total,
+                                //   qty: itemData.qty
+                                // });
+
+                                if (itemData.discount && itemData.discount > 0) {
+                                  // If discount is available, calculate actual price
+                                  const calculatedPrice = Math.max(0, normalUnitPrice - itemData.discount);
+                                  // console.log("Price calculation:", {
+                                  //   normalUnitPrice: normalUnitPrice,
+                                  //   discount: itemData.discount,
+                                  //   calculatedPrice: calculatedPrice,
+                                  //   isValid: calculatedPrice < normalUnitPrice && calculatedPrice > 0
+                                  // });
+
+                                  if (calculatedPrice < normalUnitPrice && calculatedPrice > 0) {
+                                    actualUnitPrice = calculatedPrice;
+                                  } else {
+                                    // Alternative: Try to calculate from line_total / qty
+                                    if (itemData.line_total && itemData.qty) {
+                                      const priceFromLineTotal = itemData.line_total / itemData.qty;
+
+                                      if (priceFromLineTotal < normalUnitPrice && priceFromLineTotal > 0) {
+                                        actualUnitPrice = priceFromLineTotal;
+                                      } else {
+                                      }
+                                    } else {
+                                    }
+                                  }
+                                } else {
+                                }
+                              }
+                            }
+
+                            // Use order_type and item_type from backend data (already defined above)
+                            const normalizedOrderType = orderType;
+                            const isPromo = itemType === 'PROMO';
+
+                            // console.log("Receipt item mapping:", {
+                            //   menu_id: menuId,
+                            //   name: sourceProduct?.name || 'Unknown',
+                            //   orderType,
+                            //   itemType,
+                            //   isPromo,
+                            //   normalUnitPrice,
+                            //   actualUnitPrice,
+                            //   discount: itemData.discount,
+                            //   unit_price: itemData.unit_price,
+                            //   calculatedDiscount: Math.max(0, normalUnitPrice - actualUnitPrice)
+                            // });
+
+                            if (groupedItems[normalizedOrderType] && groupedItems[normalizedOrderType][itemType]) {
+                              // Calculate discount properly for promo items
+                              let calculatedDiscount = 0;
+                              if (isPromo) {
+                                // Use promo_price from cart item if available, otherwise calculate from actualUnitPrice
+                                const promoPrice = (itemData as any)?.promo_price || actualUnitPrice;
+                                calculatedDiscount = promoPrice; // For display, use the actual promo price
+                              }
+
+                              groupedItems[normalizedOrderType][itemType].push({
+                                ...itemData,
+                                name: sourceProduct?.name || 'Unknown',
+                                normalUnitPrice,
+                                actualUnitPrice,
+                                isPromo,
+                                unitDiscount: calculatedDiscount,
+                                calculatedDiscount: calculatedDiscount, // Add calculatedDiscount for rendering
+                                qty: qty,
+                                quantity: qty // Add both for compatibility
+                              });
+                            }
+                          });
+
+                        } else {
                         }
-                        return formatRupiah(successTransaction.total || 0);
+
+                        return (
+                          <>
+                            {/* Dine In Section */}
+                            <OrderTypeSection
+                              title="Dine In"
+                              icon="🍽️"
+                              normalItems={groupedItems.DINE_IN.NORMAL}
+                              promoItems={groupedItems.DINE_IN.PROMO}
+                              orderType="DINE_IN"
+                              isExpanded={expandedSections.DINE_IN}
+                              onToggle={() => setExpandedSections(prev => ({ ...prev, DINE_IN: !prev.DINE_IN }))}
+                              expandedTypes={expandedTypes}
+                              setExpandedTypes={setExpandedTypes}
+                            />
+
+                            {/* Take Away Section */}
+                            <OrderTypeSection
+                              title="Take Away"
+                              icon="🥡"
+                              normalItems={groupedItems.TAKE_AWAY.NORMAL}
+                              promoItems={groupedItems.TAKE_AWAY.PROMO}
+                              orderType="TAKE_AWAY"
+                              isExpanded={expandedSections.TAKE_AWAY}
+                              onToggle={() => setExpandedSections(prev => ({ ...prev, TAKE_AWAY: !prev.TAKE_AWAY }))}
+                              expandedTypes={expandedTypes}
+                              setExpandedTypes={setExpandedTypes}
+                            />
+                          </>
+                        );
                       })()}
-                    </span>
+                    </div>
                   </div>
 
-                  {Number(successTransaction.discount || 0) > 0 && (
-                    <div className="flex justify-between py-1 sm:py-2 border-b-2 border-gray-300 px-2">
-                      <span className="text-red-600 font-semibold text-sm sm:text-lg">
-                        Diskon:
-                      </span>
-                      <span className="text-red-600 font-semibold text-sm sm:text-lg">
-                        Rp.
-                        {Number(
-                          successTransaction.discount || 0
-                        ).toLocaleString("id-ID")}
-                      </span>
+                  {/* Customer Info */}
+                  {(successTransaction.buyerName ||
+                    successTransaction.buyerWhatsapp) && (
+                      <div className="border-b-2 border-gray-300">
+                        <h4 className="bg-gray-200 font-bold text-center text-sm sm:text-lg text-gray-900 border-b-2 border-gray-300 py-2">
+                          PELANGGAN
+                        </h4>
+                        {successTransaction.buyerName && (
+                          <p className="text-sm sm:text-[15px] text-gray-700 px-2 pt-4 pb-1">
+                            <span className="font-semibold">Nama:</span>{" "}
+                            {successTransaction.buyerName}
+                          </p>
+                        )}
+                        {successTransaction.buyerWhatsapp && (
+                          <p className="text-sm sm:text-[15px] text-gray-700 px-2 pb-4">
+                            <span className="font-semibold">WhatsApp:</span>{" "}
+                            {successTransaction.buyerWhatsapp}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                  {/* Notes Section */}
+                  {successTransaction.notes && (
+                    <div className="border-b-2 border-gray-300">
+                      <h4 className="bg-gray-200 font-bold text-center text-sm sm:text-lg text-gray-900 border-b-2 border-gray-300 py-2">
+                        CATATAN
+                      </h4>
+                      <p className="text-sm sm:text-[16px] text-gray-700 italic px-2 py-2 sm:py-4">
+                        {successTransaction.notes}
+                      </p>
                     </div>
                   )}
 
-                  <div className="flex justify-between py-2 border-b-2 border-gray-300 px-2">
-                    <span className="text-gray-900 font-bold text-sm sm:text-lg">
-                      Total:
-                    </span>
-                    <div className="flex flex-row items-end gap-4">
-                      <span className="text-[#1283e3] font-bold text-sm sm:text-lg">
-                        Rp{(() => {
-                          // Calculate total as subtotal - discount
+                  {/* Payment Summary */}
+                  <div>
+                    <h4 className="bg-gray-200 font-bold text-center text-sm sm:text-lg text-gray-900 border-b-2 border-gray-300 py-2">
+                      PAYMENT
+                    </h4>
+                    <div className="flex justify-between py-1 sm:py-2 border-b-2 border-gray-300 px-2">
+                      <span className="text-gray-700 font-semibold text-sm sm:text-lg">
+                        Subtotal:
+                      </span>
+                      <span className="text-gray-900 font-semibold text-sm sm:text-lg">
+                        Rp
+                        {(() => {
+                          // Calculate subtotal from items_data
                           if (successTransaction.items_data && Array.isArray(successTransaction.items_data)) {
                             const calculatedSubtotal = successTransaction.items_data.reduce((sum: number, item: any) => {
                               return sum + (Number(item.unit_price || 0) * Number(item.qty || 0));
                             }, 0);
-                            const discount = Number(successTransaction.discount || 0);
-                            const calculatedTotal = calculatedSubtotal - discount;
-                            return formatRupiah(calculatedTotal);
+                            return formatRupiah(calculatedSubtotal);
                           }
                           return formatRupiah(successTransaction.total || 0);
                         })()}
                       </span>
-                      {Number(successTransaction.discount || 0) > 0 && (
-                        <span className="font-bold text-sm sm:text-lg text-gray-700 line-through">
+                    </div>
+
+                    {Number(successTransaction.discount || 0) > 0 && (
+                      <div className="flex justify-between py-1 sm:py-2 border-b-2 border-gray-300 px-2">
+                        <span className="text-red-600 font-semibold text-sm sm:text-lg">
+                          Diskon:
+                        </span>
+                        <span className="text-red-600 font-semibold text-sm sm:text-lg">
                           Rp.
-                          {(() => {
-                            // Calculate subtotal from items_data for strikethrough
+                          {Number(
+                            successTransaction.discount || 0
+                          ).toLocaleString("id-ID")}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex justify-between py-2 border-b-2 border-gray-300 px-2">
+                      <span className="text-gray-900 font-bold text-sm sm:text-lg">
+                        Total:
+                      </span>
+                      <div className="flex flex-row items-end gap-4">
+                        <span className="text-[#1283e3] font-bold text-sm sm:text-lg">
+                          Rp{(() => {
+                            // Calculate total as subtotal - discount
                             if (successTransaction.items_data && Array.isArray(successTransaction.items_data)) {
                               const calculatedSubtotal = successTransaction.items_data.reduce((sum: number, item: any) => {
                                 return sum + (Number(item.unit_price || 0) * Number(item.qty || 0));
                               }, 0);
-                              return calculatedSubtotal.toLocaleString("id-ID");
+                              const discount = Number(successTransaction.discount || 0);
+                              const calculatedTotal = calculatedSubtotal - discount;
+                              return formatRupiah(calculatedTotal);
                             }
-                            const disc = Number(successTransaction.discount || 0);
-                            const sub = Number((successTransaction.total || 0) + disc);
-                            return sub.toLocaleString("id-ID");
+                            return formatRupiah(successTransaction.total || 0);
                           })()}
                         </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex justify-between py-2 border-b-2 border-gray-300 px-2">
-                    <span className="text-gray-700 font-semibold text-sm sm:text-lg">
-                      Metode Payment:
-                    </span>
-                    <span className="text-gray-900 font-semibold text-sm sm:text-lg">
-                      {paymentMethods.find(pm => pm.code === (successTransaction.paymentMethod || successTransaction.metode))?.name ||
-                        successTransaction.paymentMethod ||
-                        successTransaction.metode}
-                    </span>
-                  </div>
-
-                  <div className="flex justify-between py-2 border-b-2 border-gray-300 px-2">
-                    <span className="text-gray-700 font-semibold text-sm sm:text-lg">
-                      Jumlah Uang:
-                    </span>
-                    <span className="text-gray-900 font-semibold text-sm sm:text-lg">
-                      Rp{formatRupiah(
-                        (() => {
-                          // Untuk QRIS, gunakan cashReceived dari transaction object (dari processPayment)
-                          // Untuk CASH, gunakan cashReceived dari transaction object
-                          const amount = successTransaction.paymentMethod === "QRIS"
-                            ? (successTransaction.cashReceived || getEvaluatedCashInput() || successTransaction.total || 0)
-                            : (successTransaction.cashReceived || getEvaluatedCashInput() || successTransaction.total || 0);
-
-                          // Debug data yang ditampilkan
-
-                          return amount;
-                        })()
-                      )}
-                    </span>
-                  </div>
-
-                  {(() => {
-                    // Calculate change correctly
-                    const cashReceived = successTransaction.paymentMethod === "QRIS"
-                      ? (successTransaction.cashReceived || getEvaluatedCashInput() || successTransaction.total || 0)  // QRIS: use cashReceived
-                      : (successTransaction.cashReceived || getEvaluatedCashInput() || 0);
-                    const total = (() => {
-                      if (successTransaction.items_data && Array.isArray(successTransaction.items_data)) {
-                        const calculatedSubtotal = successTransaction.items_data.reduce((sum: number, item: any) => {
-                          return sum + (Number(item.unit_price || 0) * Number(item.qty || 0));
-                        }, 0);
-                        const discount = Number(successTransaction.discount || 0);
-                        return calculatedSubtotal - discount;
-                      }
-                      return Number(successTransaction.total || 0);
-                    })();
-                    const calculatedChange = cashReceived - total;
-
-                    // Tampilkan kembalian hanya untuk CASH dan jika ada kelebihan
-                    return successTransaction.paymentMethod && calculatedChange > 0 && (
-                      <div className="flex justify-between py-2 bg-green-50 rounded px-2">
-                        <span className="text-green-700 font-bold text-sm sm:text-lg">
-                          Kembalian:
-                        </span>
-                        <span className="text-green-700 font-bold text-sm sm:text-lg">
-                          Rp{formatRupiah(calculatedChange)}
-                        </span>
+                        {Number(successTransaction.discount || 0) > 0 && (
+                          <span className="font-bold text-sm sm:text-lg text-gray-700 line-through">
+                            Rp.
+                            {(() => {
+                              // Calculate subtotal from items_data for strikethrough
+                              if (successTransaction.items_data && Array.isArray(successTransaction.items_data)) {
+                                const calculatedSubtotal = successTransaction.items_data.reduce((sum: number, item: any) => {
+                                  return sum + (Number(item.unit_price || 0) * Number(item.qty || 0));
+                                }, 0);
+                                return calculatedSubtotal.toLocaleString("id-ID");
+                              }
+                              const disc = Number(successTransaction.discount || 0);
+                              const sub = Number((successTransaction.total || 0) + disc);
+                              return sub.toLocaleString("id-ID");
+                            })()}
+                          </span>
+                        )}
                       </div>
+                    </div>
+
+                    <div className="flex justify-between py-2 border-b-2 border-gray-300 px-2">
+                      <span className="text-gray-700 font-semibold text-sm sm:text-lg">
+                        Metode Payment:
+                      </span>
+                      <span className="text-gray-900 font-semibold text-sm sm:text-lg">
+                        {paymentMethods.find(pm => pm.code === (successTransaction.paymentMethod || successTransaction.metode))?.name ||
+                          successTransaction.paymentMethod ||
+                          successTransaction.metode}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between py-2 border-b-2 border-gray-300 px-2">
+                      <span className="text-gray-700 font-semibold text-sm sm:text-lg">
+                        Jumlah Uang:
+                      </span>
+                      <span className="text-gray-900 font-semibold text-sm sm:text-lg">
+                        Rp{formatRupiah(
+                          (() => {
+                            // Untuk QRIS, gunakan cashReceived dari transaction object (dari processPayment)
+                            // Untuk CASH, gunakan cashReceived dari transaction object
+                            const amount = successTransaction.paymentMethod === "QRIS"
+                              ? (successTransaction.cashReceived || getEvaluatedCashInput() || successTransaction.total || 0)
+                              : (successTransaction.cashReceived || getEvaluatedCashInput() || successTransaction.total || 0);
+
+                            // Debug data yang ditampilkan
+
+                            return amount;
+                          })()
+                        )}
+                      </span>
+                    </div>
+
+                    {(() => {
+                      // Calculate change correctly
+                      const cashReceived = successTransaction.paymentMethod === "QRIS"
+                        ? (successTransaction.cashReceived || getEvaluatedCashInput() || successTransaction.total || 0)  // QRIS: use cashReceived
+                        : (successTransaction.cashReceived || getEvaluatedCashInput() || 0);
+                      const total = (() => {
+                        if (successTransaction.items_data && Array.isArray(successTransaction.items_data)) {
+                          const calculatedSubtotal = successTransaction.items_data.reduce((sum: number, item: any) => {
+                            return sum + (Number(item.unit_price || 0) * Number(item.qty || 0));
+                          }, 0);
+                          const discount = Number(successTransaction.discount || 0);
+                          return calculatedSubtotal - discount;
+                        }
+                        return Number(successTransaction.total || 0);
+                      })();
+                      const calculatedChange = cashReceived - total;
+
+                      // Tampilkan kembalian hanya untuk CASH dan jika ada kelebihan
+                      return successTransaction.paymentMethod && calculatedChange > 0 && (
+                        <div className="flex justify-between py-2 bg-green-50 rounded px-2">
+                          <span className="text-green-700 font-bold text-sm sm:text-lg">
+                            Kembalian:
+                          </span>
+                          <span className="text-green-700 font-bold text-sm sm:text-lg">
+                            Rp{formatRupiah(calculatedChange)}
+                          </span>
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Footer */}
+                  <div className="text-center py-4 border-t-2 border-gray-300">
+                    <p className="text-xs sm:text-[16px] text-gray-600 font-semibold">
+                      Terima kasih atas kunjungan Anda!
+                    </p>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="space-y-3">
+                  {(() => {
+                    const canPrint = checkPrinterConnected();
+                    return (
+                      <>
+                        <button
+                          onClick={canPrint ? handlePrintButtonClick : undefined}
+                          disabled={!canPrint}
+                          className={`w-full text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg transition-colors cursor-pointer ${canPrint
+                            ? "bg-blue-600 text-white hover:bg-blue-700"
+                            : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                            }`}
+                        >
+                          🖨️ Cetak Struk
+                        </button>
+                        {!canPrint && (
+                          <p className="text-xs sm:text-sm text-red-600 text-center mt-1">
+                            Untuk melakukan Print, koneksikan printer di halaman{" "}
+                            <button
+                              type="button"
+                              onClick={() => router.push("/cashier/pengaturan")}
+                              className="underline-none font-semibold text-red-600"
+                            >
+                              "⚙️ Pengaturan"
+                            </button>
+                            .
+                          </p>
+                        )}
+                      </>
                     );
                   })()}
+                  <button
+                    onClick={handleGenerateEReceiptPdf}
+                    className="w-full bg-red-500 text-white text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg hover:bg-red-600 transition-colors cursor-pointer"
+                  >
+                    📄 Cetak E-Struk (PDF)
+                  </button>
+                  <button
+                    onClick={startNewTransaction}
+                    className="w-full bg-[#1283e3] text-white text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg hover:bg-[#0f6bb8] transition-colors cursor-pointer"
+                  >
+                    Transaksi Baru
+                  </button>
                 </div>
-
-                {/* Footer */}
-                <div className="text-center py-4 border-t-2 border-gray-300">
-                  <p className="text-xs sm:text-[16px] text-gray-600 font-semibold">
-                    Terima kasih atas kunjungan Anda!
-                  </p>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="space-y-3">
-                {(() => {
-                  const canPrint = checkPrinterConnected();
-                  return (
-                    <>
-                      <button
-                        onClick={canPrint ? handlePrintButtonClick : undefined}
-                        disabled={!canPrint}
-                        className={`w-full text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg transition-colors cursor-pointer ${canPrint
-                          ? "bg-blue-600 text-white hover:bg-blue-700"
-                          : "bg-gray-300 text-gray-500 cursor-not-allowed"
-                          }`}
-                      >
-                        🖨️ Cetak Struk
-                      </button>
-                      {!canPrint && (
-                        <p className="text-xs sm:text-sm text-red-600 text-center mt-1">
-                          Untuk melakukan Print, koneksikan printer di halaman{" "}
-                          <button
-                            type="button"
-                            onClick={() => router.push("/cashier/pengaturan")}
-                            className="underline-none font-semibold text-red-600"
-                          >
-                            "⚙️ Pengaturan"
-                          </button>
-                          .
-                        </p>
-                      )}
-                    </>
-                  );
-                })()}
-                <button
-                  onClick={handleGenerateEReceiptPdf}
-                  className="w-full bg-red-500 text-white text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg hover:bg-red-600 transition-colors cursor-pointer"
-                >
-                  📄 Cetak E-Struk (PDF)
-                </button>
-                <button
-                  onClick={startNewTransaction}
-                  className="w-full bg-[#1283e3] text-white text-sm sm:text-[16px] font-semibold py-3 px-4 rounded-lg hover:bg-[#0f6bb8] transition-colors cursor-pointer"
-                >
-                  Transaksi Baru
-                </button>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* Auto-save Notification */}
-      {showAutoSaveNotification && (
-        <div className="fixed top-4 right-4 bg-blue-500 text-white px-3 py-2 sm:px-4 sm:py-2 rounded-lg shadow-lg pointer-events-none z-[400] text-sm sm:text-base">
-          <span className="font-medium">Pesanan Berhasil di Cadangkan!</span>
-        </div>
-      )}
+      {
+        showAutoSaveNotification && (
+          <div className="fixed top-4 right-4 bg-blue-500 text-white px-3 py-2 sm:px-4 sm:py-2 rounded-lg shadow-lg pointer-events-none z-[400] text-sm sm:text-base">
+            <span className="font-medium">Pesanan Berhasil di Cadangkan!</span>
+          </div>
+        )
+      }
 
       {/* Promo removed notification */}
-      {promoRemovedMessage && (
-        <div className="fixed top-4 right-4 bg-red-500 text-white px-3 py-2 sm:px-4 sm:py-2 rounded-lg shadow-lg z-[400] text-xs sm:text-sm">
-          <span className="font-semibold">{promoRemovedMessage}</span>
-        </div>
-      )}
+      {
+        promoRemovedMessage && (
+          <div className="fixed top-4 right-4 bg-red-500 text-white px-3 py-2 sm:px-4 sm:py-2 rounded-lg shadow-lg z-[400] text-xs sm:text-sm">
+            <span className="font-semibold">{promoRemovedMessage}</span>
+          </div>
+        )
+      }
 
       {/* Struk Kasir & Customer Modal */}
       <SaveStrukKasirAndCustomer
@@ -8260,164 +8285,166 @@ export default function POSPage() {
       />
 
       {/* 6.2 Promo Exhausted Modal */}
-      {showPromoExhaustModal && promoExhaustData && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}>
-          <div className="bg-white rounded-lg w-full sm:max-w-3xl max-h-[85vh] overflow-y-auto p-4 sm:p-6">
-            <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-2">
-              Promo yang Anda Pesan Sudah Habis!
-            </h3>
-            <p className="text-sm sm:text-[15px] text-gray-700 mb-4">
-              Beberapa produk yang Anda beli sudah kehabisan kuota promo. Pilih untuk
-              <span className="font-semibold"> membeli dengan harga normal</span> atau
-              <span className="font-semibold"> mengganti produk</span> untuk setiap produk di bawah ini.
-            </p>
+      {
+        showPromoExhaustModal && promoExhaustData && (
+          <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}>
+            <div className="bg-white rounded-lg w-full sm:max-w-3xl max-h-[85vh] overflow-y-auto p-4 sm:p-6">
+              <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-2">
+                Promo yang Anda Pesan Sudah Habis!
+              </h3>
+              <p className="text-sm sm:text-[15px] text-gray-700 mb-4">
+                Beberapa produk yang Anda beli sudah kehabisan kuota promo. Pilih untuk
+                <span className="font-semibold"> membeli dengan harga normal</span> atau
+                <span className="font-semibold"> mengganti produk</span> untuk setiap produk di bawah ini.
+              </p>
 
-            {Array.isArray(promoExhaustData.exhausted_items) &&
-              promoExhaustData.exhausted_items.length > 0 && (
-                <div className="mb-4 border rounded-lg bg-gray-50 overflow-x-auto">
-                  <div className="w-full sm:min-w-[640px]">
-                    <div className="grid grid-cols-1 sm:grid-cols-4 bg-gray-100 text-xs sm:text-sm font-semibold text-gray-700">
-                      <div className="px-3 py-2 border-b sm:border-b-0 sm:border-r text-center sm:text-left">
-                        Produk
+              {Array.isArray(promoExhaustData.exhausted_items) &&
+                promoExhaustData.exhausted_items.length > 0 && (
+                  <div className="mb-4 border rounded-lg bg-gray-50 overflow-x-auto">
+                    <div className="w-full sm:min-w-[640px]">
+                      <div className="grid grid-cols-1 sm:grid-cols-4 bg-gray-100 text-xs sm:text-sm font-semibold text-gray-700">
+                        <div className="px-3 py-2 border-b sm:border-b-0 sm:border-r text-center sm:text-left">
+                          Produk
+                        </div>
+                        <div className="px-3 py-2 border-b sm:border-b-0 sm:border-r text-center hidden sm:block">
+                          Beli Harga Normal
+                        </div>
+                        <div className="px-3 py-2 border-b sm:border-b-0 sm:border-r text-center hidden sm:block">
+                          Pakai Sisa Promo
+                        </div>
+                        <div className="px-3 py-2 text-center hidden sm:block">Ganti Produk</div>
                       </div>
-                      <div className="px-3 py-2 border-b sm:border-b-0 sm:border-r text-center hidden sm:block">
-                        Beli Harga Normal
-                      </div>
-                      <div className="px-3 py-2 border-b sm:border-b-0 sm:border-r text-center hidden sm:block">
-                        Pakai Sisa Promo
-                      </div>
-                      <div className="px-3 py-2 text-center hidden sm:block">Ganti Produk</div>
-                    </div>
 
-                    {promoExhaustData.exhausted_items.map((ex: any, idx: number) => {
-                      const menuId = String(ex.menu_id);
-                      const exhaustedOrderType = ex.order_type || "DINE_IN";
-                      const choiceKey = `${menuId}_${exhaustedOrderType}`; // Key unik berdasarkan menu_id + order_type
+                      {promoExhaustData.exhausted_items.map((ex: any, idx: number) => {
+                        const menuId = String(ex.menu_id);
+                        const exhaustedOrderType = ex.order_type || "DINE_IN";
+                        const choiceKey = `${menuId}_${exhaustedOrderType}`; // Key unik berdasarkan menu_id + order_type
 
-                      // Cari cart item yang sesuai dengan menu_id DAN order_type
-                      const cartItem = cartItems.find(
-                        (ci) => String(ci.id) === menuId && (ci as any).order_type === exhaustedOrderType
-                      ) || cartItems.find(
-                        (ci) => String(ci.id) === menuId // Fallback jika tidak ada yang cocok dengan order_type
-                      );
-                      const requested = Number(ex.requested_qty || 0);
-                      const available = Number(ex.available_qty || 0);
-                      const basePromoQty = Math.max(0, Math.min(requested, available));
-                      const baseExcessQty = Math.max(0, requested - basePromoQty);
-                      const hasPartialPromo = basePromoQty > 0 && baseExcessQty > 0;
-                      const choice =
-                        promoExhaustChoices[choiceKey] ||
-                        (hasPartialPromo ? "split" : "normal");
+                        // Cari cart item yang sesuai dengan menu_id DAN order_type
+                        const cartItem = cartItems.find(
+                          (ci) => String(ci.id) === menuId && (ci as any).order_type === exhaustedOrderType
+                        ) || cartItems.find(
+                          (ci) => String(ci.id) === menuId // Fallback jika tidak ada yang cocok dengan order_type
+                        );
+                        const requested = Number(ex.requested_qty || 0);
+                        const available = Number(ex.available_qty || 0);
+                        const basePromoQty = Math.max(0, Math.min(requested, available));
+                        const baseExcessQty = Math.max(0, requested - basePromoQty);
+                        const hasPartialPromo = basePromoQty > 0 && baseExcessQty > 0;
+                        const choice =
+                          promoExhaustChoices[choiceKey] ||
+                          (hasPartialPromo ? "split" : "normal");
 
-                      return (
-                        <div
-                          key={idx}
-                          className="grid grid-cols-1 sm:grid-cols-4 text-xs sm:text-[13px] border-t border-gray-200"
-                        >
-                          <div className="px-3 py-2 sm:border-r flex flex-col gap-0.5">
-                            <div className="font-semibold text-gray-900">
-                              {cartItem?.name || `Produk ${menuId}`}
-                              <span className="ml-2 text-xs text-blue-600 font-normal">
-                                ({exhaustedOrderType === 'TAKE_AWAY' ? 'Take Away' : 'Dine In'})
-                              </span>
+                        return (
+                          <div
+                            key={idx}
+                            className="grid grid-cols-1 sm:grid-cols-4 text-xs sm:text-[13px] border-t border-gray-200"
+                          >
+                            <div className="px-3 py-2 sm:border-r flex flex-col gap-0.5">
+                              <div className="font-semibold text-gray-900">
+                                {cartItem?.name || `Produk ${menuId}`}
+                                <span className="ml-2 text-xs text-blue-600 font-normal">
+                                  ({exhaustedOrderType === 'TAKE_AWAY' ? 'Take Away' : 'Dine In'})
+                                </span>
+                              </div>
+                              <div className="text-gray-600">
+                                Pembelian: {requested}
+                              </div>
+                              <div className="text-gray-600">
+                                Tersedia kuota promo: {available}
+                              </div>
                             </div>
-                            <div className="text-gray-600">
-                              Pembelian: {requested}
-                            </div>
-                            <div className="text-gray-600">
-                              Tersedia kuota promo: {available}
-                            </div>
-                          </div>
 
-                          <div className="px-3 py-1 sm:py-2 sm:border-r flex items-center justify-start sm:justify-center">
-                            <label className="inline-flex items-center space-x-2 cursor-pointer">
-                              <input
-                                type="radio"
-                                name={`promo-choice-${choiceKey}`}
-                                className="form-radio text-[#1283e3]"
-                                checked={choice === "normal"}
-                                onChange={() =>
-                                  setPromoExhaustChoices((prev) => ({
-                                    ...prev,
-                                    [choiceKey]: "normal",
-                                  }))
-                                }
-                              />
-                              <span className="text-xs sm:text-[13px] text-gray-800">
-                                Beli harga normal
-                              </span>
-                            </label>
-                          </div>
-
-                          {hasPartialPromo ? (
                             <div className="px-3 py-1 sm:py-2 sm:border-r flex items-center justify-start sm:justify-center">
                               <label className="inline-flex items-center space-x-2 cursor-pointer">
                                 <input
                                   type="radio"
                                   name={`promo-choice-${choiceKey}`}
-                                  className="form-radio text-amber-500"
-                                  checked={choice === "split"}
+                                  className="form-radio text-[#1283e3]"
+                                  checked={choice === "normal"}
                                   onChange={() =>
                                     setPromoExhaustChoices((prev) => ({
                                       ...prev,
-                                      [choiceKey]: "split",
+                                      [choiceKey]: "normal",
                                     }))
                                   }
                                 />
                                 <span className="text-xs sm:text-[13px] text-gray-800">
-                                  {`${basePromoQty} Promo, ${baseExcessQty} Normal`}
+                                  Beli harga normal
                                 </span>
                               </label>
                             </div>
-                          ) : (
-                            <div className="px-3 py-2 sm:border-r hidden sm:flex items-center justify-center text-xs sm:text-[13px] text-gray-500">
-                              Tidak ada sisa promo
+
+                            {hasPartialPromo ? (
+                              <div className="px-3 py-1 sm:py-2 sm:border-r flex items-center justify-start sm:justify-center">
+                                <label className="inline-flex items-center space-x-2 cursor-pointer">
+                                  <input
+                                    type="radio"
+                                    name={`promo-choice-${choiceKey}`}
+                                    className="form-radio text-amber-500"
+                                    checked={choice === "split"}
+                                    onChange={() =>
+                                      setPromoExhaustChoices((prev) => ({
+                                        ...prev,
+                                        [choiceKey]: "split",
+                                      }))
+                                    }
+                                  />
+                                  <span className="text-xs sm:text-[13px] text-gray-800">
+                                    {`${basePromoQty} Promo, ${baseExcessQty} Normal`}
+                                  </span>
+                                </label>
+                              </div>
+                            ) : (
+                              <div className="px-3 py-2 sm:border-r hidden sm:flex items-center justify-center text-xs sm:text-[13px] text-gray-500">
+                                Tidak ada sisa promo
+                              </div>
+                            )}
+
+                            <div className="px-3 py-1 sm:py-2 flex items-center justify-start sm:justify-center">
+                              <label className="inline-flex items-center space-x-2 cursor-pointer">
+                                <input
+                                  type="radio"
+                                  name={`promo-choice-${choiceKey}`}
+                                  className="form-radio text-red-500"
+                                  checked={choice === "change"}
+                                  onChange={() =>
+                                    setPromoExhaustChoices((prev) => ({
+                                      ...prev,
+                                      [choiceKey]: "change",
+                                    }))
+                                  }
+                                />
+                                <span className="text-xs sm:text-[13px] text-gray-800">
+                                  Ganti Produk
+                                </span>
+                              </label>
                             </div>
-                          )}
-
-                          <div className="px-3 py-1 sm:py-2 flex items-center justify-start sm:justify-center">
-                            <label className="inline-flex items-center space-x-2 cursor-pointer">
-                              <input
-                                type="radio"
-                                name={`promo-choice-${choiceKey}`}
-                                className="form-radio text-red-500"
-                                checked={choice === "change"}
-                                onChange={() =>
-                                  setPromoExhaustChoices((prev) => ({
-                                    ...prev,
-                                    [choiceKey]: "change",
-                                  }))
-                                }
-                              />
-                              <span className="text-xs sm:text-[13px] text-gray-800">
-                                Ganti Produk
-                              </span>
-                            </label>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-            <div className="flex flex-col sm:flex-row gap-3 mt-4">
-              <button
-                onClick={handlePromoExhaustCancelAll}
-                className="flex-1 bg-red-100 text-red-700 text-[14px] sm:text-[15px] font-semibold py-2.5 px-4 rounded-lg hover:bg-red-200 transition-colors"
-              >
-                Batalkan Pembelian
-              </button>
-              <button
-                onClick={() => handlePromoExhaustApplyChoices()}
-                className="flex-1 bg-[#1283e3] text-white text-[14px] sm:text-[15px] font-semibold py-2.5 px-4 rounded-lg hover:bg-[#0f6bb8] transition-colors"
-              >
-                Lanjutkan Pembayaran
-              </button>
+              <div className="flex flex-col sm:flex-row gap-3 mt-4">
+                <button
+                  onClick={handlePromoExhaustCancelAll}
+                  className="flex-1 bg-red-100 text-red-700 text-[14px] sm:text-[15px] font-semibold py-2.5 px-4 rounded-lg hover:bg-red-200 transition-colors"
+                >
+                  Batalkan Pembelian
+                </button>
+                <button
+                  onClick={() => handlePromoExhaustApplyChoices()}
+                  className="flex-1 bg-[#1283e3] text-white text-[14px] sm:text-[15px] font-semibold py-2.5 px-4 rounded-lg hover:bg-[#0f6bb8] transition-colors"
+                >
+                  Lanjutkan Pembayaran
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* PDF STRUK Modal */}
       <SavePDFSrtukModal
@@ -8450,323 +8477,327 @@ export default function POSPage() {
       />
 
       {/* Stock Warning Modal */}
-      {showStockWarningModal && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
-          onClick={() => {
-            // Klik overlay hanya menutup untuk mode block; untuk warning biarkan user pilih tombol
-            if (stockWarningMode === "block") {
-              setShowStockWarningModal(false);
+      {
+        showStockWarningModal && (
+          <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
+            onClick={() => {
+              // Klik overlay hanya menutup untuk mode block; untuk warning biarkan user pilih tombol
+              if (stockWarningMode === "block") {
+                setShowStockWarningModal(false);
 
-              // Jika ada aksi cancel tertunda (misalnya revert qty input/cart), jalankan.
-              const cancelFn = pendingCancelActionRef.current;
-              pendingCancelActionRef.current = null;
-              cancelFn && cancelFn();
+                // Jika ada aksi cancel tertunda (misalnya revert qty input/cart), jalankan.
+                const cancelFn = pendingCancelActionRef.current;
+                pendingCancelActionRef.current = null;
+                cancelFn && cancelFn();
 
-              // Reset juga pending add to cart
-              pendingAddToCartRef.current = null;
+                // Reset juga pending add to cart
+                pendingAddToCartRef.current = null;
 
-              // Reset loading state
-              setIsAddingToCart(false);
+                // Reset loading state
+                setIsAddingToCart(false);
 
-              // Jalankan juga aksi block khusus jika ada.
-              const blockFn = pendingBlockActionRef.current;
-              pendingBlockActionRef.current = null;
-              blockFn && blockFn();
-            }
-          }}
-        >
-          <div
-            className="bg-white rounded-lg max-w-md w-full p-5 shadow-lg"
-            onClick={(e) => e.stopPropagation()}
+                // Jalankan juga aksi block khusus jika ada.
+                const blockFn = pendingBlockActionRef.current;
+                pendingBlockActionRef.current = null;
+                blockFn && blockFn();
+              }
+            }}
           >
-            <h3 className="text-lg font-semibold text-gray-900 mb-3">
-              Peringatan Stok
-            </h3>
-            <p className="text-sm text-gray-700 mb-4 whitespace-pre-line">
-              {stockWarningMessage}
-            </p>
+            <div
+              className="bg-white rounded-lg max-w-md w-full p-5 shadow-lg"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                Peringatan Stok
+              </h3>
+              <p className="text-sm text-gray-700 mb-4 whitespace-pre-line">
+                {stockWarningMessage}
+              </p>
 
-            {stockWarningExhaustList.length > 0 && (
-              <div className="mb-5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
-                <p className="text-xs font-semibold text-amber-800 mb-1">
-                  Bahan yang stoknya berpotensi habis jika transaksi ini dilanjutkan:
-                </p>
-                <ul className="space-y-1">
-                  {stockWarningExhaustList.map((it, idx) => {
-                    const safety = it.safety_stock;
-                    const rem = it.remaining;
-                    const remainingColor =
-                      rem <= 0
-                        ? "text-red-600"
-                        : safety != null && rem < safety
-                          ? "text-amber-600"
-                          : "text-green-600";
+              {stockWarningExhaustList.length > 0 && (
+                <div className="mb-5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
+                  <p className="text-xs font-semibold text-amber-800 mb-1">
+                    Bahan yang stoknya berpotensi habis jika transaksi ini dilanjutkan:
+                  </p>
+                  <ul className="space-y-1">
+                    {stockWarningExhaustList.map((it, idx) => {
+                      const safety = it.safety_stock;
+                      const rem = it.remaining;
+                      const remainingColor =
+                        rem <= 0
+                          ? "text-red-600"
+                          : safety != null && rem < safety
+                            ? "text-amber-600"
+                            : "text-green-600";
 
-                    return (
-                      <li
-                        key={idx}
-                        className="text-xs text-amber-900 border-t border-amber-100 first:border-t-0 pt-1 first:pt-0"
-                      >
-                        <div className="font-semibold">{it.name}</div>
-                        <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
-                          <span>Qty: {it.current_qty}</span>
-                          <span>Penggunaan: {it.usage}</span>
-                          <span className={remainingColor}>
-                            Sisa: {it.remaining}
-                          </span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
+                      return (
+                        <li
+                          key={idx}
+                          className="text-xs text-amber-900 border-t border-amber-100 first:border-t-0 pt-1 first:pt-0"
+                        >
+                          <div className="font-semibold">{it.name}</div>
+                          <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
+                            <span>Qty: {it.current_qty}</span>
+                            <span>Penggunaan: {it.usage}</span>
+                            <span className={remainingColor}>
+                              Sisa: {it.remaining}
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
 
-            {stockWarningMode === "warning" && (
-              <div className="flex justify-end space-x-3">
-                <button
-                  type="button"
-                  className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer"
-                  onClick={() => {
-                    setShowStockWarningModal(false);
-
-                    // Batalkan perubahan (misalnya qty input) jika ada.
-                    const cancelFn = pendingCancelActionRef.current;
-                    pendingCancelActionRef.current = null;
-                    cancelFn && cancelFn();
-
-                    // Reset juga pending add to cart
-                    pendingAddToCartRef.current = null;
-
-                    // Reset loading state
-                    setIsAddingToCart(false);
-                  }}
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  className="px-4 py-2 rounded-lg bg-[#1283e3] text-sm font-semibold text-white hover:bg-[#0f6bb8] cursor-pointer"
-                  onClick={() => {
-                    const fn = pendingAddToCartRef.current;
-                    setShowStockWarningModal(false);
-
-                    // Reset pending refs
-                    pendingAddToCartRef.current = null;
-                    pendingCancelActionRef.current = null;
-
-                    // Setelah user menyetujui warning, aksi cancel tidak dibutuhkan lagi.
-                    fn && fn();
-                  }}
-                >
-                  Ya, Lanjutkan
-                </button>
-              </div>
-            )}
-
-            {stockWarningMode === "block" && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  className="px-4 py-2 rounded-lg bg-gray-200 text-sm font-semibold text-gray-800 hover:bg-gray-300 cursor-pointer"
-                  onClick={() => {
-                    setShowStockWarningModal(false);
-                    pendingAddToCartRef.current = null;
-
-                    // Untuk block, selalu revert perubahan jika ada.
-                    const cancelFn = pendingCancelActionRef.current;
-                    pendingCancelActionRef.current = null;
-                    cancelFn && cancelFn();
-
-                    const fn = pendingBlockActionRef.current;
-                    pendingBlockActionRef.current = null;
-                    fn && fn();
-                  }}
-                >
-                  Tutup
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Draft Page */}
-      {showDraftPage && (
-        <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
-          onClick={() => setShowDraftPage(false)}
-        >
-          <div
-            className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto modal-enter"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-4 sm:p-6">
-              <div className="flex items-center justify-between mb-4 sm:mb-6">
-                <h3 className="text-md sm:text-xl font-semibold text-gray-900">
-                  Draft Pesanan
-                </h3>
-                <div className="flex items-center space-x-2">
+              {stockWarningMode === "warning" && (
+                <div className="flex justify-end space-x-3">
                   <button
+                    type="button"
+                    className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer"
                     onClick={() => {
-                      if (
-                        window.confirm(
-                          "Hapus semua draft pesanan untuk kasir ini?"
-                        )
-                      ) {
-                        deleteAllDraftsForCurrentUser();
-                      }
+                      setShowStockWarningModal(false);
+
+                      // Batalkan perubahan (misalnya qty input) jika ada.
+                      const cancelFn = pendingCancelActionRef.current;
+                      pendingCancelActionRef.current = null;
+                      cancelFn && cancelFn();
+
+                      // Reset juga pending add to cart
+                      pendingAddToCartRef.current = null;
+
+                      // Reset loading state
+                      setIsAddingToCart(false);
                     }}
-                    className="px-3 py-1.5 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors text-xs sm:text-sm font-semibold"
                   >
-                    Delete All
+                    Batal
                   </button>
                   <button
-                    onClick={() => setShowDraftPage(false)}
-                    className="text-gray-400 hover:text-red-600"
+                    type="button"
+                    className="px-4 py-2 rounded-lg bg-[#1283e3] text-sm font-semibold text-white hover:bg-[#0f6bb8] cursor-pointer"
+                    onClick={() => {
+                      const fn = pendingAddToCartRef.current;
+                      setShowStockWarningModal(false);
+
+                      // Reset pending refs
+                      pendingAddToCartRef.current = null;
+                      pendingCancelActionRef.current = null;
+
+                      // Setelah user menyetujui warning, aksi cancel tidak dibutuhkan lagi.
+                      fn && fn();
+                    }}
                   >
-                    <svg
-                      className="w-6 h-6"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </svg>
+                    Ya, Lanjutkan
                   </button>
                 </div>
-              </div>
+              )}
 
-              {drafts.length === 0 ? (
-                <div className="text-center py-8">
-                  <div className="w-14 sm:w-16 h-14 sm:h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg
-                      className="w-7 sm:w-8 h-7 sm:h-8 text-gray-400"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                      />
-                    </svg>
-                  </div>
-                  <p className="text-gray-500">Tidak ada draft pesanan</p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {drafts.map((draft) => (
-                    <div
-                      key={draft.id}
-                      className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors"
-                    >
-                      <div className="flex flex-col sm:flex-row text-left sm:items-center justify-between">
-                        <div className="flex-none sm:flex-1 mb-2 sm:mb-0 text-left">
-                          <div className="flex items-start flex-col space-x-0 sm:space-x-4 mb-2">
-                            <div className="flex flex-col mb-2">
-                              {/* Waktu */}
-                              <span className="text-sm text-gray-500 font-semibold">
-                                Tanggal:
-                              </span>
-                              <p className="text-sm text-gray-500">
-                                {new Date(draft.timestamp).toLocaleString(
-                                  "id-ID"
-                                )}
-                              </p>
-                            </div>
-                            {/* Total */}
-                            <div className="flex flex-row gap-2 mb-0 sm:mb-2">
-                              <p className="text-sm text-gray-500 font-semibold">
-                                Total:{" "}
-                              </p>
-                              <p className="text-sm font-semibold text-gray-900">
-                                Rp{" "}
-                                {(draft.cartTotal || 0).toLocaleString("id-ID")}
-                              </p>
-                            </div>
-                            {/* Status / Tempat Terakhir */}
-                            <div className="flex flex-row gap-2">
-                              <p className="text-sm text-gray-500 font-semibold">
-                                Status:{" "}
-                              </p>
-                              <p className="text-sm font-semibold text-blue-600">
-                                {draft.paymentStep === "items" &&
-                                  "Menambah Item"}
-                                {draft.paymentStep === "cart" && "Keranjang"}
-                                {draft.paymentStep === "pre-payment" &&
-                                  "Informasi Pembeli"}
-                                {draft.paymentStep === "payment-method" &&
-                                  "Metode Pembayaran"}
-                                {draft.paymentStep === "cash-payment" &&
-                                  "Pembayaran Tunai"}
-                              </p>
-                            </div>
-                          </div>
-                          {/* Nama item */}
-                          <div className="text-sm text-gray-600">
-                            <p className="font-semibold">
-                              {(draft.cartItems || []).length} item:
-                            </p>
-                            {(draft.cartItems || [])
-                              .slice(0, 2)
-                              .map((item: any, index: number) => (
-                                <span key={index}>
-                                  {item.quantity}x {item.name}
-                                  {index <
-                                    Math.min(
-                                      (draft.cartItems || []).length,
-                                      2
-                                    ) -
-                                    1 && ", "}
-                                </span>
-                              ))}
-                            {(draft.cartItems || []).length > 2 && (
-                              <span>
-                                {" "}
-                                dan {(draft.cartItems || []).length - 2} item
-                                lainnya
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex items-center space-x-2 pt-2">
-                          <button
-                            onClick={() => {
-                              if (loadDraft(draft.id)) {
-                                setShowDraftPage(false);
-                              }
-                            }}
-                            className="px-3 sm:px-4 py-1.5 sm:py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-xs sm:text-sm font-semibold"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => {
-                              if (window.confirm("Hapus draft ini?")) {
-                                deleteDraft(draft.id);
-                              }
-                            }}
-                            className="px-3 sm:px-4 py-1.5 sm:py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-xs sm:text-sm font-semibold"
-                          >
-                            Hapus
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+              {stockWarningMode === "block" && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    className="px-4 py-2 rounded-lg bg-gray-200 text-sm font-semibold text-gray-800 hover:bg-gray-300 cursor-pointer"
+                    onClick={() => {
+                      setShowStockWarningModal(false);
+                      pendingAddToCartRef.current = null;
+
+                      // Untuk block, selalu revert perubahan jika ada.
+                      const cancelFn = pendingCancelActionRef.current;
+                      pendingCancelActionRef.current = null;
+                      cancelFn && cancelFn();
+
+                      const fn = pendingBlockActionRef.current;
+                      pendingBlockActionRef.current = null;
+                      fn && fn();
+                    }}
+                  >
+                    Tutup
+                  </button>
                 </div>
               )}
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
+
+      {/* Draft Page */}
+      {
+        showDraftPage && (
+          <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-[400] p-4`}
+            onClick={() => setShowDraftPage(false)}
+          >
+            <div
+              className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto modal-enter"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="p-4 sm:p-6">
+                <div className="flex items-center justify-between mb-4 sm:mb-6">
+                  <h3 className="text-md sm:text-xl font-semibold text-gray-900">
+                    Draft Pesanan
+                  </h3>
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "Hapus semua draft pesanan untuk kasir ini?"
+                          )
+                        ) {
+                          deleteAllDraftsForCurrentUser();
+                        }
+                      }}
+                      className="px-3 py-1.5 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors text-xs sm:text-sm font-semibold"
+                    >
+                      Delete All
+                    </button>
+                    <button
+                      onClick={() => setShowDraftPage(false)}
+                      className="text-gray-400 hover:text-red-600"
+                    >
+                      <svg
+                        className="w-6 h-6"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M6 18L18 6M6 6l12 12"
+                        />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                {drafts.length === 0 ? (
+                  <div className="text-center py-8">
+                    <div className="w-14 sm:w-16 h-14 sm:h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <svg
+                        className="w-7 sm:w-8 h-7 sm:h-8 text-gray-400"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                        />
+                      </svg>
+                    </div>
+                    <p className="text-gray-500">Tidak ada draft pesanan</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {drafts.map((draft) => (
+                      <div
+                        key={draft.id}
+                        className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors"
+                      >
+                        <div className="flex flex-col sm:flex-row text-left sm:items-center justify-between">
+                          <div className="flex-none sm:flex-1 mb-2 sm:mb-0 text-left">
+                            <div className="flex items-start flex-col space-x-0 sm:space-x-4 mb-2">
+                              <div className="flex flex-col mb-2">
+                                {/* Waktu */}
+                                <span className="text-sm text-gray-500 font-semibold">
+                                  Tanggal:
+                                </span>
+                                <p className="text-sm text-gray-500">
+                                  {new Date(draft.timestamp).toLocaleString(
+                                    "id-ID"
+                                  )}
+                                </p>
+                              </div>
+                              {/* Total */}
+                              <div className="flex flex-row gap-2 mb-0 sm:mb-2">
+                                <p className="text-sm text-gray-500 font-semibold">
+                                  Total:{" "}
+                                </p>
+                                <p className="text-sm font-semibold text-gray-900">
+                                  Rp{" "}
+                                  {(draft.cartTotal || 0).toLocaleString("id-ID")}
+                                </p>
+                              </div>
+                              {/* Status / Tempat Terakhir */}
+                              <div className="flex flex-row gap-2">
+                                <p className="text-sm text-gray-500 font-semibold">
+                                  Status:{" "}
+                                </p>
+                                <p className="text-sm font-semibold text-blue-600">
+                                  {draft.paymentStep === "items" &&
+                                    "Menambah Item"}
+                                  {draft.paymentStep === "cart" && "Keranjang"}
+                                  {draft.paymentStep === "pre-payment" &&
+                                    "Informasi Pembeli"}
+                                  {draft.paymentStep === "payment-method" &&
+                                    "Metode Pembayaran"}
+                                  {draft.paymentStep === "cash-payment" &&
+                                    "Pembayaran Tunai"}
+                                </p>
+                              </div>
+                            </div>
+                            {/* Nama item */}
+                            <div className="text-sm text-gray-600">
+                              <p className="font-semibold">
+                                {(draft.cartItems || []).length} item:
+                              </p>
+                              {(draft.cartItems || [])
+                                .slice(0, 2)
+                                .map((item: any, index: number) => (
+                                  <span key={index}>
+                                    {item.quantity}x {item.name}
+                                    {index <
+                                      Math.min(
+                                        (draft.cartItems || []).length,
+                                        2
+                                      ) -
+                                      1 && ", "}
+                                  </span>
+                                ))}
+                              {(draft.cartItems || []).length > 2 && (
+                                <span>
+                                  {" "}
+                                  dan {(draft.cartItems || []).length - 2} item
+                                  lainnya
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-2 pt-2">
+                            <button
+                              onClick={() => {
+                                if (loadDraft(draft.id)) {
+                                  setShowDraftPage(false);
+                                }
+                              }}
+                              className="px-3 sm:px-4 py-1.5 sm:py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-xs sm:text-sm font-semibold"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (window.confirm("Hapus draft ini?")) {
+                                  deleteDraft(draft.id);
+                                }
+                              }}
+                              className="px-3 sm:px-4 py-1.5 sm:py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-xs sm:text-sm font-semibold"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      }
 
       {/* Save Transaction Progress Modal */}
       <SaveTransactionProgressModal
