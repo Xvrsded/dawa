@@ -60,6 +60,11 @@ export default function CashierSidebar() {
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [showPasswords, setShowPasswords] = useState(false);
 
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -726,7 +731,8 @@ export default function CashierSidebar() {
                     <div className="relative flex items-center justify-center w-6">
                       <span className={`text-gray-600`}>{item.icon}</span>
                       {/* Indikator peringatan untuk Inventori (tanpa animasi kelap-kelip) */}
-                      {item.name === "Inventori" &&
+                      {isMounted &&
+                        item.name === "Inventori" &&
                         !inventoryOpen &&
                         Object.entries(stockOpnameWarnings).some(
                           ([k, v]) =>
@@ -910,7 +916,7 @@ export default function CashierSidebar() {
                 </button>
 
                 {/* Ping PO warning di pojok kanan atas sidebar Inventori */}
-                {item.name === "Inventori" && !inventoryOpen && (
+                {isMounted && item.name === "Inventori" && !inventoryOpen && (
                   <div className="pointer-events-none absolute -top-0.5 right-1 flex gap-1">
                     {hasNotSentPoWarning && (
                       <span className="h-2.5 w-2.5 rounded-full bg-green-400 shadow-sm animate-pulse" />
@@ -1076,7 +1082,7 @@ export default function CashierSidebar() {
                       </div>
 
                       {/* Ping PO warning pindah ke submenu Order Supplier List saat Inventori dibuka */}
-                      {inventoryOpen && (
+                      {isMounted && inventoryOpen && (
                         <div className="pointer-events-none absolute -top-0.5 right-1 flex gap-1">
                           {hasNotSentPoWarning && (
                             <span className="h-2.5 w-2.5 rounded-full bg-green-400 shadow-sm animate-pulse" />
