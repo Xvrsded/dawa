@@ -7115,7 +7115,26 @@ export default function POSPage() {
               {customerSelectionMode === 'choice' && !hasSelectedModeBefore && (
                 <div className="space-y-4">
                   <div className="text-center mb-6">
-                    <p className="text-gray-700 text-lg font-semibold mb-6">Pilih salah satu opsi untuk melanjutkan:</p>
+                    {/* Panduan Kasir */}
+                    <div className="text-left bg-blue-50 border-l-4 border-blue-500 p-4 mb-6 rounded-r-lg">
+                      <div className="flex items-start">
+                        <div className="flex-shrink-0">
+                          <svg className="h-5 w-5 text-blue-500 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+                          </svg>
+                        </div>
+                        <div className="ml-3">
+                          <h4 className="text-sm font-bold text-blue-800">Panduan Menawarkan Member:</h4>
+                          <div className="mt-1 text-sm text-blue-700 space-y-1">
+                            <p>1. Sapa pelanggan dengan ramah dan senyum.</p>
+                            <p>2. Tawarkan: <i>"Kak, boleh dibantu nama sama nomor WA-nya? Biar nanti ke depannya bisa dapetin info diskon sama promo spesial lho."</i></p>
+                            <p>3. Jika pelanggan <b>menolak minta dilewati</b>, tidak apa-apa. Langsung klik tombol <b>"Skip Gamau Daftar Member"</b> di bawah.</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* <p className="text-gray-700 text-lg font-semibold mb-6">Pilih salah satu opsi untuk melanjutkan:</p> */}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {/* Tambah Pelanggan Baru */}
@@ -7171,6 +7190,26 @@ export default function POSPage() {
                       className="flex-1 bg-gray-200 text-gray-700 text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors"
                     >
                       Kembali
+                    </button>
+                    <button
+                      onClick={() => {
+                        // Bypass directly to payment method
+                        setPayerName('');
+                        setPayerWhatsapp('');
+                        setWhatsappReceipt('');
+                        setSelectedCustomer(null);
+                        setPayerNameError('');
+                        setPayerWhatsappError('');
+
+                        setShowPrePaymentForm(false);
+                        setTimeout(() => {
+                          setShowPaymentModal(true);
+                          setLastPaymentStep("method");
+                        }, 150);
+                      }}
+                      className="flex-1 bg-red-600 text-white text-[15px] sm:text-[16px] font-semibold py-2 px-4 rounded-lg hover:bg-red-700 transition-colors"
+                    >
+                      Skip Gamau Daftar Member
                     </button>
                   </div>
                 </div>
