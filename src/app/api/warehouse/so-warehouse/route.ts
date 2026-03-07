@@ -367,3 +367,42 @@ export async function POST(req: NextRequest) {
   }
 }
 
+export async function DELETE(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: "Parameter id wajib diisi" },
+        { status: 400 }
+      );
+    }
+
+    const { user, error: authError } = await readAuthFromRequestPerUserAsync(req);
+    if (authError || !user) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    await query(
+      `UPDATE stock_opname_warehouse 
+       SET archived = TRUE, updated_at = NOW() 
+       WHERE id = $1`,
+      [id]
+    );
+
+    return NextResponse.json({ success: true, message: "Berhasil memindahkan laporan SO Warehouse ke Recycle Bin" });
+  } catch (error: any) {
+    console.error("[so-warehouse][DELETE] Error:", error);
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Gagal menghapus stok opname warehouse: " + (error?.message || String(error)),
+      },
+      { status: 500 }
+    );
+  }
+}
