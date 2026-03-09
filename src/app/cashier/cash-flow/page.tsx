@@ -271,7 +271,6 @@ export default function CashFlowPage() {
       return String(uploadJson.path);
     } catch (e: any) {
       console.error("Gagal mengunggah lampiran kas:", e);
-      alert(e?.message || "Gagal mengunggah lampiran kas");
       return null;
     }
   };
@@ -490,12 +489,58 @@ export default function CashFlowPage() {
       return true;
     } catch (error: any) {
       console.error("Error saving cash ledger:", error);
-      alert(error.message || `Gagal menyimpan data Kas ${transactionType} ke database`);
       if (showSaveCashModal) {
         setSaveCashStatus("error");
         setSaveCashError(String(error?.message || error));
       }
       return false;
+    }
+  };
+
+  const handleFormSubmit = async () => {
+    // Validasi input sebelum proses
+    const selectedCategory = showKasMasukModal ? selectedKasMasuk : selectedKasKeluar;
+
+    if (!selectedCategory) {
+      alert(`Harap pilih jenis kas ${showKasMasukModal ? 'masuk' : 'keluar'}.`);
+      return;
+    }
+
+    if (!amount || parseFloat(amount) <= 0) {
+      alert("Harap isi jumlah dengan nilai yang valid.");
+      return;
+    }
+
+    if (!attachedFile) {
+      alert("Harap unggah lampiran sebagai bukti.");
+      return;
+    }
+
+    // Validasi khusus untuk kas keluar
+    if (showKasKeluarModal) {
+      if (!selectedKeluarSource) {
+        alert("Harap pilih sumber dana untuk kas keluar.");
+        return;
+      }
+      if (selectedKeluarSource === "Lainnya" && !keluarSourceOther.trim()) {
+        alert("Harap isi sumber lainnya.");
+        return;
+      }
+    }
+
+    const success = await saveCashTransaction(
+      showKasMasukModal ? 'masuk' : 'keluar',
+      showKasMasukModal ? selectedKasMasuk : selectedKasKeluar,
+      amount,
+      notes,
+      attachedFile,
+      showKasKeluarModal ? selectedKeluarSource : undefined,
+      showKasKeluarModal ? keluarSourceOther : undefined
+    );
+
+    if (success) {
+      // Reset form
+      resetForm();
     }
   };
 
@@ -1095,52 +1140,7 @@ export default function CashFlowPage() {
                   Batal
                 </button>
                 <button
-                  onClick={async () => {
-                    // Validasi input sebelum proses
-                    const selectedCategory = showKasMasukModal ? selectedKasMasuk : selectedKasKeluar;
-
-                    if (!selectedCategory) {
-                      alert(`Harap pilih jenis kas ${showKasMasukModal ? 'masuk' : 'keluar'}.`);
-                      return;
-                    }
-
-                    if (!amount || parseFloat(amount) <= 0) {
-                      alert("Harap isi jumlah dengan nilai yang valid.");
-                      return;
-                    }
-
-                    if (!attachedFile) {
-                      alert("Harap unggah lampiran sebagai bukti.");
-                      return;
-                    }
-
-                    // Validasi khusus untuk kas keluar
-                    if (showKasKeluarModal) {
-                      if (!selectedKeluarSource) {
-                        alert("Harap pilih sumber dana untuk kas keluar.");
-                        return;
-                      }
-                      if (selectedKeluarSource === "Lainnya" && !keluarSourceOther.trim()) {
-                        alert("Harap isi sumber lainnya.");
-                        return;
-                      }
-                    }
-
-                    const success = await saveCashTransaction(
-                      showKasMasukModal ? 'masuk' : 'keluar',
-                      showKasMasukModal ? selectedKasMasuk : selectedKasKeluar,
-                      amount,
-                      notes,
-                      attachedFile,
-                      showKasKeluarModal ? selectedKeluarSource : undefined,
-                      showKasKeluarModal ? keluarSourceOther : undefined
-                    );
-
-                    if (success) {
-                      // Reset form
-                      resetForm();
-                    }
-                  }}
+                  onClick={handleFormSubmit}
                   className="flex-1 bg-[#1283e3] text-white py-1.5 sm:py-3 text-sm sm:text-base rounded-lg font-semibold  hover:bg-[#0f6bb8] transition-colors cursor-pointer"
                 >
                   Simpan
@@ -1158,6 +1158,7 @@ export default function CashFlowPage() {
         jenis={saveCashJenis}
         error={saveCashError}
         onClose={() => setShowSaveCashModal(false)}
+        onRetry={handleFormSubmit}
       />
 
       {/* Preview Lampiran Modal (image only) */}
