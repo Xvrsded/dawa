@@ -47,6 +47,23 @@ async function moveImageToItemUploadsFolder(imagePath: string | null | undefined
   }
 }
 
+async function itemHasSubcategoryColumn(pool: ReturnType<typeof getPool>) {
+  try {
+    const res = await pool.query(
+      `
+      SELECT 1
+      FROM information_schema.columns
+      WHERE table_name = 'item'
+        AND column_name = 'item_subcategory_id'
+      LIMIT 1
+    `
+    );
+    return (res?.rowCount ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { user, error } = await readAuthFromRequestPerUserAsync(req);
@@ -58,6 +75,8 @@ export async function GET(req: NextRequest) {
     }
 
     const pool = getPool();
+
+    const hasSubcategory = await itemHasSubcategoryColumn(pool);
 
     const searchParams = req.nextUrl.searchParams;
     const requestedWarehouseId = searchParams.get("warehouse_id");
@@ -77,20 +96,63 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const result = await pool.query(
-      `
+    const sql = hasSubcategory
+      ? `
       SELECT
         i.id AS item_id,
         i.name AS item_name,
         i.sku,
         i.description,
         i.image,
+        i.item_subcategory_id,
         COALESCE(iws.safety_stock, 0) AS safety_stock_warehouse,
         COALESCE(iws.safety_stock, 0) AS safety_stock,
         u.id AS unit_id,
         u.name AS unit_name,
         ic.id AS category_id,
         ic.name AS category_name,
+        isc.name AS subcategory_name,
+        wi.id AS warehouse_item_id,
+        wi.warehouse_id,
+        wi.base_cost,
+        wi.transfer_price,
+        wi.markup_percent,
+        -- Gunakan transfer_price sebagai harga utama jika ada, fallback ke base_cost
+        COALESCE(wi.transfer_price, wi.base_cost) AS cost_per_qty,
+        COALESCE(stock_sum.qty, 0) AS qty,
+        i.created_at,
+        i.updated_at  
+      FROM item i
+      JOIN warehouse_item wi ON wi.item_id = i.id AND wi.warehouse_id = $1
+      LEFT JOIN item_category ic ON i.item_category_id = ic.id
+      LEFT JOIN item_subcategory isc ON i.item_subcategory_id = isc.id
+      LEFT JOIN unit u ON i.unit_id = u.id
+      LEFT JOIN item_warehouse_safety_stock iws
+        ON iws.item_id = i.id AND iws.warehouse_id = $1
+      LEFT JOIN LATERAL (
+        SELECT SUM(ws.qty) AS qty
+        FROM warehouse_stock ws
+        WHERE ws.item_id = i.id
+          AND ws.warehouse_id = $1
+      ) stock_sum ON TRUE
+      WHERE COALESCE(i.archived, FALSE) = FALSE
+      ORDER BY ic.name NULLS LAST, i.name
+    `
+      : `
+      SELECT
+        i.id AS item_id,
+        i.name AS item_name,
+        i.sku,
+        i.description,
+        i.image,
+        NULL::uuid AS item_subcategory_id,
+        COALESCE(iws.safety_stock, 0) AS safety_stock_warehouse,
+        COALESCE(iws.safety_stock, 0) AS safety_stock,
+        u.id AS unit_id,
+        u.name AS unit_name,
+        ic.id AS category_id,
+        ic.name AS category_name,
+        NULL::text AS subcategory_name,
         wi.id AS warehouse_item_id,
         wi.warehouse_id,
         wi.base_cost,
@@ -115,9 +177,9 @@ export async function GET(req: NextRequest) {
       ) stock_sum ON TRUE
       WHERE COALESCE(i.archived, FALSE) = FALSE
       ORDER BY ic.name NULLS LAST, i.name
-    `,
-      [effectiveWarehouseId]
-    );
+    `;
+
+    const result = await pool.query(sql, [effectiveWarehouseId]);
 
     return NextResponse.json({
       success: true,
@@ -160,6 +222,7 @@ export async function PUT(req: Request) {
       base_cost,
       transfer_price,
       item_category_id,
+      item_subcategory_id,
       unit_id,
       warehouse_id,
     }: {
@@ -172,6 +235,7 @@ export async function PUT(req: Request) {
       base_cost?: string | number;
       transfer_price?: string | number;
       item_category_id?: string | null;
+      item_subcategory_id?: string | null;
       unit_id?: string | null;
       warehouse_id?: string | null;
     } = body || {};
@@ -194,6 +258,7 @@ export async function PUT(req: Request) {
     }
 
     const pool = getPool();
+    const hasSubcategory = await itemHasSubcategoryColumn(pool);
     const finalName = name.trim();
 
     const isUuid = (value: string) =>
@@ -254,8 +319,22 @@ export async function PUT(req: Request) {
     const rawImage = (body as any).image || null;
     const finalImage = await moveImageToItemUploadsFolder(rawImage);
 
-    const result = await pool.query(
-      `
+    const updateSql = hasSubcategory
+      ? `
+      UPDATE item
+      SET
+        name = $1,
+        sku = COALESCE($2, sku),
+        description = COALESCE($3, description),
+        image = COALESCE($4, image),
+        item_category_id = COALESCE($5, item_category_id),
+        item_subcategory_id = COALESCE($6, item_subcategory_id),
+        unit_id = COALESCE($7, unit_id),
+        updated_at = NOW()
+      WHERE id = $8
+      RETURNING id, name, sku, description, image, item_category_id, item_subcategory_id, unit_id, created_at, updated_at
+    `
+      : `
       UPDATE item
       SET
         name = $1,
@@ -267,17 +346,30 @@ export async function PUT(req: Request) {
         updated_at = NOW()
       WHERE id = $7
       RETURNING id, name, sku, description, image, item_category_id, unit_id, created_at, updated_at
-    `,
-      [
-        finalName,
-        finalSku,
-        description ?? null,
-        finalImage,
-        item_category_id || null,
-        unit_id || null,
-        effectiveItemId,
-      ]
-    );
+    `;
+
+    const updateParams = hasSubcategory
+      ? [
+          finalName,
+          finalSku,
+          description ?? null,
+          finalImage,
+          item_category_id || null,
+          item_subcategory_id || null,
+          unit_id || null,
+          effectiveItemId,
+        ]
+      : [
+          finalName,
+          finalSku,
+          description ?? null,
+          finalImage,
+          item_category_id || null,
+          unit_id || null,
+          effectiveItemId,
+        ];
+
+    const result = await pool.query(updateSql, updateParams);
 
     if (result.rowCount === 0) {
       return NextResponse.json(
@@ -496,6 +588,7 @@ export async function POST(req: Request) {
       base_cost,
       transfer_price,
       item_category_id,
+      item_subcategory_id,
       unit_id,
       warehouse_id,
     }: {
@@ -508,6 +601,7 @@ export async function POST(req: Request) {
       base_cost?: string | number;
       transfer_price?: string | number;
       item_category_id?: string | null;
+      item_subcategory_id?: string | null;
       unit_id?: string | null;
       warehouse_id?: string | null;
     } = body || {};
@@ -523,6 +617,7 @@ export async function POST(req: Request) {
     }
 
     const pool = getPool();
+    const hasSubcategory = await itemHasSubcategoryColumn(pool);
 
     const finalName = name.trim();
     const dupNameCheck = await pool.query(
@@ -587,21 +682,38 @@ export async function POST(req: Request) {
 
     const finalImage = await moveImageToItemUploadsFolder(image || null);
 
-    const result = await pool.query(
-      `
+    const insertSql = hasSubcategory
+      ? `
+      INSERT INTO item (name, sku, description, image, item_category_id, item_subcategory_id, unit_id)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      RETURNING id, name, sku, description, image, item_category_id, item_subcategory_id, unit_id, created_at, updated_at
+    `
+      : `
       INSERT INTO item (name, sku, description, image, item_category_id, unit_id)
       VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING id, name, sku, description, image, item_category_id, unit_id, created_at, updated_at
-    `,
-      [
-        finalName,
-        finalSku,
-        description || null,
-        finalImage,
-        item_category_id || null,
-        unit_id || null,
-      ]
-    );
+    `;
+
+    const insertParams = hasSubcategory
+      ? [
+          finalName,
+          finalSku,
+          description || null,
+          finalImage,
+          item_category_id || null,
+          item_subcategory_id || null,
+          unit_id || null,
+        ]
+      : [
+          finalName,
+          finalSku,
+          description || null,
+          finalImage,
+          item_category_id || null,
+          unit_id || null,
+        ];
+
+    const result = await pool.query(insertSql, insertParams);
 
     const createdItem = result.rows[0];
 

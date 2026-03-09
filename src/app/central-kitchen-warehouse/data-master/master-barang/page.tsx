@@ -27,6 +27,8 @@ export default function MasterBarangPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [kategoriList, setKategoriList] = useState<any[]>([]);
   const [kategoriId, setKategoriId] = useState<string>("");
+  const [subkategoriList, setSubkategoriList] = useState<any[]>([]);
+  const [subkategoriId, setSubkategoriId] = useState<string>("");
   const [unitList, setUnitList] = useState<any[]>([]);
   const [unitName, setUnitName] = useState<string>("");
   const [isUnitModalOpen, setIsUnitModalOpen] = useState(false);
@@ -54,6 +56,7 @@ export default function MasterBarangPage() {
     satuan: true,
     harga: true,
     kategori: true,
+    subkategori: true,
     stok: true,
     stokAman: true,
     keterangan: true,
@@ -87,6 +90,7 @@ export default function MasterBarangPage() {
     satuan: true,
     harga: true,
     kategori: true,
+    subkategori: true,
     barangMasuk: true,
     barangKeluar: true,
     stokAkhir: true,
@@ -137,6 +141,7 @@ export default function MasterBarangPage() {
     | "hargaJual"
     | "hargaBeli"
     | "kategori"
+    | "subkategori"
     | "stok"
     | "stokAman"
     | "status"
@@ -148,6 +153,11 @@ export default function MasterBarangPage() {
     "none"
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const [filterKategoriId, setFilterKategoriId] = useState<string>("");
+  const [filterSubkategoriId, setFilterSubkategoriId] = useState<string>("");
+  const [filterStatus, setFilterStatus] = useState<"" | "aman" | "tidak_aman">(
+    ""
+  );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showBulkConfirm, setShowBulkConfirm] = useState(false);
 
@@ -191,6 +201,7 @@ export default function MasterBarangPage() {
     setDeskripsi("");
     setGambarFile(null);
     setKategoriId("");
+    setSubkategoriId("");
     setUnitName("");
     setIsEditMode(false);
     setEditingItemId(null);
@@ -1026,9 +1037,29 @@ export default function MasterBarangPage() {
     }
   };
 
+  const fetchSubcategories = async () => {
+    try {
+      const res = await fetch("/api/warehouse/item-subcategory");
+      if (!res.ok) {
+        setSubkategoriList([]);
+        return;
+      }
+      const json = await res.json().catch(() => null);
+      if (json?.success && Array.isArray(json.data)) {
+        setSubkategoriList(json.data);
+      } else {
+        setSubkategoriList([]);
+      }
+    } catch (err) {
+      console.error("Error fetching item subcategories:", err);
+      setSubkategoriList([]);
+    }
+  };
+
   useEffect(() => {
     fetchItems();
     fetchCategories();
+    fetchSubcategories();
     fetchUnits();
   }, [activeWarehouseId, warehouseId]);
 
@@ -1040,6 +1071,7 @@ export default function MasterBarangPage() {
       | "hargaJual"
       | "hargaBeli"
       | "kategori"
+      | "subkategori"
       | "stok"
       | "stokAman"
       | "status"
@@ -1081,6 +1113,7 @@ export default function MasterBarangPage() {
       | "hargaJual"
       | "hargaBeli"
       | "kategori"
+      | "subkategori"
       | "stok"
       | "stokAman"
       | "status"
@@ -1100,16 +1133,54 @@ export default function MasterBarangPage() {
   };
 
   const filteredItems = items.filter((item) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    const kode = normalizeSkuForDisplay(item.sku || "").toLowerCase();
-    const nama = (item.item_name || item.name || "").toLowerCase();
-    const kategori = (item.category_name || "").toLowerCase();
-    return (
-      kode.includes(q) ||
-      nama.includes(q) ||
-      kategori.includes(q)
-    );
+    const q = searchQuery.trim().toLowerCase();
+
+    // 1) Search text (kode/nama/kategori/subkategori)
+    if (q) {
+      const kode = normalizeSkuForDisplay(item.sku || "").toLowerCase();
+      const nama = (item.item_name || item.name || "").toLowerCase();
+      const kategori = (item.category_name || "").toLowerCase();
+      const subkategori = (item.subcategory_name || "").toLowerCase();
+      const ok =
+        kode.includes(q) ||
+        nama.includes(q) ||
+        kategori.includes(q) ||
+        subkategori.includes(q);
+      if (!ok) return false;
+    }
+
+    // 2) Filter kategori/subkategori berdasarkan ID
+    if (filterKategoriId) {
+      const itemCatId = item.category_id !== undefined && item.category_id !== null
+        ? String(item.category_id)
+        : "";
+      if (itemCatId !== filterKategoriId) return false;
+    }
+
+    if (filterSubkategoriId) {
+      const itemSubId = item.item_subcategory_id !== undefined && item.item_subcategory_id !== null
+        ? String(item.item_subcategory_id)
+        : "";
+      if (itemSubId !== filterSubkategoriId) return false;
+    }
+
+    // 3) Filter status mengikuti logic pewarnaan tabel
+    if (filterStatus) {
+      const qtyVal = Number(item.qty ?? 0);
+      const safeVal = Number(item.safety_stock ?? 0);
+      const hasSafeStock = Number.isFinite(safeVal) && safeVal > 0;
+      const isLowStock = hasSafeStock ? qtyVal <= safeVal : false;
+
+      if (filterStatus === "aman") {
+        if (!hasSafeStock) return false;
+        if (isLowStock) return false;
+      } else if (filterStatus === "tidak_aman") {
+        if (!hasSafeStock) return false;
+        if (!isLowStock) return false;
+      }
+    }
+
+    return true;
   });
 
   const sortedItems = [...filteredItems].sort((a, b) => {
@@ -1148,6 +1219,9 @@ export default function MasterBarangPage() {
     } else if (sortField === "kategori") {
       aVal = a.category_name || "";
       bVal = b.category_name || "";
+    } else if (sortField === "subkategori") {
+      aVal = a.subcategory_name || "";
+      bVal = b.subcategory_name || "";
     } else if (sortField === "stok") {
       aVal = a.qty ?? 0;
       bVal = b.qty ?? 0;
@@ -1399,6 +1473,7 @@ export default function MasterBarangPage() {
           Satuan: item.unit_name || "",
           Harga: price,
           Kategori: item.category_name || "",
+          Subkategori: item.subcategory_name || "",
           Stok: item.qty ?? 0,
           "Stok Aman": item.safety_stock ?? 0,
           Keterangan: item.description || "",
@@ -1414,6 +1489,7 @@ export default function MasterBarangPage() {
       "Satuan",
       "Harga",
       "Kategori",
+      "Subkategori",
       "Stok",
       "Stok Aman",
       "Keterangan",
@@ -1428,6 +1504,7 @@ export default function MasterBarangPage() {
       if (h === "Stok") return selectedCols.stok;
       if (h === "Stok Aman") return selectedCols.stokAman;
       if (h === "Kategori") return selectedCols.kategori;
+      if (h === "Subkategori") return selectedCols.subkategori;
       if (h === "Keterangan") return selectedCols.keterangan;
       if (h === "Dibuat") return true;
       return true;
@@ -1743,6 +1820,7 @@ export default function MasterBarangPage() {
           Satuan: item.unit_name || "",
           Harga: price,
           Kategori: item.category_name || "",
+          Subkategori: item.subcategory_name || "",
           "Barang Masuk": barangMasuk,
           "Barang Keluar": barangKeluar,
           "Stok Akhir": stokAkhir,
@@ -1838,6 +1916,7 @@ export default function MasterBarangPage() {
         "Satuan",
         "Harga",
         "Kategori",
+        "Subkategori",
         "Barang Masuk",
         "Barang Keluar",
         "Stok Akhir",
@@ -1846,7 +1925,6 @@ export default function MasterBarangPage() {
       ];
 
       const headers = headersOrder.filter((h) => {
-        if (h === "Kode Barang") return selectedCols.kode;
         if (h === "Nama Barang") return selectedCols.nama;
         if (h === "Satuan") return selectedCols.satuan;
         if (h === "Harga") return selectedCols.harga;
@@ -1855,6 +1933,7 @@ export default function MasterBarangPage() {
         if (h === "Stok Akhir") return selectedCols.stokAkhir;
         if (h === "Stok Aman") return selectedCols.stokAman;
         if (h === "Kategori") return selectedCols.kategori;
+        if (h === "Subkategori") return selectedCols.subkategori;
         if (h === "Keterangan") return selectedCols.keterangan;
         return true;
       });
@@ -2083,6 +2162,7 @@ export default function MasterBarangPage() {
           window.alert("Kategori wajib dipilih");
           return;
         }
+        // Subkategori tidak wajib, tapi jika dipilih harus valid UUID (opsional - biarkan backend menerima null)
         const safetyNumber = Number(safetyStock || 0);
         if (!safetyStock || Number.isNaN(safetyNumber)) {
           window.alert("Stok aman wajib diisi");
@@ -2163,6 +2243,7 @@ export default function MasterBarangPage() {
         transfer_price: hargaJual || null,
         base_cost: hargaBeli || null,
         item_category_id: kategoriId || null,
+        item_subcategory_id: subkategoriId || null,
         unit_id: mappedUnitId,
         warehouse_id: effectiveWarehouseId || null,
       };
@@ -2245,6 +2326,11 @@ export default function MasterBarangPage() {
     setKategoriId(
       item.category_id !== undefined && item.category_id !== null
         ? String(item.category_id)
+        : ""
+    );
+    setSubkategoriId(
+      item.item_subcategory_id !== undefined && item.item_subcategory_id !== null
+        ? String(item.item_subcategory_id)
         : ""
     );
     setUnitName(item.unit_name || "");
@@ -2530,6 +2616,61 @@ export default function MasterBarangPage() {
             </div>
           </div>
 
+          <div className="flex items-center gap-2 flex-wrap justify-start sm:justify-end">
+            <select
+              value={filterKategoriId}
+              onChange={(e) => {
+                const next = e.target.value;
+                setFilterKategoriId(next);
+                // reset subkategori kalau kategori berubah (agar tidak mismatch)
+                setFilterSubkategoriId("");
+              }}
+              className="h-10 rounded-lg border border-gray-300 bg-white px-3 text-xs sm:text-sm text-gray-900"
+            >
+              <option value="">Semua Kategori</option>
+              {kategoriList
+                .filter((kat: any) => kat && (kat.id !== undefined && kat.id !== null))
+                .map((kat: any) => (
+                  <option key={String(kat.id)} value={String(kat.id)}>
+                    {kat.name || "(Tanpa nama)"}
+                  </option>
+                ))}
+            </select>
+
+            <select
+              value={filterSubkategoriId}
+              onChange={(e) => setFilterSubkategoriId(e.target.value)}
+              className="h-10 rounded-lg border border-gray-300 bg-white px-3 text-xs sm:text-sm text-gray-900"
+            >
+              <option value="">Semua Subkategori</option>
+              {subkategoriList
+                .filter((sub: any) => {
+                  if (!sub) return false;
+                  if (sub.id === undefined || sub.id === null) return false;
+                  // Jika struktur subkategori punya item_category_id, filter mengikuti kategori.
+                  // Jika tidak ada field tsb, tampilkan semua.
+                  if (!filterKategoriId) return true;
+                  if (sub.item_category_id === undefined || sub.item_category_id === null) return true;
+                  return String(sub.item_category_id) === String(filterKategoriId);
+                })
+                .map((sub: any) => (
+                  <option key={String(sub.id)} value={String(sub.id)}>
+                    {sub.name || "(Tanpa nama)"}
+                  </option>
+                ))}
+            </select>
+
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value as "" | "aman" | "tidak_aman")}
+              className="h-10 rounded-lg border border-gray-300 bg-white px-3 text-xs sm:text-sm text-gray-900"
+            >
+              <option value="">Pilih Status</option>
+              <option value="aman">Aman</option>
+              <option value="tidak_aman">Tidak Aman</option>
+            </select>
+          </div>
+
           <div className="flex items-center gap-2 justify-start sm:justify-end">
             <button
               type="button"
@@ -2625,6 +2766,16 @@ export default function MasterBarangPage() {
                     >
                       <span>Kategori</span>
                       <span className="text-[10px]">{getSortIcon("kategori")}</span>
+                    </button>
+                  </th>
+                  <th className="px-3 py-2 whitespace-nowrap font-medium text-center hidden md:table-cell">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("subkategori")}
+                      className="inline-flex items-center gap-1"
+                    >
+                      <span>Subkategori</span>
+                      <span className="text-[10px]">{getSortIcon("subkategori")}</span>
                     </button>
                   </th>
                   <th className="px-3 py-2 whitespace-nowrap font-medium text-center hidden md:table-cell">
@@ -2729,6 +2880,9 @@ export default function MasterBarangPage() {
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap text-gray-800 text-xs sm:text-sm text-center hidden md:table-cell">
                         {item.category_name || "-"}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-gray-800 text-xs sm:text-sm text-center hidden md:table-cell">
+                        {item.subcategory_name || "-"}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap text-gray-800 text-xs sm:text-sm text-center hidden md:table-cell">
                         {item.qty ?? 0}
@@ -3013,6 +3167,24 @@ export default function MasterBarangPage() {
 
               <div className="space-y-1">
                 <label className="block text-gray-700 text-xs sm:text-sm">
+                  Subkategori
+                </label>
+                <select
+                  value={subkategoriId}
+                  onChange={(e) => setSubkategoriId(e.target.value)}
+                  className="w-full rounded-md border px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                >
+                  <option value="">Pilih subkategori</option>
+                  {subkategoriList.map((sub: any) => (
+                    <option key={sub.id} value={sub.id}>
+                      {sub.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-gray-700 text-xs sm:text-sm">
                   Stok Aman
                 </label>
                 <input
@@ -3210,6 +3382,10 @@ export default function MasterBarangPage() {
               <div>
                 <span className="font-semibold">Kategori: </span>
                 <span>{detailItem.category_name || "-"}</span>
+              </div>
+              <div>
+                <span className="font-semibold">Subkategori: </span>
+                <span>{detailItem.subcategory_name || "-"}</span>
               </div>
               <div>
                 <span className="font-semibold">Stok: </span>
@@ -3521,12 +3697,12 @@ export default function MasterBarangPage() {
                         if (exportType === "jadi") {
                           setExportColumnsJadi({
                             kode: true, nama: true, satuan: true, harga: true,
-                            kategori: true, stok: true, stokAman: true, keterangan: true,
+                            kategori: true, subkategori: true, stok: true, stokAman: true, keterangan: true,
                           });
                         } else {
                           setExportColumnsMentah({
                             kode: true, nama: true, satuan: true, harga: true,
-                            kategori: true, barangMasuk: true, barangKeluar: true, stokAkhir: true, stokAman: true, keterangan: true,
+                            kategori: true, subkategori: true, barangMasuk: true, barangKeluar: true, stokAkhir: true, stokAman: true, keterangan: true,
                           });
                         }
                       }}
@@ -3540,12 +3716,12 @@ export default function MasterBarangPage() {
                         if (exportType === "jadi") {
                           setExportColumnsJadi({
                             kode: true, nama: false, satuan: false, harga: false,
-                            kategori: false, stok: false, stokAman: false, keterangan: false,
+                            kategori: false, subkategori: false, stok: false, stokAman: false, keterangan: false,
                           });
                         } else {
                           setExportColumnsMentah({
                             kode: true, nama: true, satuan: true, harga: true,
-                            kategori: true, barangMasuk: true, barangKeluar: true, stokAkhir: true, stokAman: true, keterangan: true,
+                            kategori: true, subkategori: true, barangMasuk: true, barangKeluar: true, stokAkhir: true, stokAman: true, keterangan: true,
                           });
                         }
                       }}
@@ -3567,6 +3743,7 @@ export default function MasterBarangPage() {
                         { id: 'satuan', label: 'Satuan', hasPills: true },
                         { id: 'harga', label: 'Harga Barang', hasRange: true, rangeKey: 'harga' },
                         { id: 'kategori', label: 'Kategori' },
+                        { id: 'subkategori', label: 'Subkategori' },
                         { id: 'stok', label: 'Stok', hasRange: true, rangeKey: 'stok' },
                         { id: 'stokAman', label: 'Stok Aman', hasRange: true, rangeKey: 'stokAman' },
                         { id: 'keterangan', label: 'Keterangan' },
@@ -3577,6 +3754,7 @@ export default function MasterBarangPage() {
                         { id: 'satuan', label: 'Satuan', hasPills: true },
                         { id: 'modal', label: 'Harga Modal', hasRange: true, rangeKey: 'modal' },
                         { id: 'kategori', label: 'Kategori' },
+                        { id: 'subkategori', label: 'Subkategori' },
                         { id: 'stok', label: 'Stok', hasRange: true, rangeKey: 'stok' },
                         { id: 'stokAman', label: 'Stok Aman', hasRange: true, rangeKey: 'stokAman' },
                         { id: 'keterangan', label: 'Keterangan' },
