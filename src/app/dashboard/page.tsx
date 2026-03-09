@@ -173,7 +173,7 @@ export default function DashboardPage() {
   >("week");
 
   // ─── Selisih Bahan ───
-  type UsageRow = { item_name: string; unit_name: string | null; x1: number; x2: number; selisih: number; status: string; outlet_name: string };
+  type UsageRow = { item_name: string; unit_name: string | null; x1: number; x2: number; selisih: number; status: string; outlet_name: string; opname_date: string | null };
   const [usageRows, setUsageRows] = useState<UsageRow[]>([]);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState<string | null>(null);
@@ -185,6 +185,9 @@ export default function DashboardPage() {
   const outletDropdownRef = useRef<HTMLDivElement>(null);
   const [usageMonth, setUsageMonth] = useState(() => new Date().toISOString().slice(0, 7)); // Default: bulan ini
   const [usageWeek, setUsageWeek] = useState("last"); // Default: Akhir bulan (last)
+  const [usageOpnameType, setUsageOpnameType] = useState("bahan_baku"); // Default: semua tipe bahan baku
+  const [usageCurrentPage, setUsageCurrentPage] = useState(1);
+  const [usageTotalPages, setUsageTotalPages] = useState(1);
 
   const [dashboardMetrics, setDashboardMetrics] = useState<{
     omzetHariIni: number;
@@ -214,7 +217,7 @@ export default function DashboardPage() {
       [`Outlet: ${outletName}`],
       [`Tanggal Export: ${now}`],
       [],
-      ["Outlet", "Bahan Baku", "Satuan", "X1 (Est. Pemakaian Berdasarkan Formula)", "X2 (Sisa Stok Estimasi)", "Selisih (X1 - X2)", "Status"],
+      ["Outlet", "Bahan Baku", "Satuan", "X1 (Sisa Stok Sistem)", "X2 (Stok Opname)", "Selisih (X1 - X2)", "Status"],
     ];
     const dataRows = usageRows.map((r) => [
       r.outlet_name, r.item_name, r.unit_name || "",
@@ -570,7 +573,7 @@ export default function DashboardPage() {
       try {
         const params = new URLSearchParams();
         params.append("outlet_id", outletId);
-        params.append("opname_type", "bahan_baku");
+        params.append("opname_type", usageOpnameType);
         if (usageMonth) params.append("month", usageMonth);
         if (usageWeek) params.append("week", usageWeek);
         
@@ -581,6 +584,7 @@ export default function DashboardPage() {
         const itemsData: any[] = Array.isArray(data.warehouse_items) ? data.warehouse_items : [];
         if (!itemsData.length) return [];
         const resolvedName = outletName || data.latest_opname?.outlet_name || outletId;
+        const resolvedOpnameDate = data.latest_opname?.opname_date || null;
         return itemsData.map((wi: any) => {
           // X1 = Stok Sistem (Catatan komputer sebelum dihitung fisik, terkunci di saat report opname dibuat)
           const x1 = Math.max(0, Number(wi.opname_stock_qty) || 0);
@@ -588,17 +592,18 @@ export default function DashboardPage() {
           // X2 = Stok Fisik (Barang nyata yang dihitung karyawan saat opname)
           const x2 = Math.max(0, (Number(wi.actual_opname_qty) || 0) - (Number(wi.damaged) || 0));
           
-          // Selisih = X2 - X1 (Fisik kurangi Sistem. Jika minus berarti barang hilang/bocor)
-          const selisih = x2 - x1;
+          // Selisih = X1 - X2
+          const selisih = x1 - x2;
           
           return {
             outlet_name: resolvedName,
+            opname_date: resolvedOpnameDate,
             item_name: (wi.item_name as string) || "-",
             unit_name: (wi.unit_name as string) || null,
             x1, x2, selisih,
-            status: selisih === 0 ? "Normal" : "Upnormal",
+            status: !resolvedOpnameDate ? "Belum SO" : (selisih === 0 ? "Normal" : "Upnormal"),
           };
-        });
+        }).filter((row) => !(row.x1 === 0 && row.x2 === 0));
       } catch {
         return [];
       }
@@ -630,15 +635,22 @@ export default function DashboardPage() {
         }
 
         if (!targetOutlets.length) {
-          if (!cancelled) { setUsageRows([]); setUsageLoading(false); }
+          if (!cancelled) { setUsageRows([]); setUsageLoading(false); setUsageTotalPages(1); }
           return;
         }
 
-        // Batch 5 outlet — kumpulkan semua, render 1x di akhir
+        const ITEMS_PER_PAGE = 3;
+        const totalP = Math.ceil(targetOutlets.length / ITEMS_PER_PAGE);
+        if (!cancelled) setUsageTotalPages(totalP);
+
+        // Batch proses hanya pada halaman yang sedang aktif. Render 1x di akhir.
+        const startIdx = (usageCurrentPage - 1) * ITEMS_PER_PAGE;
+        const pageOutlets = targetOutlets.slice(startIdx, startIdx + ITEMS_PER_PAGE);
         const allRows: UsageRow[] = [];
-        for (let i = 0; i < targetOutlets.length; i += BATCH_SIZE) {
+        
+        for (let i = 0; i < pageOutlets.length; i += BATCH_SIZE) {
           if (cancelled) return;
-          const batch = targetOutlets.slice(i, i + BATCH_SIZE);
+          const batch = pageOutlets.slice(i, i + BATCH_SIZE);
           const results = await Promise.all(batch.map(processOutlet));
           for (const r of results) allRows.push(...r);
         }
@@ -657,7 +669,12 @@ export default function DashboardPage() {
 
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPage, selectedOutletIds, usageMonth, usageWeek]);
+  }, [currentPage, selectedOutletIds, usageMonth, usageWeek, usageOpnameType, usageCurrentPage]);
+
+  // Reset pagination saat filter berganti
+  useEffect(() => {
+    setUsageCurrentPage(1);
+  }, [selectedOutletIds, usageMonth, usageWeek, usageOpnameType]);
 
   // Load high-level dashboard metrics (omzet hari ini, cabang teramai, dsb.)
   useEffect(() => {
@@ -1999,10 +2016,11 @@ export default function DashboardPage() {
                 }
 
                 return (
-                  <div className="mt-2 overflow-x-auto">
-                    <table className="min-w-full text-xs sm:text-sm border border-[#e5e7eb] rounded-lg overflow-hidden">
-                      <thead className="bg-[#f8fafc] text-[#1e293b]">
-                        <tr>
+                  <>
+                    <div className="mt-2 overflow-x-auto">
+                      <table className="min-w-full text-xs sm:text-sm border border-[#e5e7eb] rounded-lg overflow-hidden">
+                        <thead className="bg-[#f8fafc] text-[#1e293b]">
+                          <tr>
                           <th className="px-3 py-2 text-left font-semibold border-b align-top">
                             <div className="flex flex-col gap-1.5 h-full">
                               <span>Outlet</span>
@@ -2033,23 +2051,34 @@ export default function DashboardPage() {
                                 <span>X2</span>
                                 <span className="text-[10px] text-[#6b7280] font-normal">Stock Opname Mingguan</span>
                               </div>
-                              <select
-                                value={usageWeek}
-                                onChange={(e) => setUsageWeek(e.target.value)}
-                                className="border border-[#d1d5db] bg-white rounded px-1.5 py-0.5 text-[10px] font-normal text-[#475569] hover:border-[#3b82f6] outline-none cursor-pointer max-w-[120px]"
-                              >
-                                <option value="1">Minggu 1 (Tgl 1-7)</option>
-                                <option value="2">Minggu 2 (Tgl 8-14)</option>
-                                <option value="3">Minggu 3 (Tgl 15-21)</option>
-                                <option value="4">Minggu 4 (Tgl 22+)</option>
-                                <option value="last">Opname Akhir Bulan</option>
-                              </select>
+                              <div className="flex flex-col items-end gap-1 w-full max-w-[120px]">
+                                <select
+                                  value={usageOpnameType}
+                                  onChange={(e) => setUsageOpnameType(e.target.value)}
+                                  className="border border-[#d1d5db] w-full bg-white rounded px-1.5 py-0.5 text-[10px] font-normal text-[#475569] hover:border-[#3b82f6] outline-none cursor-pointer"
+                                >
+                                  <option value="bahan_baku">Semua SO (BB)</option>
+                                  <option value="besar_rutin">SO Rutin</option>
+                                  <option value="besar_khusus">SO Khusus (BB only)</option>
+                                </select>
+                                <select
+                                  value={usageWeek}
+                                  onChange={(e) => setUsageWeek(e.target.value)}
+                                  className="border border-[#d1d5db] w-full bg-white rounded px-1.5 py-0.5 text-[10px] font-normal text-[#475569] hover:border-[#3b82f6] outline-none cursor-pointer"
+                                >
+                                  <option value="1">Minggu 1</option>
+                                  <option value="2">Minggu 2</option>
+                                  <option value="3">Minggu 3</option>
+                                  <option value="4">Minggu 4</option>
+                                  <option value="last">Opname Terakhir (Bulan Ini)</option>
+                                </select>
+                              </div>
                             </div>
                           </th>
                           <th className="px-3 py-2 text-right font-semibold border-b align-top">
                             <div className="flex flex-col items-end justify-between gap-1.5 h-full">
                               <span>Selisih</span>
-                              <span className="text-[10px] font-normal text-[#94a3b8] py-0.5">(X2 &minus; X1)</span>
+                              <span className="text-[10px] font-normal text-[#94a3b8] py-0.5">(X1 &minus; X2)</span>
                             </div>
                           </th>
                           <th className="px-3 py-2 text-center font-semibold border-b align-top">
@@ -2063,9 +2092,9 @@ export default function DashboardPage() {
                         {usageRows.map((row, idx) => {
                           const colorClass =
                             row.selisih === 0 ? "text-green-600"
-                            : row.selisih > 0 ? "text-amber-600" // Lebih dari catatan sistem?
-                            : "text-red-600"; // Minus = Bocor!
-                          const isNormal = row.selisih >= 0;
+                            : row.selisih > 0 ? "text-red-600"     // Sistem > Fisik => Minus/Bocor
+                            : "text-amber-600";                    // Fisik > Sistem => Lebih
+                          const isNormal = row.selisih <= 0; // Wait, actually isNormal was just used previously if needed. Let's keep it clean.
                           const span = rowspanMap.get(idx);
                           const isFirstInGroup = span !== undefined;
 
@@ -2076,37 +2105,69 @@ export default function DashboardPage() {
                                   rowSpan={span}
                                   className="px-3 py-1.5 border-b align-top text-[#374151] font-medium bg-[#f8fafc] border-r border-[#e5e7eb] min-w-[120px]"
                                 >
-                                  {row.outlet_name || "—"}
+                                  <div className="font-semibold">{row.outlet_name || "—"}</div>
+                                  {row.opname_date && (
+                                    <div className="text-[10px] text-gray-500 font-normal mt-1 flex flex-col items-start leading-tight">
+                                      <span>Tanggal SO:</span>
+                                      <span>{new Date(row.opname_date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                                    </div>
+                                  )}
+                                  {!row.opname_date && (
+                                    <div className="text-[10px] text-gray-500 font-normal mt-1 italic">
+                                      Belum ada SO
+                                    </div>
+                                  )}
                                 </td>
                               )}
-                              <td className="px-3 py-1.5 border-b align-middle">
-                                <div className="flex items-center gap-1.5">
-                                  <span>{row.item_name}</span>
-                                  {row.unit_name && (
-                                    <span className="text-[10px] sm:text-xs text-[#64748b]">({row.unit_name})</span>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="px-3 py-1.5 border-b text-right align-middle">
-                                {row.x1.toLocaleString("id-ID", { maximumFractionDigits: 3 })}
-                              </td>
-                              <td className="px-3 py-1.5 border-b text-right align-middle">
-                                {row.x2.toLocaleString("id-ID", { maximumFractionDigits: 3 })}
-                              </td>
-                              <td className={`px-3 py-1.5 border-b text-right align-middle font-medium ${colorClass}`}>
-                                {row.selisih > 0 ? "+" : ""}{row.selisih.toLocaleString("id-ID", { maximumFractionDigits: 3 })}
-                              </td>
-                              <td className="px-3 py-1.5 border-b text-center align-middle">
-                                  <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                                    row.selisih === 0
-                                      ? "bg-green-50 text-green-700 border border-green-200"
-                                      : row.selisih > 0
-                                      ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                      : "bg-red-50 text-red-700 border border-red-200"
-                                  }`}>
-                                    {row.selisih === 0 ? "Normal" : "Upnormal"}
-                                  </span>
-                              </td>
+                              {!row.opname_date ? (
+                                isFirstInGroup && (
+                                  <td colSpan={5} className="px-3 py-10 border-b text-center align-middle bg-slate-50 relative overflow-hidden">
+                                    <div className="flex justify-center items-center">
+                                      <span className="text-slate-400 italic text-sm font-semibold tracking-wide">
+                                        Data Stok Bahan Baku tidak tersedia (Belum ada aktivitas SO)
+                                      </span>
+                                    </div>
+                                  </td>
+                                )
+                              ) : (
+                                <>
+                                  <td className="px-3 py-1.5 border-b align-middle">
+                                    <div className="flex items-center gap-1.5">
+                                      <span>{row.item_name}</span>
+                                      {row.unit_name && (
+                                        <span className="text-[10px] sm:text-xs text-[#64748b]">({row.unit_name})</span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="px-3 py-1.5 border-b text-right align-middle">
+                                    {row.x1 === 0 ? (
+                                      <div className="flex flex-col items-end">
+                                        <span>0</span>
+                                        <span className="text-[9px] text-red-500 italic leading-none mt-0.5">Habis</span>
+                                      </div>
+                                    ) : (
+                                      row.x1.toLocaleString("id-ID", { maximumFractionDigits: 3 })
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-1.5 border-b text-right align-middle">
+                                    {row.x2.toLocaleString("id-ID", { maximumFractionDigits: 3 })}
+                                  </td>
+                                  <td className={`px-3 py-1.5 border-b text-right align-middle font-medium ${colorClass}`}>
+                                    {row.selisih > 0 ? "+" : ""}{row.selisih.toLocaleString("id-ID", { maximumFractionDigits: 3 })}
+                                  </td>
+                                  <td className="px-3 py-1.5 border-b text-center align-middle">
+                                      <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                                        row.selisih === 0
+                                          ? "bg-green-50 text-green-700 border border-green-200"
+                                          : row.selisih > 0
+                                          ? "bg-red-50 text-red-700 border border-red-200"
+                                          : "bg-amber-50 text-amber-700 border border-amber-200"
+                                      }`}>
+                                        {row.status}
+                                      </span>
+                                  </td>
+                                </>
+                              )}
                             </tr>
                           );
                         })}
@@ -2120,6 +2181,29 @@ export default function DashboardPage() {
                       </tbody>
                     </table>
                   </div>
+
+                  {usageTotalPages > 1 && (
+                    <div className="flex justify-center items-center gap-4 mt-6 mb-2">
+                      <button
+                        onClick={() => setUsageCurrentPage((p) => Math.max(1, p - 1))}
+                        disabled={usageCurrentPage === 1}
+                        className="px-4 py-1.5 border border-[#e5e7eb] rounded-lg text-xs font-semibold text-[#475569] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#f8fafc] transition-colors"
+                      >
+                        ← Sebelumnya
+                      </button>
+                      <span className="text-xs text-[#64748b] bg-[#f1f5f9] px-3 py-1 rounded-full font-medium">
+                        Halaman {usageCurrentPage} dari {usageTotalPages}
+                      </span>
+                      <button
+                        onClick={() => setUsageCurrentPage((p) => Math.min(usageTotalPages, p + 1))}
+                        disabled={usageCurrentPage === usageTotalPages}
+                        className="px-4 py-1.5 border border-[#e5e7eb] rounded-lg text-xs font-semibold text-[#475569] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#f8fafc] transition-colors"
+                      >
+                        Berikutnya →
+                      </button>
+                    </div>
+                  )}
+                  </>
                 );
               })()}
             </div>
