@@ -923,55 +923,57 @@ export default function TransactionPage() {
       <div className="text-xl font-semibold text-[#1d2430] mb-2">Transaksi Outlet</div>
 
       <div className="bg-white rounded-xl border border-[#e6eef7] p-5 mb-4 shadow-sm relative z-40">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
-          {/* Search */}
-          <div className="lg:col-span-3">
-            <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Pencarian</label>
-            <div className="h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] flex items-center gap-2 focus-within:ring-2 focus-within:ring-[#1283e3]/20 focus-within:border-[#1283e3] transition-all">
-              <span className="text-[#94a3b8]">🔍</span>
-              <input
-                placeholder="Cari No. Order / Keterangan / Outlet"
-                className="bg-transparent outline-none flex-1 h-full text-sm text-[#1e293b] placeholder:text-[#94a3b8]"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onFocus={() => setIsSearchFocused(true)}
-                onBlur={() => setIsSearchFocused(false)}
-              />
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Search */}
+            <div>
+              <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Pencarian</label>
+              <div className="h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] flex items-center gap-2 focus-within:ring-2 focus-within:ring-[#1283e3]/20 focus-within:border-[#1283e3] transition-all">
+                <span className="text-[#94a3b8]">🔍</span>
+                <input
+                  placeholder="Cari No. Order / Keterangan / Outlet"
+                  className="bg-transparent outline-none flex-1 h-full text-sm text-[#1e293b] placeholder:text-[#94a3b8]"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onFocus={() => setIsSearchFocused(true)}
+                  onBlur={() => setIsSearchFocused(false)}
+                />
+              </div>
             </div>
-          </div>
 
-          {/* Date Range */}
-          <div className="lg:col-span-4">
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-medium text-[#7a8190]">Periode Transaksi</label>
-              {(startDate || endDate) && (
-                <button
-                  onClick={() => { setStartDate(""); setEndDate(""); }}
-                  className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-medium"
-                >
-                  Reset Tanggal
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-              />
-              <span className="text-[#94a3b8] text-sm">-</span>
-              <input
-                type="date"
-                className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-              />
+            {/* Date Range */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-medium text-[#7a8190]">Periode Transaksi</label>
+                {(startDate || endDate) && (
+                  <button
+                    onClick={() => { setStartDate(""); setEndDate(""); }}
+                    className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-medium"
+                  >
+                    Reset Tanggal
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+                <span className="text-[#94a3b8] text-sm">-</span>
+                <input
+                  type="date"
+                  className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </div>
             </div>
           </div>
 
           {/* Filters Row */}
-          <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div className="grid grid-cols-2 md:grid-cols-5 lg:grid-cols-6 gap-4">
             {/* Outlet */}
             <div className="relative z-50">
               <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Outlet</label>
@@ -1028,18 +1030,18 @@ export default function TransactionPage() {
             </div>
 
             {/* Victor Button */}
-            <div>
-              <label className="block text-xs font-medium text-transparent mb-1.5">.</label>
+            <div className="col-span-2 md:col-span-1 lg:col-span-2">
+              <label className="block text-xs font-medium text-transparent mb-1.5 hidden md:block">.</label>
               <button
                 onClick={handleExportVictor}
                 disabled={victorExporting}
-                className="w-full h-10 px-2 rounded-lg bg-blue-600 text-white border border-blue-700 text-sm font-semibold hover:bg-blue-700 active:bg-blue-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-sm"
-                title="Export Omset Harian per Kategori Outlet (Special Victor)"
+                className="w-full h-10 px-4 rounded-lg bg-blue-600 text-white border border-blue-700 text-sm font-semibold hover:bg-blue-700 active:bg-blue-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-sm"
+                title="Export Recap Executive"
               >
                 {victorExporting ? (
-                  <><span className="text-base">⏳</span><span className="hidden sm:inline ml-1">Loading</span></>
+                  <><span className="text-base">⏳</span><span className="ml-1">Loading</span></>
                 ) : (
-                  <><span>🏆</span><span className="ml-1">Victor</span></>
+                  <span>Export Recap Executive</span>
                 )}
               </button>
             </div>
