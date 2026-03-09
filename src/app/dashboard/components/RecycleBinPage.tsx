@@ -78,6 +78,7 @@ export default function RecycleBinPage() {
   // Batch Selection State
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
   const [isBatchRestoring, setIsBatchRestoring] = useState(false);
+  const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
   const tabs = [
     { key: 'menu' as const, label: 'Produk', icon: '🍽️' },
@@ -364,9 +365,8 @@ export default function RecycleBinPage() {
     }
   };
 
-  const handleBatchDeletePermanent = async () => {
+  const executeBatchDeletePermanent = async () => {
     if (selectedForDelete.size === 0) return;
-    if (!confirm(`Apakah Anda yakin ingin menghapus permanen ${selectedForDelete.size} item?`)) return;
 
     try {
       setIsBatchDeleting(true);
@@ -535,7 +535,7 @@ export default function RecycleBinPage() {
                 <span>Pulihkan Terpilih</span>
               </button>
               <button
-                onClick={() => handleBatchDeletePermanent()}
+                onClick={() => setShowBatchDeleteConfirm(true)}
                 disabled={isBatchRestoring || isBatchDeleting}
                 className="flex-1 md:flex-none px-4 py-2 bg-red-600 text-white hover:bg-red-700 rounded-lg text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2"
               >
@@ -908,6 +908,160 @@ export default function RecycleBinPage() {
                       <>
                         <TrashIcon className="w-4 h-4 md:w-5 md:h-5" />
                         <span>Ya, Hapus Permanen</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Batch Delete Confirmation Modal */}
+      {showBatchDeleteConfirm && (
+        <>
+          <div
+            className="fixed inset-0 bg-black/40 md:bg-black/50 z-40 backdrop-blur-sm"
+            onClick={() => setShowBatchDeleteConfirm(false)}
+          />
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6">
+            <div className="bg-white rounded-2xl md:rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+              <div className="sticky top-0 bg-gradient-to-r from-red-50 to-orange-50 border-b border-red-200 p-4 md:p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <div className="w-10 md:w-12 h-10 md:h-12 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
+                      <AlertTriangleIcon className="w-6 md:w-7 h-6 md:h-7 text-red-600" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-lg md:text-xl font-bold text-[#1d2430]">
+                        Hapus Permanen {selectedForDelete.size} Item?
+                      </h3>
+                      <p className="text-xs md:text-sm text-[#7a8190] truncate">
+                        Tindakan ini tidak dapat dibatalkan.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setShowBatchDeleteConfirm(false)}
+                    className="text-gray-400 hover:text-gray-600 transition-colors flex-shrink-0"
+                  >
+                    <XIcon className="w-5 md:w-6 h-5 md:h-6" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-4 md:p-6 space-y-4">
+                {/* Delete Hierarchy */}
+                {(() => {
+                  const selectedItems = allItems.filter(i => selectedForDelete.has(i.id));
+                  const aggregatedItem = selectedItems.reduce((acc, curr) => ({
+                    ...acc,
+                    recipe_count: (acc.recipe_count || 0) + (curr.recipe_count || 0),
+                    item_count: (acc.item_count || 0) + (curr.item_count || 0),
+                    promo_count: (acc.promo_count || 0) + (curr.promo_count || 0),
+                    keeper_count: (acc.keeper_count || 0) + (curr.keeper_count || 0),
+                    owner_count: (acc.owner_count || 0) + (curr.owner_count || 0),
+                    menu_count: (acc.menu_count || 0) + (curr.menu_count || 0),
+                    dependency_count: (acc.dependency_count || 0) + (curr.dependency_count || 0),
+                    attendance_count: (acc.attendance_count || 0) + (curr.attendance_count || 0),
+                    variable_count: (acc.variable_count || 0) + (curr.variable_count || 0),
+                  }), {} as Partial<DeletedItem>) as DeletedItem;
+
+                  const hierarchy = getDeleteHierarchy(activeTab, aggregatedItem);
+                  const hasDependencies = hierarchy.items.length > 0 && hierarchy.items.some(i => i.count > 0);
+
+                  return (
+                    <div className="space-y-3 md:space-y-4">
+                      {/* Delete Order */}
+                      <div className="bg-gradient-to-br from-red-50 to-red-100/50 border border-red-200 rounded-xl p-4 space-y-3">
+                        <p className="text-xs font-bold text-red-700 uppercase tracking-wide mb-3">
+                          📋 Urutan Penghapusan
+                        </p>
+                        <div className="space-y-2">
+                          {hierarchy.deleteOrder.split(' → ').map((step, idx) => (
+                            <div key={idx} className="flex items-start gap-3">
+                              <div className="w-6 h-6 rounded-full bg-gradient-to-br from-red-500 to-red-600 text-white text-xs flex items-center justify-center font-bold flex-shrink-0 shadow-md">
+                                {idx + 1}
+                              </div>
+                              <span className="text-sm md:text-base text-[#1d2430] font-medium pt-0.5">
+                                {step}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Dependencies */}
+                      {hasDependencies && (
+                        <div className="bg-gradient-to-br from-orange-50 to-orange-100/50 border border-orange-200 rounded-xl p-4 space-y-3">
+                          <p className="text-xs font-bold text-orange-700 uppercase tracking-wide mb-3">
+                            ⚠️ Total Data Yang Akan Terhapus
+                          </p>
+                          <div className="space-y-2">
+                            {hierarchy.items.map((item, idx) => (
+                              item.count > 0 && (
+                                <div key={idx} className="flex items-center gap-3 bg-white rounded-lg p-2.5">
+                                  <div className="w-2 h-2 rounded-full bg-orange-500 flex-shrink-0"></div>
+                                  <div className="flex-1 min-w-0">
+                                    <span className="text-xs md:text-sm text-[#485367]">
+                                      <span className="font-bold text-orange-700">
+                                        {item.count >= 999 ? 'Semua' : item.count}
+                                      </span>
+                                      {' '}
+                                      <span>{item.label}</span>
+                                    </span>
+                                  </div>
+                                </div>
+                              )
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Warning */}
+                      <div className="bg-red-50 border-l-4 border-red-600 rounded-lg p-4 flex gap-3">
+                        <div className="text-2xl flex-shrink-0">🔴</div>
+                        <div>
+                          <p className="text-xs md:text-sm text-red-800">
+                            <span className="font-bold">PERHATIAN:</span> Penghapusan {selectedForDelete.size} item ini{' '}
+                            <span className="font-bold underline">TIDAK DAPAT DIBATALKAN</span>.
+                            {hasDependencies && (
+                              <span> Semua data terkait di atas juga akan dihapus secara otomatis.</span>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Buttons */}
+                <div className="flex gap-2 md:gap-3 pt-4 md:pt-6 border-t border-[#eef2f7]">
+                  <button
+                    onClick={() => setShowBatchDeleteConfirm(false)}
+                    disabled={isBatchDeleting}
+                    className="flex-1 px-4 py-2.5 md:py-3 border border-[#d0d8e6] rounded-lg font-bold text-[#485367] hover:bg-[#f9fafb] active:bg-[#f0f4f8] transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed text-sm md:text-base"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowBatchDeleteConfirm(false);
+                      executeBatchDeletePermanent();
+                    }}
+                    disabled={isBatchDeleting}
+                    className="flex-1 px-4 py-2.5 md:py-3 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 active:from-red-800 active:to-red-900 text-white rounded-lg font-bold transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm md:text-base shadow-lg hover:shadow-xl"
+                  >
+                    {isBatchDeleting ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                        <span>Menghapus...</span>
+                      </>
+                    ) : (
+                      <>
+                        <TrashIcon className="w-4 h-4 md:w-5 md:h-5" />
+                        <span>Ya, Hapus {selectedForDelete.size} Item Permanen</span>
                       </>
                     )}
                   </button>

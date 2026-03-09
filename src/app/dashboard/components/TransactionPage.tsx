@@ -140,6 +140,8 @@ export default function TransactionPage() {
   const [pieIndex, setPieIndex] = useState<number | undefined>(undefined);
   const [currentOutletPage, setCurrentOutletPage] = useState(1);
   const [selectedOutletDetail, setSelectedOutletDetail] = useState<any | null>(null);
+  const [victorExporting, setVictorExporting] = useState(false);
+  const [victorModalMsg, setVictorModalMsg] = useState<string | null>(null);
   const outletsPerPage = 4;
   const router = useRouter();
 
@@ -323,6 +325,296 @@ export default function TransactionPage() {
     }
   };
 
+  // ─── VICTOR SPECIAL EXPORT ───────────────────────────────────────────────
+  const handleExportVictor = async () => {
+    if (filteredData.length === 0) {
+      alert('Tidak ada data untuk diexport.');
+      return;
+    }
+    setVictorExporting(true);
+    try {
+      // 1. Ambil semua kategori outlet
+      const catRes = await fetch('/api/outlet-category', { cache: 'no-store', credentials: 'include' });
+      const catJson = await catRes.json().catch(() => ({ data: [] }));
+      const categories: { id: string; name: string }[] = Array.isArray(catJson?.data) ? catJson.data : [];
+
+      // 2. Ambil semua outlet beserta category_ids-nya (limit besar)
+      const outletRes = await fetch('/api/outlet?limit=9999', { cache: 'no-store', credentials: 'include' });
+      const outletJson = await outletRes.json().catch(() => ({ data: [] }));
+      const allOutlets: { id: string; name: string; category_ids: string[] }[] = (
+        Array.isArray(outletJson?.data) ? outletJson.data : []
+      ).map((o: any) => ({
+        id: String(o.id),
+        name: (o.name || '-').trim(),
+        category_ids: Array.isArray(o.category_ids) ? o.category_ids.map(String) : [],
+      }));
+
+      // Map: categoryId → set of outletNames yang termasuk kategori itu
+      const catIdToOutletNames = new Map<string, Set<string>>();
+      for (const o of allOutlets) {
+        for (const cid of o.category_ids) {
+          if (!catIdToOutletNames.has(cid)) catIdToOutletNames.set(cid, new Set());
+          catIdToOutletNames.get(cid)!.add(o.name.toLowerCase());
+        }
+      }
+
+      // Helper: bulan Indonesia
+      const MONTH_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+      // Warna XLSX (ARGB)
+      const GREEN_HEADER = 'FF4CAF50';
+      const GREEN_SUBHEADER = 'FF66BB6A';
+      const YELLOW_TOTAL = 'FFFFFDE7';
+      const BLUE_TOTAL_ROW = 'FFE3F2FD';
+      const WHITE = 'FFFFFFFF';
+      const LIGHT_GREEN = 'FFF1F8E9';
+
+      const wb = XLSX.utils.book_new();
+
+      // Kumpulkan semua transaksi sukses dari filteredData
+      const successTx = filteredData.filter(t => t.status === 'success');
+
+      // Helper: format angka tanpa Rp, ribuan .000
+      const fmtNum = (n: number) => n === 0 ? 0 : n;
+
+      // Helper cell builder
+      const cell = (v: any, bold = false, bgColor?: string, fontColor?: string, alignRight = false): any => ({
+        v,
+        t: typeof v === 'number' ? 'n' : 's',
+        s: {
+          font: { bold, color: fontColor ? { rgb: fontColor } : undefined, sz: 10, name: 'Arial' },
+          fill: bgColor ? { fgColor: { rgb: bgColor }, patternType: 'solid' } : undefined,
+          alignment: { horizontal: alignRight ? 'right' : 'center', vertical: 'center', wrapText: false },
+          border: {
+            top: { style: 'thin', color: { rgb: 'FFB0BEC5' } },
+            bottom: { style: 'thin', color: { rgb: 'FFB0BEC5' } },
+            left: { style: 'thin', color: { rgb: 'FFB0BEC5' } },
+            right: { style: 'thin', color: { rgb: 'FFB0BEC5' } },
+          },
+        },
+      });
+
+      const daysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
+
+      // Buat satu sheet per kategori
+      for (const cat of categories) {
+        // Outlet yang termasuk kategori ini (by name set)
+        const catOutletNameSet: Set<string> = catIdToOutletNames.get(cat.id) || new Set();
+        if (catOutletNameSet.size === 0) continue;
+
+        // Filter transaksi yang outletnya masuk kategori ini (match by name)
+        const catTx = successTx.filter(t =>
+          t.outlet?.name && catOutletNameSet.has((t.outlet.name || '').trim().toLowerCase())
+        );
+
+        if (catTx.length === 0) continue;
+
+        // Kelompokkan per bulan-tahun → outletName → tanggal(1-31) → total
+        type MonthKey = string;
+        const monthMap = new Map<MonthKey, { year: number; month: number; outlets: Map<string, Record<number, number>> }>();
+
+        catTx.forEach(t => {
+          const d = new Date(t.created_at);
+          const year = d.getFullYear();
+          const month = d.getMonth();
+          const day = d.getDate();
+          const key: MonthKey = `${year}-${month}`;
+
+          if (!monthMap.has(key)) {
+            monthMap.set(key, { year, month, outlets: new Map() });
+          }
+          const mData = monthMap.get(key)!;
+
+          // Key by outlet name (trimmed lowercase untuk konsistensi)
+          const outletNameKey = (t.outlet?.name || 'Unknown').trim();
+          if (!mData.outlets.has(outletNameKey)) {
+            mData.outlets.set(outletNameKey, {});
+          }
+          const dayMap = mData.outlets.get(outletNameKey)!;
+          dayMap[day] = (dayMap[day] || 0) + Number(t.total_amount || 0);
+        });
+
+        // Sort bulan ascending
+        const sortedMonths = Array.from(monthMap.entries()).sort((a, b) => {
+          const [ay, am] = a[0].split('-').map(Number);
+          const [by, bm] = b[0].split('-').map(Number);
+          return ay !== by ? ay - by : am - bm;
+        });
+
+        // Daftar nama outlet untuk ditampilkan di baris (pakai nama display asli)
+        const allOutletNamesInSheet = Array.from(
+          new Set(catTx.map(t => (t.outlet?.name || 'Unknown').trim()))
+        ).sort();
+
+        // Build worksheet rows
+        const wsData: any[][] = [];
+        const merges: { s: { r: number; c: number }; e: { r: number; c: number } }[] = [];
+
+        let rowIdx = 0;
+
+        for (const [, mData] of sortedMonths) {
+          const { year, month } = mData;
+          const totalDays = daysInMonth(year, month);
+          const totalCols = 2 + totalDays + 2; // No + Cabang + hari1..N + Total + RATA-RATA
+
+          // ─── Baris 1: Header bulan (merge semua kolom) ───
+          const monthRow: any[] = [];
+          monthRow.push(cell(`${MONTH_ID[month]} ${year}`, true, GREEN_HEADER, 'FFFFFFFF'));
+          for (let c = 1; c < totalCols; c++) monthRow.push(cell('', false, GREEN_HEADER));
+          wsData.push(monthRow);
+          merges.push({ s: { r: rowIdx, c: 0 }, e: { r: rowIdx, c: totalCols - 1 } });
+          rowIdx++;
+
+          // ─── Baris 2: Sub-header (No | Cabang | 1 | 2 | ... | N | Total | RATA-RATA) ───
+          const headerRow: any[] = [
+            cell('No', true, GREEN_SUBHEADER, 'FFFFFFFF'),
+            cell('Cabang', true, GREEN_SUBHEADER, 'FFFFFFFF'),
+            ...Array.from({ length: totalDays }, (_, i) => cell(i + 1, true, GREEN_SUBHEADER, 'FFFFFFFF')),
+            cell('Total', true, GREEN_SUBHEADER, 'FFFFFFFF'),
+            cell('RATA-RATA', true, GREEN_SUBHEADER, 'FFFFFFFF'),
+          ];
+          wsData.push(headerRow);
+          rowIdx++;
+
+          // ─── Baris 3: TOTAL semua outlet (per hari) ───
+          const totalPerDay: Record<number, number> = {};
+          // Outlet yang punya transaksi di bulan ini
+          const outletList = allOutletNamesInSheet.filter(name => mData.outlets.has(name));
+
+          outletList.forEach(name => {
+            const dayMap = mData.outlets.get(name) || {};
+            for (let d = 1; d <= totalDays; d++) {
+              totalPerDay[d] = (totalPerDay[d] || 0) + (dayMap[d] || 0);
+            }
+          });
+
+          const grandTotal = Object.values(totalPerDay).reduce((a, b) => a + b, 0);
+          const activeDays = Object.values(totalPerDay).filter(v => v > 0).length;
+
+          const totalRow: any[] = [
+            cell('-', true, BLUE_TOTAL_ROW),
+            cell('Total', true, BLUE_TOTAL_ROW, 'FF1565C0'),
+            ...Array.from({ length: totalDays }, (_, i) => cell(fmtNum(totalPerDay[i + 1] || 0), true, BLUE_TOTAL_ROW, 'FF1565C0', true)),
+            cell(fmtNum(grandTotal), true, BLUE_TOTAL_ROW, 'FF1565C0', true),
+            cell(activeDays > 0 ? Math.round(grandTotal / activeDays) : 0, true, BLUE_TOTAL_ROW, 'FF1565C0', true),
+          ];
+          wsData.push(totalRow);
+          rowIdx++;
+
+          // ─── Baris per outlet ───
+          outletList.forEach((outletName, idx) => {
+            const dayMap = mData.outlets.get(outletName) || {};
+            const outletTotal = Object.values(dayMap).reduce((a, b) => a + b, 0);
+            const outletActiveDays = Object.values(dayMap).filter(v => v > 0).length;
+            const rowBg = idx % 2 === 0 ? WHITE : LIGHT_GREEN;
+
+            const outletRow: any[] = [
+              cell(idx + 1, false, rowBg),
+              cell(outletName, false, rowBg, undefined, false),
+              ...Array.from({ length: totalDays }, (_, d) => {
+                const val = dayMap[d + 1] || 0;
+                // Highlight merah jika outlet punya transaksi di bulan ini tapi hari ini 0
+                const highlight = val === 0 && outletTotal > 0 ? 'FFFCE4EC' : rowBg;
+                return cell(fmtNum(val), false, highlight, val > 0 ? 'FF1B5E20' : 'FF9E9E9E', true);
+              }),
+              cell(fmtNum(outletTotal), true, YELLOW_TOTAL, 'FFE65100', true),
+              cell(outletActiveDays > 0 ? Math.round(outletTotal / outletActiveDays) : '-', false, YELLOW_TOTAL, undefined, true),
+            ];
+            wsData.push(outletRow);
+            rowIdx++;
+          });
+
+          // Baris kosong antar bulan
+          wsData.push(Array(totalCols).fill(cell('')));
+          rowIdx++;
+        }
+
+        // Konversi ke worksheet
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+        // Set column widths
+        const colWidths = [{ wch: 4 }, { wch: 30 }];
+        const maxDays = Math.max(...sortedMonths.map(([, m]) => daysInMonth(m.year, m.month)));
+        for (let i = 0; i < maxDays; i++) colWidths.push({ wch: 10 });
+        colWidths.push({ wch: 13 }, { wch: 12 });
+        ws['!cols'] = colWidths;
+
+        // Terapkan merges
+        ws['!merges'] = merges;
+
+        // Nama sheet = nama kategori (max 31 karakter untuk Excel)
+        let sheetName = cat.name.replace(/[\\/*?:[\]]/g, '').slice(0, 31);
+
+        // Ensure unique sheet name (case-insensitive for Excel)
+        let counter = 1;
+        let finalSheetName = sheetName;
+        const currentSheetNames = wb.SheetNames.map(n => n.toLowerCase());
+        while (currentSheetNames.includes(finalSheetName.toLowerCase())) {
+          const suffix = ` (${counter})`;
+          finalSheetName = sheetName.slice(0, 31 - suffix.length) + suffix;
+          counter++;
+        }
+
+        XLSX.utils.book_append_sheet(wb, ws, finalSheetName);
+      }
+
+      if (wb.SheetNames.length === 0) {
+        setVictorModalMsg('Tidak ada data per kategori outlet yang dapat diexport. Pastikan outlet sudah dikategorikan.');
+        setVictorExporting(false);
+        return;
+      }
+
+      // ─── Sheet terakhir: SUMMARY TOTAL KESELURUHAN ───
+      const summaryData: any[][] = [];
+      summaryData.push([cell('SUMMARY TOTAL OMSET', true, GREEN_HEADER, 'FFFFFFFF')]);
+      summaryData.push([cell('Kategori', true, GREEN_SUBHEADER, 'FFFFFFFF'), cell('Total Omset', true, GREEN_SUBHEADER, 'FFFFFFFF'), cell('Jumlah Outlet Aktif', true, GREEN_SUBHEADER, 'FFFFFFFF')]);
+
+      // Hitung total per kategori
+      let grandTotalAll = 0;
+      for (const cat of categories) {
+        const catOutletNameSet: Set<string> = catIdToOutletNames.get(cat.id) || new Set();
+        if (catOutletNameSet.size === 0) continue;
+
+        const catTx = successTx.filter(t =>
+          t.outlet?.name && catOutletNameSet.has((t.outlet.name || '').trim().toLowerCase())
+        );
+
+        const catTotal = catTx.reduce((s, t) => s + Number(t.total_amount || 0), 0);
+
+        // Cek berapa banyak outlet unik yang menyumbang transaksi di kategori ini
+        const activeOutlets = new Set(catTx.map(t => (t.outlet?.name || '').trim().toLowerCase())).size;
+
+        if (catTotal === 0) continue;
+        grandTotalAll += catTotal;
+        summaryData.push([
+          cell(cat.name, false, WHITE),
+          cell(catTotal, false, WHITE, undefined, true),
+          cell(activeOutlets, false, WHITE),
+        ]);
+      }
+      summaryData.push([cell('GRAND TOTAL', true, BLUE_TOTAL_ROW, 'FF1565C0'), cell(grandTotalAll, true, BLUE_TOTAL_ROW, 'FF1565C0', true), cell('', false, BLUE_TOTAL_ROW)]);
+
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+      wsSummary['!cols'] = [{ wch: 30 }, { wch: 20 }, { wch: 20 }];
+      wsSummary['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 2 } }];
+      XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary Total');
+
+      // Generate filename
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/ /g, '_');
+      const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      saveAs(blob, `Omset_Harian_Victor_${dateStr}.xlsx`);
+
+    } catch (e: any) {
+      console.error('Victor export error:', e);
+      alert('Gagal export Victor: ' + (e?.message || 'Unknown error'));
+    } finally {
+      setVictorExporting(false);
+    }
+  };
+  // ─────────────────────────────────────────────────────────────────────────
+
   const highlightText = (text: string, search: string) => {
     if (!search.trim()) return text;
 
@@ -488,7 +780,7 @@ export default function TransactionPage() {
         const sortedProducts = Object.entries(outlet.products)
           .map(([name, qty]) => ({ name, qty }))
           .sort((a, b) => b.qty - a.qty);
-        
+
         const top3 = sortedProducts.slice(0, 3);
         const totalQty = Object.values(outlet.products).reduce((a, b) => a + b, 0);
         return { ...outlet, allProducts: sortedProducts, top3, totalQty };
@@ -503,8 +795,8 @@ export default function TransactionPage() {
   );
   const totalItems = useMemo(
     () => filteredData.reduce((s, t) => {
-        const txQty = t.items?.reduce((ss, i) => ss + (Number(i.qty) || 0), 0) || 0;
-        return s + txQty;
+      const txQty = t.items?.reduce((ss, i) => ss + (Number(i.qty) || 0), 0) || 0;
+      return s + txQty;
     }, 0),
     [filteredData]
   );
@@ -572,6 +864,33 @@ export default function TransactionPage() {
 
   return (
     <div className="flex flex-col">
+      {/* Victor Info Modal */}
+      {victorModalMsg && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4" style={{ animation: 'modalFadeIn 0.25s ease-out' }}>
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setVictorModalMsg(null)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 flex flex-col items-center gap-4" style={{ animation: 'modalSlideUp 0.3s ease-out' }}>
+            {/* Icon */}
+            <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center">
+              <svg className="w-8 h-8 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+              </svg>
+            </div>
+            {/* Title */}
+            <h3 className="text-lg font-bold text-gray-800 text-center">Data Tidak Tersedia</h3>
+            {/* Message */}
+            <p className="text-sm text-gray-600 text-center leading-relaxed">{victorModalMsg}</p>
+            {/* CTA */}
+            <div className="w-full mt-1">
+              <button
+                onClick={() => setVictorModalMsg(null)}
+                className="w-full py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors"
+              >
+                Mengerti
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <style jsx global>{`
         @keyframes modalFadeIn {
           from { opacity: 0; }
@@ -604,55 +923,57 @@ export default function TransactionPage() {
       <div className="text-xl font-semibold text-[#1d2430] mb-2">Transaksi Outlet</div>
 
       <div className="bg-white rounded-xl border border-[#e6eef7] p-5 mb-4 shadow-sm relative z-40">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
-          {/* Search */}
-          <div className="lg:col-span-3">
-            <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Pencarian</label>
-            <div className="h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] flex items-center gap-2 focus-within:ring-2 focus-within:ring-[#1283e3]/20 focus-within:border-[#1283e3] transition-all">
-              <span className="text-[#94a3b8]">🔍</span>
-              <input
-                placeholder="Cari No. Order / Keterangan / Outlet"
-                className="bg-transparent outline-none flex-1 h-full text-sm text-[#1e293b] placeholder:text-[#94a3b8]"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onFocus={() => setIsSearchFocused(true)}
-                onBlur={() => setIsSearchFocused(false)}
-              />
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Search */}
+            <div>
+              <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Pencarian</label>
+              <div className="h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] flex items-center gap-2 focus-within:ring-2 focus-within:ring-[#1283e3]/20 focus-within:border-[#1283e3] transition-all">
+                <span className="text-[#94a3b8]">🔍</span>
+                <input
+                  placeholder="Cari No. Order / Keterangan / Outlet"
+                  className="bg-transparent outline-none flex-1 h-full text-sm text-[#1e293b] placeholder:text-[#94a3b8]"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onFocus={() => setIsSearchFocused(true)}
+                  onBlur={() => setIsSearchFocused(false)}
+                />
+              </div>
             </div>
-          </div>
 
-          {/* Date Range */}
-          <div className="lg:col-span-4">
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-medium text-[#7a8190]">Periode Transaksi</label>
-              {(startDate || endDate) && (
-                <button
-                  onClick={() => { setStartDate(""); setEndDate(""); }}
-                  className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-medium"
-                >
-                  Reset Tanggal
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-              />
-              <span className="text-[#94a3b8] text-sm">-</span>
-              <input
-                type="date"
-                className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-              />
+            {/* Date Range */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-medium text-[#7a8190]">Periode Transaksi</label>
+                {(startDate || endDate) && (
+                  <button
+                    onClick={() => { setStartDate(""); setEndDate(""); }}
+                    className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-medium"
+                  >
+                    Reset Tanggal
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+                <span className="text-[#94a3b8] text-sm">-</span>
+                <input
+                  type="date"
+                  className="w-full h-10 px-3 rounded-lg bg-[#f8fafc] border border-[#e2e8f0] text-sm text-[#1e293b] outline-none focus:ring-2 focus:ring-[#1283e3]/20 focus:border-[#1283e3] transition-all"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </div>
             </div>
           </div>
 
           {/* Filters Row */}
-          <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 md:grid-cols-5 lg:grid-cols-6 gap-4">
             {/* Outlet */}
             <div className="relative z-50">
               <label className="block text-xs font-medium text-[#7a8190] mb-1.5">Outlet</label>
@@ -696,7 +1017,7 @@ export default function TransactionPage() {
               </select>
             </div>
 
-            {/* Export Button */}
+            {/* Excel Button */}
             <div>
               <label className="block text-xs font-medium text-transparent mb-1.5">.</label>
               <button
@@ -705,6 +1026,23 @@ export default function TransactionPage() {
                 title="Export Data ke Excel"
               >
                 <span>📊 Excel</span>
+              </button>
+            </div>
+
+            {/* Victor Button */}
+            <div className="col-span-2 md:col-span-1 lg:col-span-2">
+              <label className="block text-xs font-medium text-transparent mb-1.5 hidden md:block">.</label>
+              <button
+                onClick={handleExportVictor}
+                disabled={victorExporting}
+                className="w-full h-10 px-4 rounded-lg bg-blue-600 text-white border border-blue-700 text-sm font-semibold hover:bg-blue-700 active:bg-blue-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-sm"
+                title="Export Recap Executive"
+              >
+                {victorExporting ? (
+                  <><span className="text-base">⏳</span><span className="ml-1">Loading</span></>
+                ) : (
+                  <span>Export Recap Executive</span>
+                )}
               </button>
             </div>
           </div>
@@ -933,7 +1271,7 @@ export default function TransactionPage() {
       {topProductsByOutlet.length > 0 && (
         <div className="mb-6">
           <div className="flex items-center justify-between mb-4">
-             <div className="text-base font-bold text-[#1d2430] flex items-center gap-2">
+            <div className="text-base font-bold text-[#1d2430] flex items-center gap-2">
               <span className="text-xl">🏆</span> Menu Terlaris per Outlet
             </div>
             {topProductsByOutlet.length > outletsPerPage && (
@@ -958,65 +1296,65 @@ export default function TransactionPage() {
               </div>
             )}
           </div>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {topProductsByOutlet
               .slice((currentOutletPage - 1) * outletsPerPage, currentOutletPage * outletsPerPage)
               .map((outlet) => (
-              <div 
-                key={outlet.id} 
-                onClick={() => setSelectedOutletDetail(outlet)}
-                className="group bg-white rounded-xl border border-gray-200 p-0 shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer relative overflow-hidden flex flex-col h-full ring-0 hover:ring-2 hover:ring-blue-500/50"
-              >
-                {/* Decorative top bar */}
-                <div className="h-1.5 w-full bg-gradient-to-r from-blue-500 to-indigo-500"></div>
-                
-                <div className="p-4 flex flex-col h-full">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-bold text-gray-800 truncate text-base group-hover:text-blue-600 transition-colors" title={outlet.name}>
-                        {outlet.name}
-                      </h3>
-                      <p className="text-xs text-gray-500 mt-0.5">{outlet.totalQty} item terjual</p>
-                    </div>
-                    <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors flex-shrink-0">
-                      <span className="text-xs">➔</span>
-                    </div>
-                  </div>
+                <div
+                  key={outlet.id}
+                  onClick={() => setSelectedOutletDetail(outlet)}
+                  className="group bg-white rounded-xl border border-gray-200 p-0 shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer relative overflow-hidden flex flex-col h-full ring-0 hover:ring-2 hover:ring-blue-500/50"
+                >
+                  {/* Decorative top bar */}
+                  <div className="h-1.5 w-full bg-gradient-to-r from-blue-500 to-indigo-500"></div>
 
-                  <div className="flex-1 space-y-3">
-                    {outlet.top3.map((product, idx) => (
-                      <div key={idx} className="flex items-center justify-between text-sm">
-                        <div className="flex items-center gap-3 overflow-hidden">
-                          <div className={`
-                            flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold flex-shrink-0 border-2
-                            ${idx === 0 ? 'bg-yellow-50 text-yellow-700 border-yellow-200 shadow-sm' : 
-                              idx === 1 ? 'bg-gray-50 text-gray-700 border-gray-200' : 
-                              idx === 2 ? 'bg-amber-700/10 text-amber-800 border-amber-700/20' : // Bronze
-                              'bg-blue-50 text-blue-700 border-blue-100'}
-                          `}>
-                             {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1}
-                          </div>
-                          <span className="text-gray-700 font-medium truncate" title={product.name}>
-                            {product.name}
-                          </span>
-                        </div>
-                        <div className="flex items-center bg-gray-50 px-2 py-0.5 rounded text-xs font-semibold text-gray-600">
-                          {product.qty}
-                        </div>
+                  <div className="p-4 flex flex-col h-full">
+                    <div className="flex items-start justify-between mb-4">
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-bold text-gray-800 truncate text-base group-hover:text-blue-600 transition-colors" title={outlet.name}>
+                          {outlet.name}
+                        </h3>
+                        <p className="text-xs text-gray-500 mt-0.5">{outlet.totalQty} item terjual</p>
                       </div>
-                    ))}
-                    {outlet.top3.length === 0 && (
-                      <div className="text-gray-400 text-xs italic text-center py-4 bg-gray-50 rounded-lg">Coming Soon</div>
-                    )}
-                  </div>
-                  
-                  <div className="mt-4 pt-3 border-t border-dashed border-gray-100 text-center">
-                    <span className="text-[10px] text-gray-400 group-hover:text-blue-500 font-medium tracking-wide uppercase transition-colors">Klik untuk detail</span>
+                      <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors flex-shrink-0">
+                        <span className="text-xs">➔</span>
+                      </div>
+                    </div>
+
+                    <div className="flex-1 space-y-3">
+                      {outlet.top3.map((product, idx) => (
+                        <div key={idx} className="flex items-center justify-between text-sm">
+                          <div className="flex items-center gap-3 overflow-hidden">
+                            <div className={`
+                            flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold flex-shrink-0 border-2
+                            ${idx === 0 ? 'bg-yellow-50 text-yellow-700 border-yellow-200 shadow-sm' :
+                                idx === 1 ? 'bg-gray-50 text-gray-700 border-gray-200' :
+                                  idx === 2 ? 'bg-amber-700/10 text-amber-800 border-amber-700/20' : // Bronze
+                                    'bg-blue-50 text-blue-700 border-blue-100'}
+                          `}>
+                              {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1}
+                            </div>
+                            <span className="text-gray-700 font-medium truncate" title={product.name}>
+                              {product.name}
+                            </span>
+                          </div>
+                          <div className="flex items-center bg-gray-50 px-2 py-0.5 rounded text-xs font-semibold text-gray-600">
+                            {product.qty}
+                          </div>
+                        </div>
+                      ))}
+                      {outlet.top3.length === 0 && (
+                        <div className="text-gray-400 text-xs italic text-center py-4 bg-gray-50 rounded-lg">Coming Soon</div>
+                      )}
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-dashed border-gray-100 text-center">
+                      <span className="text-[10px] text-gray-400 group-hover:text-blue-500 font-medium tracking-wide uppercase transition-colors">Klik untuk detail</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
         </div>
       )}
@@ -1024,7 +1362,7 @@ export default function TransactionPage() {
       {/* Outlet Detail Modal */}
       {selectedOutletDetail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fade-in" onClick={() => setSelectedOutletDetail(null)}>
-          <div 
+          <div
             className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden animate-slide-up"
             onClick={e => e.stopPropagation()}
           >
@@ -1034,7 +1372,7 @@ export default function TransactionPage() {
                 <h3 className="font-bold text-lg text-gray-900">{selectedOutletDetail.name}</h3>
                 <p className="text-xs text-gray-500 mt-1">Total {selectedOutletDetail.totalQty} item terjual</p>
               </div>
-              <button 
+              <button
                 onClick={() => setSelectedOutletDetail(null)}
                 className="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center hover:bg-red-50 hover:border-red-100 hover:text-red-500 transition-colors"
               >
@@ -1058,17 +1396,17 @@ export default function TransactionPage() {
                       <td className="px-5 py-3 text-center">
                         <span className={`
                           inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold
-                          ${idx === 0 ? 'bg-yellow-100 text-yellow-700' : 
-                            idx === 1 ? 'bg-gray-200 text-gray-700' : 
-                            idx === 2 ? 'bg-orange-100 text-orange-800' : 
-                            'text-gray-500'}
+                          ${idx === 0 ? 'bg-yellow-100 text-yellow-700' :
+                            idx === 1 ? 'bg-gray-200 text-gray-700' :
+                              idx === 2 ? 'bg-orange-100 text-orange-800' :
+                                'text-gray-500'}
                         `}>
                           {idx + 1}
                         </span>
                       </td>
                       <td className="px-5 py-3 font-medium text-gray-700">
                         {product.name}
-                        {idx < 3 && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">TOP {idx+1}</span>}
+                        {idx < 3 && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">TOP {idx + 1}</span>}
                       </td>
                       <td className="px-5 py-3 text-right font-bold text-gray-800">
                         {product.qty} <span className="text-[10px] font-normal text-gray-400">pcs</span>

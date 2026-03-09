@@ -295,7 +295,10 @@ export async function GET(req: NextRequest) {
       // and database compares it with AT TIME ZONE 'Asia/Jakarta').
       // We explicitly set it to Asia/Jakarta (+07:00).
       startOfWeek = new Date(`${reqStartDate}T00:00:00+07:00`);
-      endOfWeek = new Date(`${reqEndDate}T23:59:59+07:00`);
+      // Use next-day midnight as exclusive upper bound so all transactions on endDate are included
+      const nextDay = new Date(`${reqEndDate}T00:00:00+07:00`);
+      nextDay.setDate(nextDay.getDate() + 1);
+      endOfWeek = nextDay;
     } else {
       const today = new Date();
       const dayOfWeek = today.getDay();

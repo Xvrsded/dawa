@@ -23,6 +23,7 @@ export default function RiwayatPage() {
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [dateFilter, setDateFilter] = useState<"all" | "2" | "7" | "30">("all");
+  const [refetchCounter, setRefetchCounter] = useState(0);
 
   useEffect(() => {
     const loadData = async () => {
@@ -55,7 +56,29 @@ export default function RiwayatPage() {
     };
 
     loadData();
-  }, []);
+  }, [refetchCounter]);
+
+  const handleSoftDelete = async (id: string) => {
+    if (!window.confirm("Apakah Anda yakin ingin menghapus Laporan SO Warehouse ini? Data akan dipindahkan ke Recycle Bin.")) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/warehouse/so-warehouse?id=${id}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok || json.success === false) {
+        alert(json.message || "Gagal menghapus laporan SO");
+        return;
+      }
+      alert("Laporan SO berhasil dipindahkan ke Recycle Bin!");
+      setRefetchCounter((c) => c + 1);
+    } catch (err: any) {
+      console.error("Error delete SO Warehouse:", err);
+      alert("Terjadi kesalahan sistem saat menghapus");
+    }
+  };
 
   const filteredData = React.useMemo(() => {
     if (dateFilter === "all") return data;
@@ -309,11 +332,10 @@ export default function RiwayatPage() {
             type="button"
             onClick={handleExportExcel}
             disabled={filteredData.length === 0 || isExporting}
-            className={`w-full sm:w-auto rounded-md px-3 py-1 text-xs sm:text-sm font-semibold border transition-colors truncate ${
-              filteredData.length === 0 || isExporting
+            className={`w-full sm:w-auto rounded-md px-3 py-1 text-xs sm:text-sm font-semibold border transition-colors truncate ${filteredData.length === 0 || isExporting
                 ? "bg-gray-200 text-gray-500 border-gray-200 cursor-not-allowed"
                 : "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700"
-            }`}
+              }`}
           >
             {isExporting ? "Exporting..." : "Export Excel"}
           </button>
@@ -350,7 +372,7 @@ export default function RiwayatPage() {
           >
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-sm md:text-base font-semibold text-gray-800">
-                Detail Stock Opname 
+                Detail Stock Opname
               </h2>
               <button
                 type="button"
@@ -479,7 +501,7 @@ export default function RiwayatPage() {
               <tr>
                 <th className="px-3 py-2 text-center font-semibold">ID SO</th>
                 <th className="px-3 py-2 text-center font-semibold">Tanggal</th>
-                <th className="px-3 py-2 text-center font-semibold">Detail</th>
+                <th className="px-3 py-2 text-center font-semibold">Aksi</th>
                 <th className="px-3 py-2 text-center font-semibold">Catatan</th>
               </tr>
             </thead>
@@ -531,13 +553,23 @@ export default function RiwayatPage() {
 
                       <td className="px-3 py-2 text-center">{dateOnly}</td>
                       <td className="px-3 py-2 text-center">
-                        <button
-                          type="button"
-                          className="text-blue-600 hover:underline font-medium"
-                          onClick={() => openDetail(row.id)}
-                        >
-                          Detail
-                        </button>
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            className="text-blue-600 hover:underline font-medium"
+                            onClick={() => openDetail(row.id)}
+                          >
+                            Detail
+                          </button>
+                          <span className="text-gray-300">|</span>
+                          <button
+                            type="button"
+                            className="text-red-500 hover:underline font-medium"
+                            onClick={() => handleSoftDelete(row.id)}
+                          >
+                            Hapus
+                          </button>
+                        </div>
                       </td>
                       <td className="px-3 py-2 text-center">{row.note || "-"}</td>
                     </tr>

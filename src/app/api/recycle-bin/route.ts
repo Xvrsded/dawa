@@ -130,6 +130,59 @@ async function getDeletedData(type: string) {
       WHERE ws.archived = TRUE
       ORDER BY ws.updated_at DESC
     `,
+    stock_opname: `
+      SELECT 
+        so.id, 
+        ('SO Outlet - ' || COALESCE(cat.name, 'Unknown') || ' - ' || o.name) as name, 
+        so.created_at, 
+        so.updated_at, 
+        so.archived,
+        'stock_opname' as data_type,
+        (SELECT COUNT(*) FROM stock_opname_item WHERE stock_opname_id = so.id) as dependency_count,
+        o.name as warehouse_name,
+        COALESCE((
+          SELECT json_agg(json_build_object(
+            'item_name', coalesce(i.name, 'Unknown'),
+            'qty', soi.qty,
+            'damaged', soi.damaged,
+            'remaining_stock', soi.remaining_stock
+          ))
+          FROM stock_opname_item soi
+          LEFT JOIN item i ON i.id = soi.item_id
+          WHERE soi.stock_opname_id = so.id
+        ), '[]'::json) as items_detail
+      FROM stock_opname so
+      LEFT JOIN master_stock_opname_category cat ON cat.id = so.so_category
+      LEFT JOIN outlet o ON so.outlet_id = o.id
+      WHERE so.archived = TRUE
+      ORDER BY so.updated_at DESC
+    `,
+    stock_opname_warehouse: `
+      SELECT 
+        sow.id, 
+        ('SO WH: ' || COALESCE(sow.so_number, 'Unknown') || ' - ' || w.name) as name, 
+        sow.created_at, 
+        sow.updated_at, 
+        sow.archived,
+        'stock_opname_warehouse' as data_type,
+        (SELECT COUNT(*) FROM stock_opname_warehouse_item WHERE stock_opname_warehouse_id = sow.id) as dependency_count,
+        w.name as warehouse_name,
+        COALESCE((
+          SELECT json_agg(json_build_object(
+            'item_name', coalesce(i.name, 'Unknown'),
+            'qty', sowi.qty,
+            'damaged', sowi.damaged
+          ))
+          FROM stock_opname_warehouse_item sowi
+          LEFT JOIN warehouse_item wi ON wi.id = sowi.warehouse_item_id
+          LEFT JOIN item i ON i.id = wi.item_id
+          WHERE sowi.stock_opname_warehouse_id = sow.id
+        ), '[]'::json) as items_detail
+      FROM stock_opname_warehouse sow
+      LEFT JOIN warehouse w ON sow.warehouse_id = w.id
+      WHERE sow.archived = TRUE
+      ORDER BY sow.updated_at DESC
+    `,
     transaction: `
       SELECT 
         t.id, 
@@ -666,6 +719,23 @@ export async function DELETE(req: NextRequest) {
         await client.query(`DELETE FROM warehouse_sale WHERE id = $1`, [id]);
       },
 
+      stock_opname: async (id: string) => {
+        const res = await client.query(`SELECT stock_opname_session_id FROM stock_opname WHERE id = $1`, [id]);
+        const sessionId = res.rows[0]?.stock_opname_session_id;
+
+        await client.query(`DELETE FROM stock_opname_item WHERE stock_opname_id = $1`, [id]);
+        await client.query(`DELETE FROM stock_opname WHERE id = $1`, [id]);
+
+        if (sessionId) {
+          await client.query(`DELETE FROM stock_opname_session WHERE id = $1`, [sessionId]);
+        }
+      },
+
+      stock_opname_warehouse: async (id: string) => {
+        await client.query(`DELETE FROM stock_opname_warehouse_item WHERE stock_opname_warehouse_id = $1`, [id]);
+        await client.query(`DELETE FROM stock_opname_warehouse WHERE id = $1`, [id]);
+      },
+
       transaction: async (id: string) => {
         await client.query(`DELETE FROM transaction_item WHERE transaction_id = $1`, [id]);
         await client.query(`DELETE FROM transaction WHERE id = $1`, [id]);
@@ -962,6 +1032,14 @@ export async function PUT(req: NextRequest) {
 
       warehouse_sale: async (id: string) => {
         await client.query(`UPDATE warehouse_sale SET archived = FALSE, updated_at = NOW() WHERE id = $1`, [id]);
+      },
+
+      stock_opname: async (id: string) => {
+        await client.query(`UPDATE stock_opname SET archived = FALSE, updated_at = NOW() WHERE id = $1`, [id]);
+      },
+
+      stock_opname_warehouse: async (id: string) => {
+        await client.query(`UPDATE stock_opname_warehouse SET archived = FALSE, updated_at = NOW() WHERE id = $1`, [id]);
       },
 
       transaction: async (id: string) => {

@@ -46,16 +46,65 @@ interface ForecastData {
   last: { summary: SummaryData; details: DetailItem[]; dateRange: { startDate: string; endDate: string } };
 }
 
+type SortField = 'bahanBaku' | 'rekomendasiKirim' | null;
+type SortDir = 'asc' | 'desc';
+
+// --- SORT HEADER BUTTON ---
+const SortButton = ({ label, subLabel, field, sortField, sortDir, onSort, align = 'left' }: {
+  label: string;
+  subLabel?: React.ReactNode;
+  field: SortField;
+  sortField: SortField;
+  sortDir: SortDir;
+  onSort: (f: SortField) => void;
+  align?: 'left' | 'center';
+}) => {
+  const active = sortField === field;
+  return (
+    <th
+      className={`px-4 py-3 text-${align} text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer select-none group`}
+      onClick={() => onSort(field)}
+    >
+      <span className="inline-flex items-center gap-1">
+        {label}
+        <span className={`text-[11px] transition-colors ${active ? 'text-emerald-600 font-bold' : 'text-gray-300 group-hover:text-gray-400'
+          }`}>
+          {active ? (sortDir === 'asc' ? '↑' : '↓') : '⇅'}
+        </span>
+      </span>
+      {subLabel}
+    </th>
+  );
+};
+
 // --- HEAVY TABLE COMPONENT (MEMOIZED) ---
 const ForecastDetailsTable = memo(function ForecastDetailsTable({
   loading,
   items,
-  isCustomDate,
+  customStartDate,
+  customEndDate,
+  sortField,
+  sortDir,
+  onSort,
 }: {
   loading: boolean;
   items: DetailItem[];
-  isCustomDate?: boolean;
+  customStartDate?: string;
+  customEndDate?: string;
+  sortField: SortField;
+  sortDir: SortDir;
+  onSort: (f: SortField) => void;
 }) {
+  const isCustomDate = !!(customStartDate && customEndDate);
+
+  const formatShortDate = (dateStr: string) => {
+    const d = new Date(`${dateStr}T00:00:00+07:00`);
+    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+  };
+
+  const dateRangeLabel = isCustomDate
+    ? `${formatShortDate(customStartDate!)} – ${formatShortDate(customEndDate!)}`
+    : null;
 
   return (
     <div className="overflow-x-auto">
@@ -63,14 +112,30 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
         <thead className="bg-gray-50">
           <tr>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">No</th>
-            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Bahan Baku</th>
+            <SortButton
+              label="Bahan Baku"
+              field="bahanBaku"
+              sortField={sortField}
+              sortDir={sortDir}
+              onSort={onSort}
+              align="left"
+            />
             <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
               Total Penjualan WH
-              {isCustomDate && <span className="block text-[10px] text-emerald-600 mt-0.5">(Sesuai Tanggal)</span>}
+              {isCustomDate && dateRangeLabel && (
+                <span className="block text-[10px] text-emerald-600 mt-0.5">({dateRangeLabel})</span>
+              )}
               {!isCustomDate && <span className="block text-[10px] text-blue-600 mt-0.5">(Mingguan)</span>}
             </th>
             <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Sisa Stok Realtime</th>
-            <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Rekomendasi Belanja</th>
+            <SortButton
+              label="Rekomendasi Belanja"
+              field="rekomendasiKirim"
+              sortField={sortField}
+              sortDir={sortDir}
+              onSort={onSort}
+              align="center"
+            />
           </tr>
         </thead>
         <tbody className="bg-white divide-y divide-gray-200">
@@ -115,9 +180,12 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
 });
 
 // --- UI COMPONENTS ---
-const SummaryCard = ({ title, value, unit = "" }: { title: string; value: string | number; unit?: string; }) => (
+const SummaryCard = ({ title, value, unit = "", subLabel }: { title: string; value: string | number; unit?: string; subLabel?: React.ReactNode; }) => (
   <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-    <h3 className="text-sm font-medium text-gray-500 truncate">{title}</h3>
+    <div className="flex flex-col">
+      <h3 className="text-sm font-medium text-gray-500 truncate">{title}</h3>
+      {subLabel && <span className="text-[10px] text-emerald-600 mt-0.5">{subLabel}</span>}
+    </div>
     <p className="text-2xl font-semibold text-gray-900 mt-1">
       {value} <span className="text-base font-normal text-gray-600">{unit}</span>
     </p>
@@ -135,6 +203,19 @@ export default function ForecastingWarehousePage() {
   const [multiplier, setMultiplier] = useState(1.2);
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
+  const [sortField, setSortField] = useState<SortField>('rekomendasiKirim');
+  const [sortDir, setSortDir] = useState<SortDir>('desc');
+
+  const handleSort = useCallback((field: SortField) => {
+    if (sortField === field) {
+      // Same column → toggle direction
+      setSortDir(d => d === 'asc' ? 'desc' : 'asc');
+    } else {
+      // New column → set field, reset direction to desc
+      setSortField(field);
+      setSortDir('desc');
+    }
+  }, [sortField]);
   const formatRupiah = (value: number) =>
     new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
 
@@ -190,11 +271,24 @@ export default function ForecastingWarehousePage() {
     // 'current_view' and 'all_sku' do not add extra filter here;
     // 'all_sku' behavior is handled explicitly in export so table still respects search.
 
-    // Sort by Rekomendasi Belanja: highest to lowest
-    rows.sort((a, b) => b.rekomendasiKirim - a.rekomendasiKirim);
+    // Apply sort
+    if (sortField === 'bahanBaku') {
+      rows.sort((a, b) =>
+        sortDir === 'asc'
+          ? a.bahanBaku.localeCompare(b.bahanBaku, 'id')
+          : b.bahanBaku.localeCompare(a.bahanBaku, 'id')
+      );
+    } else {
+      // default: rekomendasiKirim
+      rows.sort((a, b) =>
+        sortDir === 'asc'
+          ? a.rekomendasiKirim - b.rekomendasiKirim
+          : b.rekomendasiKirim - a.rekomendasiKirim
+      );
+    }
 
     return rows;
-  }, [displayedData, searchTerm, exportMode]);
+  }, [displayedData, searchTerm, exportMode, sortField, sortDir]);
 
   const resetFilters = () => {
     setSearchTerm("");
@@ -284,8 +378,49 @@ export default function ForecastingWarehousePage() {
             <div className="col-span-full bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded"><strong className="font-bold">Error:</strong><span className="ml-2">{error}</span></div>
           ) : displayedData && (
             <>
-              <SummaryCard title="Total Kebutuhan Mingguan" value={formatRupiah(displayedData.summary.totalKebutuhanMingguan)} />
-              <SummaryCard title="Total Rekomendasi Belanja" value={formatRupiah(displayedData.summary.totalRekomendasiKirim)} />
+              {/* Shared date range label for summary cards */}
+              {(() => {
+                const isCustom = !!(customStartDate && customEndDate);
+                const fmt = (dateStr: string) => new Date(`${dateStr}T00:00:00+07:00`)
+                  .toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+                const dateRangeLabel = isCustom
+                  ? `(${fmt(customStartDate)} \u2013 ${fmt(customEndDate)})`
+                  : null;
+
+                const totalRp = displayedData.summary.totalRekomendasiKirim;
+                const itemsNeedBuying = displayedData.details.filter(d => d.rekomendasiKirim > 0).length;
+                const missingPrice = totalRp === 0 && itemsNeedBuying > 0;
+
+                return (
+                  <>
+                    {/* Total Kebutuhan */}
+                    <SummaryCard
+                      title="Total Kebutuhan"
+                      value={formatRupiah(displayedData.summary.totalKebutuhanMingguan)}
+                      subLabel={dateRangeLabel ?? '(Mingguan)'}
+                    />
+
+                    {/* Total Rekomendasi Belanja — with warning if Rp 0 but items exist */}
+                    <div className={`bg-white p-4 rounded-lg shadow-sm border ${missingPrice ? 'border-amber-300' : 'border-gray-200'}`}>
+                      <div className="flex flex-col">
+                        <h3 className="text-sm font-medium text-gray-500 truncate">Total Rekomendasi Belanja</h3>
+                      </div>
+                      <p className={`text-2xl font-semibold mt-1 ${missingPrice ? 'text-amber-500' : 'text-gray-900'}`}>
+                        {formatRupiah(totalRp)}
+                      </p>
+                      {missingPrice && (
+                        <div className="mt-2 flex items-start gap-1.5">
+                          <span className="text-amber-500 text-sm mt-0.5 flex-shrink-0">⚠️</span>
+                          <p className="text-[11px] text-amber-700 leading-snug">
+                            <span className="font-semibold">{itemsNeedBuying} item</span> perlu dibeli tapi harga beli belum diatur di sistem gudang.
+                            Isi <span className="font-semibold">Harga Beli (base_cost)</span> agar estimasi muncul.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
 
               <div className="sm:col-span-2 lg:col-span-3 flex justify-start lg:justify-end">
                 <div className="flex flex-col items-start gap-1 bg-white p-3 rounded-lg border border-emerald-200 shadow-sm w-full lg:w-fit">
@@ -403,7 +538,11 @@ export default function ForecastingWarehousePage() {
             <ForecastDetailsTable
               loading={loading}
               items={filteredDetails}
-              isCustomDate={!!(customStartDate && customEndDate)}
+              customStartDate={customStartDate}
+              customEndDate={customEndDate}
+              sortField={sortField}
+              sortDir={sortDir}
+              onSort={handleSort}
             />
           </div>
 

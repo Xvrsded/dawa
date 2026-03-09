@@ -33,6 +33,8 @@ export async function GET(req: NextRequest) {
 
     const outletId = url.searchParams.get("outlet_id");
     const rawOpnameType = url.searchParams.get("opname_type") || "bahan_baku";
+    const month = url.searchParams.get("month"); // format: YYYY-MM
+    const week = url.searchParams.get("week"); // 1, 2, 3, 4, last
     const multiplierRaw = url.searchParams.get("multiplier_factor");
     const multiplierFactor = (() => {
       if (!multiplierRaw) return 1;
@@ -71,6 +73,16 @@ export async function GET(req: NextRequest) {
     //    – Setiap outlet menampilkan semua bahan baku berdasarkan outlet_stock 
     // =========================
     let outletItems: any[] = [];
+    let outletStockMap: Record<string, number> = {};
+    if (outletId) {
+      const stockRes = await pool.query(
+        `SELECT item_id, qty FROM outlet_stock WHERE outlet_id = $1`,
+        [outletId]
+      );
+      for (const row of stockRes.rows) {
+        outletStockMap[String(row.item_id)] = Number(row.qty) || 0;
+      }
+    }
 
     // =========================
     // 3) SISA STOK (LATEST STOCK OPNAME) UNTUK OUTLET TERPILIH
@@ -107,8 +119,26 @@ export async function GET(req: NextRequest) {
       const queryParams: any[] = [outletId, opnameTypeCodes];
 
       if (stockOpnameId) {
-        soWaitQuery += ` AND so.id = $3`;
+        soWaitQuery += ` AND so.id = $${queryParams.length + 1}`;
         queryParams.push(stockOpnameId);
+      } else if (month) {
+        soWaitQuery += ` AND TO_CHAR(COALESCE(sos.opname_date, so.created_at), 'YYYY-MM') = $${queryParams.length + 1}`;
+        queryParams.push(month);
+        
+        if (week === '1') {
+          soWaitQuery += ` AND EXTRACT(DAY FROM COALESCE(sos.opname_date, so.created_at)) <= 7`;
+        } else if (week === '2') {
+          soWaitQuery += ` AND EXTRACT(DAY FROM COALESCE(sos.opname_date, so.created_at)) BETWEEN 8 AND 14`;
+        } else if (week === '3') {
+          soWaitQuery += ` AND EXTRACT(DAY FROM COALESCE(sos.opname_date, so.created_at)) BETWEEN 15 AND 21`;
+        } else if (week === '4') {
+          soWaitQuery += ` AND EXTRACT(DAY FROM COALESCE(sos.opname_date, so.created_at)) >= 22`;
+        } else if (week === 'last') {
+          // opname akhir bulan
+          // Dengan tidak menambah filter hari (DAY), query akan mengambil
+          // SEMUA opname di bulan 'YYYY-MM' tersebut, lalu diurutkan DESC dan LIMIT 1.
+          // Artinya, otomatis ia akan mengambil SO terbaru/terakhir yang dilakukan di akhir bulan tersebut.
+        }
       }
 
       soWaitQuery += ` ORDER BY COALESCE(sos.opname_date, so.created_at) DESC, so.created_at DESC LIMIT 1`;
@@ -199,6 +229,7 @@ export async function GET(req: NextRequest) {
         LEFT JOIN item_outlet_safety_stock ios
           ON ios.item_id = soi.item_id AND ios.outlet_id = so.outlet_id
         WHERE soi.stock_opname_id = $1
+          AND ic.name ILIKE '%bahan baku%'
         ORDER BY i.name ASC
       `,
         [latestOpname.stock_opname_id]
@@ -291,7 +322,12 @@ export async function GET(req: NextRequest) {
       (id) => !outletItemById.has(id)
     );
 
-    if (outletId && missingUsageItemIds.length > 0) {
+    if (outletId) {
+      let conditionStr = `ic.name ILIKE '%bahan baku%'`;
+      if (missingUsageItemIds.length > 0) {
+        conditionStr = `(${conditionStr} OR i.id = ANY($2::uuid[]))`;
+      }
+
       const extraRes = await pool.query(
         `
         SELECT
@@ -318,13 +354,16 @@ export async function GET(req: NextRequest) {
         LEFT JOIN unit u ON u.id = i.unit_id
         LEFT JOIN item_outlet_safety_stock ios
           ON ios.item_id = i.id AND ios.outlet_id = $1::uuid
-        WHERE i.id = ANY($2::uuid[])
+        WHERE ${conditionStr}
+          AND COALESCE(i.archived, FALSE) = FALSE
       `,
-        [outletId, missingUsageItemIds]
+        missingUsageItemIds.length > 0 ? [outletId, missingUsageItemIds] : [outletId]
       );
 
       for (const row of extraRes.rows) {
-        outletItemById.set(String(row.item_id), row);
+        if (!outletItemById.has(String(row.item_id))) {
+          outletItemById.set(String(row.item_id), row);
+        }
       }
     }
 
@@ -345,7 +384,9 @@ export async function GET(req: NextRequest) {
         ? Number(row.remaining_stock)
         : (qty - damaged);
 
-      const rekomendasi = usage * multiplierFactor - sisaStok;
+      const currentRealtimeStock = outletStockMap[key] !== undefined ? outletStockMap[key] : sisaStok;
+
+      const rekomendasi = usage * multiplierFactor - currentRealtimeStock;
 
       const unitBasic = itemUnitBasicMap[key];
 
@@ -355,7 +396,7 @@ export async function GET(req: NextRequest) {
         // fallback ke unit_name existing jika tidak ada mapping.
         unit_name: unitBasic || row.unit_name,
         usage_qty: usage,
-        opname_stock_qty: sisaStok,       // Sisa Stok (System)
+        opname_stock_qty: currentRealtimeStock,       // Sisa Stok (System) realtime
         actual_opname_qty: qty,           // Stok Opname (Counted)
         rekomendasi_kirim: rekomendasi > 0 ? rekomendasi : 0,
       };
