@@ -11,6 +11,7 @@ interface SaveCashProgressModalProps {
   jenis: string; // "masuk" | "keluar"
   error?: string;
   onClose?: () => void;
+  onRetry?: () => void;
 }
 
 export default function SaveCashProgressModal({
@@ -19,9 +20,8 @@ export default function SaveCashProgressModal({
   jenis,
   error,
   onClose,
+  onRetry,
 }: SaveCashProgressModalProps) {
-  if (!show) return null;
-
   const isError = status === "error";
   const isSuccess = status === "success";
   const [progress, setProgress] = useState(0);
@@ -60,11 +60,13 @@ export default function SaveCashProgressModal({
   const showError = isError && progress >= 100;
   const showSuccess = isSuccess && progress >= 100;
 
+  if (!show) return null;
+
   const title = showError
     ? `Gagal Menyimpan Laporan Kas ${jenis}...`
     : showSuccess
-    ? `Berhasil Menyimpan Laporan Kas ${jenis}...`
-    : `Menyimpan Laporan Kas ${jenis}...`;
+      ? `Berhasil Menyimpan Laporan Kas ${jenis}...`
+      : `Menyimpan Laporan Kas ${jenis}...`;
 
   return (
     <ModalBase show={show} zIndex={60} onBackdropClick={undefined}>
@@ -132,13 +134,12 @@ export default function SaveCashProgressModal({
 
           <div className="text-center">
             <h3
-              className={`text-xl font-semibold mb-2 ${
-                showError
-                  ? "text-red-600"
-                  : showSuccess
+              className={`text-xl font-semibold mb-2 ${showError
+                ? "text-red-600"
+                : showSuccess
                   ? "text-green-600"
                   : "text-gray-900"
-              }`}
+                }`}
             >
               {title}
             </h3>
@@ -166,13 +167,12 @@ export default function SaveCashProgressModal({
 
         <div className="w-full bg-gray-200 rounded-full h-3 mb-6 overflow-hidden">
           <div
-            className={`h-full rounded-full transition-all duration-500 ease-out ${
-              showError
-                ? "bg-red-500"
-                : showSuccess
+            className={`h-full rounded-full transition-all duration-500 ease-out ${showError
+              ? "bg-red-500"
+              : showSuccess
                 ? "bg-green-500"
                 : "bg-blue-600"
-            }`}
+              }`}
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -181,13 +181,20 @@ export default function SaveCashProgressModal({
           {(showError || showSuccess) && (
             <button
               onClick={onClose}
-              className={`flex-1 px-4 py-2 rounded-lg text-white font-medium transition-colors ${
-                showError
-                  ? "bg-red-600 hover:bg-red-700"
-                  : "bg-green-600 hover:bg-green-700"
-              }`}
+              className={`flex-1 px-4 py-2 rounded-lg text-white font-medium transition-colors ${showError
+                ? "bg-gray-500 hover:bg-gray-600"
+                : "bg-green-600 hover:bg-green-700"
+                }`}
             >
               Tutup
+            </button>
+          )}
+          {showError && onRetry && (
+            <button
+              onClick={onRetry}
+              className="flex-1 px-4 py-2 rounded-lg text-white font-medium transition-colors bg-blue-600 hover:bg-blue-700"
+            >
+              Coba Lagi
             </button>
           )}
         </div>
