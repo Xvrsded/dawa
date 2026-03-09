@@ -176,7 +176,7 @@ export default function RiwayatPage() {
           } else {
             themeConfig = inventoryThemeConfig[category.code as InventoryType];
           }
-          
+
           return {
             ...category,
             displayName: themeConfig?.displayName || category.name,
@@ -201,7 +201,7 @@ export default function RiwayatPage() {
     if (stockOpnameCategories.length === 0) {
       return;
     }
-    
+
     setIsLoadingHistory(true);
     try {
       const res = await fetch("/api/stock-opname");
@@ -215,19 +215,19 @@ export default function RiwayatPage() {
           const displayName = category?.displayName || item.opname_type || 'Unknown';
           const icon = category?.icon || '📋';
           const color = category?.color || 'gray';
-          
+
           // Gunakan categoryCode untuk mapping type
           let type = categoryCode;
-          
+
           // Kelompokkan items berdasarkan category_item_required_so_id
           const groupedItems: Record<string, any> = {};
-          
+
           if (item.items && Array.isArray(item.items)) {
             item.items.forEach((it: any) => {
               // Gunakan item_category untuk grouping
               let categoryId = it.item_category || 'uncategorized';
               let categoryName = it.item_category || 'Uncategorized';
-              
+
               if (!groupedItems[categoryId]) {
                 groupedItems[categoryId] = {
                   category_name: categoryName,
@@ -235,11 +235,12 @@ export default function RiwayatPage() {
                   items: []
                 };
               }
-              
+
               groupedItems[categoryId].items.push({
                 no: groupedItems[categoryId].items.length + 1,
                 name: it.item_name || "",
                 stn: it.unit_name || "",
+                konversi_kg: ['gram', 'gr', 'g'].includes(it.unit_name?.toLowerCase()) && it.qty ? String(parseFloat(it.qty) / 1000) : "-",
                 qty: it.qty?.toString() || "",
                 rusak: it.damaged?.toString() || "",
                 keterangan: it.description || "",
@@ -301,6 +302,7 @@ export default function RiwayatPage() {
               no: 1,
               name: it.item_name || "",
               stn: it.unit_name || "",
+              konversi_kg: ['gram', 'gr', 'g'].includes(it.unit_name?.toLowerCase()) && it.qty ? String(parseFloat(it.qty) / 1000) : "-",
               qty: it.qty?.toString() || "",
               rusak: it.damaged?.toString() || "",
               keterangan: it.description || "",
@@ -337,14 +339,14 @@ export default function RiwayatPage() {
             const parsed = JSON.parse(saved);
             besarHistory = Array.isArray(parsed)
               ? parsed.filter(
-                  (h: any) =>
-                    h.type === "besar" ||
-                    h.type === "besar-rutin" ||
-                    h.type === "besar-khusus"
-                )
+                (h: any) =>
+                  h.type === "besar" ||
+                  h.type === "besar-rutin" ||
+                  h.type === "besar-khusus"
+              )
               : [];
           }
-        } catch {}
+        } catch { }
 
         setStockOpnameHistory([...filteredTransformedData, ...besarHistory]);
       }
@@ -355,7 +357,7 @@ export default function RiwayatPage() {
             ? localStorage.getItem("stockOpnameHistory")
             : null;
         if (saved) setStockOpnameHistory(JSON.parse(saved));
-      } catch {}
+      } catch { }
     } finally {
       setIsLoadingHistory(false);
     }
@@ -370,7 +372,7 @@ export default function RiwayatPage() {
         fetchStockOpnameHistory();
       }, 100);
     };
-    
+
     initializeData();
   }, []);
 
@@ -536,11 +538,10 @@ export default function RiwayatPage() {
                 {group.items.map((h: any) => (
                   <div
                     key={h.id}
-                    className={`border rounded p-2 sm:p-3 border-l-4 ${
-                      h.color ? 
-                        inventoryThemeConfig[h.categoryCode as InventoryType]?.borderColor || `border-l-${h.color}-600`
-                        : 'border-l-purple-600'
-                    }`}
+                    className={`border rounded p-2 sm:p-3 border-l-4 ${h.color ?
+                      inventoryThemeConfig[h.categoryCode as InventoryType]?.borderColor || `border-l-${h.color}-600`
+                      : 'border-l-purple-600'
+                      }`}
                   >
                     <div className="flex items-center justify-between text-sm text-gray-700">
                       <div>
@@ -633,8 +634,8 @@ export default function RiwayatPage() {
                     </div>
                   )}
                 {selectedHistoryItem.catatan ||
-                selectedHistoryItem.note ||
-                selectedHistoryItem.notes ? (
+                  selectedHistoryItem.note ||
+                  selectedHistoryItem.notes ? (
                   <div className="text-sm">
                     <span className="font-semibold text-gray-800">
                       Catatan:
@@ -656,11 +657,9 @@ export default function RiwayatPage() {
                     <div className="space-y-2">
                       {Object.entries(selectedHistoryItem.groupedItems).map(([categoryId, categoryData]: [string, any]) => (
                         <div key={categoryId} className="border rounded-lg">
-                          <div className={`px-3 py-1 font-semibold text-sm sm:text-md ${
-                            inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.bgColor || 'bg-gray-50'
-                          } ${
-                            inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.textColor || 'text-gray-700'
-                          } border-b`}>
+                          <div className={`px-3 py-1 font-semibold text-sm sm:text-md ${inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.bgColor || 'bg-gray-50'
+                            } ${inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.textColor || 'text-gray-700'
+                            } border-b`}>
                             {categoryData.category_name}
                           </div>
                           <div className="overflow-x-auto text-xs">
@@ -672,6 +671,7 @@ export default function RiwayatPage() {
                                   { key: "name", header: "Nama Barang", width: "w-48", type: "readonly" as const },
                                   { key: "stn", header: "Stn", width: "w-16", type: "readonly" as const, textAlign: "center" as const },
                                   { key: "qty", header: "Qty", width: "w-20", type: "readonly" as const, textAlign: "center" as const },
+                                  { key: "konversi_kg", header: "Konversi (Kg)", width: "w-20", type: "readonly" as const, textAlign: "center" as const },
                                   { key: "rusak", header: "Rusak", width: "w-20", type: "readonly" as const, textAlign: "center" as const },
                                   { key: "keterangan", header: "Keterangan", width: "w-32", type: "readonly" as const }
                                 ],
@@ -691,9 +691,9 @@ export default function RiwayatPage() {
                                 loading: false,
                                 emptyMessage: "Tidak ada item untuk category ini"
                               }}
-                              onCellChange={() => {}}
-                              onBlur={() => {}}
-                              onRowAction={() => {}}
+                              onCellChange={() => { }}
+                              onBlur={() => { }}
+                              onRowAction={() => { }}
                               complaintData={[]}
                             />
                           </div>
@@ -705,37 +705,38 @@ export default function RiwayatPage() {
                     <div className="border rounded-lg">
                       <div className="overflow-x-auto text-xs">
                         <TableStockOpname
-                        config={{
-                          size: "small",
-                          columns: [
-                            { key: "no", header: "No.", width: "w-12", type: "readonly" as const, textAlign: "center" as const },
-                            { key: "name", header: "Nama Barang", width: "w-48", type: "readonly" as const },
-                            { key: "stn", header: "Stn", width: "w-16", type: "readonly" as const, textAlign: "center" as const },
-                            { key: "qty", header: "Qty", width: "w-20", type: "readonly" as const, textAlign: "center" as const },
-                            { key: "rusak", header: "Rusak", width: "w-20", type: "readonly" as const, textAlign: "center" as const },
-                            { key: "keterangan", header: "Keterangan", width: "w-32", type: "readonly" as const }
-                          ],
-                          data: selectedHistoryItem.rows || [],
-                          soData: {
-                            date: selectedHistoryItem.periodeLabel || selectedHistoryItem.opname_date,
-                            type: selectedHistoryItem.displayName || selectedHistoryItem.category_name
-                          },
-                          theme: {
-                            headerBg: inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.bgColor || "bg-gray-100",
-                            headerText: inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.textColor || "text-gray-700",
-                            bodyBg: "bg-white",
-                            bodyText: "text-gray-700",
-                            border: inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.borderColor || "border-gray-300",
-                            hover: "hover:bg-gray-50"
-                          },
-                          loading: false,
-                          emptyMessage: "Tidak ada item"
-                        }}
-                        onCellChange={() => {}}
-                        onBlur={() => {}}
-                        onRowAction={() => {}}
-                        complaintData={[]}
-                      />
+                          config={{
+                            size: "small",
+                            columns: [
+                              { key: "no", header: "No.", width: "w-12", type: "readonly" as const, textAlign: "center" as const },
+                              { key: "name", header: "Nama Barang", width: "w-48", type: "readonly" as const },
+                              { key: "stn", header: "Stn", width: "w-16", type: "readonly" as const, textAlign: "center" as const },
+                              { key: "qty", header: "Qty", width: "w-20", type: "readonly" as const, textAlign: "center" as const },
+                              { key: "konversi_kg", header: "Konversi (Kg)", width: "w-20", type: "readonly" as const, textAlign: "center" as const },
+                              { key: "rusak", header: "Rusak", width: "w-20", type: "readonly" as const, textAlign: "center" as const },
+                              { key: "keterangan", header: "Keterangan", width: "w-32", type: "readonly" as const }
+                            ],
+                            data: selectedHistoryItem.rows || [],
+                            soData: {
+                              date: selectedHistoryItem.periodeLabel || selectedHistoryItem.opname_date,
+                              type: selectedHistoryItem.displayName || selectedHistoryItem.category_name
+                            },
+                            theme: {
+                              headerBg: inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.bgColor || "bg-gray-100",
+                              headerText: inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.textColor || "text-gray-700",
+                              bodyBg: "bg-white",
+                              bodyText: "text-gray-700",
+                              border: inventoryThemeConfig[selectedHistoryItem.categoryCode as InventoryType]?.borderColor || "border-gray-300",
+                              hover: "hover:bg-gray-50"
+                            },
+                            loading: false,
+                            emptyMessage: "Tidak ada item"
+                          }}
+                          onCellChange={() => { }}
+                          onBlur={() => { }}
+                          onRowAction={() => { }}
+                          complaintData={[]}
+                        />
                       </div>
                     </div>
                   )}

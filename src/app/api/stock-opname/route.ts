@@ -477,11 +477,10 @@ export async function POST(req: Request) {
           unit_id,
           qty,
           damaged,
-          remaining_stock,
           description,
           created_at
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW());
+        VALUES ($1, $2, $3, $4, $5, $6, $7, NOW());
         `,
         [
           itemId,
@@ -490,7 +489,6 @@ export async function POST(req: Request) {
           item.unit_id || null,
           qty,
           damaged,
-          remainingStock,
           description,
         ]
       );
@@ -746,11 +744,10 @@ export async function PUT(req: Request) {
           unit_id,
           qty,
           damaged,
-          remaining_stock,
           description,
           created_at
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW());
+        VALUES ($1, $2, $3, $4, $5, $6, $7, NOW());
         `,
         [
           itemId,
@@ -759,7 +756,6 @@ export async function PUT(req: Request) {
           item.unit_id,
           qty,
           damaged,
-          remainingStock,
           description,
         ]
       );
@@ -960,7 +956,6 @@ export async function GET(req: Request) {
       'so.outlet_id = $1',
       'AND so.status = $2',
       'AND COALESCE(so.archived, FALSE) = FALSE',
-      'AND COALESCE(sos.archived, FALSE) = FALSE',
       'AND COALESCE(msc.archived, FALSE) = FALSE'
     ];
     let queryParams: any[] = [OUTLET_ID, allowedStatus];
@@ -1025,7 +1020,6 @@ export async function GET(req: Request) {
         u.name AS unit_name,
         soi.qty,
         soi.damaged,
-        soi.remaining_stock,
         soi.description AS item_description,
         soi.created_at AS item_created_at,
         soi.updated_at AS item_updated_at
@@ -1074,6 +1068,8 @@ export async function GET(req: Request) {
       }
 
       if (row.item_id) {
+        const qty = parseFloat(row.qty || 0);
+        const damaged = parseFloat(row.damaged || 0);
         opnameMap[row.stock_opname_id].items.push({
           id: row.item_detail_id,
           item_id: row.item_id,
@@ -1083,7 +1079,7 @@ export async function GET(req: Request) {
           unit_name: row.unit_name,
           qty: row.qty,
           damaged: row.damaged,
-          remaining_stock: row.remaining_stock,
+          remaining_stock: Math.max(0, qty - damaged),
           description: row.item_description,
           created_at: row.item_created_at,
           updated_at: row.item_updated_at,

@@ -67,6 +67,11 @@ export default function DynamicLaporanPage() {
   const [isCheckingDraftLimit, setIsCheckingDraftLimit] = useState(false);
   const [draftLimitReached, setDraftLimitReached] = useState(false);
 
+  // Modals untuk konfirmasi simpan laporan
+  const [showValidationModal, setShowValidationModal] = useState(false);
+  const [showConfirm1Modal, setShowConfirm1Modal] = useState(false);
+  const [showConfirm2Modal, setShowConfirm2Modal] = useState(false);
+
   // Load SO dates dan cek status saat component mount dan saat user/code berubah
   useEffect(() => {
     if (user && params?.code) {
@@ -107,9 +112,9 @@ export default function DynamicLaporanPage() {
     opts?: { silent?: boolean }
   ): Promise<
     | {
-        hasReportedToday: boolean;
-        isTodayValidSO: boolean;
-      }
+      hasReportedToday: boolean;
+      isTodayValidSO: boolean;
+    }
     | null
   > => {
     if (!user || !params?.code) return null;
@@ -1827,6 +1832,27 @@ export default function DynamicLaporanPage() {
       return;
     }
 
+    // Validasi kelengkapan semua kolom Qty dan Rusak
+    let hasEmptyRow = false;
+    Object.keys(tableData).forEach(categoryId => {
+      const categoryItems = tableData[categoryId] || [];
+      categoryItems.forEach((item: any) => {
+        if (item.qty === undefined || item.qty === null || item.qty.toString().trim() === '' ||
+          item.rusak === undefined || item.rusak === null || item.rusak.toString().trim() === '') {
+          hasEmptyRow = true;
+        }
+      });
+    });
+
+    if (hasEmptyRow) {
+      setShowValidationModal(true);
+      return;
+    }
+
+    setShowConfirm1Modal(true);
+  };
+
+  const executeSaveReport = async () => {
     isSavingReportRef.current = true;
 
     setIsSavingReport(true);
@@ -2111,6 +2137,7 @@ export default function DynamicLaporanPage() {
     { key: "name", header: "Nama Barang", width: "w-80", type: "readonly" as const },
     { key: "stn", header: "Stn", width: "w-24", type: "readonly" as const, textAlign: "center" as const },
     { key: "qty", header: "Qty", width: "w-40", type: "number" as const, placeholder: "0" },
+    { key: "konversi_kg", header: "Konversi (Kg)", width: "w-32", type: "readonly" as const, textAlign: "center" as const },
     { key: "rusak", header: "Rusak", width: "w-40", type: "number" as const, placeholder: "0" },
     { key: "keterangan", header: "Keterangan", width: "w-96", type: "text" as const, placeholder: "Keterangan..." }
   ];
@@ -2121,6 +2148,7 @@ export default function DynamicLaporanPage() {
       no: index + 1,
       name: "",
       stn: "",
+      konversi_kg: "",
       qty: "",
       rusak: "",
       keterangan: "",
@@ -2138,6 +2166,7 @@ export default function DynamicLaporanPage() {
                 { key: "name", header: "Nama Barang", width: "w-80", type: "readonly" as const },
                 { key: "stn", header: "Stn", width: "w-24", type: "readonly" as const, textAlign: "center" as const },
                 { key: "qty", header: "Qty", width: "w-40", type: "readonly" as const, textAlign: "center" as const },
+                { key: "konversi_kg", header: "Konversi (Kg)", width: "w-32", type: "readonly" as const, textAlign: "center" as const },
                 { key: "rusak", header: "Rusak", width: "w-40", type: "readonly" as const, textAlign: "center" as const },
                 { key: "keterangan", header: "Keterangan", width: "w-96", type: "readonly" as const },
                 {
@@ -2867,7 +2896,10 @@ export default function DynamicLaporanPage() {
                                     type: "readonly" as const
                                   }
                                 ],
-                                data: tableData[category.id] || [],
+                                data: (tableData[category.id] || []).map((row: any) => ({
+                                  ...row,
+                                  konversi_kg: ['gram', 'gr', 'g'].includes(row.stn?.toLowerCase()) && row.qty ? String(parseFloat(row.qty) / 1000) : '-'
+                                })),
                                 soData: getSOData(),
                                 theme: {
                                   headerBg: inventoryThemeConfig[code.replace(/-/g, "_") as InventoryType]?.bgColor || "bg-gray-100",
@@ -3039,10 +3071,101 @@ export default function DynamicLaporanPage() {
           setShowSaveProgressModal(false);
           // Reset form jika berhasil
           if (saveProgressStatus === "success") {
-            // Form sudah di-reset di handleSaveReport
+            // Form sudah di-reset di executeSaveReport
           }
         }}
       />
+
+      {/* Validation Empty Check Modal */}
+      {showValidationModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6 animate-in fade-in zoom-in duration-200 border-t-4 border-yellow-500">
+            <div className="flex items-center gap-4 mb-4 text-yellow-600">
+              <div className="bg-yellow-100 p-2 rounded-full">
+                <AlertTriangle size={24} />
+              </div>
+              <h3 className="text-lg font-bold">Peringatan Data Kosong</h3>
+            </div>
+            <p className="text-gray-600 mb-6">Masih ada kolom <span className="font-semibold">Qty</span> atau <span className="font-semibold">Rusak</span> yang kosong. Apakah Anda yakin ingin melanjutkan dengan data yang ada tanpa mengisi kolom tersebut?</p>
+            <div className="flex justify-end gap-3 flex-wrap sm:flex-nowrap">
+              <button
+                onClick={() => setShowValidationModal(false)}
+                className="px-4 py-2 bg-gray-100 text-gray-700 rounded cursor-pointer hover:bg-gray-200 font-semibold transition-colors w-full sm:w-auto"
+              >
+                Kembali & Periksa
+              </button>
+              <button
+                onClick={() => {
+                  setShowValidationModal(false);
+                  setShowConfirm2Modal(true);
+                }}
+                className="px-4 py-2 bg-yellow-600 text-white rounded cursor-pointer hover:bg-yellow-700 font-semibold transition-colors w-full sm:w-auto mt-2 sm:mt-0"
+              >
+                Ya, Lanjutkan Saja
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation 1 Modal */}
+      {showConfirm1Modal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6 animate-in fade-in zoom-in duration-200">
+            <h3 className="text-lg font-bold mb-4 text-gray-800">Konfirmasi Kirim Laporan</h3>
+            <p className="text-gray-600 mb-6">Apakah Anda yakin ingin mengirim laporan stock opname ini?</p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowConfirm1Modal(false)}
+                className="px-4 py-2 bg-gray-100 text-gray-700 rounded cursor-pointer hover:bg-gray-200 font-semibold transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                onClick={() => {
+                  setShowConfirm1Modal(false);
+                  setShowConfirm2Modal(true);
+                }}
+                className="px-4 py-2 bg-blue-600 text-white rounded cursor-pointer hover:bg-blue-700 font-semibold transition-colors"
+              >
+                Ya, Lanjutkan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation 2 Modal */}
+      {showConfirm2Modal && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6 animate-in fade-in zoom-in duration-200 border-t-4 border-yellow-500">
+            <div className="flex items-center gap-4 mb-4 text-yellow-600">
+              <div className="bg-yellow-100 p-2 rounded-full">
+                <AlertTriangle size={24} />
+              </div>
+              <h3 className="text-lg font-bold text-gray-800">Konfirmasi Ke-2 (Terakhir)</h3>
+            </div>
+            <p className="text-gray-600 mb-6">Pastikan data laporan Anda telah diperiksa dan <span className="font-bold text-red-600">benar</span>. Anda <span className="font-bold">tidak bisa mengubahnya kembali</span> setelah ini.</p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowConfirm2Modal(false)}
+                className="px-4 py-2 bg-gray-100 text-gray-700 rounded cursor-pointer hover:bg-gray-200 font-semibold transition-colors"
+              >
+                Periksa Kembali
+              </button>
+              <button
+                onClick={() => {
+                  setShowConfirm2Modal(false);
+                  executeSaveReport();
+                }}
+                className="px-4 py-2 bg-green-600 text-white rounded cursor-pointer hover:bg-green-700 font-semibold transition-colors flex items-center gap-2"
+              >
+                Tetap Lanjutkan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

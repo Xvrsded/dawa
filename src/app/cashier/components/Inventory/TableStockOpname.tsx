@@ -106,22 +106,21 @@ export default function TableStockOpname({
     headers.push(
       <tr key="main-header" className={`text-left ${theme.headerText} ${theme.headerBg}`}>
         {columns.map((column, index) => {
-          // Check if this is one of the status columns (qty, rusak, keterangan)
-          const isStatusColumn = ['qty', 'rusak', 'keterangan'].includes(column.key);
+          // Check if this is one of the status columns
+          const isStatusColumn = ['konversi_kg', 'qty', 'rusak', 'keterangan'].includes(column.key);
 
           // Find the first status column to display SO data
-          const isFirstStatusColumn = isStatusColumn && columns.findIndex(col => ['qty', 'rusak', 'keterangan'].includes(col.key)) === index;
+          const isFirstStatusColumn = isStatusColumn && columns.findIndex(col => ['konversi_kg', 'qty', 'rusak', 'keterangan'].includes(col.key)) === index;
 
           if (isFirstStatusColumn && config.soData) {
+            const statusColCount = columns.filter(c => ['konversi_kg', 'qty', 'rusak', 'keterangan'].includes(c.key)).length;
             return (
               <th
                 key={column.key}
-                colSpan={3} // Span across qty, rusak, keterangan
-                className={`${currentSize.padding} ${currentSize.headerFontSize} text-center border ${theme.border} ${
-                  column.width || ""
-                } ${
-                  column.minWidth ? `min-w-[${column.minWidth}]` : ""
-                }`}
+                colSpan={statusColCount} // Span across valid status columns
+                className={`${currentSize.padding} ${currentSize.headerFontSize} text-center border ${theme.border} ${column.width || ""
+                  } ${column.minWidth ? `min-w-[${column.minWidth}]` : ""
+                  }`}
               >
                 {config.soData.date} {config.soData.type}
               </th>
@@ -137,11 +136,9 @@ export default function TableStockOpname({
             <th
               key={column.key}
               rowSpan={column.rowSpan || 2} // Make it span 2 rows for main columns
-              className={`${currentSize.padding} ${currentSize.headerFontSize} text-center border ${theme.border} ${
-                column.width || ""
-              } ${
-                column.minWidth ? `min-w-[${column.minWidth}]` : ""
-              }`}
+              className={`${currentSize.padding} ${currentSize.headerFontSize} text-center border ${theme.border} ${column.width || ""
+                } ${column.minWidth ? `min-w-[${column.minWidth}]` : ""
+                }`}
             >
               {column.header}
             </th>
@@ -151,18 +148,16 @@ export default function TableStockOpname({
     );
 
     // Add sub-header row for individual status columns
-    const statusColumns = columns.filter(col => ['qty', 'rusak', 'keterangan'].includes(col.key));
+    const statusColumns = columns.filter(col => ['konversi_kg', 'qty', 'rusak', 'keterangan'].includes(col.key));
     if (statusColumns.length > 0) {
       headers.push(
         <tr key="sub-header" className={`text-left ${currentSize.subHeaderFontSize} ${theme.headerText} ${theme.headerBg}`}>
           {statusColumns.map((column) => (
             <th
               key={`${column.key}-sub`}
-              className={`${currentSize.padding} min-w-[80px] sm:min-w-[100px] text-center border ${theme.border} ${
-                column.width || ""
-              } ${
-                column.minWidth ? `min-w-[${column.minWidth}]` : ""
-              }`}
+              className={`${currentSize.padding} min-w-[80px] sm:min-w-[100px] text-center border ${theme.border} ${column.width || ""
+                } ${column.minWidth ? `min-w-[${column.minWidth}]` : ""
+                }`}
             >
               {column.header}
             </th>
@@ -301,11 +296,9 @@ export default function TableStockOpname({
                   {columns.map((column) => (
                     <td
                       key={column.key}
-                      className={`${currentSize.padding} ${currentSize.fontSize} ${
-                        column.width || ""
-                      } ${
-                        column.minWidth ? `min-w-[${column.minWidth}]` : ""
-                      }`}
+                      className={`${currentSize.padding} ${currentSize.fontSize} ${column.width || ""
+                        } ${column.minWidth ? `min-w-[${column.minWidth}]` : ""
+                        }`}
                     >
                       {renderCell(row, column, rowIndex)}
                     </td>
