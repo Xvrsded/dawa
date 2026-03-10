@@ -333,16 +333,22 @@ export default function AbsensiKaryawanPage() {
   }), [rows, selectedOutlet, selectedKeeperIds, range.start, range.end]);
 
   const rekapRows = useMemo(() => {
-    const map = new Map<string, { nama: string; total: number }>();
+    const map = new Map<string, { outlet: string; nama: string; total: number }>();
     for (const r of filtered) {
       const st = String(r.status || "").trim().toLowerCase();
       if (st !== "hadir") continue;
-      const key = (r.outletKeeperId && String(r.outletKeeperId)) || (r.nama || "-");
-      const prev = map.get(key) || { nama: r.nama || "-", total: 0 };
+      const outletText = String(r.outletName || "-");
+      const keeperKey = (r.outletKeeperId && String(r.outletKeeperId)) || (r.nama || "-");
+      const key = `${String(r.outletId || '')}::${keeperKey}`;
+      const prev = map.get(key) || { outlet: outletText, nama: r.nama || "-", total: 0 };
       prev.total += 1;
       map.set(key, prev);
     }
-    return Array.from(map.values()).sort((a, b) => a.nama.localeCompare(b.nama));
+    return Array.from(map.values()).sort((a, b) => {
+      const oc = a.outlet.localeCompare(b.outlet);
+      if (oc !== 0) return oc;
+      return a.nama.localeCompare(b.nama);
+    });
   }, [filtered]);
 
   const keeperFiltered = useMemo(() => {
@@ -555,8 +561,11 @@ export default function AbsensiKaryawanPage() {
       </div>
 
       {activeTab === "riwayat" ? (
-        <div className="bg-white rounded-lg border border-[#e6eef7] overflow-auto">
-          <table className="min-w-[680px] w-full text-sm">
+        <div
+          key="tab-riwayat"
+          className="bg-white rounded-lg border border-[#e6eef7] overflow-auto"
+        >
+          <table key="riwayat-table" className="min-w-[680px] w-full text-sm">
             <thead>
               <tr className="bg-[#f6f7f9] text-[#1d2430]">
                 <th className="text-center px-4 py-2 border-b">
@@ -666,10 +675,14 @@ export default function AbsensiKaryawanPage() {
           </table>
         </div>
       ) : (
-        <div className="bg-white rounded-lg border border-[#e6eef7] overflow-auto">
-          <table className="min-w-[420px] w-full text-sm">
+        <div
+          key="tab-rekap"
+          className="bg-white rounded-lg border border-[#e6eef7] overflow-auto"
+        >
+          <table key="rekap-table" className="min-w-[520px] w-full text-sm">
             <thead>
               <tr className="bg-[#f6f7f9] text-[#1d2430]">
+                <th className="text-left px-4 py-2 border-b">Outlet</th>
                 <th className="text-left px-4 py-2 border-b">Nama</th>
                 <th className="text-left px-4 py-2 border-b">Total Kehadiran</th>
               </tr>
@@ -677,21 +690,22 @@ export default function AbsensiKaryawanPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={2} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
+                  <td colSpan={3} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={2} className="px-4 py-6 text-center text-red-600">{error}</td>
+                  <td colSpan={3} className="px-4 py-6 text-center text-red-600">{error}</td>
                 </tr>
               ) : rekapRows.length === 0 ? (
                 <tr>
-                  <td colSpan={2} className="px-4 py-6 text-center text-[#7a8190]">
+                  <td colSpan={3} className="px-4 py-6 text-center text-[#7a8190]">
                     Tidak ada data
                   </td>
                 </tr>
               ) : (
                 rekapRows.map((r) => (
-                  <tr key={r.nama} className="hover:bg-[#fafcff]">
+                  <tr key={`${r.outlet}__${r.nama}`} className="hover:bg-[#fafcff]">
+                    <td className="px-4 py-2 border-b">{r.outlet}</td>
                     <td className="px-4 py-2 border-b">{r.nama}</td>
                     <td className="px-4 py-2 border-b">{r.total}</td>
                   </tr>
