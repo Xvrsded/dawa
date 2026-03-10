@@ -21,7 +21,7 @@ export default function InfoBantuanPage({
   backHref?: string;
 }) {
   const { displayVersion, month, year } = useAppVersion();
-  const waNumber = "6285119988170";
+  const waNumber = "6281519308420";
   const waMessage =
     "Hallo+saya+hubungi+Tim+Support+karena+ada+kendala+di+aplikasi+Le+Kasira+Dawa...";
   const waLink = `https://api.whatsapp.com/send/?phone=${waNumber}&text=${waMessage}`;

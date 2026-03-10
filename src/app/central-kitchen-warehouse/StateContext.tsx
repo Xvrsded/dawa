@@ -17,14 +17,6 @@ type PeringatanAckMap = {
   "besar-rutin": { [key: string]: boolean };
   "besar-khusus": { [key: string]: boolean };
 };
-type CurrentTimeParts = {
-  seconds: number;
-  minutes: number;
-  hours: number;
-  day: number;
-  month: number;
-  year: number;
-};
 
 type CashierStateContextValue = {
   // Sidebar states
@@ -78,10 +70,8 @@ type CashierStateContextValue = {
   ) => void;
   showMergeModal: boolean;
   setShowMergeModal: (show: boolean) => void;
-  // Time ticker for schedule comparisons
-  currentTime: CurrentTimeParts;
+  // Time ticker for schedule comparisons (removed to fix lag)
 
-  // Active warehouse (global untuk semua halaman gudang)
   activeWarehouseId: string | null;
   setActiveWarehouseId: (id: string | null) => void;
   activeWarehouseName: string | null;
@@ -160,18 +150,18 @@ export function CashierStateProvider({
         const json = await res.json();
         const arr = Array.isArray(json?.data)
           ? json.data.map((row: any) => {
-              const type = String(row.schedule_type || "");
-              if (type === "harian" && row.day_of_week) {
-                return `harian:${row.day_of_week}`;
-              }
-              if (type === "tanggal" && row.day_of_month) {
-                return `tanggal:${row.day_of_month}`;
-              }
-              if (type === "akhir_bulan" && row.end_of_month_day) {
-                return `akhir_bulan:${row.end_of_month_day}`;
-              }
-              return type || "";
-            })
+            const type = String(row.schedule_type || "");
+            if (type === "harian" && row.day_of_week) {
+              return `harian:${row.day_of_week}`;
+            }
+            if (type === "tanggal" && row.day_of_month) {
+              return `tanggal:${row.day_of_month}`;
+            }
+            if (type === "akhir_bulan" && row.end_of_month_day) {
+              return `akhir_bulan:${row.end_of_month_day}`;
+            }
+            return type || "";
+          })
           : [];
         setTanggalOptions(arr.filter((v: string) => !!v));
       } catch (err) {
@@ -217,12 +207,12 @@ export function CashierStateProvider({
       return saved
         ? JSON.parse(saved)
         : {
-            bahan: {},
-            alat: {},
-            besar: {},
-            "besar-rutin": {},
-            "besar-khusus": {},
-          };
+          bahan: {},
+          alat: {},
+          besar: {},
+          "besar-rutin": {},
+          "besar-khusus": {},
+        };
     } catch {
       return {
         bahan: {},
@@ -253,18 +243,6 @@ export function CashierStateProvider({
   const [showDraftPage, setShowDraftPage] = useState(false);
   const [selectedDrafts, setSelectedDrafts] = useState<string[]>([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
-  const [currentTime, setCurrentTime] = useState<CurrentTimeParts>(() => {
-    const now = new Date();
-    return {
-      seconds: now.getSeconds(),
-      minutes: now.getMinutes(),
-      hours: now.getHours(),
-      day: now.getDate(),
-      month: now.getMonth() + 1,
-      year: now.getFullYear(),
-    };
-  });
-
   // Loading states
   const [isPageLoading, setIsPageLoading] = useState(false);
   const [isContentLoading, setIsContentLoading] = useState(false);
@@ -299,7 +277,7 @@ export function CashierStateProvider({
   useEffect(() => {
     try {
       localStorage.setItem("printerProcessResult", printerProcessResult);
-    } catch {}
+    } catch { }
   }, [printerProcessResult]);
   useEffect(() => {
     try {
@@ -307,7 +285,7 @@ export function CashierStateProvider({
       const s = raw ? JSON.parse(raw) : {};
       const merged = { ...s, hasEverConnected };
       localStorage.setItem("printerSession", JSON.stringify(merged));
-    } catch {}
+    } catch { }
   }, [hasEverConnected]);
 
   useEffect(() => {
@@ -375,8 +353,8 @@ export function CashierStateProvider({
         const scheduleDates =
           tanggalOptions.length > 0
             ? tanggalOptions
-                .map((date) => parseInt(date.split("-")[2]))
-                .sort((a, b) => a - b)
+              .map((date) => parseInt(date.split("-")[2]))
+              .sort((a, b) => a - b)
             : [5, 11, 17, 23];
 
         // Check bahan and alat warnings - only for the current active schedule date
@@ -419,8 +397,8 @@ export function CashierStateProvider({
           const schedule =
             tanggalOptions.length > 0
               ? tanggalOptions
-                  .map((date) => parseInt(date.split("-")[2]))
-                  .sort((a, b) => a - b)
+                .map((date) => parseInt(date.split("-")[2]))
+                .sort((a, b) => a - b)
               : [5, 11, 17, 23];
           for (let i = schedule.length - 1; i >= 0; i--) {
             const d = schedule[i];
@@ -459,33 +437,16 @@ export function CashierStateProvider({
     return () => clearInterval(scheduleInterval);
   }, [tanggalOptions]);
 
-  // Ticking clock for consumers that need seconds/minutes/hours/day breakdown
-  useEffect(() => {
-    const tick = () => {
-      const now = new Date();
-      setCurrentTime({
-        seconds: now.getSeconds(),
-        minutes: now.getMinutes(),
-        hours: now.getHours(),
-        day: now.getDate(),
-        month: now.getMonth() + 1,
-        year: now.getFullYear(),
-      });
-    };
-    const interval = setInterval(tick, 1000);
-    return () => clearInterval(interval);
-  }, []);
-
   useEffect(() => {
     try {
       localStorage.setItem("fromWhatsAppAck", JSON.stringify(fromWhatsAppAck));
-    } catch {}
+    } catch { }
   }, [fromWhatsAppAck]);
 
   useEffect(() => {
     try {
       localStorage.setItem("peringatanAck", JSON.stringify(peringatanAck));
-    } catch {}
+    } catch { }
   }, [peringatanAck]);
 
   // Load drafts from localStorage - untuk mengatur Navigation
@@ -542,7 +503,6 @@ export function CashierStateProvider({
     setSelectedDrafts,
     showMergeModal,
     setShowMergeModal,
-    currentTime,
 
     // Active warehouse
     activeWarehouseId,
