@@ -35,6 +35,7 @@ export async function GET(req: NextRequest) {
     const rawOpnameType = url.searchParams.get("opname_type") || "bahan_baku";
     const month = url.searchParams.get("month"); // format: YYYY-MM
     const week = url.searchParams.get("week"); // 1, 2, 3, 4, last
+    const week_str = url.searchParams.get("week_str"); // format: YYYY-Www (ISO 8601 week)
     const multiplierRaw = url.searchParams.get("multiplier_factor");
     const multiplierFactor = (() => {
       if (!multiplierRaw) return 1;
@@ -101,6 +102,53 @@ export async function GET(req: NextRequest) {
 
     const stockOpnameId = url.searchParams.get("stock_opname_id");
 
+    let fromDateStr = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    let toDateStr = new Date().toISOString();
+
+    if (week_str) {
+      const parts = week_str.split('-W');
+      if (parts.length === 2) {
+        const year = parseInt(parts[0], 10);
+        const weekNum = parseInt(parts[1], 10);
+        const simpleDate = new Date(year, 0, 1 + (weekNum - 1) * 7);
+        const dow = simpleDate.getDay();
+        const ISOweekStart = simpleDate;
+        if (dow <= 4)
+            ISOweekStart.setDate(simpleDate.getDate() - simpleDate.getDay() + 1);
+        else
+            ISOweekStart.setDate(simpleDate.getDate() + 8 - simpleDate.getDay());
+        const ISOweekEnd = new Date(ISOweekStart);
+        ISOweekEnd.setDate(ISOweekStart.getDate() + 6);
+        
+        const toSqlFormat = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${d.getHours() === 0 ? '00:00:00' : '23:59:59'}`;
+        fromDateStr = toSqlFormat(ISOweekStart);
+        ISOweekEnd.setHours(23, 59, 59);
+        toDateStr = toSqlFormat(ISOweekEnd);
+      }
+    } else if (month) {
+      const [y, m] = month.split('-');
+      const yN = Number(y);
+      const mN = Number(m);
+      if (week === '1') {
+        fromDateStr = `${y}-${m}-01 00:00:00`;
+        toDateStr = `${y}-${m}-07 23:59:59`;
+      } else if (week === '2') {
+        fromDateStr = `${y}-${m}-08 00:00:00`;
+        toDateStr = `${y}-${m}-14 23:59:59`;
+      } else if (week === '3') {
+        fromDateStr = `${y}-${m}-15 00:00:00`;
+        toDateStr = `${y}-${m}-21 23:59:59`;
+      } else if (week === '4') {
+        const endOfMonth = new Date(yN, mN, 0).getDate();
+        fromDateStr = `${y}-${m}-22 00:00:00`;
+        toDateStr = `${y}-${m}-${endOfMonth} 23:59:59`;
+      } else {
+        const endOfMonth = new Date(yN, mN, 0).getDate();
+        fromDateStr = `${y}-${m}-01 00:00:00`;
+        toDateStr = `${y}-${m}-${endOfMonth} 23:59:59`;
+      }
+    }
+
     if (outletId) {
       let soWaitQuery = `
           SELECT
@@ -121,24 +169,9 @@ export async function GET(req: NextRequest) {
       if (stockOpnameId) {
         soWaitQuery += ` AND so.id = $${queryParams.length + 1}`;
         queryParams.push(stockOpnameId);
-      } else if (month) {
-        soWaitQuery += ` AND TO_CHAR(COALESCE(sos.opname_date, so.created_at), 'YYYY-MM') = $${queryParams.length + 1}`;
-        queryParams.push(month);
-        
-        if (week === '1') {
-          soWaitQuery += ` AND EXTRACT(DAY FROM COALESCE(sos.opname_date, so.created_at)) <= 7`;
-        } else if (week === '2') {
-          soWaitQuery += ` AND EXTRACT(DAY FROM COALESCE(sos.opname_date, so.created_at)) BETWEEN 8 AND 14`;
-        } else if (week === '3') {
-          soWaitQuery += ` AND EXTRACT(DAY FROM COALESCE(sos.opname_date, so.created_at)) BETWEEN 15 AND 21`;
-        } else if (week === '4') {
-          soWaitQuery += ` AND EXTRACT(DAY FROM COALESCE(sos.opname_date, so.created_at)) >= 22`;
-        } else if (week === 'last') {
-          // opname akhir bulan
-          // Dengan tidak menambah filter hari (DAY), query akan mengambil
-          // SEMUA opname di bulan 'YYYY-MM' tersebut, lalu diurutkan DESC dan LIMIT 1.
-          // Artinya, otomatis ia akan mengambil SO terbaru/terakhir yang dilakukan di akhir bulan tersebut.
-        }
+      } else if (week_str || month) {
+        soWaitQuery += ` AND COALESCE(sos.opname_date, so.created_at) >= $${queryParams.length + 1}::timestamp AND COALESCE(sos.opname_date, so.created_at) <= $${queryParams.length + 2}::timestamp`;
+        queryParams.push(fromDateStr, toDateStr);
       }
 
       soWaitQuery += ` ORDER BY COALESCE(sos.opname_date, so.created_at) DESC, so.created_at DESC LIMIT 1`;
@@ -251,8 +284,8 @@ export async function GET(req: NextRequest) {
         `
         WITH bounds AS (
           SELECT
-            DATE_TRUNC('week', (NOW() AT TIME ZONE 'Asia/Jakarta')) AS from_date,
-            DATE_TRUNC('week', (NOW() AT TIME ZONE 'Asia/Jakarta')) + INTERVAL '7 days' AS to_date
+            $2::timestamp AS from_date,
+            $3::timestamp AS to_date
         ), latest_recipe AS (
           SELECT DISTINCT ON (r.menu_id)
             r.id,
@@ -280,10 +313,10 @@ export async function GET(req: NextRequest) {
           AND COALESCE(ri.archived, FALSE) = FALSE
           AND ri.item_type = 'RAW_MATERIAL'
           AND (t.created_at AT TIME ZONE 'Asia/Jakarta') >= b.from_date
-          AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  b.to_date
+          AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <= b.to_date
         GROUP BY ri.item_id
       `,
-        [outletId]
+        [outletId, fromDateStr, toDateStr]
       );
 
       itemUsageMap = usageRes.rows.reduce((acc: Record<string, number>, row: any) => {
@@ -382,11 +415,14 @@ export async function GET(req: NextRequest) {
 
       const sisaStok = (row.remaining_stock !== null && row.remaining_stock !== undefined)
         ? Number(row.remaining_stock)
-        : (qty - damaged);
+        : 0;
 
-      const currentRealtimeStock = outletStockMap[key] !== undefined ? outletStockMap[key] : sisaStok;
+      // X1 is strictly the historical system data.
+      const opnameStock = sisaStok;
+      
+      const stokAwal = opnameStock + usage + damaged;
 
-      const rekomendasi = usage * multiplierFactor - currentRealtimeStock;
+      const rekomendasi = usage * multiplierFactor - opnameStock;
 
       const unitBasic = itemUnitBasicMap[key];
 
@@ -396,7 +432,9 @@ export async function GET(req: NextRequest) {
         // fallback ke unit_name existing jika tidak ada mapping.
         unit_name: unitBasic || row.unit_name,
         usage_qty: usage,
-        opname_stock_qty: currentRealtimeStock,       // Sisa Stok (System) realtime
+        damaged_qty: damaged,
+        stok_awal: stokAwal,
+        opname_stock_qty: opnameStock,       // Sisa Stok (System) historis saat opname
         actual_opname_qty: qty,           // Stok Opname (Counted)
         rekomendasi_kirim: rekomendasi > 0 ? rekomendasi : 0,
       };
@@ -417,7 +455,9 @@ export async function GET(req: NextRequest) {
       } else {
         const prev = mergedMap.get(key);
         // Sum numeric fields
+        prev.stok_awal = (Number(prev.stok_awal) || 0) + (Number(row.stok_awal) || 0);
         prev.usage_qty = (Number(prev.usage_qty) || 0) + (Number(row.usage_qty) || 0);
+        prev.damaged_qty = (Number(prev.damaged_qty) || 0) + (Number(row.damaged_qty) || 0);
         prev.opname_stock_qty = (Number(prev.opname_stock_qty) || 0) + (Number(row.opname_stock_qty) || 0);
         prev.actual_opname_qty = (Number(prev.actual_opname_qty) || 0) + (Number(row.actual_opname_qty) || 0);
         prev.rekomendasi_kirim = (Number(prev.rekomendasi_kirim) || 0) + (Number(row.rekomendasi_kirim) || 0);

@@ -158,7 +158,7 @@ export default function LoginPage() {
 
   const handleSendWA = (e: React.FormEvent) => {
     e.preventDefault();
-    const phoneNumber = "6285119988170"; // Nomor Admin Management
+    const phoneNumber = "6281519308420"; // Nomor Admin Management
     const message = `Halo Admin Le Kasira Dawa,%0A%0ASaya ingin mengajukan reset password untuk akun kasir:%0A- *Username ID:* ${forgotData.usernameId}%0A- *Nama Penjaga:* ${forgotData.namaPenjaga}%0A%0AMohon bantuannya. Terima kasih!`;
     window.open(`https://wa.me/${phoneNumber}?text=${message}`, '_blank');
     setIsForgotModalOpen(false);
