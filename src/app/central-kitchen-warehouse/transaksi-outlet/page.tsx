@@ -67,6 +67,7 @@ function RiwayatOutletPageInner({
 
   const [warehouseSales, setWarehouseSales] = useState<OutletSaleRow[]>([]);
   const [warehouseSalesLoading, setWarehouseSalesLoading] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(true);
   const [detailTx, setDetailTx] = useState<OutletSaleRow | null>(null);
 
   const [txPage, setTxPage] = useState(1);
@@ -410,12 +411,11 @@ function RiwayatOutletPageInner({
   };
 
   useEffect(() => {
-    fetchWarehouseSales();
-  }, []);
-
-  // Fetch complaints list (outlet -> gudang)
-  useEffect(() => {
-    fetchComplaints();
+    const init = async () => {
+      await Promise.all([fetchWarehouseSales(), fetchComplaints()]);
+      setIsInitializing(false);
+    };
+    init();
   }, []);
 
   const detailTxRef = useRef<OutletSaleRow | null>(null);
@@ -690,8 +690,41 @@ function RiwayatOutletPageInner({
     return () => document.removeEventListener("click", handleClickOutside);
   }, [showOutletFilter]);
 
+  const showFullPageLoading = isInitializing ||
+    (activeTab === "transaksi" && warehouseSalesLoading) ||
+    (activeTab === "komplain" && complaintsLoading);
+
+  if (showFullPageLoading) {
+    return (
+      <div className="w-full flex-1 flex flex-col items-center justify-center min-h-[40vh] gap-6">
+        {/* Animated spinner */}
+        <div className="relative w-16 h-16 sm:w-20 sm:h-20">
+          <div className="absolute inset-0 rounded-full border-4 border-gray-100" />
+          <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[#1283e3] animate-spin" />
+          <div className="absolute inset-2 rounded-full border-4 border-transparent border-t-[#82bdf2] animate-spin" style={{ animationDuration: '1.5s', animationDirection: 'reverse' }} />
+        </div>
+
+        {/* Pulsing dots */}
+        <div className="flex items-center gap-2">
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className="w-2.5 h-2.5 rounded-full bg-[#1283e3] animate-bounce"
+              style={{ animationDelay: `${i * 0.15}s` }}
+            />
+          ))}
+        </div>
+
+        <div className="text-center space-y-1">
+          <p className="text-sm sm:text-base font-semibold text-gray-700">Memuat Data</p>
+          <p className="text-xs sm:text-sm text-gray-400">Sedang memeriksa ketersediaan laporan transaksi dan komplain...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-4">
+    <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
         {buyerType !== "GENERAL" && (
           <div className="relative inline-flex rounded-full bg-gray-100 p-1 text-xs xs:text-xs">
@@ -722,173 +755,173 @@ function RiwayatOutletPageInner({
           </div>
         )}
 
-      <div className="flex items-center gap-2 text-[11px] sm:text-xs md:text-sm text-gray-700">
-        <div className="relative">
-          <input
-            type="text"
-            value={txSearch}
-            onChange={(e) => {
-              const next = e.target.value;
-              setTxSearchByBuyerType((prev) => ({
-                ...prev,
-                [buyerType]: next,
-              }));
-            }}
-            className="h-9 w-44 sm:w-56 rounded-md border border-gray-300 bg-white px-3 text-[11px] sm:text-xs md:text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-            placeholder={buyerType === "GENERAL" ? "Cari transaksi/pembeli..." : "Cari transaksi/outlet..."}
-          />
-          {txSearch.trim().length > 0 && (
-            <button
-              type="button"
-              onClick={() =>
+        <div className="flex items-center gap-2 text-[11px] sm:text-xs md:text-sm text-gray-700">
+          <div className="relative">
+            <input
+              type="text"
+              value={txSearch}
+              onChange={(e) => {
+                const next = e.target.value;
                 setTxSearchByBuyerType((prev) => ({
                   ...prev,
-                  [buyerType]: "",
-                }))
-              }
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-              aria-label="Clear search"
-              title="Clear"
-            >
-              ×
-            </button>
-          )}
-        </div>
-
-        {!hideImportBulkButton && buyerType !== "GENERAL" && (
-          <button
-            onClick={() => (window.location.href = "/central-kitchen-warehouse/transaksi/import")}
-            className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-[#1283e3] bg-[#1283e3] text-white text-[11px] sm:text-xs font-semibold hover:bg-blue-600 whitespace-nowrap whitespace-nowrap shadow-sm transition"
-          >
-            <svg className="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-              />
-            </svg>
-            Import Bulk
-          </button>
-        )}
-        {/* Filter Outlet: tombol + popover seperti forecasting */}
-        {buyerType !== "GENERAL" && (
-          <div className="relative" ref={outletFilterRef}>
-            <button
-              type="button"
-              onClick={() => setShowOutletFilter((prev) => !prev)}
-              className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-[11px] sm:text-xs font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 whitespace-nowrap"
-            >
-              Filter Outlet
-              {selectedOutletNames.length > 0 && (
-                <span className="ml-2 inline-flex items-center justify-center px-1.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px]">
-                  {selectedOutletNames.length}
-                </span>
-              )}
-            </button>
-
-            {showOutletFilter && (
-              <div className="absolute right-0 mt-2 w-64 sm:w-72 bg-white border border-gray-200 rounded-lg shadow-xl z-40 p-3 space-y-2">
-                <div className="text-xs font-semibold text-gray-800 mb-1">
-                  Pilih Outlet
-                </div>
-                <div className="relative">
-                  {/* Checkbox pilih semua di dalam search bar */}
-                  <input
-                    type="checkbox"
-                    className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500 absolute left-2 top-1/2 -translate-y-1/2"
-                    checked={
-                      outletOptions.length > 0 &&
-                      outletOptions.every((name) =>
-                        selectedOutletNames.includes(name)
-                      )
-                    }
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        setSelectedOutletNames(outletOptions);
-                      } else {
-                        setSelectedOutletNames([]);
-                      }
-                    }}
-                  />
-                  <input
-                    type="text"
-                    value={outletSearch}
-                    onChange={(e) => setOutletSearch(e.target.value)}
-                    className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800"
-                    placeholder="Cari outlet..."
-                  />
-                </div>
-
-                <div className="border border-gray-300 rounded-md max-h-64 overflow-auto mt-2">
-                  {(() => {
-                    const q = outletSearch.trim().toLowerCase();
-                    const filtered = q
-                      ? outletOptions.filter((name) =>
-                        name.toLowerCase().includes(q)
-                      )
-                      : outletOptions;
-
-                    if (filtered.length === 0) {
-                      return (
-                        <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
-                          Outlet tidak ditemukan.
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <ul className="divide-y divide-gray-100">
-                        {filtered.map((name) => {
-                          const checked = selectedOutletNames.includes(name);
-
-                          const toggle = () => {
-                            setSelectedOutletNames((prev) =>
-                              prev.includes(name)
-                                ? prev.filter((v) => v !== name)
-                                : [...prev, name]
-                            );
-                          };
-
-                          return (
-                            <li
-                              key={name}
-                              className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-gray-50 cursor-pointer"
-                              onClick={toggle}
-                            >
-                              <div className="flex items-center gap-2">
-                                <input
-                                  type="checkbox"
-                                  className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
-                                  checked={checked}
-                                  onChange={(e) => {
-                                    e.stopPropagation();
-                                    toggle();
-                                  }}
-                                />
-                                <span className="text-[11px] sm:text-xs text-gray-700">
-                                  {name}
-                                </span>
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    );
-                  })()}
-                </div>
-              </div>
+                  [buyerType]: next,
+                }));
+              }}
+              className="h-9 w-44 sm:w-56 rounded-md border border-gray-300 bg-white px-3 text-[11px] sm:text-xs md:text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              placeholder={buyerType === "GENERAL" ? "Cari transaksi/pembeli..." : "Cari transaksi/outlet..."}
+            />
+            {txSearch.trim().length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setTxSearchByBuyerType((prev) => ({
+                    ...prev,
+                    [buyerType]: "",
+                  }))
+                }
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                aria-label="Clear search"
+                title="Clear"
+              >
+                ×
+              </button>
             )}
           </div>
-        )}
-        <div className="flex items-center gap-2">
-          <Listbox
-            value={selectedPreset}
-            onChange={(opt) => applyDatePreset(opt.value)}
-          >
-            <div className="relative">
-              <ListboxButton
-                className="
+
+          {!hideImportBulkButton && buyerType !== "GENERAL" && (
+            <button
+              onClick={() => (window.location.href = "/central-kitchen-warehouse/transaksi/import")}
+              className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-[#1283e3] bg-[#1283e3] text-white text-[11px] sm:text-xs font-semibold hover:bg-blue-600 whitespace-nowrap whitespace-nowrap shadow-sm transition"
+            >
+              <svg className="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+                />
+              </svg>
+              Import Bulk
+            </button>
+          )}
+          {/* Filter Outlet: tombol + popover seperti forecasting */}
+          {buyerType !== "GENERAL" && (
+            <div className="relative" ref={outletFilterRef}>
+              <button
+                type="button"
+                onClick={() => setShowOutletFilter((prev) => !prev)}
+                className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-gray-300 text-[11px] sm:text-xs font-semibold text-gray-700 bg-stone-50 hover:bg-stone-100 whitespace-nowrap"
+              >
+                Filter Outlet
+                {selectedOutletNames.length > 0 && (
+                  <span className="ml-2 inline-flex items-center justify-center px-1.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px]">
+                    {selectedOutletNames.length}
+                  </span>
+                )}
+              </button>
+
+              {showOutletFilter && (
+                <div className="absolute right-0 mt-2 w-64 sm:w-72 bg-white border border-gray-200 rounded-lg shadow-xl z-40 p-3 space-y-2">
+                  <div className="text-xs font-semibold text-gray-800 mb-1">
+                    Pilih Outlet
+                  </div>
+                  <div className="relative">
+                    {/* Checkbox pilih semua di dalam search bar */}
+                    <input
+                      type="checkbox"
+                      className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500 absolute left-2 top-1/2 -translate-y-1/2"
+                      checked={
+                        outletOptions.length > 0 &&
+                        outletOptions.every((name) =>
+                          selectedOutletNames.includes(name)
+                        )
+                      }
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedOutletNames(outletOptions);
+                        } else {
+                          setSelectedOutletNames([]);
+                        }
+                      }}
+                    />
+                    <input
+                      type="text"
+                      value={outletSearch}
+                      onChange={(e) => setOutletSearch(e.target.value)}
+                      className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800"
+                      placeholder="Cari outlet..."
+                    />
+                  </div>
+
+                  <div className="border border-gray-300 rounded-md max-h-64 overflow-auto mt-2">
+                    {(() => {
+                      const q = outletSearch.trim().toLowerCase();
+                      const filtered = q
+                        ? outletOptions.filter((name) =>
+                          name.toLowerCase().includes(q)
+                        )
+                        : outletOptions;
+
+                      if (filtered.length === 0) {
+                        return (
+                          <div className="px-3 py-3 text-[11px] text-gray-500 text-center">
+                            Outlet tidak ditemukan.
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <ul className="divide-y divide-gray-100">
+                          {filtered.map((name) => {
+                            const checked = selectedOutletNames.includes(name);
+
+                            const toggle = () => {
+                              setSelectedOutletNames((prev) =>
+                                prev.includes(name)
+                                  ? prev.filter((v) => v !== name)
+                                  : [...prev, name]
+                              );
+                            };
+
+                            return (
+                              <li
+                                key={name}
+                                className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-gray-50 cursor-pointer"
+                                onClick={toggle}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="checkbox"
+                                    className="h-3.5 w-3.5 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
+                                    checked={checked}
+                                    onChange={(e) => {
+                                      e.stopPropagation();
+                                      toggle();
+                                    }}
+                                  />
+                                  <span className="text-[11px] sm:text-xs text-gray-700">
+                                    {name}
+                                  </span>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      );
+                    })()}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <Listbox
+              value={selectedPreset}
+              onChange={(opt) => applyDatePreset(opt.value)}
+            >
+              <div className="relative">
+                <ListboxButton
+                  className="
                   flex items-center justify-between
                   w-24
                   rounded-md border border-gray-300
@@ -899,20 +932,20 @@ function RiwayatOutletPageInner({
                   hover:border-gray-400
                   focus:outline-none focus:ring-2 focus:ring-blue-500/40
                 "
-              >
-                <span>{selectedPreset.label}</span>
-                <span>
-                  <svg aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                  >
-                    <path d="M18 9c.852 0 1.297 .986 .783 1.623l-.076 .084l-6 6a1 1 0 0 1 -1.32 .083l-.094 -.083l-6 -6l-.083 -.094l-.054 -.077l-.054 -.096l-.017 -.036l-.027 -.067l-.032 -.108l-.01 -.053l-.01 -.06l-.004 -.057v-.118l.005 -.058l.009 -.06l.01 -.052l.032 -.108l.027 -.067l.07 -.132l.065 -.09l.073 -.081l.094 -.083l.077 -.054l.096 -.054l.036 -.017l.067 -.027l.108 -.032l.053 -.01l.06 -.01l.057 -.004l12.059 -.002z" />
-                  </svg>
-                </span>
-              </ListboxButton>
+                >
+                  <span>{selectedPreset.label}</span>
+                  <span>
+                    <svg aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="16"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                    >
+                      <path d="M18 9c.852 0 1.297 .986 .783 1.623l-.076 .084l-6 6a1 1 0 0 1 -1.32 .083l-.094 -.083l-6 -6l-.083 -.094l-.054 -.077l-.054 -.096l-.017 -.036l-.027 -.067l-.032 -.108l-.01 -.053l-.01 -.06l-.004 -.057v-.118l.005 -.058l.009 -.06l.01 -.052l.032 -.108l.027 -.067l.07 -.132l.065 -.09l.073 -.081l.094 -.083l.077 -.054l.096 -.054l.036 -.017l.067 -.027l.108 -.032l.053 -.01l.06 -.01l.057 -.004l12.059 -.002z" />
+                    </svg>
+                  </span>
+                </ListboxButton>
 
                 <ListboxOptions
                   className="
@@ -953,16 +986,7 @@ function RiwayatOutletPageInner({
 
       {activeTab === "transaksi" ? (
         <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
-          {warehouseSalesLoading ? (
-            <div className="px-4 sm:px-6 py-6 flex items-center justify-center">
-              <div className="flex items-center gap-3 text-gray-600">
-                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#1283e3]"></div>
-                <span className="text-sm sm:text-base">
-                  Memuat riwayat transaksi outlet...
-                </span>
-              </div>
-            </div>
-          ) : filteredWarehouseSales.length === 0 ? (
+          {warehouseSalesLoading ? null : filteredWarehouseSales.length === 0 ? (
             <div className="px-4 sm:px-6 py-6 text-center text-gray-500 text-sm">
               {hasAnyWarehouseSales
                 ? "Tidak ada transaksi pada rentang tanggal ini."
@@ -1195,11 +1219,7 @@ function RiwayatOutletPageInner({
               <div>Tanggal</div>
             </div>
 
-            {complaintsLoading ? (
-              <div className="px-4 py-8 text-center text-xs sm:text-sm text-gray-500">
-                Memuat komplain dari outlet...
-              </div>
-            ) : filteredComplaints.length === 0 ? (
+            {complaintsLoading ? null : filteredComplaints.length === 0 ? (
               <div className="px-4 py-8 text-center text-xs sm:text-sm text-gray-500">
                 {hasAnyComplaints
                   ? "Tidak ada komplain pada rentang tanggal ini."

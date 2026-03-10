@@ -32,7 +32,7 @@ interface PoRow {
   supplier: string;
   supplierId: string;
   orderDate: string;
-  createdAt: string; 
+  createdAt: string;
   totalQty: number;
   status: string;
   source: "manual" | "forecast";
@@ -63,6 +63,7 @@ export default function OrderSupplierListPage({
   const [rows, setRows] = useState<OrderRow[]>([]);
   const [forecastRows, setForecastRows] = useState<OrderRow[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
+  const [isInitializing, setIsInitializing] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [showCreatePanel, setShowCreatePanel] = useState<boolean>(false);
   const [headerSupplier, setHeaderSupplier] = useState<string>("");
@@ -115,18 +116,18 @@ export default function OrderSupplierListPage({
   }, [pageOpen, currentPage, pageSize])
 
   useEffect(() => {
-  if (!pageOpen) return
+    if (!pageOpen) return
 
-  const handleResize = () => {
-    if (!pageBtnRef.current) return
-    const rect = pageBtnRef.current.getBoundingClientRect()
-    const spaceBelow = window.innerHeight - rect.bottom
-    setOpenUpPage(spaceBelow < 240)
-  }
+    const handleResize = () => {
+      if (!pageBtnRef.current) return
+      const rect = pageBtnRef.current.getBoundingClientRect()
+      const spaceBelow = window.innerHeight - rect.bottom
+      setOpenUpPage(spaceBelow < 240)
+    }
 
-  window.addEventListener("resize", handleResize)
-  return () => window.removeEventListener("resize", handleResize)
-}, [pageOpen])
+    window.addEventListener("resize", handleResize)
+    return () => window.removeEventListener("resize", handleResize)
+  }, [pageOpen])
 
 
   const getStatusLabel = (status: string): string => {
@@ -152,10 +153,10 @@ export default function OrderSupplierListPage({
     const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
     return result
       ? [
-          parseInt(result[1], 16),
-          parseInt(result[2], 16),
-          parseInt(result[3], 16),
-        ]
+        parseInt(result[1], 16),
+        parseInt(result[2], 16),
+        parseInt(result[3], 16),
+      ]
       : null;
   };
 
@@ -165,7 +166,7 @@ export default function OrderSupplierListPage({
       const doc = new jsPDF("p", "mm", "a4");
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
-      
+
       // Header colors (biru seperti invoice)
       const headerBgColor: [number, number, number] = [0, 112, 192];
       const headerTextColor: [number, number, number] = [255, 255, 255];
@@ -228,11 +229,11 @@ export default function OrderSupplierListPage({
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11);
       doc.text("Informasi Purchase Order", 15, yPos);
-      
+
       yPos += 7;
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
-      
+
       const infoLines = [
         { label: "PO Number", value: po.poNumber },
         { label: "Supplier", value: po.supplier },
@@ -270,12 +271,12 @@ export default function OrderSupplierListPage({
           item.item_name,
           item.qty_ordered.toLocaleString("id-ID"),
         ];
-        
+
         // Jika status partial_received, tambahkan kolom qty received
         if (po.status === "partial_received" && item.qty_received !== undefined) {
           row.push(item.qty_received.toLocaleString("id-ID"));
         }
-        
+
         return row;
       });
 
@@ -343,9 +344,9 @@ export default function OrderSupplierListPage({
   };
 
   const dropdownBtn =
-  "h-9 min-w-[70px] rounded-full border border-gray-300 bg-white px-4 text-sm text-gray-800 " +
-  "flex items-center justify-between gap-2 hover:border-gray-400 " +
-  "focus:outline-none focus:ring-2 focus:ring-emerald-500/40";
+    "h-9 min-w-[70px] rounded-full border border-gray-300 bg-white px-4 text-sm text-gray-800 " +
+    "flex items-center justify-between gap-2 hover:border-gray-400 " +
+    "focus:outline-none focus:ring-2 focus:ring-emerald-500/40";
 
   const dropdownMenu =
     "absolute z-10 w-full rounded-xl border border-gray-200 bg-white shadow-lg";
@@ -369,27 +370,27 @@ export default function OrderSupplierListPage({
       const mapped: PoRow[] = data.map((po) => {
         const orderDateFormatted = po.order_date
           ? new Date(po.order_date).toLocaleDateString("id-ID", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            })
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })
           : "-";
         const receivedAtFormatted = po.latest_received_at
           ? new Date(po.latest_received_at).toLocaleDateString("id-ID", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            })
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })
           : "-";
         const combinedDate = `${orderDateFormatted} - ${receivedAtFormatted}`;
-        
+
         // Format created_at untuk PDF
         const createdAtFormatted = po.created_at
           ? new Date(po.created_at).toLocaleDateString("id-ID", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            })
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })
           : "-";
 
         return {
@@ -401,23 +402,23 @@ export default function OrderSupplierListPage({
           createdAt: createdAtFormatted,
           totalQty: Array.isArray(po.items)
             ? po.items.reduce(
-                (sum: number, it: any) => sum + Number(it.qty_ordered || 0),
-                0
-              )
+              (sum: number, it: any) => sum + Number(it.qty_ordered || 0),
+              0
+            )
             : 0,
           status: po.status as string,
           source: (po.source_type as "manual" | "forecast") || "manual",
           note: (po.note as string | null) ?? null,
           items: Array.isArray(po.items)
             ? po.items.map((it: any) => ({
-                item_id: String(it.item_id),
-                item_name: String(it.item_name || ""),
-                qty_ordered: Number(it.qty_ordered || 0),
-                qty_received:
-                  it.qty_received !== undefined && it.qty_received !== null
-                    ? Number(it.qty_received)
-                    : undefined,
-              }))
+              item_id: String(it.item_id),
+              item_name: String(it.item_name || ""),
+              qty_ordered: Number(it.qty_ordered || 0),
+              qty_received:
+                it.qty_received !== undefined && it.qty_received !== null
+                  ? Number(it.qty_received)
+                  : undefined,
+            }))
             : [],
         };
       });
@@ -527,25 +528,32 @@ export default function OrderSupplierListPage({
   };
 
   useEffect(() => {
-    const loadSuppliers = async () => {
+    const initData = async () => {
+      setIsInitializing(true);
       try {
-        const res = await fetch("/api/warehouse/supplier-manage");
-        const json = await res.json().catch(() => null);
-        if (!res.ok || json?.success === false) {
-          throw new Error(json?.message || `HTTP ${res.status}`);
-        }
-        const data: any[] = Array.isArray(json?.data) ? json.data : [];
-        setSuppliers(
-          data.map((s) => ({ id: s.id as string, name: s.name as string }))
-        );
-      } catch (e) {
-        console.error("Gagal memuat supplier untuk Order Supplier List", e);
+        const loadSuppliers = async () => {
+          const res = await fetch("/api/warehouse/supplier-manage");
+          const json = await res.json().catch(() => null);
+          if (!res.ok || json?.success === false) {
+            throw new Error(json?.message || `HTTP ${res.status}`);
+          }
+          const data: any[] = Array.isArray(json?.data) ? json.data : [];
+          setSuppliers(
+            data.map((s) => ({ id: s.id as string, name: s.name as string }))
+          );
+        };
+
+        await Promise.all([
+          loadSuppliers().catch(e => console.error("Gagal memuat supplier untuk Order Supplier List", e)),
+          loadPoList(),
+          loadWarehouseItems()
+        ]);
+      } finally {
+        setIsInitializing(false);
       }
     };
 
-    loadSuppliers();
-    loadPoList();
-    loadWarehouseItems();
+    initData();
   }, [activeWarehouseId]);
 
   useEffect(() => {
@@ -903,6 +911,39 @@ export default function OrderSupplierListPage({
 
   const pageNumbers = buildPageNumbers();
 
+  if (isInitializing) {
+    return (
+      <div className="w-full flex-1 flex flex-col items-center justify-center min-h-[40vh] gap-6">
+        {/* Animated spinner */}
+        <div className="relative w-16 h-16 sm:w-20 sm:h-20">
+          <div className="absolute inset-0 rounded-full border-4 border-gray-100" />
+          <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[#1283e3] animate-spin" />
+          <div className="absolute inset-2 rounded-full border-4 border-transparent border-t-[#82bdf2] animate-spin" style={{ animationDuration: '1.5s', animationDirection: 'reverse' }} />
+        </div>
+
+        {/* Pulsing dots */}
+        <div className="flex items-center gap-2">
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className="w-2.5 h-2.5 rounded-full bg-[#1283e3] animate-bounce"
+              style={{ animationDelay: `${i * 0.15}s` }}
+            />
+          ))}
+        </div>
+
+        <div className="text-center space-y-1">
+          <p className="text-sm sm:text-base font-semibold text-gray-700">
+            Memuat Data Transaksi
+          </p>
+          <p className="text-xs sm:text-sm text-gray-400">
+            Sedang mengambil histori pesanan supplier...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen w-full bg-gray-100 p-4 sm:p-6 lg:p-8 flex flex-col">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
@@ -953,9 +994,8 @@ export default function OrderSupplierListPage({
                 <div className="relative" ref={supplierDropdownRef}>
                   <button
                     type="button"
-                    className={`w-full px-2 py-2 border rounded-md bg-white text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-left ${
-                      supplierError ? "border-red-400" : "border-gray-300"
-                    }`}
+                    className={`w-full px-2 py-2 border rounded-md bg-white text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-left ${supplierError ? "border-red-400" : "border-gray-300"
+                      }`}
                     onClick={() => setSupplierDropdownOpen((v) => !v)}
                   >
                     {headerSupplier
@@ -979,11 +1019,11 @@ export default function OrderSupplierListPage({
                           const q = supplierSearch.trim().toLowerCase();
                           const filtered = q
                             ? suppliers.filter((s) =>
-                                (s.name || "")
-                                  .toString()
-                                  .toLowerCase()
-                                  .includes(q)
-                              )
+                              (s.name || "")
+                                .toString()
+                                .toLowerCase()
+                                .includes(q)
+                            )
                             : suppliers;
 
                           if (filtered.length === 0) {
@@ -1000,11 +1040,10 @@ export default function OrderSupplierListPage({
                                 <li key={s.id}>
                                   <button
                                     type="button"
-                                    className={`w-full px-3 py-2 text-left text-xs sm:text-sm hover:bg-emerald-50 ${
-                                      String(s.id) === String(headerSupplier)
-                                        ? "bg-emerald-100 text-emerald-700 font-medium"
-                                        : "text-gray-800"
-                                    }`}
+                                    className={`w-full px-3 py-2 text-left text-xs sm:text-sm hover:bg-emerald-50 ${String(s.id) === String(headerSupplier)
+                                      ? "bg-emerald-100 text-emerald-700 font-medium"
+                                      : "text-gray-800"
+                                      }`}
                                     onClick={() => {
                                       const value = String(s.id);
                                       setHeaderSupplier(value);
@@ -1277,8 +1316,8 @@ export default function OrderSupplierListPage({
                       </div>
                     )}
 
-                    
-                    
+
+
                     {po.status === "approved" && (
                       <div className="flex items-center justify-center gap-1">
                         <button
@@ -1343,11 +1382,11 @@ export default function OrderSupplierListPage({
                     {(po.status === "draft" || po.status === "approved" || po.status === "sent" || po.status === "partial_received" || po.status === "received") && (
                       <div className="flex items-center justify-center gap-1 mt-1">
                         <button
-                            type="button"
-                            className="px-2 py-1 w-full rounded-md border border-red-500 text-red-700 bg-red-50 hover:bg-red-100 text-[10px] sm:text-xs font-semibold"
-                            onClick={() => deletePo(po.id)}
-                          >
-                            Hapus (Recycle Bin)
+                          type="button"
+                          className="px-2 py-1 w-full rounded-md border border-red-500 text-red-700 bg-red-50 hover:bg-red-100 text-[10px] sm:text-xs font-semibold"
+                          onClick={() => deletePo(po.id)}
+                        >
+                          Hapus (Recycle Bin)
                         </button>
                       </div>
                     )}
@@ -1383,11 +1422,10 @@ export default function OrderSupplierListPage({
                   <button
                     key={p}
                     type="button"
-                    className={`h-8 min-w-[2rem] px-2 flex items-center justify-center rounded-full border text-xs sm:text-sm ${
-                      p === safeCurrentPage
-                        ? "bg-blue-600 text-white border-blue-600"
-                        : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
-                    }`}
+                    className={`h-8 min-w-[2rem] px-2 flex items-center justify-center rounded-full border text-xs sm:text-sm ${p === safeCurrentPage
+                      ? "bg-blue-600 text-white border-blue-600"
+                      : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                      }`}
                     onClick={() => setCurrentPage(p)}
                   >
                     {p}

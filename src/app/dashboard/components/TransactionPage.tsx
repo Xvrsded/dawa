@@ -862,6 +862,39 @@ export default function TransactionPage() {
     "#6366f1", // Indigo 500
   ];
 
+  if (loading) {
+    return (
+      <div className="w-full flex-1 flex flex-col items-center justify-center min-h-[40vh] gap-6">
+        {/* Animated spinner */}
+        <div className="relative w-16 h-16 sm:w-20 sm:h-20">
+          <div className="absolute inset-0 rounded-full border-4 border-gray-100" />
+          <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[#1283e3] animate-spin" />
+          <div className="absolute inset-2 rounded-full border-4 border-transparent border-t-[#82bdf2] animate-spin" style={{ animationDuration: '1.5s', animationDirection: 'reverse' }} />
+        </div>
+
+        {/* Pulsing dots */}
+        <div className="flex items-center gap-2">
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className="w-2.5 h-2.5 rounded-full bg-[#1283e3] animate-bounce"
+              style={{ animationDelay: `${i * 0.15}s` }}
+            />
+          ))}
+        </div>
+
+        <div className="text-center space-y-1">
+          <p className="text-sm sm:text-base font-semibold text-gray-700">
+            Memuat Data Transaksi
+          </p>
+          <p className="text-xs sm:text-sm text-gray-400">
+            Sedang mengambil histori transaksi outlet...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col">
       {/* Victor Info Modal */}
@@ -1450,11 +1483,6 @@ export default function TransactionPage() {
                 </tr>
               </thead>
               <tbody>
-                {loading && (
-                  <tr>
-                    <td colSpan={7} className="p-8 text-center text-[#7a8190]">Memuat Data Transaksi...</td>
-                  </tr>
-                )}
                 {!loading && error && (
                   <tr>
                     <td colSpan={7} className="p-8 text-center text-red-600">
