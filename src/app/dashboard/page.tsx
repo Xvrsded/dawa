@@ -1966,6 +1966,46 @@ export default function DashboardPage() {
                     </span>
                   )}
                   </div>
+                  
+                  {/* Pindahkan Filter Waktu Kesini */}
+                  <div className="flex items-center gap-3 border-l border-[#e5e7eb] pl-3 ml-1">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[10px] text-[#6b7280] font-medium leading-none">Bulan</span>
+                      <input
+                        type="month"
+                        value={usageMonth}
+                        onChange={(e) => setUsageMonth(e.target.value)}
+                        className="border border-[#d1d5db] bg-white rounded px-2 py-1 text-xs font-normal text-[#475569] hover:border-[#3b82f6] outline-none"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[10px] text-[#6b7280] font-medium leading-none">Tipe SO</span>
+                      <select
+                        value={usageOpnameType}
+                        onChange={(e) => setUsageOpnameType(e.target.value)}
+                        className="border border-[#d1d5db] bg-white rounded px-2 py-1 text-xs font-normal text-[#475569] hover:border-[#3b82f6] outline-none cursor-pointer min-w-[130px]"
+                      >
+                        <option value="bahan_baku">Semua SO (BB)</option>
+                        <option value="besar_rutin">SO Rutin</option>
+                        <option value="besar_khusus">SO Khusus (BB only)</option>
+                      </select>
+                    </div>
+                    {usageOpnameType !== "besar_rutin" && (
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[10px] text-[#6b7280] font-medium leading-none">Minggu</span>
+                      <select
+                        value={usageWeek}
+                        onChange={(e) => setUsageWeek(e.target.value)}
+                        className="border border-[#d1d5db] bg-white rounded px-2 py-1 text-xs font-normal text-[#475569] hover:border-[#3b82f6] outline-none cursor-pointer min-w-[90px]"
+                      >
+                        <option value="1">Minggu 1</option>
+                        <option value="2">Minggu 2</option>
+                        <option value="3">Minggu 3</option>
+                        <option value="4">Minggu 4</option>
+                      </select>
+                    </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Download Excel */}
@@ -2064,12 +2104,6 @@ export default function DashboardPage() {
                                 <span>X1</span>
                                 <span className="text-[10px] text-[#6b7280] font-normal">Sisa Stock</span>
                               </div>
-                              <input
-                                type="month"
-                                value={usageMonth}
-                                onChange={(e) => setUsageMonth(e.target.value)}
-                                className="border border-[#d1d5db] bg-white rounded px-1.5 py-0.5 text-[10px] font-normal text-[#475569] hover:border-[#3b82f6] outline-none"
-                              />
                             </div>
                           </th>
                           <th className="px-3 py-2 text-right font-semibold border-b align-top bg-[#f4f7fa]">
@@ -2079,29 +2113,6 @@ export default function DashboardPage() {
                                 <span className="text-[10px] text-[#6b7280] font-normal">
                                   {usageOpnameType === "besar_rutin" ? "Stock Opname Bulanan" : "Stock Opname Mingguan"}
                                 </span>
-                              </div>
-                              <div className="flex flex-col items-end gap-1 w-full max-w-[120px]">
-                                <select
-                                  value={usageOpnameType}
-                                  onChange={(e) => setUsageOpnameType(e.target.value)}
-                                  className="border border-[#d1d5db] w-full bg-white rounded px-1.5 py-0.5 text-[10px] font-normal text-[#475569] hover:border-[#3b82f6] outline-none cursor-pointer"
-                                >
-                                  <option value="bahan_baku">Semua SO (BB)</option>
-                                  <option value="besar_rutin">SO Rutin</option>
-                                  <option value="besar_khusus">SO Khusus (BB only)</option>
-                                </select>
-                                {usageOpnameType !== "besar_rutin" && (
-                                  <select
-                                    value={usageWeek}
-                                    onChange={(e) => setUsageWeek(e.target.value)}
-                                    className="border border-[#d1d5db] w-full bg-white rounded px-1.5 py-0.5 text-[10px] font-normal text-[#475569] hover:border-[#3b82f6] outline-none cursor-pointer"
-                                  >
-                                    <option value="1">Minggu 1</option>
-                                    <option value="2">Minggu 2</option>
-                                    <option value="3">Minggu 3</option>
-                                    <option value="4">Minggu 4</option>
-                                  </select>
-                                )}
                               </div>
                             </div>
                           </th>
