@@ -48,6 +48,7 @@ export default function MonitoringSOOutletPage() {
   const [outletSearch, setOutletSearch] = useState("");
   const [tempSelectedOutletIds, setTempSelectedOutletIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [latestSOMap, setLatestSOMap] = useState<Record<string, LatestSOResponse | null>>({});
   const [refetchCounter, setRefetchCounter] = useState(0);
@@ -164,6 +165,8 @@ export default function MonitoringSOOutletPage() {
       } catch (err) {
         console.error("Gagal memuat daftar outlet untuk monitoring SO:", err);
         setOutletList([]);
+      } finally {
+        setIsInitializing(false);
       }
     };
 
@@ -421,6 +424,39 @@ export default function MonitoringSOOutletPage() {
       alert("Gagal export ke Excel. Silakan coba lagi.");
     }
   };
+
+  const showFullPageLoading = isInitializing || (loading && !selectedOutletIds.length);
+
+  if (showFullPageLoading) {
+    return (
+      <div className="p-4 sm:p-6 lg:p-8">
+        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6">
+          {/* Animated spinner */}
+          <div className="relative w-20 h-20">
+            <div className="absolute inset-0 rounded-full border-4 border-gray-100" />
+            <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[#1283e3] animate-spin" />
+            <div className="absolute inset-2 rounded-full border-4 border-transparent border-t-[#82bdf2] animate-spin" style={{ animationDuration: '1.5s', animationDirection: 'reverse' }} />
+          </div>
+
+          {/* Pulsing dots */}
+          <div className="flex items-center gap-2">
+            {[0, 1, 2].map((i) => (
+              <span
+                key={i}
+                className="w-2.5 h-2.5 rounded-full bg-[#1283e3] animate-bounce"
+                style={{ animationDelay: `${i * 0.15}s` }}
+              />
+            ))}
+          </div>
+
+          <div className="text-center space-y-1">
+            <p className="text-base font-semibold text-gray-700">Memuat Data</p>
+            <p className="text-sm text-gray-400">Sedang memeriksa ketersediaan laporan SO dari outlet...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50">
@@ -691,14 +727,33 @@ export default function MonitoringSOOutletPage() {
               );
             }
 
-            if (loading && !Object.keys(latestSOMap).length) {
+            if (loading) {
               return (
-                <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-md p-8 text-center border border-gray-100">
-                  <div className="animate-pulse space-y-4">
-                    <div className="h-4 bg-gray-200 rounded w-3/4 mx-auto"></div>
-                    <div className="h-4 bg-gray-200 rounded w-1/2 mx-auto"></div>
+                <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-md p-4 sm:p-6 lg:p-8 border border-gray-100">
+                  <div className="flex flex-col items-center justify-center min-h-[40vh] gap-6">
+                    {/* Animated spinner */}
+                    <div className="relative w-20 h-20">
+                      <div className="absolute inset-0 rounded-full border-4 border-gray-100" />
+                      <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[#1283e3] animate-spin" />
+                      <div className="absolute inset-2 rounded-full border-4 border-transparent border-t-[#82bdf2] animate-spin" style={{ animationDuration: '1.5s', animationDirection: 'reverse' }} />
+                    </div>
+
+                    {/* Pulsing dots */}
+                    <div className="flex items-center gap-2">
+                      {[0, 1, 2].map((i) => (
+                        <span
+                          key={i}
+                          className="w-2.5 h-2.5 rounded-full bg-[#1283e3] animate-bounce"
+                          style={{ animationDelay: `${i * 0.15}s` }}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="text-center space-y-1">
+                      <p className="text-base font-semibold text-gray-700">Memuat Laporan SO</p>
+                      <p className="text-sm text-gray-400">Sedang mengambil data terbaru...</p>
+                    </div>
                   </div>
-                  <p className="text-gray-500 text-sm mt-4">Memuat data SO terakhir...</p>
                 </div>
               );
             }
