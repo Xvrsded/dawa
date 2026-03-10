@@ -173,7 +173,7 @@ export default function DashboardPage() {
   >("week");
 
   // ─── Selisih Bahan ───
-  type UsageRow = { item_name: string; unit_name: string | null; x1: number; x2: number; selisih: number; status: string; outlet_name: string; opname_date: string | null };
+  type UsageRow = { item_name: string; unit_name: string | null; stok_awal: number; terpakai: number; rusak: number; x1: number; x2: number; selisih: number; status: string; outlet_name: string; opname_date: string | null };
   const [usageRows, setUsageRows] = useState<UsageRow[]>([]);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState<string | null>(null);
@@ -184,7 +184,7 @@ export default function DashboardPage() {
   const [outletDropdownOpen, setOutletDropdownOpen] = useState(false);
   const outletDropdownRef = useRef<HTMLDivElement>(null);
   const [usageMonth, setUsageMonth] = useState(() => new Date().toISOString().slice(0, 7)); // Default: bulan ini
-  const [usageWeek, setUsageWeek] = useState("last"); // Default: Akhir bulan (last)
+  const [usageWeek, setUsageWeek] = useState("4"); // Default: Minggu 4
   const [usageOpnameType, setUsageOpnameType] = useState("bahan_baku"); // Default: semua tipe bahan baku
   const [usageCurrentPage, setUsageCurrentPage] = useState(1);
   const [usageTotalPages, setUsageTotalPages] = useState(1);
@@ -217,11 +217,11 @@ export default function DashboardPage() {
       [`Outlet: ${outletName}`],
       [`Tanggal Export: ${now}`],
       [],
-      ["Outlet", "Bahan Baku", "Satuan", "X1 (Sisa Stok Sistem)", "X2 (Stok Opname)", "Selisih (X1 - X2)", "Status"],
+      ["Outlet", "Bahan Baku", "Satuan", "Stok Awal", "Terpakai (Penjualan)", "Rusak/Waste", "X1 (Sistem)", "X2 (Stok Opname)", "Selisih (X1 - X2)", "Status"],
     ];
     const dataRows = usageRows.map((r) => [
       r.outlet_name, r.item_name, r.unit_name || "",
-      r.x1, r.x2, r.selisih, r.status,
+      r.stok_awal, r.terpakai, r.rusak, r.x1, r.x2, r.selisih, r.status,
     ]);
     const worksheetData = [...headerRow, ...dataRows];
     const ws = XLSX.utils.aoa_to_sheet(worksheetData);
@@ -575,7 +575,9 @@ export default function DashboardPage() {
         params.append("outlet_id", outletId);
         params.append("opname_type", usageOpnameType);
         if (usageMonth) params.append("month", usageMonth);
-        if (usageWeek) params.append("week", usageWeek);
+        if (usageOpnameType !== "besar_rutin" && usageWeek) {
+          params.append("week", usageWeek);
+        }
         
         const res = await fetch(`/api/warehouse/forecasting?${params.toString()}`);
         const json = await res.json().catch(() => null);
@@ -585,6 +587,8 @@ export default function DashboardPage() {
         if (!itemsData.length) return [];
         const resolvedName = outletName || data.latest_opname?.outlet_name || outletId;
         const resolvedOpnameDate = data.latest_opname?.opname_date || null;
+        if (!resolvedOpnameDate) return []; // Jangan tampilkan Outlet yang belum SO
+        
         return itemsData.map((wi: any) => {
           // X1 = Stok Sistem (Catatan komputer sebelum dihitung fisik, terkunci di saat report opname dibuat)
           const x1 = Math.max(0, Number(wi.opname_stock_qty) || 0);
@@ -600,6 +604,9 @@ export default function DashboardPage() {
             opname_date: resolvedOpnameDate,
             item_name: (wi.item_name as string) || "-",
             unit_name: (wi.unit_name as string) || null,
+            stok_awal: Number(wi.stok_awal) || 0,
+            terpakai: Number(wi.usage_qty) || 0,
+            rusak: Number(wi.damaged_qty) || 0,
             x1, x2, selisih,
             status: !resolvedOpnameDate ? "Belum SO" : (selisih === 0 ? "Normal" : "Upnormal"),
           };
@@ -1959,6 +1966,46 @@ export default function DashboardPage() {
                     </span>
                   )}
                   </div>
+                  
+                  {/* Pindahkan Filter Waktu Kesini */}
+                  <div className="flex items-center gap-3 border-l border-[#e5e7eb] pl-3 ml-1">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[10px] text-[#6b7280] font-medium leading-none">Bulan</span>
+                      <input
+                        type="month"
+                        value={usageMonth}
+                        onChange={(e) => setUsageMonth(e.target.value)}
+                        className="border border-[#d1d5db] bg-white rounded px-2 py-1 text-xs font-normal text-[#475569] hover:border-[#3b82f6] outline-none"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[10px] text-[#6b7280] font-medium leading-none">Tipe SO</span>
+                      <select
+                        value={usageOpnameType}
+                        onChange={(e) => setUsageOpnameType(e.target.value)}
+                        className="border border-[#d1d5db] bg-white rounded px-2 py-1 text-xs font-normal text-[#475569] hover:border-[#3b82f6] outline-none cursor-pointer min-w-[130px]"
+                      >
+                        <option value="bahan_baku">Semua SO (BB)</option>
+                        <option value="besar_rutin">SO Rutin</option>
+                        <option value="besar_khusus">SO Khusus (BB only)</option>
+                      </select>
+                    </div>
+                    {usageOpnameType !== "besar_rutin" && (
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[10px] text-[#6b7280] font-medium leading-none">Minggu</span>
+                      <select
+                        value={usageWeek}
+                        onChange={(e) => setUsageWeek(e.target.value)}
+                        className="border border-[#d1d5db] bg-white rounded px-2 py-1 text-xs font-normal text-[#475569] hover:border-[#3b82f6] outline-none cursor-pointer min-w-[90px]"
+                      >
+                        <option value="1">Minggu 1</option>
+                        <option value="2">Minggu 2</option>
+                        <option value="3">Minggu 3</option>
+                        <option value="4">Minggu 4</option>
+                      </select>
+                    </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Download Excel */}
@@ -2031,47 +2078,41 @@ export default function DashboardPage() {
                               <span>Bahan Baku</span>
                             </div>
                           </th>
+                          <th className="px-3 py-2 text-right font-semibold border-b align-top">
+                            <div className="flex flex-col gap-1.5 h-full">
+                              <span>Stok Awal</span>
+                              <span className="text-[10px] text-[#9ca3af] font-normal">
+                                {usageOpnameType === "besar_rutin" ? "Awal Bulan" : "Awal Minggu"}
+                              </span>
+                            </div>
+                          </th>
+                          <th className="px-3 py-2 text-right font-semibold border-b align-top">
+                            <div className="flex flex-col gap-1.5 h-full">
+                              <span>Terpakai</span>
+                              <span className="text-[10px] text-[#9ca3af] font-normal">Via Penjualan</span>
+                            </div>
+                          </th>
+                          <th className="px-3 py-2 text-right font-semibold border-b align-top">
+                            <div className="flex flex-col gap-1.5 h-full">
+                              <span>Waste</span>
+                              <span className="text-[10px] text-[#9ca3af] font-normal">Rusak/Tumpah</span>
+                            </div>
+                          </th>
                           <th className="px-3 py-2 text-right font-semibold border-b align-top bg-[#f4f7fa]">
                             <div className="flex flex-col items-end gap-1.5 h-full">
                               <div className="flex flex-col items-end gap-0.5">
                                 <span>X1</span>
                                 <span className="text-[10px] text-[#6b7280] font-normal">Sisa Stock</span>
                               </div>
-                              <input
-                                type="month"
-                                value={usageMonth}
-                                onChange={(e) => setUsageMonth(e.target.value)}
-                                className="border border-[#d1d5db] bg-white rounded px-1.5 py-0.5 text-[10px] font-normal text-[#475569] hover:border-[#3b82f6] outline-none"
-                              />
                             </div>
                           </th>
                           <th className="px-3 py-2 text-right font-semibold border-b align-top bg-[#f4f7fa]">
                             <div className="flex flex-col items-end gap-1.5 h-full">
                               <div className="flex flex-col items-end gap-0.5">
                                 <span>X2</span>
-                                <span className="text-[10px] text-[#6b7280] font-normal">Stock Opname Mingguan</span>
-                              </div>
-                              <div className="flex flex-col items-end gap-1 w-full max-w-[120px]">
-                                <select
-                                  value={usageOpnameType}
-                                  onChange={(e) => setUsageOpnameType(e.target.value)}
-                                  className="border border-[#d1d5db] w-full bg-white rounded px-1.5 py-0.5 text-[10px] font-normal text-[#475569] hover:border-[#3b82f6] outline-none cursor-pointer"
-                                >
-                                  <option value="bahan_baku">Semua SO (BB)</option>
-                                  <option value="besar_rutin">SO Rutin</option>
-                                  <option value="besar_khusus">SO Khusus (BB only)</option>
-                                </select>
-                                <select
-                                  value={usageWeek}
-                                  onChange={(e) => setUsageWeek(e.target.value)}
-                                  className="border border-[#d1d5db] w-full bg-white rounded px-1.5 py-0.5 text-[10px] font-normal text-[#475569] hover:border-[#3b82f6] outline-none cursor-pointer"
-                                >
-                                  <option value="1">Minggu 1</option>
-                                  <option value="2">Minggu 2</option>
-                                  <option value="3">Minggu 3</option>
-                                  <option value="4">Minggu 4</option>
-                                  <option value="last">Opname Terakhir (Bulan Ini)</option>
-                                </select>
+                                <span className="text-[10px] text-[#6b7280] font-normal">
+                                  {usageOpnameType === "besar_rutin" ? "Stock Opname Bulanan" : "Stock Opname Mingguan"}
+                                </span>
                               </div>
                             </div>
                           </th>
@@ -2105,75 +2146,68 @@ export default function DashboardPage() {
                                   rowSpan={span}
                                   className="px-3 py-1.5 border-b align-top text-[#374151] font-medium bg-[#f8fafc] border-r border-[#e5e7eb] min-w-[120px]"
                                 >
-                                  <div className="font-semibold">{row.outlet_name || "—"}</div>
+                                  <div className="font-semibold mb-2">{row.outlet_name || "—"}</div>
                                   {row.opname_date && (
-                                    <div className="text-[10px] text-gray-500 font-normal mt-1 flex flex-col items-start leading-tight">
-                                      <span>Tanggal SO:</span>
-                                      <span>{new Date(row.opname_date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
-                                    </div>
-                                  )}
-                                  {!row.opname_date && (
-                                    <div className="text-[10px] text-gray-500 font-normal mt-1 italic">
-                                      Belum ada SO
+                                    <div className="inline-flex items-center gap-1.5 px-2 py-1.5 bg-white border border-[#e2e8f0] rounded-md shadow-sm w-full">
+                                      <svg className="w-3.5 h-3.5 text-[#3b82f6] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                      <div className="flex flex-col">
+                                        <span className="text-[9px] text-gray-400 font-bold tracking-wider uppercase leading-none mb-0.5">Tanggal SO</span>
+                                        <span className="text-[11px] text-gray-700 font-bold leading-none">{new Date(row.opname_date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                                      </div>
                                     </div>
                                   )}
                                 </td>
                               )}
-                              {!row.opname_date ? (
-                                isFirstInGroup && (
-                                  <td colSpan={5} className="px-3 py-10 border-b text-center align-middle bg-slate-50 relative overflow-hidden">
-                                    <div className="flex justify-center items-center">
-                                      <span className="text-slate-400 italic text-sm font-semibold tracking-wide">
-                                        Data Stok Bahan Baku tidak tersedia (Belum ada aktivitas SO)
-                                      </span>
-                                    </div>
-                                  </td>
-                                )
-                              ) : (
-                                <>
-                                  <td className="px-3 py-1.5 border-b align-middle">
-                                    <div className="flex items-center gap-1.5">
-                                      <span>{row.item_name}</span>
-                                      {row.unit_name && (
-                                        <span className="text-[10px] sm:text-xs text-[#64748b]">({row.unit_name})</span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td className="px-3 py-1.5 border-b text-right align-middle">
-                                    {row.x1 === 0 ? (
-                                      <div className="flex flex-col items-end">
-                                        <span>0</span>
-                                        <span className="text-[9px] text-red-500 italic leading-none mt-0.5">Habis</span>
-                                      </div>
-                                    ) : (
-                                      row.x1.toLocaleString("id-ID", { maximumFractionDigits: 3 })
-                                    )}
-                                  </td>
-                                  <td className="px-3 py-1.5 border-b text-right align-middle">
-                                    {row.x2.toLocaleString("id-ID", { maximumFractionDigits: 3 })}
-                                  </td>
-                                  <td className={`px-3 py-1.5 border-b text-right align-middle font-medium ${colorClass}`}>
-                                    {row.selisih > 0 ? "+" : ""}{row.selisih.toLocaleString("id-ID", { maximumFractionDigits: 3 })}
-                                  </td>
-                                  <td className="px-3 py-1.5 border-b text-center align-middle">
-                                      <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                                        row.selisih === 0
-                                          ? "bg-green-50 text-green-700 border border-green-200"
-                                          : row.selisih > 0
-                                          ? "bg-red-50 text-red-700 border border-red-200"
-                                          : "bg-amber-50 text-amber-700 border border-amber-200"
-                                      }`}>
-                                        {row.status}
-                                      </span>
-                                  </td>
-                                </>
-                              )}
+                              <td className="px-3 py-1.5 border-b align-middle">
+                                <div className="flex items-center gap-1.5">
+                                  <span>{row.item_name}</span>
+                                  {row.unit_name && (
+                                    <span className="text-[10px] sm:text-xs text-[#64748b]">({row.unit_name})</span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-3 py-1.5 border-b text-right align-middle text-[#374151]">
+                                {row.stok_awal.toLocaleString("id-ID", { maximumFractionDigits: 3 })}
+                              </td>
+                              <td className="px-3 py-1.5 border-b text-right align-middle text-[#3b82f6]">
+                                {row.terpakai > 0 ? `-${row.terpakai.toLocaleString("id-ID", { maximumFractionDigits: 3 })}` : "0"}
+                              </td>
+                              <td className="px-3 py-1.5 border-b text-right align-middle text-[#ef4444]">
+                                {row.rusak > 0 ? `-${row.rusak.toLocaleString("id-ID", { maximumFractionDigits: 3 })}` : "0"}
+                              </td>
+                              <td className="px-3 py-1.5 border-b text-right align-middle">
+                                {row.x1 === 0 ? (
+                                  <div className="flex flex-col items-end">
+                                    <span>0</span>
+                                    <span className="text-[9px] text-red-500 italic leading-none mt-0.5">Habis</span>
+                                  </div>
+                                ) : (
+                                  row.x1.toLocaleString("id-ID", { maximumFractionDigits: 3 })
+                                )}
+                              </td>
+                              <td className="px-3 py-1.5 border-b text-right align-middle">
+                                {row.x2.toLocaleString("id-ID", { maximumFractionDigits: 3 })}
+                              </td>
+                              <td className={`px-3 py-1.5 border-b text-right align-middle font-medium ${colorClass}`}>
+                                {row.selisih > 0 ? "+" : ""}{row.selisih.toLocaleString("id-ID", { maximumFractionDigits: 3 })}
+                              </td>
+                              <td className="px-3 py-1.5 border-b text-center align-middle">
+                                  <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                                    row.selisih === 0
+                                      ? "bg-green-50 text-green-700 border border-green-200"
+                                      : row.selisih > 0
+                                      ? "bg-red-50 text-red-700 border border-red-200"
+                                      : "bg-amber-50 text-amber-700 border border-amber-200"
+                                  }`}>
+                                    {row.status}
+                                  </span>
+                              </td>
                             </tr>
                           );
                         })}
                         {usageRows.length === 0 && (
                           <tr>
-                            <td colSpan={6} className="px-3 py-6 text-center text-[#64748b]">
+                            <td colSpan={9} className="px-3 py-6 text-center text-[#64748b]">
                               Belum ada data selisih bahan.
                             </td>
                           </tr>

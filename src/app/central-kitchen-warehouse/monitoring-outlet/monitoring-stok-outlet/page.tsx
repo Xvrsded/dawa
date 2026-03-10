@@ -192,8 +192,8 @@ export default function MonitoringStokOutletPage() {
           {/* Animated spinner */}
           <div className="relative w-20 h-20">
             <div className="absolute inset-0 rounded-full border-4 border-gray-100" />
-            <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-emerald-500 animate-spin" />
-            <div className="absolute inset-2 rounded-full border-4 border-transparent border-t-emerald-300 animate-spin" style={{ animationDuration: '1.5s', animationDirection: 'reverse' }} />
+            <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[#1283e3] animate-spin" />
+            <div className="absolute inset-2 rounded-full border-4 border-transparent border-t-[#82bdf2] animate-spin" style={{ animationDuration: '1.5s', animationDirection: 'reverse' }} />
           </div>
 
           {/* Pulsing dots */}
@@ -201,7 +201,7 @@ export default function MonitoringStokOutletPage() {
             {[0, 1, 2].map((i) => (
               <span
                 key={i}
-                className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-bounce"
+                className="w-2.5 h-2.5 rounded-full bg-[#1283e3] animate-bounce"
                 style={{ animationDelay: `${i * 0.15}s` }}
               />
             ))}
@@ -373,7 +373,7 @@ export default function MonitoringStokOutletPage() {
           <div className="mt-3 flex flex-col items-center justify-center gap-3 py-10">
             <div className="relative w-12 h-12">
               <div className="absolute inset-0 rounded-full border-4 border-gray-100" />
-              <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-emerald-500 animate-spin" />
+              <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[#1283e3] animate-spin" />
             </div>
             <p className="text-sm text-gray-500 animate-pulse">Memuat data stok...</p>
           </div>

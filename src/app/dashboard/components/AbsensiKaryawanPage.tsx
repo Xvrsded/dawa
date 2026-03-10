@@ -14,11 +14,19 @@ type Attendance = {
   status: "Hadir" | "Izin" | "Sakit" | "Alfa";
   checkInPhoto?: string | null;
   checkOutPhoto?: string | null;
+  outletKeeperId?: string;
   outletId?: string;
   outletName?: string;
 };
 
+type OutletKeeper = {
+  id: string;
+  outlet_id: string;
+  full_name: string;
+};
+
 export default function AbsensiKaryawanPage() {
+  const [activeTab, setActiveTab] = useState<"riwayat" | "rekap">("riwayat");
   const [range, setRange] = useState<{ start: string; end: string }>(() => {
     const end = new Date();
     const start = new Date();
@@ -26,7 +34,11 @@ export default function AbsensiKaryawanPage() {
     const toStr = (d: Date) => d.toISOString().split("T")[0];
     return { start: toStr(start), end: toStr(end) };
   });
-  const [q, setQ] = useState("");
+  const [showKeeperModal, setShowKeeperModal] = useState(false);
+  const [keeperSearch, setKeeperSearch] = useState("");
+  const [keepers, setKeepers] = useState<OutletKeeper[]>([]);
+  const [keepersLoading, setKeepersLoading] = useState(false);
+  const [selectedKeeperIds, setSelectedKeeperIds] = useState<string[]>([]);
   const [outlets, setOutlets] = useState<
     { id: string; name: string; gps_tolerance_meters?: number | null }[]
   >([]);
@@ -81,7 +93,6 @@ export default function AbsensiKaryawanPage() {
           const params = new URLSearchParams();
           if (range.start) params.set("start", range.start);
           if (range.end) params.set("end", range.end);
-          if (q) params.set("q", q);
           const res = await fetch(`/api/outlet-attendance?${params.toString()}`, {
             signal: controller.signal,
           });
@@ -95,6 +106,7 @@ export default function AbsensiKaryawanPage() {
             timestamp: r.timestamp || "",
             jamMasuk: r.jamMasuk || r.jam_masuk || "",
             jamPulang: r.jamPulang || r.jam_pulang || "",
+            outletKeeperId: r.outletKeeperId || r.outlet_keeper_id || "",
             outletId: r.outletId || r.outlet_id || "",
             outletName: r.outletName || r.outlet_name || "",
             status:
@@ -137,7 +149,6 @@ export default function AbsensiKaryawanPage() {
         const params = new URLSearchParams();
         if (range.start) params.set("start", range.start);
         if (range.end) params.set("end", range.end);
-        if (q) params.set("q", q);
         const res = await fetch(`/api/outlet-attendance?${params.toString()}`, {
           signal: controller.signal,
         });
@@ -152,6 +163,7 @@ export default function AbsensiKaryawanPage() {
           timestamp: r.timestamp || "", // DD/MM/YYYY, HH.MM.SS WIB untuk display
           jamMasuk: r.jamMasuk || r.jam_masuk || "",
           jamPulang: r.jamPulang || r.jam_pulang || "",
+          outletKeeperId: r.outletKeeperId || r.outlet_keeper_id || "",
           outletId: r.outletId || r.outlet_id || "",
           outletName: r.outletName || r.outlet_name || "",
           status:
@@ -176,7 +188,42 @@ export default function AbsensiKaryawanPage() {
     };
     fetchData();
     return () => controller.abort();
-  }, [range.start, range.end, q, selectedOutlet]);
+  }, [range.start, range.end]);
+
+  useEffect(() => {
+    if (!showKeeperModal) return;
+
+    const controller = new AbortController();
+    const fetchKeepers = async () => {
+      try {
+        setKeepersLoading(true);
+        const params = new URLSearchParams();
+        if (selectedOutlet) params.set('outlet_id', selectedOutlet);
+        const res = await fetch(`/api/outlet-keeper?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json().catch(() => ({}));
+        const rows = (json?.data || []) as any[];
+        setKeepers(
+          rows.map((r) => ({
+            id: String(r.id || ''),
+            outlet_id: String(r.outlet_id || ''),
+            full_name: String(r.full_name || ''),
+          }))
+        );
+      } catch (e: any) {
+        if (e?.name !== 'AbortError') {
+          setError(e?.message || 'Gagal memuat daftar karyawan');
+        }
+      } finally {
+        setKeepersLoading(false);
+      }
+    };
+
+    fetchKeepers();
+    return () => controller.abort();
+  }, [showKeeperModal, selectedOutlet]);
 
   // Fetch outlets data
   useEffect(() => {
@@ -275,13 +322,40 @@ export default function AbsensiKaryawanPage() {
   };
 
   const filtered = useMemo(() => rows.filter((d) => {
-    const okName = !q || d.nama.toLowerCase().includes(q.toLowerCase());
     const okOutlet = !selectedOutlet || d.outletId === selectedOutlet;
+    const okKeeper =
+      selectedKeeperIds.length === 0 ||
+      (d.outletKeeperId && selectedKeeperIds.includes(d.outletKeeperId));
     const t = d.tanggal;
     return (
-      okName && okOutlet && (!range.start || t >= range.start) && (!range.end || t <= range.end)
+      okOutlet && okKeeper && (!range.start || t >= range.start) && (!range.end || t <= range.end)
     );
-  }), [rows, q, selectedOutlet, range.start, range.end]);
+  }), [rows, selectedOutlet, selectedKeeperIds, range.start, range.end]);
+
+  const rekapRows = useMemo(() => {
+    const map = new Map<string, { outlet: string; nama: string; total: number }>();
+    for (const r of filtered) {
+      const st = String(r.status || "").trim().toLowerCase();
+      if (st !== "hadir") continue;
+      const outletText = String(r.outletName || "-");
+      const keeperKey = (r.outletKeeperId && String(r.outletKeeperId)) || (r.nama || "-");
+      const key = `${String(r.outletId || '')}::${keeperKey}`;
+      const prev = map.get(key) || { outlet: outletText, nama: r.nama || "-", total: 0 };
+      prev.total += 1;
+      map.set(key, prev);
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      const oc = a.outlet.localeCompare(b.outlet);
+      if (oc !== 0) return oc;
+      return a.nama.localeCompare(b.nama);
+    });
+  }, [filtered]);
+
+  const keeperFiltered = useMemo(() => {
+    const s = keeperSearch.trim().toLowerCase();
+    if (!s) return keepers;
+    return keepers.filter((k) => (k.full_name || '').toLowerCase().includes(s));
+  }, [keepers, keeperSearch]);
 
   const gpsToleranceFilteredOutlets = useMemo(() => {
     const s = gpsToleranceOutletSearch.trim().toLowerCase();
@@ -312,12 +386,19 @@ export default function AbsensiKaryawanPage() {
         </div>
         <div className="sm:ml-auto">
           <label className="block text-sm mb-1">Cari Karyawan</label>
-          <input
-            placeholder="ketik nama..."
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className="border border-[#e6eef7] rounded-lg px-3 py-2 w-56"
-          />
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setKeeperSearch("");
+              setShowKeeperModal(true);
+            }}
+            className="border border-[#e6eef7] rounded-lg px-3 py-2 w-56 text-left bg-white hover:bg-[#fafcff]"
+          >
+            {selectedKeeperIds.length > 0
+              ? `${selectedKeeperIds.length} karyawan dipilih`
+              : 'Pilih karyawan...'}
+          </button>
         </div>
         <div>
           <label className="block text-sm mb-1">Pilih Outlet</label>
@@ -351,8 +432,29 @@ export default function AbsensiKaryawanPage() {
                 'Status': row.status
               }));
 
+              const rekapMap = new Map<string, { Nama: string; Total: number }>();
+              for (const row of filtered) {
+                const st = String(row.status || "").trim().toLowerCase();
+                if (st !== "hadir") continue;
+                const key = row.nama || '-';
+                const prev = rekapMap.get(key) || { Nama: key, Total: 0 };
+                prev.Total += 1;
+                rekapMap.set(key, prev);
+              }
+              const rekapData = Array.from(rekapMap.values()).sort((a, b) => a.Nama.localeCompare(b.Nama));
+
               // Create worksheet
               const ws = XLSX.utils.json_to_sheet(exportData);
+              const periodeText = `Periode: ${range.start || 'Semua'} s/d ${range.end || 'Semua'}`;
+              const rekapAoa: any[][] = [
+                [periodeText, ""],
+                ["", ""],
+                ["Nama", "Total Absensi"],
+                ...rekapData.map((r) => [r.Nama, r.Total]),
+              ];
+              const wsRekap = XLSX.utils.aoa_to_sheet(rekapAoa);
+              (wsRekap as any)['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
+              (wsRekap as any)['!cols'] = [{ wch: 35 }, { wch: 16 }];
 
               // Set column widths for better readability
               const colWidths = [
@@ -366,8 +468,8 @@ export default function AbsensiKaryawanPage() {
               ws['!cols'] = colWidths;
 
               // Apply text center alignment - simpler approach
-              const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
-              for (let R = range.s.r; R <= range.e.r; ++R) {
+              const excelRange = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+              for (let R = excelRange.s.r; R <= excelRange.e.r; ++R) {
                 // Skip header row (R = 0)
                 if (R === 0) continue;
                 
@@ -399,9 +501,10 @@ export default function AbsensiKaryawanPage() {
               // Create workbook
               const wb = XLSX.utils.book_new();
               XLSX.utils.book_append_sheet(wb, ws, 'Absensi Karyawan');
+              XLSX.utils.book_append_sheet(wb, wsRekap, 'Rekap');
 
               // Generate Excel file
-              const dateRange = `${range.s.r === 0 ? 'all' : range.s.r}_to_${range.e.r}`;
+              const dateRange = `${range.start || 'all'}_to_${range.end || 'all'}`;
               XLSX.writeFile(wb, `Absensi_Karyawan_${dateRange}.xlsx`);
             } catch (error) {
               console.error('Error exporting to Excel:', error);
@@ -419,7 +522,7 @@ export default function AbsensiKaryawanPage() {
         >
           Atur Toleransi Jarak Absensi
         </button>
-        {selectedForDelete.size > 0 && (
+        {activeTab === "riwayat" && selectedForDelete.size > 0 && (
           <button
             onClick={() => handleDelete(Array.from(selectedForDelete))}
             disabled={isDeleting}
@@ -430,116 +533,188 @@ export default function AbsensiKaryawanPage() {
         )}
       </div>
 
-      <div className="bg-white rounded-lg border border-[#e6eef7] overflow-auto">
-        <table className="min-w-[680px] w-full text-sm">
-          <thead>
-            <tr className="bg-[#f6f7f9] text-[#1d2430]">
-              <th className="text-center px-4 py-2 border-b">
-                <input
-                  type="checkbox"
-                  checked={filtered.length > 0 && selectedForDelete.size === filtered.length}
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      setSelectedForDelete(new Set(filtered.map(row => row.id)));
-                    } else {
-                      setSelectedForDelete(new Set());
-                    }
-                  }}
-                  className="rounded border-gray-300"
-                />
-              </th>
-              <th className="text-left px-4 py-2 border-b">Tanggal</th>
-              <th className="text-left px-4 py-2 border-b">Outlet</th>
-              <th className="text-left px-4 py-2 border-b">Nama</th>
-              <th className="text-left px-4 py-2 border-b">Jam Masuk (24h)</th>
-              <th className="text-left px-4 py-2 border-b">Jam Pulang (24h)</th>
-              <th className="text-left px-4 py-2 border-b">Foto Masuk</th>
-              <th className="text-left px-4 py-2 border-b">Foto Pulang</th>
-              <th className="text-left px-4 py-2 border-b">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={9} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
-              </tr>
-            ) : error ? (
-              <tr>
-                <td colSpan={9} className="px-4 py-6 text-center text-red-600">{error}</td>
-              </tr>
-            ) : filtered.length === 0 ? (
-              <tr>
-                <td colSpan={9} className="px-4 py-6 text-center text-[#7a8190]">
-                  Tidak ada data
-                </td>
-              </tr>
-            ) : (
-              filtered.map((row) => (
-                <tr key={row.id} className="hover:bg-[#fafcff]">
-                  <td className="text-center px-4 py-2 border-b">
-                    <input
-                      type="checkbox"
-                      checked={selectedForDelete.has(row.id)}
-                      onChange={(e) => {
-                        const newSelected = new Set(selectedForDelete);
-                        if (e.target.checked) {
-                          newSelected.add(row.id);
-                        } else {
-                          newSelected.delete(row.id);
-                        }
-                        setSelectedForDelete(newSelected);
-                      }}
-                      className="rounded border-gray-300"
-                    />
-                  </td>
-                  <td className="px-4 py-2 border-b">{row.timestamp}</td>
-                  <td className="px-4 py-2 border-b">{row.outletName || '-'}</td>
-                  <td className="px-4 py-2 border-b">{row.nama}</td>
-                  <td className="px-4 py-2 border-b">{row.jamMasuk || '-'}</td>
-                  <td className="px-4 py-2 border-b">{row.jamPulang || '-'}</td>
-                  <td className="px-4 py-2 border-b">
-                    {row.checkInPhoto ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPhotoModal({
-                            url: row.checkInPhoto!,
-                            title: `Foto Masuk - ${row.nama}`,
-                          })
-                        }
-                        className="text-blue-600 hover:underline"
-                      >
-                        Lihat
-                      </button>
-                    ) : (
-                      "-"
-                    )}
-                  </td>
-                  <td className="px-4 py-2 border-b">
-                    {row.checkOutPhoto ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPhotoModal({
-                            url: row.checkOutPhoto!,
-                            title: `Foto Pulang - ${row.nama}`,
-                          })
-                        }
-                        className="text-blue-600 hover:underline"
-                      >
-                        Lihat
-                      </button>
-                    ) : (
-                      "-"
-                    )}
-                  </td>
-                  <td className="px-4 py-2 border-b">{row.status}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+      <div className="bg-white border border-[#e6eef7] rounded-lg overflow-hidden">
+        <div className="flex">
+          <button
+            type="button"
+            onClick={() => setActiveTab("riwayat")}
+            className={`px-5 py-3 text-sm font-medium transition-colors ${
+              activeTab === "riwayat"
+                ? "bg-[#e9f6ff] text-[#1283e3] border-b-2 border-[#1283e3]"
+                : "text-[#7a8190] hover:text-[#1d2430] hover:bg-[#f8fafc]"
+            }`}
+          >
+            Riwayat Absensi
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("rekap")}
+            className={`px-5 py-3 text-sm font-medium transition-colors ${
+              activeTab === "rekap"
+                ? "bg-[#e9f6ff] text-[#1283e3] border-b-2 border-[#1283e3]"
+                : "text-[#7a8190] hover:text-[#1d2430] hover:bg-[#f8fafc]"
+            }`}
+          >
+            Rekap Absensi
+          </button>
+        </div>
       </div>
+
+      {activeTab === "riwayat" ? (
+        <div
+          key="tab-riwayat"
+          className="bg-white rounded-lg border border-[#e6eef7] overflow-auto"
+        >
+          <table key="riwayat-table" className="min-w-[680px] w-full text-sm">
+            <thead>
+              <tr className="bg-[#f6f7f9] text-[#1d2430]">
+                <th className="text-center px-4 py-2 border-b">
+                  <input
+                    type="checkbox"
+                    checked={filtered.length > 0 && selectedForDelete.size === filtered.length}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedForDelete(new Set(filtered.map(row => row.id)));
+                      } else {
+                        setSelectedForDelete(new Set());
+                      }
+                    }}
+                    className="rounded border-gray-300"
+                  />
+                </th>
+                <th className="text-left px-4 py-2 border-b">Tanggal</th>
+                <th className="text-left px-4 py-2 border-b">Outlet</th>
+                <th className="text-left px-4 py-2 border-b">Nama</th>
+                <th className="text-left px-4 py-2 border-b">Jam Masuk (24h)</th>
+                <th className="text-left px-4 py-2 border-b">Jam Pulang (24h)</th>
+                <th className="text-left px-4 py-2 border-b">Foto Masuk</th>
+                <th className="text-left px-4 py-2 border-b">Foto Pulang</th>
+                <th className="text-left px-4 py-2 border-b">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={9} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan={9} className="px-4 py-6 text-center text-red-600">{error}</td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="px-4 py-6 text-center text-[#7a8190]">
+                    Tidak ada data
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((row) => (
+                  <tr key={row.id} className="hover:bg-[#fafcff]">
+                    <td className="text-center px-4 py-2 border-b">
+                      <input
+                        type="checkbox"
+                        checked={selectedForDelete.has(row.id)}
+                        onChange={(e) => {
+                          const newSelected = new Set(selectedForDelete);
+                          if (e.target.checked) {
+                            newSelected.add(row.id);
+                          } else {
+                            newSelected.delete(row.id);
+                          }
+                          setSelectedForDelete(newSelected);
+                        }}
+                        className="rounded border-gray-300"
+                      />
+                    </td>
+                    <td className="px-4 py-2 border-b">{row.timestamp}</td>
+                    <td className="px-4 py-2 border-b">{row.outletName || '-'}</td>
+                    <td className="px-4 py-2 border-b">{row.nama}</td>
+                    <td className="px-4 py-2 border-b">{row.jamMasuk || '-'}</td>
+                    <td className="px-4 py-2 border-b">{row.jamPulang || '-'}</td>
+                    <td className="px-4 py-2 border-b">
+                      {row.checkInPhoto ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPhotoModal({
+                              url: row.checkInPhoto!,
+                              title: `Foto Masuk - ${row.nama}`,
+                            })
+                          }
+                          className="text-blue-600 hover:underline"
+                        >
+                          Lihat
+                        </button>
+                      ) : (
+                        "-"
+                      )}
+                    </td>
+                    <td className="px-4 py-2 border-b">
+                      {row.checkOutPhoto ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPhotoModal({
+                              url: row.checkOutPhoto!,
+                              title: `Foto Pulang - ${row.nama}`,
+                            })
+                          }
+                          className="text-blue-600 hover:underline"
+                        >
+                          Lihat
+                        </button>
+                      ) : (
+                        "-"
+                      )}
+                    </td>
+                    <td className="px-4 py-2 border-b">{row.status}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div
+          key="tab-rekap"
+          className="bg-white rounded-lg border border-[#e6eef7] overflow-auto"
+        >
+          <table key="rekap-table" className="min-w-[520px] w-full text-sm">
+            <thead>
+              <tr className="bg-[#f6f7f9] text-[#1d2430]">
+                <th className="text-left px-4 py-2 border-b">Outlet</th>
+                <th className="text-left px-4 py-2 border-b">Nama</th>
+                <th className="text-left px-4 py-2 border-b">Total Kehadiran</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={3} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan={3} className="px-4 py-6 text-center text-red-600">{error}</td>
+                </tr>
+              ) : rekapRows.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="px-4 py-6 text-center text-[#7a8190]">
+                    Tidak ada data
+                  </td>
+                </tr>
+              ) : (
+                rekapRows.map((r) => (
+                  <tr key={`${r.outlet}__${r.nama}`} className="hover:bg-[#fafcff]">
+                    <td className="px-4 py-2 border-b">{r.outlet}</td>
+                    <td className="px-4 py-2 border-b">{r.nama}</td>
+                    <td className="px-4 py-2 border-b">{r.total}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
 
       {photoModal && (
@@ -748,6 +923,131 @@ export default function AbsensiKaryawanPage() {
                   className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
                 >
                   {gpsToleranceSaving ? "Menyimpan..." : "Simpan"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showKeeperModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="bg-white rounded-lg shadow-lg w-[92%] max-w-2xl p-4 md:p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base md:text-lg font-semibold text-gray-900">
+                Pilih Karyawan
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowKeeperModal(false)}
+                className="px-3 py-1 text-sm rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700"
+              >
+                Tutup
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <input
+                  value={keeperSearch}
+                  onChange={(e) => setKeeperSearch(e.target.value)}
+                  className="border border-[#e6eef7] rounded-lg px-3 py-2 w-full mb-2"
+                  placeholder="Cari karyawan..."
+                />
+
+                <div className="flex items-center justify-between mb-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ids = keeperFiltered.map((k) => k.id);
+                      setSelectedKeeperIds((prev) => {
+                        const set = new Set(prev);
+                        ids.forEach((id) => set.add(id));
+                        return Array.from(set);
+                      });
+                    }}
+                    className="text-sm text-blue-600 hover:underline"
+                    disabled={keeperFiltered.length === 0}
+                  >
+                    Pilih Semua
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ids = new Set(keeperFiltered.map((k) => k.id));
+                      setSelectedKeeperIds((prev) => prev.filter((id) => !ids.has(id)));
+                    }}
+                    className="text-sm text-gray-600 hover:underline"
+                  >
+                    Kosongkan
+                  </button>
+                </div>
+
+                <div className="border border-[#e6eef7] rounded-lg overflow-hidden">
+                  <div className="max-h-[320px] overflow-auto">
+                    {keepersLoading ? (
+                      <div className="px-3 py-3 text-sm text-gray-500">Memuat...</div>
+                    ) : keeperFiltered.length === 0 ? (
+                      <div className="px-3 py-3 text-sm text-gray-500">Karyawan tidak ditemukan.</div>
+                    ) : (
+                      keeperFiltered.map((k) => {
+                        const checked = selectedKeeperIds.includes(k.id);
+                        return (
+                          <label
+                            key={k.id}
+                            className="flex items-start gap-3 px-3 py-2 border-b border-[#f0f4f8] last:border-b-0 hover:bg-[#fafcff] cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                const on = e.target.checked;
+                                setSelectedKeeperIds((prev) => {
+                                  if (on) return prev.includes(k.id) ? prev : [...prev, k.id];
+                                  return prev.filter((id) => id !== k.id);
+                                });
+                              }}
+                              className="mt-1"
+                            />
+                            <div className="flex-1">
+                              <div className="text-sm text-gray-900">{k.full_name}</div>
+                            </div>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  <div className="px-3 py-2 bg-[#f6f7f9] text-xs text-gray-600 flex items-center justify-between">
+                    <div>Terpilih: {selectedKeeperIds.length}</div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedKeeperIds([])}
+                      className="text-xs text-gray-700 hover:underline"
+                    >
+                      Kosongkan Semua
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedKeeperIds([]);
+                    setShowKeeperModal(false);
+                  }}
+                  className="px-4 py-2 text-gray-600 font-medium hover:text-gray-900 transition-colors"
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowKeeperModal(false)}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                >
+                  Terapkan
                 </button>
               </div>
             </div>
