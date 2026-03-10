@@ -604,7 +604,7 @@ export default function TransactionPage() {
       const dateStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/ /g, '_');
       const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
       const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      saveAs(blob, `Omset_Harian_Victor_${dateStr}.xlsx`);
+      saveAs(blob, `Omset_Harian_Export_Recap_Executive_${dateStr}.xlsx`);
 
     } catch (e: any) {
       console.error('Victor export error:', e);
