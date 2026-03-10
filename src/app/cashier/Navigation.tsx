@@ -684,8 +684,8 @@ export default function Navigation() {
                   )}
                 </button>
               )}
-              {/* Profile Dropdown - Desktop */}
-              <div className="hidden md:block relative" ref={profileDropdownRef}>
+              {/* Profile Dropdown */}
+              <div className="block relative" ref={profileDropdownRef}>
                 <button
                   onClick={() => setShowProfileDropdown(!showProfileDropdown)}
                   className="flex items-center gap-2 p-1 pr-2 hover:bg-white/10 rounded-full transition-colors cursor-pointer"

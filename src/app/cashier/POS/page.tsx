@@ -7430,7 +7430,7 @@ export default function POSPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    <div className="grid grid-cols-2 gap-3">
                       {/* Tambah Pelanggan Baru */}
                       <button
                         onClick={() => {
@@ -7438,24 +7438,16 @@ export default function POSPage() {
                           setHasSelectedModeBefore(true);
                           setLastSelectedMode("new");
                         }}
-                        className="group bg-gradient-to-r from-blue-50 to-blue-100 border-2 border-blue-200 rounded-xl p-4 sm:p-6 hover:from-blue-100 hover:to-blue-200 transition-all duration-300 transform hover:scale-105 cursor-pointer"
+                        className="group bg-gradient-to-br from-blue-50 to-blue-100 border-2 border-blue-200 rounded-xl p-3 hover:from-blue-100 hover:to-blue-200 transition-all duration-200 cursor-pointer flex items-center gap-3 text-left"
                       >
-                        <div className="text-center">
-                          <div className="text-3xl sm:text-4xl mb-2 sm:mb-3">
-                            👤
-                          </div>
-                          <h4 className="text-base sm:text-lg font-bold text-blue-800 mb-1 sm:mb-2">
+                        <div className="text-2xl flex-shrink-0">👤</div>
+                        <div className="min-w-0">
+                          <h4 className="text-sm font-bold text-blue-800 leading-tight">
                             Tambah Pelanggan Baru
                           </h4>
-                          <p className="text-xs sm:text-sm text-blue-600">
-                            Tambahkan Nama dan Nomor WhatsApp untuk Pelanggan
-                            Baru
+                          <p className="text-xs text-blue-500 mt-0.5 group-hover:text-blue-700 transition-colors font-medium">
+                            Lanjutkan →
                           </p>
-                          <div className="mt-2 sm:mt-4 text-blue-500 group-hover:text-blue-700 transition-colors">
-                            <span className="text-xs sm:text-sm font-semibold">
-                              Lanjutkan →
-                            </span>
-                          </div>
                         </div>
                       </button>
 
@@ -7467,23 +7459,16 @@ export default function POSPage() {
                           setLastSelectedMode("existing");
                           fetchCustomers(1, "");
                         }}
-                        className="group bg-gradient-to-r from-blue-50 to-blue-100 border-2 border-blue-200 rounded-xl p-4 sm:p-6 hover:from-blue-100 hover:to-blue-200 transition-all duration-300 transform hover:scale-105 cursor-pointer"
+                        className="group bg-gradient-to-br from-blue-50 to-blue-100 border-2 border-blue-200 rounded-xl p-3 hover:from-blue-100 hover:to-blue-200 transition-all duration-200 cursor-pointer flex items-center gap-3 text-left"
                       >
-                        <div className="text-center">
-                          <div className="text-3xl sm:text-4xl mb-2 sm:mb-3">
-                            👥
-                          </div>
-                          <h4 className="text-base sm:text-lg font-bold text-blue-800 mb-1 sm:mb-2">
+                        <div className="text-2xl flex-shrink-0">👥</div>
+                        <div className="min-w-0">
+                          <h4 className="text-sm font-bold text-blue-800 leading-tight">
                             Pilih Pelanggan
                           </h4>
-                          <p className="text-xs sm:text-sm text-blue-600">
-                            Pilih dari Daftar Pelanggan yang Sudah Ada
+                          <p className="text-xs text-blue-500 mt-0.5 group-hover:text-blue-700 transition-colors font-medium">
+                            Lanjutkan →
                           </p>
-                          <div className="mt-2 sm:mt-4 text-blue-500 group-hover:text-blue-700 transition-colors">
-                            <span className="text-xs sm:text-sm font-semibold">
-                              Lanjutkan →
-                            </span>
-                          </div>
                         </div>
                       </button>
                     </div>
