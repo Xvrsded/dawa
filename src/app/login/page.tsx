@@ -17,8 +17,14 @@ export default function LoginPage() {
 
   // State untuk Modal Lupa Password
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
-  const [forgotData, setForgotData] = useState({ usernameId: '', namaPenjaga: '' });
-
+  const [forgotData, setForgotData] = useState({
+    usernameId: '',
+    namaPenjaga: '',
+    jenisHp: '',
+    jenisHpCustom: '',
+    jenisPrinter: '',
+    jenisPrinterCustom: '',
+  });
   const router = useRouter();
   const { user, isLoading: authLoading, login, setShowPrinterWarning, setHasShownPrinterWarning } = useAuth();
 
@@ -159,7 +165,11 @@ export default function LoginPage() {
   const handleSendWA = (e: React.FormEvent) => {
     e.preventDefault();
     const phoneNumber = "6281519308420"; // Nomor Admin Management
-    const message = `Halo Admin Le Kasira Dawa,%0A%0ASaya ingin mengajukan reset password untuk akun kasir:%0A- *Username ID:* ${forgotData.usernameId}%0A- *Nama Penjaga:* ${forgotData.namaPenjaga}%0A%0AMohon bantuannya. Terima kasih!`;
+
+    const hpValue = forgotData.jenisHp === 'lainnya' ? forgotData.jenisHpCustom : forgotData.jenisHp;
+    const printerValue = forgotData.jenisPrinter === 'lainnya' ? forgotData.jenisPrinterCustom : forgotData.jenisPrinter;
+
+    const message = `Halo Admin Le Kasira Dawa,%0A%0ASaya ingin mengajukan reset password untuk akun kasir:%0A- *Nama Crew:* ${forgotData.namaPenjaga}%0A- *Username Outlet:* ${forgotData.usernameId}%0A- *Jenis HP/Tab:* ${hpValue}%0A- *Jenis Printer:* ${printerValue}%0A%0AMohon bantuannya. Terima kasih!`;
     window.open(`https://wa.me/${phoneNumber}?text=${message}`, '_blank');
     setIsForgotModalOpen(false);
   };
@@ -525,30 +535,88 @@ export default function LoginPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSendWA} className="p-6 space-y-4">
+            <form onSubmit={handleSendWA} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">Username ID</label>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Nama Crew <span className="text-red-500">*</span></label>
                 <input
                   required
                   type="text"
                   className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-gray-900 placeholder-gray-400"
-                  placeholder="Masukkan username ID"
+                  placeholder="Masukkan nama crew"
+                  value={forgotData.namaPenjaga}
+                  onChange={(e) => setForgotData({ ...forgotData, namaPenjaga: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Username Outlet <span className="text-red-500">*</span></label>
+                <input
+                  required
+                  type="text"
+                  className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-gray-900 placeholder-gray-400"
+                  placeholder="Masukkan username outlet"
                   value={forgotData.usernameId}
                   onChange={(e) => setForgotData({ ...forgotData, usernameId: e.target.value })}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">Nama Penjaga</label>
-                <input
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Jenis HP/Tab <span className="text-red-500">*</span></label>
+                <select
                   required
-                  type="text"
-                  className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-gray-900 placeholder-gray-400"
-                  placeholder="Masukkan nama penjaga"
-                  value={forgotData.namaPenjaga}
-                  onChange={(e) => setForgotData({ ...forgotData, namaPenjaga: e.target.value })}
-                />
+                  className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-gray-900 bg-white"
+                  value={forgotData.jenisHp}
+                  onChange={(e) => setForgotData({ ...forgotData, jenisHp: e.target.value })}
+                >
+                  <option value="" disabled>Pilih Jenis HP/Tab</option>
+                  <option value="Tab Advance">Tab Advance</option>
+                  <option value="Itel">Itel</option>
+                  <option value="lainnya">Lainnya</option>
+                </select>
               </div>
+
+              {forgotData.jenisHp === 'lainnya' && (
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">Sebutkan Jenis HP/Tab <span className="text-red-500">*</span></label>
+                  <input
+                    required
+                    type="text"
+                    className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-gray-900 placeholder-gray-400"
+                    placeholder="Masukkan jenis hp/tab..."
+                    value={forgotData.jenisHpCustom}
+                    onChange={(e) => setForgotData({ ...forgotData, jenisHpCustom: e.target.value })}
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Jenis Printer <span className="text-red-500">*</span></label>
+                <select
+                  required
+                  className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-gray-900 bg-white"
+                  value={forgotData.jenisPrinter}
+                  onChange={(e) => setForgotData({ ...forgotData, jenisPrinter: e.target.value })}
+                >
+                  <option value="" disabled>Pilih Jenis Printer</option>
+                  <option value="Iware">Iware</option>
+                  <option value="Eppos">Eppos</option>
+                  <option value="lainnya">Lainnya</option>
+                </select>
+              </div>
+
+              {forgotData.jenisPrinter === 'lainnya' && (
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">Sebutkan Jenis Printer <span className="text-red-500">*</span></label>
+                  <input
+                    required
+                    type="text"
+                    className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-[#1283e3] focus:border-[#1283e3] outline-none text-gray-900 placeholder-gray-400"
+                    placeholder="Masukkan jenis printer..."
+                    value={forgotData.jenisPrinterCustom}
+                    onChange={(e) => setForgotData({ ...forgotData, jenisPrinterCustom: e.target.value })}
+                  />
+                </div>
+              )}
 
               <button
                 type="submit"
