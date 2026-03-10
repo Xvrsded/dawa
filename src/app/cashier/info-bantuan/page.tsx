@@ -24,7 +24,7 @@ export default function InfoBantuanPage({
   const { displayVersion, month, year } = useAppVersion();
   const { user } = useAuth();
 
-  const waNumber = "6285119988170";
+  const waNumber = "6281519308420";
   const waMessage = `Halo Tim Support, saya ingin melaporkan kendala pada aplikasi Le Kasira Dawa. Berikut adalah detail akun saya:
 
 Nama Akun: ${user?.username || "-"}
