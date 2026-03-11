@@ -679,9 +679,14 @@ export default function AbsensiKaryawanPage() {
           key="tab-rekap"
           className="bg-white rounded-lg border border-[#e6eef7] overflow-auto"
         >
+          <div className="px-4 py-3 border-b border-[#e6eef7] text-sm text-[#1d2430]">
+            <span className="font-medium">Total Kehadiran Semua Karyawan:</span>{" "}
+            {rekapRows.length}
+          </div>
           <table key="rekap-table" className="min-w-[520px] w-full text-sm">
             <thead>
               <tr className="bg-[#f6f7f9] text-[#1d2430]">
+                <th className="text-left px-4 py-2 border-b w-16">No</th>
                 <th className="text-left px-4 py-2 border-b">Outlet</th>
                 <th className="text-left px-4 py-2 border-b">Nama</th>
                 <th className="text-left px-4 py-2 border-b">Total Kehadiran</th>
@@ -690,21 +695,22 @@ export default function AbsensiKaryawanPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={3} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
+                  <td colSpan={4} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={3} className="px-4 py-6 text-center text-red-600">{error}</td>
+                  <td colSpan={4} className="px-4 py-6 text-center text-red-600">{error}</td>
                 </tr>
               ) : rekapRows.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="px-4 py-6 text-center text-[#7a8190]">
+                  <td colSpan={4} className="px-4 py-6 text-center text-[#7a8190]">
                     Tidak ada data
                   </td>
                 </tr>
               ) : (
-                rekapRows.map((r) => (
+                rekapRows.map((r, idx) => (
                   <tr key={`${r.outlet}__${r.nama}`} className="hover:bg-[#fafcff]">
+                    <td className="px-4 py-2 border-b">{idx + 1}</td>
                     <td className="px-4 py-2 border-b">{r.outlet}</td>
                     <td className="px-4 py-2 border-b">{r.nama}</td>
                     <td className="px-4 py-2 border-b">{r.total}</td>
