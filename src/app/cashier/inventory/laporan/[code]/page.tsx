@@ -66,6 +66,9 @@ export default function DynamicLaporanPage() {
   const [editingDraft, setEditingDraft] = useState<any>(null);
   const [isCheckingDraftLimit, setIsCheckingDraftLimit] = useState(false);
   const [draftLimitReached, setDraftLimitReached] = useState(false);
+  // Flag untuk mencegah race condition: useEffect localStorage tidak boleh menulis
+  // ulang data setelah save draft berhasil (karena semua state di-reset async).
+  const skipLocalStorageSaveRef = useRef(false);
 
   // Modals untuk konfirmasi simpan laporan
   const [showValidationModal, setShowValidationModal] = useState(false);
@@ -317,7 +320,9 @@ export default function DynamicLaporanPage() {
   };
 
   // Save data to localStorage whenever it changes
+  // SKIP bila skipLocalStorageSaveRef aktif (saat proses reset setelah save draft)
   useEffect(() => {
+    if (skipLocalStorageSaveRef.current) return;
     const dataToSave = {
       tableData,
       catatan,
@@ -1665,12 +1670,16 @@ export default function DynamicLaporanPage() {
             setShowSaveDraftModal(false);
           }, 1500); // Tutup setelah 1.5 detik
 
+          // Blokir useEffect localStorage sementara agar tidak menulis ulang
+          // data saat state di-reset secara async di bawah ini.
+          skipLocalStorageSaveRef.current = true;
+
+          // Hapus localStorage DULU sebelum state di-reset
+          localStorage.removeItem(`stock-opname-${params?.code as string}`);
+
           // Clear edit mode after successful update
           setIsEditMode(false);
           setEditingDraft(null);
-
-          // Clear saved data after successful save
-          localStorage.removeItem(`stock-opname-${params?.code as string}`);
 
           // Reset all input fields after successful save
           setCatatan("");
@@ -1687,6 +1696,13 @@ export default function DynamicLaporanPage() {
             })) || [];
           });
           setTableData(resetTableData);
+
+          // Buka kembali flag setelah satu frame render agar
+          // perubahan data yang sudah di-reset tidak disimpan ke localStorage.
+          setTimeout(() => {
+            localStorage.removeItem(`stock-opname-${params?.code as string}`);
+            skipLocalStorageSaveRef.current = false;
+          }, 100);
 
           // Fetch draft results again to refresh the data
           fetchDraftResults();
@@ -1733,7 +1749,11 @@ export default function DynamicLaporanPage() {
         result = await response.json();
 
         if (result.success) {
-          // Clear saved data after successful save
+          // Blokir useEffect localStorage sementara agar tidak menulis ulang
+          // data saat state di-reset secara async di bawah ini.
+          skipLocalStorageSaveRef.current = true;
+
+          // Hapus localStorage DULU sebelum state di-reset
           localStorage.removeItem(`stock-opname-${params?.code as string}`);
 
           // Reset all input fields after successful save
@@ -1752,6 +1772,13 @@ export default function DynamicLaporanPage() {
           });
           setTableData(resetTableData);
 
+          // Buka kembali flag setelah satu frame render, lalu hapus ulang localStorage
+          // untuk memastikan data reset yang kosong tidak ikut tersimpan.
+          setTimeout(() => {
+            localStorage.removeItem(`stock-opname-${params?.code as string}`);
+            skipLocalStorageSaveRef.current = false;
+          }, 100);
+
           // Fetch draft results again to refresh the data
           fetchDraftResults();
 
@@ -1764,6 +1791,7 @@ export default function DynamicLaporanPage() {
           }, 1500); // Tutup setelah 1.5 detik
 
           setSaveDraftStatus("success");
+
         } else {
           setSaveDraftStatus("error");
           setSaveDraftError(result.message || "Gagal menyimpan draft.");
