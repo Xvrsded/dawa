@@ -285,7 +285,9 @@ export default function ForecastPage() {
         const countedStock = Number(wi.actual_opname_qty) || 0;
         const selisih = countedStock - sisaOpname;
 
-        const rawRekom = usage * multiplier - sisaOpname;
+        // Gunakan fisik stock jika ada opname, fallback ke system stock
+        const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? countedStock : sisaOpname;
+        const rawRekom = usage * multiplier - physicalStock;
         const rekom = rawRekom > 0 ? rawRekom : 0;
 
         rows.push({
@@ -509,7 +511,8 @@ export default function ForecastPage() {
           const countedStock = Number(wi.actual_opname_qty) || 0;
           const selisih = countedStock - sisaOpname;
 
-          const rawRekom = usage * multiplier - sisaOpname;
+          const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? countedStock : sisaOpname;
+          const rawRekom = usage * multiplier - physicalStock;
           const rekom = rawRekom > 0 ? rawRekom : 0;
 
           allRows.push({
@@ -709,8 +712,10 @@ export default function ForecastPage() {
               usageFromMap !== undefined && usageFromMap !== null
                 ? usageFromMap
                 : usageFallback;
-            const sisaOpname = opnameQtyMap.get(itemId) ?? 0;
-            const rawRekom = usage * multiplier - sisaOpname;
+            const sisaOpname = Number(wi.opname_stock_qty) || 0;
+            const countedStock = Number(wi.actual_opname_qty) || 0;
+            const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? countedStock : sisaOpname;
+            const rawRekom = usage * multiplier - physicalStock;
             const rekom = rawRekom > 0 ? rawRekom : 0;
 
             allRows.push({
@@ -1083,7 +1088,9 @@ export default function ForecastPage() {
         // Selisih = Stok opname mingguan - Sisa stok berdasarkan sistem
         const selisih = countedStock - sisaOpname;
 
-        const rawRekom = usage * multiplier - sisaOpname;
+        // Gunakan kondisi lebih aman untuk physicalStock
+        const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? countedStock : sisaOpname;
+        const rawRekom = usage * multiplier - physicalStock;
         const rekom = rawRekom > 0 ? rawRekom : 0;
 
         rows.push({
