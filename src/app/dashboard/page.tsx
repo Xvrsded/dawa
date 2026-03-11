@@ -189,6 +189,10 @@ export default function DashboardPage() {
   const [usageCurrentPage, setUsageCurrentPage] = useState(1);
   const [usageTotalPages, setUsageTotalPages] = useState(1);
 
+  // ─── HPP Omzet Periode (untuk kalkulasi % HPP) ───
+  const [hppOmzetPeriode, setHppOmzetPeriode] = useState<number | null>(null);
+  const [hppOmzetLoading, setHppOmzetLoading] = useState(false);
+
   const [dashboardMetrics, setDashboardMetrics] = useState<{
     omzetHariIni: number;
     totalTransaksiHariIni: number;
@@ -212,18 +216,53 @@ export default function DashboardPage() {
       ? (outletOptions.find((o) => o.id === selectedOutletIds[0])?.name || "Outlet")
       : `${selectedOutletIds.length} Outlet`;
     const now = new Date().toLocaleDateString("id-ID");
+    
+    // Hitung total penggunaan HPP
+    const totalHppQty = usageRows.reduce((sum, r) => {
+      const pemakaian = r.stok_awal - r.x2;
+      return sum + (pemakaian > 0 ? pemakaian : 0);
+    }, 0);
+
+    const hppPercent =
+      hppOmzetPeriode && hppOmzetPeriode > 0
+        ? ((totalHppQty / hppOmzetPeriode) * 100).toFixed(2) + "%"
+        : "N/A";
+
     const headerRow = [
       ["Laporan Selisih Bahan"],
       [`Outlet: ${outletName}`],
       [`Tanggal Export: ${now}`],
       [],
-      ["Outlet", "Bahan Baku", "Satuan", "Stok Awal", "Terpakai (Penjualan)", "Rusak/Waste", "X1 (Sistem)", "X2 (Stok Opname)", "Selisih (X1 - X2)", "Status"],
+      ["Outlet", "Bahan Baku", "Satuan", "Stok Awal", "Terpakai (Penjualan)", "Rusak/Waste", "X1 (Sistem)", "X2 (Stok Opname)", "Selisih (X1 - X2)", "Pemakaian (Stok Awal - X2)", "Status"],
     ];
-    const dataRows = usageRows.map((r) => [
-      r.outlet_name, r.item_name, r.unit_name || "",
-      r.stok_awal, r.terpakai, r.rusak, r.x1, r.x2, r.selisih, r.status,
-    ]);
-    const worksheetData = [...headerRow, ...dataRows];
+
+    const dataRows = usageRows.map((r) => {
+      const pemakaian = r.stok_awal - r.x2;
+      return [
+        r.outlet_name, 
+        r.item_name, 
+        r.unit_name || "",
+        r.stok_awal, 
+        r.terpakai, 
+        r.rusak, 
+        r.x1, 
+        r.x2, 
+        r.selisih, 
+        pemakaian > 0 ? pemakaian : 0, 
+        r.status,
+      ];
+    });
+
+    const summaryRows = [
+      [],
+      ["Ringkasan"],
+      ["Total Bahan Item", usageRows.length],
+      ["Total Pemakaian (HPP Qty)", totalHppQty],
+      ["Omzet Pendapatan", hppOmzetPeriode ? `Rp ${hppOmzetPeriode.toLocaleString("id-ID")}` : "Rp 0"],
+      ["% HPP", hppPercent],
+    ];
+
+    const worksheetData = [...headerRow, ...dataRows, ...summaryRows];
     const ws = XLSX.utils.aoa_to_sheet(worksheetData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Selisih Bahan");
@@ -683,7 +722,88 @@ export default function DashboardPage() {
     setUsageCurrentPage(1);
   }, [selectedOutletIds, usageMonth, usageWeek, usageOpnameType]);
 
-  // Load high-level dashboard metrics (omzet hari ini, cabang teramai, dsb.)
+  // Fetch omzet periode SO untuk menghitung % HPP
+  useEffect(() => {
+    if (currentPage !== "dashboard") return;
+    let cancelled = false;
+    setHppOmzetLoading(true);
+    setHppOmzetPeriode(null);
+
+    (async () => {
+      try {
+        // Hitung rentang tanggal berdasarkan usageMonth + usageWeek (sama dengan filter SO)
+        const [y, m] = (usageMonth || "").split("-");
+        const yN = Number(y);
+        const mN = Number(m);
+        let startDate = "";
+        let endDate = "";
+
+        if (y && m) {
+          const endOfMonth = new Date(yN, mN, 0).getDate();
+          if (usageWeek === "1") {
+            startDate = `${y}-${m}-01`;
+            endDate   = `${y}-${m}-07`;
+          } else if (usageWeek === "2") {
+            startDate = `${y}-${m}-08`;
+            endDate   = `${y}-${m}-14`;
+          } else if (usageWeek === "3") {
+            startDate = `${y}-${m}-15`;
+            endDate   = `${y}-${m}-21`;
+          } else if (usageWeek === "4") {
+            startDate = `${y}-${m}-22`;
+            endDate   = `${y}-${m}-${String(endOfMonth).padStart(2, "0")}`;
+          } else {
+            // Tidak ada filter minggu — ambil seluruh bulan
+            startDate = `${y}-${m}-01`;
+            endDate   = `${y}-${m}-${String(endOfMonth).padStart(2, "0")}`;
+          }
+        } else {
+          // Fallback: minggu ini
+          const now = new Date();
+          const day = now.getDay();
+          const diffToMonday = (day + 6) % 7;
+          const monday = new Date(now);
+          monday.setDate(now.getDate() - diffToMonday);
+          const sunday = new Date(monday);
+          sunday.setDate(monday.getDate() + 6);
+          const fmt = (d: Date) =>
+            `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          startDate = fmt(monday);
+          endDate   = fmt(sunday);
+        }
+
+        const params = new URLSearchParams();
+        params.set("page", "1");
+        params.set("limit", "2000");
+        params.set("start_date", startDate);
+        params.set("end_date", endDate);
+
+        // Jika ada filter outlet, tambahkan ke params
+        if (selectedOutletIds.length === 1) {
+          params.set("outlet_id", selectedOutletIds[0]);
+        }
+
+        const res = await fetch(`/api/laporan-penjualan?${params.toString()}`);
+        const json = await res.json().catch(() => ({}));
+        const rows: any[] = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+
+        const totalOmzet = rows.reduce((sum: number, r: any) => {
+          return sum + (Number(r.total_amount ?? r.amount ?? r.total ?? 0) || 0);
+        }, 0);
+
+        if (!cancelled) setHppOmzetPeriode(totalOmzet);
+      } catch {
+        if (!cancelled) setHppOmzetPeriode(null);
+      } finally {
+        if (!cancelled) setHppOmzetLoading(false);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage, usageMonth, usageWeek, selectedOutletIds]);
+
+
   useEffect(() => {
     if (currentPage !== "dashboard") return;
     setDashboardMetricsLoading(true);
@@ -1780,6 +1900,20 @@ export default function DashboardPage() {
                 const totalNormal = usageRows.filter(r => r.selisih === 0).length;
                 const totalUpnormal = usageRows.filter(r => r.selisih !== 0).length;
                 const totalSelisih = usageRows.reduce((sum, r) => sum + Math.abs(r.selisih), 0);
+
+                // ─── HPP Calculation ───
+                // HPP Qty = Σ (stok_awal - x2) per bahan, diambil hanya yang positif
+                const totalHppQty = usageRows.reduce((sum, r) => {
+                  const pemakaian = r.stok_awal - r.x2;
+                  return sum + (pemakaian > 0 ? pemakaian : 0);
+                }, 0);
+                // % HPP = (HPP Qty / Omzet Periode) × 100%
+                // Catatan: HPP Qty dalam satuan fisik (qty); omzet dalam Rupiah.
+                // Angka ini bersifat indikatif — semakin kecil semakin efisien.
+                const hppPercent =
+                  hppOmzetPeriode && hppOmzetPeriode > 0
+                    ? (totalHppQty / hppOmzetPeriode) * 100
+                    : null;
                 return (
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-3">
                     <div className="bg-[#f8fafc] border border-[#e5e7eb] rounded-lg px-3 py-2">
@@ -1802,16 +1936,38 @@ export default function DashboardPage() {
                       <div className="text-base font-bold text-amber-700">{totalSelisih.toLocaleString("id-ID", { maximumFractionDigits: 2 })}</div>
                       <div className="text-[10px] text-amber-400">Σ |X1 − X2|</div>
                     </div>
-                    {/* %HPP — placeholder, backend belum tersedia */}
-                    <div className="bg-[#f1f5f9] border border-dashed border-[#cbd5e1] rounded-lg px-3 py-2 flex flex-col justify-center opacity-70">
-                      <div className="flex items-center gap-1 mb-0.5">
-                        <svg className="w-3 h-3 text-[#94a3b8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                        </svg>
-                        <div className="text-[11px] text-[#64748b] font-medium">% HPP</div>
-                      </div>
-                      <div className="text-base font-bold text-[#94a3b8]">— %</div>
-                      <div className="text-[10px] text-[#94a3b8]">Segera hadir</div>
+                    {/* % HPP — aktif: (Σ stok_awal - x2) / omzet × 100% */}
+                    <div className={`rounded-lg px-3 py-2 flex flex-col justify-center border ${
+                      hppPercent === null
+                        ? "bg-[#f1f5f9] border-dashed border-[#cbd5e1] opacity-70"
+                        : hppPercent <= 30
+                        ? "bg-emerald-50 border-emerald-100"
+                        : hppPercent <= 50
+                        ? "bg-yellow-50 border-yellow-100"
+                        : "bg-red-50 border-red-100"
+                    }`}>
+                      <div className="text-[11px] font-medium mb-0.5 text-[#64748b]">% HPP</div>
+                      {hppOmzetLoading ? (
+                        <div className="text-base font-bold text-[#94a3b8]">…</div>
+                      ) : hppPercent === null ? (
+                        <>
+                          <div className="text-base font-bold text-[#94a3b8]">— %</div>
+                          <div className="text-[10px] text-[#94a3b8]">Omzet belum tersedia</div>
+                        </>
+                      ) : (
+                        <>
+                          <div className={`text-base font-bold ${
+                            hppPercent <= 30 ? "text-emerald-700"
+                            : hppPercent <= 50 ? "text-yellow-700"
+                            : "text-red-700"
+                          }`}>
+                            {hppPercent.toFixed(1)}%
+                          </div>
+                          <div className="text-[10px] text-[#94a3b8]">
+                            Omzet: Rp {(hppOmzetPeriode ?? 0).toLocaleString("id-ID", { maximumFractionDigits: 0 })}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 );
