@@ -23,6 +23,7 @@ import BarcodePage from "./components/BarcodePage";
 import DepositPage from "./components/DepositPage";
 import CustomersSuppliersPage from "./components/CustomersSuppliersPage";
 import AbsensiKaryawanPage from "./components/AbsensiKaryawanPage";
+import SlipGajiPage from "./components/SlipGajiPage";
 import SalesPage from "./components/SalesPage";
 import IncomeExpensePage from "./components/IncomeExpensePage";
 import OutletCrudPage from "./components/OutletCrudPage";
@@ -646,7 +647,7 @@ export default function DashboardPage() {
           return;
         }
 
-        const ITEMS_PER_PAGE = 3;
+        const ITEMS_PER_PAGE = 50;
         const totalP = Math.ceil(targetOutlets.length / ITEMS_PER_PAGE);
         if (!cancelled) setUsageTotalPages(totalP);
 
@@ -761,7 +762,7 @@ export default function DashboardPage() {
         key: "kepegawaian",
         title: "Kepegawaian",
         icon: <ClockIcon className="w-5 h-5" />,
-        items: ["Absensi Karyawan"],
+        items: ["Absensi Karyawan", "Slip Gaji"],
       },
       {
         key: "outlet-crud",
@@ -2130,6 +2131,21 @@ export default function DashboardPage() {
                         </tr>
                       </thead>
                       <tbody>
+                        {usageRows.length === 0 && (
+                          <tr>
+                            <td colSpan={9} className="px-3 py-16 text-center bg-white border-b border-[#e5e7eb]">
+                              <div className="flex flex-col items-center justify-center gap-2">
+                                <svg className="w-8 h-8 text-[#94a3b8]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                                </svg>
+                                <span className="text-[#64748b] text-sm font-medium">Data SO Kosong</span>
+                                <span className="text-[#94a3b8] text-xs max-w-sm">
+                                  Tidak ada outlet yang memiliki riwayat Stock Opname (SO) pada rentang waktu yang dipilih. Coba ganti filter Bulan atau Minggu.
+                                </span>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
                         {usageRows.map((row, idx) => {
                           const colorClass =
                             row.selisih === 0 ? "text-green-600"
@@ -2405,6 +2421,8 @@ export default function DashboardPage() {
           )}
         {currentPage === "kepegawaian" &&
           currentSubPage === "Absensi Karyawan" && <AbsensiKaryawanPage />}
+        {currentPage === "kepegawaian" &&
+          currentSubPage === "Slip Gaji" && <SlipGajiPage />}
         {currentPage === "master-data" && (
           <MasterDataPage
             activeTab={currentSubPage || "supplier"}

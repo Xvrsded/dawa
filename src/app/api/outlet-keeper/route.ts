@@ -28,7 +28,8 @@ export async function GET(req: NextRequest) {
       SELECT
         ok.id,
         ok.outlet_id,
-        ok.full_name
+        ok.full_name,
+        ok.wa_number
       FROM outlet_keeper ok
       ${whereSql}
       ORDER BY ok.full_name ASC
