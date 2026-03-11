@@ -9,6 +9,7 @@ export async function GET(req: NextRequest) {
     const end = searchParams.get("end");
     const q = searchParams.get("q");
     const outletId = searchParams.get("outlet_id");
+    const outletKeeperId = searchParams.get("outlet_keeper_id");
 
     const params: any[] = [];
     const where: string[] = [];
@@ -24,6 +25,10 @@ export async function GET(req: NextRequest) {
     if (outletId) {
       params.push(outletId);
       where.push(`oa.outlet_id = $${params.length}`);
+    }
+    if (outletKeeperId) {
+      params.push(outletKeeperId);
+      where.push(`oa.outlet_keeper_id = $${params.length}`);
     }
     if (q) {
       params.push(`%${q.toLowerCase()}%`);
