@@ -415,14 +415,15 @@ export async function GET(req: NextRequest) {
 
       const sisaStok = (row.remaining_stock !== null && row.remaining_stock !== undefined)
         ? Number(row.remaining_stock)
-        : 0;
+        : (outletStockMap[key] || 0);
 
       // X1 is strictly the historical system data.
       const opnameStock = sisaStok;
       
       const stokAwal = opnameStock + usage + damaged;
 
-      const rekomendasi = usage * multiplierFactor - opnameStock;
+      const physicalStock = (row.qty !== undefined && row.qty !== null) ? qty : opnameStock;
+      const rekomendasi = usage * multiplierFactor - physicalStock;
 
       const unitBasic = itemUnitBasicMap[key];
 
