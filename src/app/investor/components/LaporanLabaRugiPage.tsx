@@ -50,6 +50,7 @@ export default function LaporanLabaRugiPage() {
   const [warehouseSearch, setWarehouseSearch] = useState("");
   const warehouseDropdownRef = useRef<HTMLDivElement | null>(null);
   const [selectedAdmin, setSelectedAdmin] = useState("");
+  const [currentUserId, setCurrentUserId] = useState<string>("");
   const [showDataCheck, setShowDataCheck] = useState(false);
   const [dataComplete, setDataComplete] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -83,6 +84,20 @@ export default function LaporanLabaRugiPage() {
     persediaanBaru: "",
     peralatan: ""
   });
+
+  useEffect(() => {
+    const loadMe = async () => {
+      try {
+        const res = await fetch("/api/auth/me");
+        const json = await res.json().catch(() => null as any);
+        const uid = json?.user?.id ? String(json.user.id) : "";
+        setCurrentUserId(uid);
+      } catch {
+        setCurrentUserId("");
+      }
+    };
+    loadMe();
+  }, []);
 
   // Load admins from API
   useEffect(() => {
@@ -228,6 +243,19 @@ export default function LaporanLabaRugiPage() {
       }
     }
   };
+
+  useEffect(() => {
+    if (!showDataCheck) return;
+    if (!dataComplete) return;
+    if (selectedAdmin) return;
+    if (!currentUserId) return;
+
+    if (reportType !== "management") return;
+
+    const match = admins.find((a: any) => String(a.user_id) === String(currentUserId));
+    if (!match?.full_name) return;
+    handleAdminSelect(String(match.full_name));
+  }, [showDataCheck, dataComplete, selectedAdmin, currentUserId, reportType, admins]);
 
   // Helper untuk format tanggal YYYY-MM-DD
   const formatDate = (d: Date) => {
@@ -942,33 +970,43 @@ export default function LaporanLabaRugiPage() {
           </div>
         )}
 
-        {/* Step 2: Select Admin */}
+        {/* Step 2: Admin */}
         {showDataCheck && (
           <div className="mb-6">
             <label className="block text-sm font-medium text-[#1d2430] mb-2">
-              Pilih Admin
+              Admin
             </label>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {(reportType === 'management'
-                ? admins
-                : warehouseAdmins.filter((wa) => wa.warehouse_id === selectedWarehouse)
-               ).map((admin: any) => (
-                <button
-                  key={reportType === 'management' ? admin.id : admin.warehouse_admin_id}
-                  onClick={() => handleAdminSelect(admin.full_name)}
-                  className={`p-3 rounded-lg border text-left transition-colors ${
-                    selectedAdmin === admin.full_name
-                      ? 'border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]'
-                      : 'border-[#e6eef7] hover:border-[#1283e3] hover:bg-[#f8fafc]'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <UserIcon className="w-5 h-5" />
-                    <span className="font-medium">{admin.full_name}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
+
+            {selectedAdmin ? (
+              <div className="p-3 rounded-lg border border-[#e6eef7] bg-[#f8fafc]">
+                <div className="flex items-center gap-3 text-[#1d2430]">
+                  <UserIcon className="w-5 h-5" />
+                  <span className="font-medium">{selectedAdmin}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {(reportType === 'management'
+                  ? admins
+                  : warehouseAdmins.filter((wa) => wa.warehouse_id === selectedWarehouse)
+                 ).map((admin: any) => (
+                  <button
+                    key={reportType === 'management' ? admin.id : admin.warehouse_admin_id}
+                    onClick={() => handleAdminSelect(admin.full_name)}
+                    className={`p-3 rounded-lg border text-left transition-colors ${
+                      selectedAdmin === admin.full_name
+                        ? 'border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]'
+                        : 'border-[#e6eef7] hover:border-[#1283e3] hover:bg-[#f8fafc]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <UserIcon className="w-5 h-5" />
+                      <span className="font-medium">{admin.full_name}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

@@ -366,7 +366,7 @@ export default function SlipGajiPage() {
 
               <div className="mt-4 grid grid-cols-2 border border-black">
                 <div className="p-3 font-semibold border-b border-r border-black bg-white">
-                  TOTAL GAJI (29/31 HARI) :
+                  TOTAL GAJI :
                 </div>
                 <div className="p-3 border-b border-black bg-white text-right">
                   <input
