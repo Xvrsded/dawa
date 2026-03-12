@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import * as XLSX from "xlsx";
+import * as XLSX from "xlsx-js-style";
 import { useAuth } from "../contexts/AuthContext";
 import { useRouter } from "next/navigation";
 import RiwayatOutletPage from "../central-kitchen-warehouse/transaksi-outlet/page";
@@ -229,42 +229,231 @@ export default function DashboardPage() {
         ? ((totalHppQty / hppOmzetPeriode) * 100).toFixed(2) + "%"
         : "N/A";
 
-    const headerRow = [
-      ["Laporan Selisih Bahan"],
-      [`Outlet: ${outletName}`],
-      [`Tanggal Export: ${now}`],
-      [],
-      ["Outlet", "Bahan Baku", "Satuan", "Stok Awal", "Terpakai (Penjualan)", "Rusak/Waste", "X1 (Sistem)", "X2 (Stok Opname)", "Selisih (X1 - X2)", "Pemakaian (Stok Awal - X2)", "Status"],
+    const headers = [
+      "Outlet",
+      "Bahan Baku",
+      "Satuan",
+      "Stok Awal",
+      "Terpakai (Penjualan)",
+      "Rusak/Waste",
+      "X1 (Sistem)",
+      "X2 (Stok Opname)",
+      "Selisih (X1 - X2)",
+      "Pemakaian (Stok Awal - X2)",
+      "Status",
     ];
 
-    const dataRows = usageRows.map((r) => {
+    const totalCols = headers.length;
+    const sheetLastCol = XLSX.utils.encode_col(totalCols - 1);
+
+    const BORDER_COLOR = "FFE5E7EB";
+    const border = {
+      top: { style: "thin", color: { rgb: BORDER_COLOR } },
+      bottom: { style: "thin", color: { rgb: BORDER_COLOR } },
+      left: { style: "thin", color: { rgb: BORDER_COLOR } },
+      right: { style: "thin", color: { rgb: BORDER_COLOR } },
+    } as const;
+
+    const makeCell = (
+      v: any,
+      opts?: {
+        bold?: boolean;
+        fontColor?: string;
+        bgColor?: string;
+        hAlign?: "left" | "center" | "right";
+        vAlign?: "top" | "center" | "bottom";
+        numFmt?: string;
+        wrapText?: boolean;
+        fontSize?: number;
+      }
+    ): any => {
+      const isNumber = typeof v === "number" && Number.isFinite(v);
+      return {
+        v,
+        t: isNumber ? "n" : "s",
+        s: {
+          font: {
+            name: "Arial",
+            sz: opts?.fontSize ?? 10,
+            bold: !!opts?.bold,
+            color: opts?.fontColor ? { rgb: opts.fontColor } : undefined,
+          },
+          fill: opts?.bgColor
+            ? { patternType: "solid", fgColor: { rgb: opts.bgColor } }
+            : undefined,
+          alignment: {
+            horizontal: opts?.hAlign ?? "left",
+            vertical: opts?.vAlign ?? "center",
+            wrapText: opts?.wrapText ?? false,
+          },
+          border,
+          numFmt: opts?.numFmt,
+        },
+      };
+    };
+
+    const padRow = (first: any, style: any) => {
+      const row = Array.from({ length: totalCols }, () => makeCell("", style));
+      row[0] = first;
+      return row;
+    };
+
+    const merges: { s: { r: number; c: number }; e: { r: number; c: number } }[] = [];
+    const wsData: any[][] = [];
+
+    const addMergedFullRow = (text: string, style: any) => {
+      const rowIdx = wsData.length;
+      wsData.push(
+        padRow(
+          makeCell(text, style),
+          style
+        )
+      );
+      merges.push({ s: { r: rowIdx, c: 0 }, e: { r: rowIdx, c: totalCols - 1 } });
+    };
+
+    addMergedFullRow("Laporan Selisih Bahan", {
+      bold: true,
+      fontColor: "FFFFFFFF",
+      bgColor: "FF1283E3",
+      hAlign: "center",
+      fontSize: 14,
+    });
+    addMergedFullRow(`Outlet: ${outletName}`, {
+      bold: true,
+      bgColor: "FFEFF6FF",
+      fontColor: "FF1D4ED8",
+      hAlign: "center",
+      fontSize: 11,
+    });
+    addMergedFullRow(`Tanggal Export: ${now}`, {
+      bgColor: "FFF8FAFC",
+      fontColor: "FF334155",
+      hAlign: "center",
+    });
+    wsData.push(Array.from({ length: totalCols }, () => makeCell("", { bgColor: "FFFFFFFF" })));
+
+    wsData.push(
+      headers.map((h) =>
+        makeCell(h, {
+          bold: true,
+          bgColor: "FFE3F2FD",
+          fontColor: "FF0F172A",
+          hAlign: "center",
+          wrapText: true,
+        })
+      )
+    );
+
+    for (const r of usageRows) {
       const pemakaian = r.stok_awal - r.x2;
-      return [
-        r.outlet_name, 
-        r.item_name, 
-        r.unit_name || "",
-        r.stok_awal, 
-        r.terpakai, 
-        r.rusak, 
-        r.x1, 
-        r.x2, 
-        r.selisih, 
-        pemakaian > 0 ? pemakaian : 0, 
-        r.status,
-      ];
+      const pemakaianVal = pemakaian > 0 ? pemakaian : 0;
+
+      const selisihVal = Number(r.selisih || 0);
+      const selisihStyle =
+        selisihVal === 0
+          ? { bgColor: "FFDCFCE7", fontColor: "FF166534" }
+          : selisihVal > 0
+          ? { bgColor: "FFFFF7ED", fontColor: "FF9A3412" }
+          : { bgColor: "FFFEE2E2", fontColor: "FF991B1B" };
+
+      wsData.push([
+        makeCell(r.outlet_name, { hAlign: "left" }),
+        makeCell(r.item_name, { hAlign: "left" }),
+        makeCell(r.unit_name || "", { hAlign: "left" }),
+        makeCell(Number(r.stok_awal || 0), { hAlign: "right", numFmt: "#,##0.00" }),
+        makeCell(Number(r.terpakai || 0), { hAlign: "right", numFmt: "#,##0.00" }),
+        makeCell(Number(r.rusak || 0), { hAlign: "right", numFmt: "#,##0.00" }),
+        makeCell(Number(r.x1 || 0), { hAlign: "right", numFmt: "#,##0.00" }),
+        makeCell(Number(r.x2 || 0), { hAlign: "right", numFmt: "#,##0.00" }),
+        makeCell(selisihVal, {
+          hAlign: "right",
+          numFmt: "#,##0.00",
+          ...selisihStyle,
+          bold: true,
+        }),
+        makeCell(Number(pemakaianVal || 0), { hAlign: "right", numFmt: "#,##0.00" }),
+        makeCell(r.status, { hAlign: "left", ...selisihStyle, bold: selisihVal !== 0 }),
+      ]);
+    }
+
+    wsData.push(Array.from({ length: totalCols }, () => makeCell("", { bgColor: "FFFFFFFF" })));
+
+    addMergedFullRow("Ringkasan", {
+      bold: true,
+      fontColor: "FFFFFFFF",
+      bgColor: "FF0F172A",
+      hAlign: "left",
+      fontSize: 11,
     });
 
-    const summaryRows = [
-      [],
-      ["Ringkasan"],
-      ["Total Bahan Item", usageRows.length],
-      ["Total Pemakaian (HPP Qty)", totalHppQty],
-      ["Omzet Pendapatan", hppOmzetPeriode ? `Rp ${hppOmzetPeriode.toLocaleString("id-ID")}` : "Rp 0"],
-      ["% HPP", hppPercent],
+    const addSummaryRow = (
+      label: string,
+      value: any,
+      opts?: { isNumber?: boolean; numFmt?: string }
+    ) => {
+      const rowIdx = wsData.length;
+      const labelCell = makeCell(label, {
+        bold: true,
+        bgColor: "FFF1F5F9",
+        fontColor: "FF0F172A",
+        hAlign: "left",
+      });
+      const valueCell = makeCell(
+        value,
+        opts?.isNumber
+          ? { hAlign: "right", numFmt: opts?.numFmt ?? "#,##0.00" }
+          : { hAlign: "left" }
+      );
+
+      const row = Array.from({ length: totalCols }, () => makeCell("", {}));
+      row[0] = labelCell;
+      row[1] = valueCell;
+      wsData.push(row);
+      merges.push({ s: { r: rowIdx, c: 1 }, e: { r: rowIdx, c: totalCols - 1 } });
+    };
+
+    addSummaryRow("Total Bahan Item", usageRows.length, { isNumber: true, numFmt: "#,##0" });
+    addSummaryRow("Total Pemakaian (HPP Qty)", totalHppQty, { isNumber: true, numFmt: "#,##0.00" });
+    addSummaryRow(
+      "Omzet Pendapatan",
+      hppOmzetPeriode ? `Rp ${hppOmzetPeriode.toLocaleString("id-ID")}` : "Rp 0"
+    );
+    addSummaryRow("% HPP", hppPercent);
+
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    ws["!merges"] = merges;
+    ws["!cols"] = [
+      { wch: 20 },
+      { wch: 30 },
+      { wch: 10 },
+      { wch: 14 },
+      { wch: 18 },
+      { wch: 14 },
+      { wch: 14 },
+      { wch: 16 },
+      { wch: 16 },
+      { wch: 22 },
+      { wch: 14 },
+    ];
+    ws["!rows"] = [
+      { hpt: 26 },
+      { hpt: 18 },
+      { hpt: 18 },
+      { hpt: 8 },
+      { hpt: 22 },
     ];
 
-    const worksheetData = [...headerRow, ...dataRows, ...summaryRows];
-    const ws = XLSX.utils.aoa_to_sheet(worksheetData);
+    ws["!freeze"] = {
+      xSplit: 0,
+      ySplit: 5,
+      topLeftCell: "A6",
+      activePane: "bottomLeft",
+      state: "frozen",
+    };
+
+    ws["!autofilter"] = { ref: `A5:${sheetLastCol}5` };
+
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Selisih Bahan");
     XLSX.writeFile(wb, `selisih_bahan_${outletName.replace(/\s+/g, "_")}.xlsx`);
