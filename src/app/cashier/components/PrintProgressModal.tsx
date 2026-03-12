@@ -48,7 +48,7 @@ export default function PrintProgressModal({
   const canCancel = !showComplete && !showError && onCancel;
 
   return (
-    <ModalBase show={show} zIndex={60} onBackdropClick={undefined}>
+    <ModalBase show={show} zIndex={500} onBackdropClick={undefined}>
       <div className="bg-white rounded-xl w-full p-6 shadow-2xl">
         {/* Progress Circle */}
         <div className="flex flex-col items-center mb-6">
