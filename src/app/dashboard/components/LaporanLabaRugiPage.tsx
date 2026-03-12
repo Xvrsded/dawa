@@ -48,7 +48,7 @@ type LaporanLabaRugiPageProps = {
 export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }: LaporanLabaRugiPageProps) {
   const [selectedOutlet, setSelectedOutlet] = useState("");
   const [selectedWarehouse, setSelectedWarehouse] = useState("");
-  const [reportType, setReportType] = useState<"management" | "warehouse">(
+  const [reportType, setReportType] = useState<"management" | "investor" | "warehouse">(
     mode === "warehouse" ? "warehouse" : "management"
   );
   const [outletDropdownOpen, setOutletDropdownOpen] = useState(false);
@@ -78,6 +78,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
   const [formData, setFormData] = useState({
     // Penjualan & COGS
     penjualan: "",
+    diskonPenjualan: "",
     stokAwal: "",
     pembelianBahanBaku: "",
     stokAkhir: "",
@@ -88,6 +89,9 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
     bebanPerbaikanGerobak: "",
     bebanPengiriman: "",
     biayaSewa: "",
+    bebanSewaLahan: "",
+    bebanSewaKontrakan: "",
+    bebanSewaOlsera: "",
     bebanGaji: "",
     bebanLainLain: "",
     biayaUtilitas: "",
@@ -120,7 +124,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       setDataComplete(false);
       setShowForm(false);
     }
-    if (mode === "management" && reportType !== "management") {
+    if (mode === "management" && reportType === "warehouse") {
       setReportType("management");
       setSelectedOutlet("");
       setSelectedWarehouse("");
@@ -346,7 +350,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       setShowForm(true);
       // Saat form akan ditampilkan, ambil otomatis nilai penjualan bulan berjalan
       // Hanya untuk laporan management (berbasis outlet)
-      if (reportType === 'management' && selectedOutlet) {
+      if ((reportType === 'management' || reportType === 'investor') && selectedOutlet) {
         const now = new Date();
         const fallbackEnd = formatDate(now);
         const fallbackStartObj = new Date(now);
@@ -381,7 +385,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
     if (selectedAdmin) return;
     if (!currentUserId) return;
 
-    const candidates: any[] = reportType === "management"
+    const candidates: any[] = reportType === "management" || reportType === "investor"
       ? admins
       : warehouseAdmins.filter((wa) => String(wa.warehouse_id) === String(selectedWarehouse));
 
@@ -401,7 +405,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
   const handleDateRangeChange = (nextStart: string, nextEnd: string) => {
     if (!nextStart || !nextEnd) return;
 
-    if (reportType === 'management') {
+    if (reportType === 'management' || reportType === 'investor') {
       if (!selectedOutlet) return;
       checkDataKelengkapan(selectedOutlet, nextStart, nextEnd);
 
@@ -504,6 +508,72 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       setDataComplete(true);
     } catch (e) {
       console.error('Error checking profit & loss data completeness:', e);
+      setDataComplete(true);
+    } finally {
+      setIsCheckingData(false);
+      setShowDataCheck(true);
+    }
+  };
+
+  const checkDataKelengkapanWarehouse = async (warehouseId: string, startDate: string, endDate: string) => {
+    setIsCheckingData(true);
+    setShowDataCheck(false);
+    setDataComplete(false);
+    setDataWarningMessage("");
+
+    try {
+      const paramsPenjualan = new URLSearchParams({
+        warehouse_id: warehouseId,
+        start_date: startDate,
+        end_date: endDate,
+        page: '1',
+        limit: '5000',
+      });
+
+      const paramsPembelian = new URLSearchParams({
+        warehouse_id: warehouseId,
+        start_date: startDate,
+        end_date: endDate,
+        page: '1',
+        limit: '5000',
+      });
+
+      const [penjualanRes, pembelianRes] = await Promise.all([
+        fetch(`/api/laporan-penjualan-wh?${paramsPenjualan.toString()}`),
+        fetch(`/api/laporan-pembelian-wh?${paramsPembelian.toString()}`),
+      ]);
+
+      let hasSales = false;
+      if (penjualanRes.ok) {
+        const penjualanData = await penjualanRes.json().catch(() => null);
+        const rows = Array.isArray(penjualanData?.data) ? penjualanData.data : [];
+        const totalPenjualan = rows.reduce((sum: number, row: any) => sum + Number(row.total_amount || 0), 0);
+        hasSales = totalPenjualan > 0;
+      }
+
+      let hasPurchases = false;
+      if (pembelianRes.ok) {
+        const pembelianData = await pembelianRes.json().catch(() => null);
+        const rows = Array.isArray(pembelianData?.data) ? pembelianData.data : [];
+        const totalPembelian = rows.reduce((sum: number, row: any) => sum + Number(row.total_amount || 0), 0);
+        hasPurchases = totalPembelian > 0;
+      }
+
+      const missing: string[] = [];
+      if (!hasSales) missing.push('penjualan');
+      if (!hasPurchases) missing.push('pembelian');
+
+      if (missing.length > 0) {
+        if (missing.length === 2) {
+          setDataWarningMessage('Tidak ada transaksi pada rentang tanggal yang dipilih.');
+        } else {
+          setDataWarningMessage(`Tidak ada data ${missing.join(', ')} pada rentang tanggal yang dipilih.`);
+        }
+      }
+
+      setDataComplete(true);
+    } catch (e) {
+      console.error('Error checking profit & loss warehouse data completeness:', e);
       setDataComplete(true);
     } finally {
       setIsCheckingData(false);
@@ -800,7 +870,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       })();
 
       const reportData = {
-        outlet_id: reportType === 'management' ? selectedOutlet : null,
+        outlet_id: reportType === 'management' || reportType === 'investor' ? selectedOutlet : null,
         warehouse_id: reportType === 'warehouse' ? selectedWarehouse : null,
         report_month: periodDate.getMonth() + 1,
         report_year: periodDate.getFullYear(),
@@ -929,13 +999,13 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
 
         // Fill header placeholders if template uses them
         const outletOrWarehouseName =
-          reportType === 'management'
-            ? outlets.find(o => o.id === selectedOutlet)?.name || ''
-            : warehouses.find(w => w.id === selectedWarehouse)?.name || '';
+          reportType === 'warehouse'
+            ? warehouses.find(w => w.id === selectedWarehouse)?.name || ''
+            : outlets.find(o => o.id === selectedOutlet)?.name || '';
 
-        const outletHeaderText = reportType === 'management'
-          ? `${outletOrWarehouseName}`.trim().toUpperCase() + ' OUTLET'
-          : `${outletOrWarehouseName}`.trim();
+        const outletHeaderText = reportType === 'warehouse'
+          ? `${outletOrWarehouseName}`.trim()
+          : `${outletOrWarehouseName}`.trim().toUpperCase() + ' OUTLET';
 
         replacePlaceholder('{{OUTLET}}', outletOrWarehouseName);
 
@@ -972,13 +1042,13 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
           });
         };
 
-        if (reportType === 'management') {
+        if (reportType === 'management' || reportType === 'investor') {
           replaceOutletHeaderText(outletHeaderText);
         }
         replacePlaceholder('{{ADMIN}}',
-          reportType === 'management'
-            ? admins.find(a => a.full_name === selectedAdmin)?.full_name || ''
-            : warehouseAdmins.find(a => a.full_name === selectedAdmin)?.full_name || ''
+          reportType === 'warehouse'
+            ? warehouseAdmins.find(a => a.full_name === selectedAdmin)?.full_name || ''
+            : admins.find(a => a.full_name === selectedAdmin)?.full_name || ''
         );
         replacePlaceholder('{{PERIODE}}', periodText);
         replacePeriodLine(`PERIODE ${periodText}`);
@@ -1036,6 +1106,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
         // Reset form
         setFormData({
           penjualan: "",
+          diskonPenjualan: "",
           stokAwal: "",
           pembelianBahanBaku: "",
           stokAkhir: "",
@@ -1044,6 +1115,9 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
           bebanPerbaikanGerobak: "",
           bebanPengiriman: "",
           biayaSewa: "",
+          bebanSewaLahan: "",
+          bebanSewaKontrakan: "",
+          bebanSewaOlsera: "",
           bebanGaji: "",
           bebanLainLain: "",
           biayaUtilitas: "",
@@ -1076,14 +1150,18 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#1d2430]">
-            {reportType === "management"
-              ? "Laporan Laba Rugi Management"
-              : "Laporan Laba Rugi Warehouse"}
+            {reportType === "warehouse"
+              ? "Laporan Laba Rugi Warehouse"
+              : reportType === "investor"
+                ? "Laporan Laba Rugi Investor"
+                : "Laporan Laba Rugi Management"}
           </h1>
           <p className="text-[#7a8190] mt-1">
-            {reportType === "management"
-              ? "Dashboard untuk membuat laporan laba rugi cabang (management) berdasarkan data transaksi"
-              : "Dashboard untuk membuat laporan laba rugi gudang (warehouse) berdasarkan data transaksi"}
+            {reportType === "warehouse"
+              ? "Dashboard untuk membuat laporan laba rugi gudang (warehouse) berdasarkan data transaksi"
+              : reportType === "investor"
+                ? "Dashboard untuk membuat laporan laba rugi investor berdasarkan data transaksi"
+                : "Dashboard untuk membuat laporan laba rugi cabang (management) berdasarkan data transaksi"}
           </p>
         </div>
       </div>
@@ -1115,6 +1193,27 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
             >
               Laporan Laba Rugi Management
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setReportType("investor");
+                setSelectedWarehouse("");
+                setSelectedOutlet("");
+                setSelectedAdmin("");
+                setShowDataCheck(false);
+                setDataComplete(false);
+                setShowForm(false);
+              }}
+              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                reportType === "investor"
+                  ? "border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]"
+                  : "border-[#e6eef7] text-[#1d2430] hover:border-[#1283e3] hover:bg-[#f8fafc]"
+              }`}
+            >
+              Laporan Laba Rugi Investor
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -1139,10 +1238,75 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
 
         <div className="mb-6">
           <label className="block text-sm font-medium text-[#1d2430] mb-2">
-            {reportType === 'management' ? 'Pilih Outlet' : 'Pilih Warehouse'}
+            {reportType === 'warehouse' ? 'Pilih Warehouse' : 'Pilih Outlet'}
           </label>
           <div className="relative">
-            {reportType === 'management' ? (
+            {reportType === 'warehouse' ? (
+              <div ref={warehouseDropdownRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setWarehouseDropdownOpen((v) => !v)}
+                  className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent bg-white flex items-center justify-between gap-2"
+                >
+                  <span className="truncate text-left">
+                    {selectedWarehouse
+                      ? warehouses.find((w) => String(w.id) === String(selectedWarehouse))?.name || "-"
+                      : "Pilih Warehouse..."}
+                  </span>
+                  <span className="text-[#6e7787]">▾</span>
+                </button>
+
+                {warehouseDropdownOpen && (
+                  <div className="absolute z-50 mt-1 w-full rounded-lg border border-[#e6eef7] bg-white shadow-[0_8px_20px_rgba(15,23,42,0.10)]">
+                    <div className="p-2 border-b border-[#e6eef7]">
+                      <input
+                        value={warehouseSearch}
+                        onChange={(e) => setWarehouseSearch(e.target.value)}
+                        placeholder="Cari warehouse..."
+                        className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
+                      />
+                    </div>
+                    <div className="max-h-60 overflow-auto py-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleWarehouseSelect("");
+                          setWarehouseDropdownOpen(false);
+                          setWarehouseSearch("");
+                        }}
+                        className="w-full text-left px-3 py-2 text-sm hover:bg-[#f3f6fc] text-[#1d2430]"
+                      >
+                        Pilih Warehouse...
+                      </button>
+                      {warehouses
+                        .filter((w) => {
+                          const q = warehouseSearch.trim().toLowerCase();
+                          if (!q) return true;
+                          return w.name.toLowerCase().includes(q);
+                        })
+                        .map((w) => (
+                          <button
+                            key={w.id}
+                            type="button"
+                            onClick={() => {
+                              handleWarehouseSelect(String(w.id));
+                              setWarehouseDropdownOpen(false);
+                              setWarehouseSearch("");
+                            }}
+                            className={`w-full text-left px-3 py-2 text-sm hover:bg-[#f3f6fc] ${
+                              String(selectedWarehouse) === String(w.id)
+                                ? "bg-[#e9f6ff] text-[#1283e3]"
+                                : "text-[#1d2430]"
+                            }`}
+                          >
+                            {w.name}
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
               <div ref={outletDropdownRef} className="relative">
                 <button
                   type="button"
@@ -1210,101 +1374,43 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                   </div>
                 )}
               </div>
-            ) : (
-              <div ref={warehouseDropdownRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setWarehouseDropdownOpen((v) => !v)}
-                  className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent bg-white flex items-center justify-between gap-2"
-                >
-                  <span className="truncate text-left">
-                    {selectedWarehouse
-                      ? warehouses.find((w) => String(w.id) === String(selectedWarehouse))?.name || "-"
-                      : "Pilih Warehouse..."}
-                  </span>
-                  <span className="text-[#6e7787]">▾</span>
-                </button>
-
-                {warehouseDropdownOpen && (
-                  <div className="absolute z-50 mt-1 w-full rounded-lg border border-[#e6eef7] bg-white shadow-[0_8px_20px_rgba(15,23,42,0.10)]">
-                    <div className="p-2 border-b border-[#e6eef7]">
-                      <input
-                        value={warehouseSearch}
-                        onChange={(e) => setWarehouseSearch(e.target.value)}
-                        placeholder="Cari warehouse..."
-                        className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
-                      />
-                    </div>
-                    <div className="max-h-60 overflow-auto py-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleWarehouseSelect("");
-                          setWarehouseDropdownOpen(false);
-                          setWarehouseSearch("");
-                        }}
-                        className="w-full text-left px-3 py-2 text-sm hover:bg-[#f3f6fc] text-[#1d2430]"
-                      >
-                        Pilih Warehouse...
-                      </button>
-                      {warehouses
-                        .filter((w) => {
-                          const q = warehouseSearch.trim().toLowerCase();
-                          if (!q) return true;
-                          return w.name.toLowerCase().includes(q);
-                        })
-                        .map((w) => (
-                          <button
-                            key={w.id}
-                            type="button"
-                            onClick={() => {
-                              handleWarehouseSelect(String(w.id));
-                              setWarehouseDropdownOpen(false);
-                              setWarehouseSearch("");
-                            }}
-                            className={`w-full text-left px-3 py-2 text-sm hover:bg-[#f3f6fc] ${
-                              String(selectedWarehouse) === String(w.id)
-                                ? "bg-[#e9f6ff] text-[#1283e3]"
-                                : "text-[#1d2430]"
-                            }`}
-                          >
-                            {w.name}
-                          </button>
-                        ))}
-                    </div>
-                  </div>
-                )}
-              </div>
             )}
           </div>
         </div>
 
-        {showDataCheck && (
+        {showDataCheck && (reportType === 'management' || reportType === 'investor') && (
           <div className="mb-6">
             <label className="block text-sm font-medium text-[#1d2430] mb-2">
-              Pilih Admin
+              Admin
             </label>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {(reportType === 'management'
-                ? admins
-                : warehouseAdmins.filter((wa) => String(wa.warehouse_id) === String(selectedWarehouse))
-              ).map((admin: any) => (
-                <button
-                  key={reportType === 'management' ? admin.id : admin.warehouse_admin_id}
-                  onClick={() => handleAdminSelect(admin.full_name)}
-                  className={`p-3 rounded-lg border text-left transition-colors ${
-                    selectedAdmin === admin.full_name
-                      ? 'border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]'
-                      : 'border-[#e6eef7] hover:border-[#1283e3] hover:bg-[#f8fafc]'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <UserIcon className="w-5 h-5" />
-                    <span className="font-medium">{admin.full_name}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
+
+            {selectedAdmin ? (
+              <div className="p-3 rounded-lg border border-[#e6eef7] bg-[#f8fafc]">
+                <div className="flex items-center gap-3 text-[#1d2430]">
+                  <UserIcon className="w-5 h-5" />
+                  <span className="font-medium">{selectedAdmin}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {admins.map((admin: any) => (
+                  <button
+                    key={admin.id}
+                    onClick={() => handleAdminSelect(admin.full_name)}
+                    className={`p-3 rounded-lg border text-left transition-colors ${
+                      selectedAdmin === admin.full_name
+                        ? 'border-[#1283e3] bg-[#e7f3ff] text-[#1283e3]'
+                        : 'border-[#e6eef7] hover:border-[#1283e3] hover:bg-[#f8fafc]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <UserIcon className="w-5 h-5" />
+                      <span className="font-medium">{admin.full_name}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -1364,6 +1470,18 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                   ? parseInt(formData.labaBersihOverride || "0") || 0
                   : labaBersihComputed;
 
+              const kasAwal = parseInt(formData.kasAwal || "0") || 0;
+              const persediaanBaru = parseInt(formData.persediaanBaru || "0") || 0;
+              const peralatan = parseInt(formData.peralatan || "0") || 0;
+
+              const totalPengeluaranKasComputed = persediaanBaru + peralatan;
+              const totalPengeluaranKas =
+                formData.totalPengeluaranKas !== ""
+                  ? parseInt(formData.totalPengeluaranKas || "0") || 0
+                  : totalPengeluaranKasComputed;
+
+              const sisaKas = kasAwal + labaBersih - totalPengeluaranKas;
+
               const formatAmount = (value: number) =>
                 new Intl.NumberFormat("id-ID").format(value);
 
@@ -1382,6 +1500,266 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
               const cellRight = "text-right px-2 py-2";
               const cellLeft = "text-left px-2 py-2";
               const cellPct = "text-right px-2 py-2 whitespace-nowrap";
+
+              const diskonPenjualan = parseInt(formData.diskonPenjualan || "0") || 0;
+              const penjualanBersih = penjualan - diskonPenjualan;
+
+              const bebanSewaLahan = parseInt(formData.bebanSewaLahan || "0") || 0;
+              const bebanSewaKontrakan = parseInt(formData.bebanSewaKontrakan || "0") || 0;
+              const bebanSewaOlsera = parseInt(formData.bebanSewaOlsera || "0") || 0;
+
+              const totalBebanOperasionalComputed =
+                bebanGaji +
+                bebanPengiriman +
+                bebanPerlengkapanDapur +
+                bebanPerlengkapanKasir +
+                bebanSewaLahan +
+                bebanSewaKontrakan +
+                bebanSewaOlsera +
+                biayaUtilitas +
+                bebanLainLain;
+
+              const totalBebanOperasional =
+                formData.totalPengeluaran !== ""
+                  ? parseInt(formData.totalPengeluaran || "0") || 0
+                  : totalBebanOperasionalComputed;
+
+              const labaBersihInvestor = labaKotor - totalBebanOperasional;
+
+              const pctOfNetSales = (value: number) => {
+                if (!penjualanBersih || penjualanBersih <= 0) return "0%";
+                const p = (value / penjualanBersih) * 100;
+                return `${p.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+              };
+
+              if (reportType === "investor") {
+                return (
+                  <div className="overflow-x-auto">
+                    <table className="w-full border border-black text-sm">
+                      <thead>
+                        <tr className="border-b border-black">
+                          <th className={`${cellLeft} border-r border-black`}></th>
+                          <th className={`${cellRight} border-r border-black`} colSpan={2}></th>
+                          <th className={`${cellPct}`}>Kontribusi</th>
+                        </tr>
+                        <tr className="border-b border-black">
+                          <th className={`${cellLeft} border-r border-black`}></th>
+                          <th className={`${cellRight} border-r border-black`}>DEBIT</th>
+                          <th className={`${cellRight} border-r border-black`}>KREDIT</th>
+                          <th className={`${cellPct}`}></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr className="border-b border-black font-semibold">
+                          <td className={`${cellLeft} border-r border-black`}>Pendapatan :</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}></td>
+                        </tr>
+
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Penjualan</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}>
+                            <div className="flex flex-col items-end">
+                              <div className="text-right">Rp {formatAmount(penjualan)}</div>
+                              {isLoadingPenjualan && (
+                                <div className="text-[11px] text-gray-600">Menghitung penjualan...</div>
+                              )}
+                            </div>
+                          </td>
+                          <td className={`${cellPct}`}>{penjualanBersih > 0 ? pctOfNetSales(penjualan) : "0%"}</td>
+                        </tr>
+
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Diskon Penjualan</td>
+                          <td className={`${cellRight} border-r border-black`}>
+                            <input
+                              type="number"
+                              value={formData.diskonPenjualan}
+                              onChange={(e) => setFormData({ ...formData, diskonPenjualan: e.target.value })}
+                              className={inputClass}
+                              placeholder="0"
+                            />
+                          </td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(diskonPenjualan)}</td>
+                        </tr>
+
+                        <tr className="border-b border-black font-semibold">
+                          <td className={`${cellLeft} border-r border-black`}>Penjualan Bersih</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(penjualanBersih)}</td>
+                          <td className={`${cellPct}`}>{penjualanBersih > 0 ? "100%" : "0%"}</td>
+                        </tr>
+
+                        <tr className="border-b border-black h-6">
+                          <td className={`${cellLeft} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}></td>
+                        </tr>
+
+                        <tr className="border-b border-black font-semibold">
+                          <td className={`${cellLeft} border-r border-black`}>Harga Pokok Penjualan :</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}></td>
+                        </tr>
+
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Persediaan Awal</td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(stokAwal)}</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(stokAwal)}</td>
+                        </tr>
+
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Pembelian Bahan Baku</td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(pembelian)}</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(pembelian)}</td>
+                        </tr>
+
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black font-semibold`}>Total Bahan Baku</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(bahanBakuTersedia)}</td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(bahanBakuTersedia)}</td>
+                        </tr>
+
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Persediaan Akhir</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(stokAkhir)}</td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(stokAkhir)}</td>
+                        </tr>
+
+                        <tr className="border-b border-black font-semibold">
+                          <td className={`${cellLeft} border-r border-black`}>Bahan Baku Yang Terpakai</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(stokTerpakai)}</td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(stokTerpakai)}</td>
+                        </tr>
+
+                        <tr className="border-b border-black font-bold">
+                          <td className={`${cellLeft} border-r border-black`}>Laba Kotor</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(labaKotor)}</td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(labaKotor)}</td>
+                        </tr>
+
+                        <tr className="border-b border-black h-6">
+                          <td className={`${cellLeft} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}></td>
+                        </tr>
+
+                        <tr className="border-b border-black font-semibold">
+                          <td className={`${cellLeft} border-r border-black`}>Beban Operasional :</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}></td>
+                        </tr>
+
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Beban Gaji</td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(bebanGaji)}</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(bebanGaji)}</td>
+                        </tr>
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Beban Ongkos Pengiriman</td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(bebanPengiriman)}</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(bebanPengiriman)}</td>
+                        </tr>
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Beban Perlengkapan Dapur</td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(bebanPerlengkapanDapur)}</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(bebanPerlengkapanDapur)}</td>
+                        </tr>
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Beban Perlengkapan Kasir</td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(bebanPerlengkapanKasir)}</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(bebanPerlengkapanKasir)}</td>
+                        </tr>
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Beban Sewa Lahan</td>
+                          <td className={`${cellRight} border-r border-black`}>
+                            <input
+                              type="number"
+                              value={formData.bebanSewaLahan}
+                              onChange={(e) => setFormData({ ...formData, bebanSewaLahan: e.target.value })}
+                              className={inputClass}
+                              placeholder="0"
+                            />
+                          </td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(bebanSewaLahan)}</td>
+                        </tr>
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Beban Sewa Kontrakan</td>
+                          <td className={`${cellRight} border-r border-black`}>
+                            <input
+                              type="number"
+                              value={formData.bebanSewaKontrakan}
+                              onChange={(e) => setFormData({ ...formData, bebanSewaKontrakan: e.target.value })}
+                              className={inputClass}
+                              placeholder="0"
+                            />
+                          </td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(bebanSewaKontrakan)}</td>
+                        </tr>
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Beban Sewa Olsera</td>
+                          <td className={`${cellRight} border-r border-black`}>
+                            <input
+                              type="number"
+                              value={formData.bebanSewaOlsera}
+                              onChange={(e) => setFormData({ ...formData, bebanSewaOlsera: e.target.value })}
+                              className={inputClass}
+                              placeholder="0"
+                            />
+                          </td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(bebanSewaOlsera)}</td>
+                        </tr>
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Beban Utilitas</td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(biayaUtilitas)}</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(biayaUtilitas)}</td>
+                        </tr>
+                        <tr className="border-b border-black">
+                          <td className={`${cellLeft} border-r border-black`}>Beban Lain-lain</td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(bebanLainLain)}</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(bebanLainLain)}</td>
+                        </tr>
+
+                        <tr className="border-b border-black font-bold">
+                          <td className={`${cellLeft} border-r border-black`}>Total Beban Operasional</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(totalBebanOperasional)}</td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(totalBebanOperasional)}</td>
+                        </tr>
+
+                        <tr className="border-b border-black font-bold">
+                          <td className={`${cellLeft} border-r border-black`}>Laba Bersih</td>
+                          <td className={`${cellRight} border-r border-black`}></td>
+                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(labaBersihInvestor)}</td>
+                          <td className={`${cellPct}`}>{pctOfNetSales(labaBersihInvestor)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              }
 
               return (
                 <div className="overflow-x-auto">
