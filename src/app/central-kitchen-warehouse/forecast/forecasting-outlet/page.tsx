@@ -713,9 +713,16 @@ export default function ForecastPage() {
               usageFromMap !== undefined && usageFromMap !== null
                 ? usageFromMap
                 : usageFallback;
-            const sisaOpname = Number(wi.opname_stock_qty) || 0;
-            const countedStock = Number(wi.actual_opname_qty) || 0;
-            const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? countedStock : sisaOpname;
+            // X1 = Stok Sistem (Catatan komputer sebelum dihitung fisik, terkunci di saat report opname dibuat)
+            const x1 = Math.max(0, Number(wi.opname_stock_qty) || 0);
+            
+            // X2 = Stok Fisik (Barang nyata yang dihitung karyawan saat opname)
+            const x2 = Math.max(0, (Number(wi.actual_opname_qty) || 0) - (Number(wi.damaged) || 0));
+            
+            // Selisih = X1 - X2
+            const selisih = x1 - x2;
+            
+            const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? x2 : x1;
             const rawRekom = usage * multiplier - physicalStock;
             const rekom = rawRekom > 0 ? rawRekom : 0;
 
@@ -724,7 +731,12 @@ export default function ForecastPage() {
               _outletId: String(outletId),
               _outletName: outletName,
               _usage: usage,
-              _sisaOpname: sisaOpname,
+              _stok_awal: Number(wi.stok_awal) || 0,
+              _terpakai: Number(wi.usage_qty) || 0,
+              _damaged_qty: Number(wi.damaged_qty) || 0,
+              _sisaOpname: x1,
+              _countedStock: x2,
+              _selisih: selisih,
               _rekomendasi: rekom,
             });
           });
@@ -1100,6 +1112,9 @@ export default function ForecastPage() {
           _isFirstForOutlet: idx === 0,
           _opnameDate: out.opnameDate,
           _usage: usage,
+          _stok_awal: Number(wi.stok_awal) || 0,
+          _terpakai: Number(wi.usage_qty) || 0,
+          _damaged_qty: Number(wi.damaged_qty) || 0,
           _sisaOpname: x1,
           _countedStock: x2,
           _selisih: selisih,
@@ -1437,11 +1452,6 @@ export default function ForecastPage() {
                       <span className="text-[10px] font-normal">(Awal Minggu)</span>
                     </th>
                     <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
-                      Terpakai
-                      <br />
-                      <span className="text-[10px] font-normal">Via Penjualan</span>
-                    </th>
-                    <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
                       Waste
                       <br />
                       <span className="text-[10px] font-normal">Rusak/Tumpah</span>
@@ -1469,7 +1479,7 @@ export default function ForecastPage() {
                     <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
                       X1
                       <br />
-                      <span className="text-[10px] font-normal">(Sistem)</span>
+                      <span className="text-[10px] font-normal">(Sisa Saldo by Sistem)</span>
                     </th>
                     <th className="px-2 py-3 text-center font-semibold w-36 min-w-[140px]">
                       <div className="flex flex-col gap-1 items-center">
@@ -1571,7 +1581,7 @@ export default function ForecastPage() {
                         </td>
                         {row._isEmptyRow ? (
                           <td
-                            colSpan={7}
+                            colSpan={6}
                             className="px-2 py-3 align-middle text-center text-gray-400 italic text-xs bg-gray-50/30"
                           >
                             (Belum ada data SO minggu ini)
@@ -1592,17 +1602,12 @@ export default function ForecastPage() {
                             </td>
                             <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
                               <div className="space-y-1 text-gray-800 text-xs font-medium">
-                                <p>{(Number(row.stok_awal) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}</p>
-                              </div>
-                            </td>
-                            <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
-                              <div className="space-y-1 text-blue-600 text-xs font-medium">
-                                <p>{row._usage > 0 ? `-${(Number(row._usage) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}` : "0"}</p>
+                                <p>{(Number(row._stok_awal) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}</p>
                               </div>
                             </td>
                             <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
                               <div className="space-y-1 text-red-600 text-xs font-medium">
-                                <p>{(Number(row.damaged_qty) || 0) > 0 ? `-${(Number(row.damaged_qty) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}` : "0"}</p>
+                                <p>{(Number(row._damaged_qty) || 0) > 0 ? `-${(Number(row._damaged_qty) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}` : "0"}</p>
                               </div>
                             </td>
                             <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
@@ -1611,13 +1616,13 @@ export default function ForecastPage() {
                               </div>
                             </td>
                             <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
-                              <div className="space-y-1 text-gray-800 font-medium text-xs">
-                                <p>{row._sisaOpname.toFixed(2)}</p>
+                              <div className="space-y-1 text-gray-800 text-xs font-medium">
+                                <p>{(Number(row._sisaOpname) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}</p>
                               </div>
                             </td>
                             <td className="px-2 py-2 align-top text-center w-36 min-w-[140px]">
                               <div className="space-y-1 text-blue-700 font-bold text-xs">
-                                <p>{row._countedStock.toFixed(2)}</p>
+                                <p>{(Number(row._countedStock) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}</p>
                                 {row._opnameDate && (
                                   <p className="text-[9px] text-gray-400 font-normal">
                                     {formatDateID(row._opnameDate)}
@@ -1625,12 +1630,12 @@ export default function ForecastPage() {
                                 )}
                               </div>
                             </td>
-                            <td
-                              className={`px-2 py-2 align-top text-center font-bold text-xs w-16 min-w-[70px] ${row._selisih < 0 ? "text-red-600" : "text-gray-700"
-                                }`}
-                            >
-                              <div className="space-y-1">
-                                <p>{row._selisih.toFixed(2)}</p>
+                            <td className="px-2 py-2 align-top text-center w-16 min-w-[70px]">
+                              <div className={clsx(
+                                "text-xs font-bold",
+                                row._selisih === 0 ? "text-green-600" : row._selisih > 0 ? "text-red-600" : "text-amber-600"
+                              )}>
+                                {row._selisih > 0 ? "+" : ""}{(Number(row._selisih) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}
                               </div>
                             </td>
                             <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
