@@ -280,23 +280,18 @@ export default function ForecastPage() {
             ? usageFromMap
             : usageFallback;
 
-        // Use opname_stock_qty (System Stock) and actual_opname_qty (Counted) from API
-        const sisaOpname = Number(wi.opname_stock_qty) || 0;
-        const countedStock = Number(wi.actual_opname_qty) || 0;
-        const selisih = countedStock - sisaOpname;
-
-        // Gunakan fisik stock jika ada opname, fallback ke system stock
-        const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? countedStock : sisaOpname;
-        const rawRekom = usage * multiplier - physicalStock;
+        // Use X1 (System Stock) for recommendation
+        const x1 = Number(wi.opname_stock_qty) || 0;
+        const rawRekom = usage * multiplier - x1;
         const rekom = rawRekom > 0 ? rawRekom : 0;
 
         rows.push({
           item_name: wi.item_name,
           unit_name: wi.unit_name,
           _usage: usage,
-          _sisaOpname: sisaOpname,
-          _countedStock: countedStock,
-          _selisih: selisih,
+          _sisaOpname: x1,
+          _countedStock: Number(wi.actual_opname_qty) || 0,
+          _selisih: (Number(wi.actual_opname_qty) || 0) - x1,
           _rekomendasi: rekom,
         });
       });
@@ -623,123 +618,111 @@ export default function ForecastPage() {
         const allRows: any[] = [];
 
         for (const outletId of allOutletIds) {
-          const params = new URLSearchParams();
-          params.append("outlet_id", outletId);
-          params.append("opname_type", "bahan_baku_harian");
-
-          const url = "/api/warehouse/forecasting" +
-            (params.toString() ? `?${params.toString()}` : "");
-
-          const res = await fetch(url);
-          const json = await res.json().catch(() => null);
-          if (!res.ok || json?.success === false) continue;
-
-          const data = json?.data || {};
-          const outletsDataInner = data.outlets || {};
-          const itemsData = Array.isArray(data.warehouse_items) ? data.warehouse_items : [];
-          const latestOpname = data.latest_opname || null;
-
-          let outletName = "";
-          const listInner = Array.isArray(outletsDataInner.list) ? outletsDataInner.list : [];
-          const fromListInner = listInner.find((o: any) => String(o.id) === String(outletId));
-          if (fromListInner?.name) outletName = String(fromListInner.name);
-          if (!outletName && latestOpname?.outlet_name) {
-            outletName = String(latestOpname.outlet_name);
-          }
-
-          let usageMap: Map<string, number> | null = null;
           try {
-            const menusRes = await fetch(
-              `/api/warehouse/forecasting-menus-last-week?outlet_id=${outletId}`
-            );
-            const menusJson = await menusRes.json().catch(() => null);
+            const params = new URLSearchParams();
+            params.append("outlet_id", outletId);
+            params.append("opname_type", "bahan_baku_harian");
 
-            const menusForecast =
-              menusRes.ok && menusJson?.success !== false && menusJson?.data?.menus
-                ? (menusJson.data.menus as { menu_id: string; qty: number }[])
-                : [];
+            const url = "/api/warehouse/forecasting" +
+              (params.toString() ? `?${params.toString()}` : "");
 
-            if (Array.isArray(menusForecast) && menusForecast.length > 0) {
-              const normalizedMenus = menusForecast
-                .map((m) => ({
-                  menu_id: String(m.menu_id || ""),
-                  qty: Number(m.qty || 0),
-                }))
-                .filter((m) => m.menu_id && m.qty > 0);
+            const res = await fetch(url);
+            const json = await res.json().catch(() => null);
+            if (!res.ok || json?.success === false) continue;
 
-              if (normalizedMenus.length > 0) {
-                const usageRes = await fetch("/api/warehouse/forecasting-usage", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ menus: normalizedMenus }),
-                });
-                const usageJson = await usageRes.json().catch(() => null);
-                if (usageRes.ok && usageJson?.success !== false) {
-                  const usageData = Array.isArray(usageJson?.data)
-                    ? usageJson.data
-                    : [];
-                  usageMap = new Map<string, number>();
-                  for (const u of usageData) {
-                    if (!u || !u.item_id) continue;
-                    const key = String(u.item_id);
-                    const val =
-                      typeof u.usage === "number" ? u.usage : Number(u.usage) || 0;
-                    usageMap.set(key, val);
+            const data = json?.data || {};
+            const outletsDataInner = data.outlets || {};
+            const itemsData = Array.isArray(data.warehouse_items) ? data.warehouse_items : [];
+            const latestOpname = data.latest_opname || null;
+
+            let outletName = "";
+            const listInner = Array.isArray(outletsDataInner.list) ? outletsDataInner.list : [];
+            const fromListInner = listInner.find((o: any) => String(o.id) === String(outletId));
+            if (fromListInner?.name) outletName = String(fromListInner.name);
+            if (!outletName && latestOpname?.outlet_name) {
+              outletName = String(latestOpname.outlet_name);
+            }
+
+            let usageMap: Map<string, number> | null = null;
+            try {
+              const menusRes = await fetch(
+                `/api/warehouse/forecasting-menus-last-week?outlet_id=${outletId}`
+              );
+              const menusJson = await menusRes.json().catch(() => null);
+
+              const menusForecast =
+                menusRes.ok && menusJson?.success !== false && menusJson?.data?.menus
+                  ? (menusJson.data.menus as { menu_id: string; qty: number }[])
+                  : [];
+
+              if (Array.isArray(menusForecast) && menusForecast.length > 0) {
+                const normalizedMenus = menusForecast
+                  .map((m) => ({
+                    menu_id: String(m.menu_id || ""),
+                    qty: Number(m.qty || 0),
+                  }))
+                  .filter((m) => m.menu_id && m.qty > 0);
+
+                if (normalizedMenus.length > 0) {
+                  const usageRes = await fetch("/api/warehouse/forecasting-usage", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ menus: normalizedMenus }),
+                  });
+                  const usageJson = await usageRes.json().catch(() => null);
+                  if (usageRes.ok && usageJson?.success !== false) {
+                    const usageData = Array.isArray(usageJson?.data)
+                      ? usageJson.data
+                      : [];
+                    usageMap = new Map<string, number>();
+                    for (const u of usageData) {
+                      if (!u || !u.item_id) continue;
+                      const key = String(u.item_id);
+                      const val =
+                        typeof u.usage === "number" ? u.usage : Number(u.usage) || 0;
+                      usageMap.set(key, val);
+                    }
                   }
                 }
               }
+            } catch {
+              // ignore per-outlet error
             }
-          } catch {
+
+            itemsData.forEach((wi: any) => {
+              const itemId = String(wi.item_id || "");
+              const usageFromMap = usageMap?.get(itemId);
+              const usageFallback =
+                typeof wi.usage_per_kg === "number"
+                  ? wi.usage_per_kg
+                  : Number(wi.usage_per_kg) || 0;
+              const usage =
+                usageFromMap !== undefined && usageFromMap !== null
+                  ? usageFromMap
+                  : usageFallback;
+
+              // X1 = Stok Sistem
+              const x1 = Number(wi.opname_stock_qty) || 0;
+              const rawRekom = usage * multiplier - x1;
+              const rekom = rawRekom > 0 ? rawRekom : 0;
+
+              allRows.push({
+                ...wi,
+                _outletId: String(outletId),
+                _outletName: outletName,
+                _usage: usage,
+                _stok_awal: Number(wi.stok_awal) || 0,
+                _terpakai: Number(wi.usage_qty) || 0,
+                _damaged_qty: Number(wi.damaged_qty) || 0,
+                _sisaOpname: x1,
+                _countedStock: Number(wi.actual_opname_qty) || 0,
+                _selisih: x1 - (Number(wi.actual_opname_qty) || 0),
+                _rekomendasi: rekom,
+              });
+            });
+          } catch (err) {
             // ignore per-outlet error
           }
-
-          const opnameQtyMap = new Map<string, number>();
-          for (const it of Array.isArray(latestOpname?.items) ? latestOpname.items : []) {
-            if (it && it.item_id) {
-              const key = String(it.item_id);
-              const qty = typeof it.qty === "number" ? it.qty : Number(it.qty) || 0;
-              opnameQtyMap.set(key, qty);
-            }
-          }
-
-          itemsData.forEach((wi: any) => {
-            const itemId = String(wi.item_id || "");
-            const usageFromMap = usageMap?.get(itemId);
-            const usageFallback =
-              typeof wi.usage_per_kg === "number"
-                ? wi.usage_per_kg
-                : Number(wi.usage_per_kg) || 0;
-            const usage =
-              usageFromMap !== undefined && usageFromMap !== null
-                ? usageFromMap
-                : usageFallback;
-            // X1 = Stok Sistem (Catatan komputer sebelum dihitung fisik, terkunci di saat report opname dibuat)
-            const x1 = Math.max(0, Number(wi.opname_stock_qty) || 0);
-            
-            // X2 = Stok Fisik (Barang nyata yang dihitung karyawan saat opname)
-            const x2 = Math.max(0, (Number(wi.actual_opname_qty) || 0) - (Number(wi.damaged) || 0));
-            
-            // Selisih = X1 - X2
-            const selisih = x1 - x2;
-            
-            const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? x2 : x1;
-            const rawRekom = usage * multiplier - physicalStock;
-            const rekom = rawRekom > 0 ? rawRekom : 0;
-
-            allRows.push({
-              ...wi,
-              _outletId: String(outletId),
-              _outletName: outletName,
-              _usage: usage,
-              _stok_awal: Number(wi.stok_awal) || 0,
-              _terpakai: Number(wi.usage_qty) || 0,
-              _damaged_qty: Number(wi.damaged_qty) || 0,
-              _sisaOpname: x1,
-              _countedStock: x2,
-              _selisih: selisih,
-              _rekomendasi: rekom,
-            });
-          });
         }
 
         if (!allRows.length) {
@@ -1100,9 +1083,8 @@ export default function ForecastPage() {
         // Selisih = X1 - X2
         const selisih = x1 - x2;
 
-        // Gunakan kondisi lebih aman untuk physicalStock (X2)
-        const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? x2 : x1;
-        const rawRekom = usage * multiplier - physicalStock;
+        // Selalu gunakan X1 (Sistem) untuk perhitungan rekomendasi
+        const rawRekom = usage * multiplier - x1;
         const rekom = rawRekom > 0 ? rawRekom : 0;
 
         rows.push({
