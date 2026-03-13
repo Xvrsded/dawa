@@ -506,12 +506,13 @@ export default function ForecastPage() {
               ? usageFromMap
               : usageFallback;
 
-          // Use opname_stock_qty (System Stock) and actual_opname_qty (Counted) from API
-          const sisaOpname = Number(wi.opname_stock_qty) || 0;
-          const countedStock = Number(wi.actual_opname_qty) || 0;
-          const selisih = countedStock - sisaOpname;
-
-          const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? countedStock : sisaOpname;
+          // X1 = Stok Sistem (Catatan komputer sebelum dihitung fisik, terkunci di saat report opname dibuat)
+          const x1 = Math.max(0, Number(wi.opname_stock_qty) || 0);
+          
+          // X2 = Stok Fisik (Barang nyata yang dihitung karyawan saat opname)
+          const x2 = Math.max(0, (Number(wi.actual_opname_qty) || 0) - (Number(wi.damaged) || 0));
+          
+          const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? x2 : x1;
           const rawRekom = usage * multiplier - physicalStock;
           const rekom = rawRekom > 0 ? rawRekom : 0;
 
@@ -521,9 +522,9 @@ export default function ForecastPage() {
             _outletName: out.outletName,
             _isFirstForOutlet: idx === 0,
             _usage: usage,
-            _sisaOpname: sisaOpname,
-            _countedStock: countedStock,
-            _selisih: selisih,
+            _sisaOpname: x1,
+            _countedStock: x2,
+            _selisih: x1 - x2,
             _rekomendasi: rekom,
           });
         });
@@ -1078,18 +1079,17 @@ export default function ForecastPage() {
             ? usageFromMap
             : usageFallback;
 
-        // Gunakan opname_stock_qty (dari API yang sudah handle logic remaining_stock)
-        // sebagai "Sisa Stok berdasarkan sistem".
-        const sisaOpname = Number(wi.opname_stock_qty) || 0;
+        // X1 = Stok Sistem (Catatan komputer sebelum dihitung fisik, terkunci di saat report opname dibuat)
+        const x1 = Math.max(0, Number(wi.opname_stock_qty) || 0);
 
-        // Stok Opname Mingguan (Qty Counted saat SO)
-        const countedStock = Number(wi.actual_opname_qty) || 0;
+        // X2 = Stok Fisik (Barang nyata yang dihitung karyawan saat opname)
+        const x2 = Math.max(0, (Number(wi.actual_opname_qty) || 0) - (Number(wi.damaged) || 0));
 
-        // Selisih = Stok opname mingguan - Sisa stok berdasarkan sistem
-        const selisih = countedStock - sisaOpname;
+        // Selisih = X1 - X2
+        const selisih = x1 - x2;
 
-        // Gunakan kondisi lebih aman untuk physicalStock
-        const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? countedStock : sisaOpname;
+        // Gunakan kondisi lebih aman untuk physicalStock (X2)
+        const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? x2 : x1;
         const rawRekom = usage * multiplier - physicalStock;
         const rekom = rawRekom > 0 ? rawRekom : 0;
 
@@ -1100,8 +1100,8 @@ export default function ForecastPage() {
           _isFirstForOutlet: idx === 0,
           _opnameDate: out.opnameDate,
           _usage: usage,
-          _sisaOpname: sisaOpname,
-          _countedStock: countedStock,
+          _sisaOpname: x1,
+          _countedStock: x2,
           _selisih: selisih,
           _rekomendasi: rekom,
         });
@@ -1432,6 +1432,21 @@ export default function ForecastPage() {
                       Satuan
                     </th>
                     <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
+                      Stok Awal
+                      <br />
+                      <span className="text-[10px] font-normal">(Awal Minggu)</span>
+                    </th>
+                    <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
+                      Terpakai
+                      <br />
+                      <span className="text-[10px] font-normal">Via Penjualan</span>
+                    </th>
+                    <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
+                      Waste
+                      <br />
+                      <span className="text-[10px] font-normal">Rusak/Tumpah</span>
+                    </th>
+                    <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
                       Penggunaan
                       <br />
                       Mingguan
@@ -1452,18 +1467,18 @@ export default function ForecastPage() {
                       </div>
                     </th>
                     <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
-                      Sisa Stok
+                      X1
                       <br />
                       <span className="text-[10px] font-normal">(Sistem)</span>
                     </th>
                     <th className="px-2 py-3 text-center font-semibold w-36 min-w-[140px]">
                       <div className="flex flex-col gap-1 items-center">
                         <span>
-                          Stok Opname
+                          X2
                           <br />
-                          <span className="text-[10px] font-normal">(Mingguan)</span>
+                          <span className="text-[10px] font-normal">(Stok Opname)</span>
                         </span>
-
+                        
                         {/* Filter List SO */}
                         <div className="mt-1 w-full max-w-[130px]">
                           {selectedOutletIds.length === 1 ? (
@@ -1573,6 +1588,21 @@ export default function ForecastPage() {
                             <td className="px-2 py-2 align-top text-center w-12 min-w-[50px]">
                               <div className="space-y-1 text-gray-800 text-xs">
                                 <p>{row.unit_name || ""}</p>
+                              </div>
+                            </td>
+                            <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
+                              <div className="space-y-1 text-gray-800 text-xs font-medium">
+                                <p>{(Number(row.stok_awal) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}</p>
+                              </div>
+                            </td>
+                            <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
+                              <div className="space-y-1 text-blue-600 text-xs font-medium">
+                                <p>{row._usage > 0 ? `-${(Number(row._usage) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}` : "0"}</p>
+                              </div>
+                            </td>
+                            <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
+                              <div className="space-y-1 text-red-600 text-xs font-medium">
+                                <p>{(Number(row.damaged_qty) || 0) > 0 ? `-${(Number(row.damaged_qty) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}` : "0"}</p>
                               </div>
                             </td>
                             <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
