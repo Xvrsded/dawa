@@ -185,7 +185,13 @@ export default function DashboardPage() {
   const [outletDropdownOpen, setOutletDropdownOpen] = useState(false);
   const outletDropdownRef = useRef<HTMLDivElement>(null);
   const [usageMonth, setUsageMonth] = useState(() => new Date().toISOString().slice(0, 7)); // Default: bulan ini
-  const [usageWeek, setUsageWeek] = useState("4"); // Default: Minggu 4
+  const [usageWeek, setUsageWeek] = useState(() => {
+    const day = new Date().getDate();
+    if (day <= 7) return "1";
+    if (day <= 14) return "2";
+    if (day <= 21) return "3";
+    return "4";
+  }); // Default: Minggu berjalan
   const [usageOpnameType, setUsageOpnameType] = useState("bahan_baku"); // Default: semua tipe bahan baku
   const [usageCurrentPage, setUsageCurrentPage] = useState(1);
   const [usageTotalPages, setUsageTotalPages] = useState(1);
@@ -819,11 +825,11 @@ export default function DashboardPage() {
         if (!resolvedOpnameDate) return []; // Jangan tampilkan Outlet yang belum SO
         
         return itemsData.map((wi: any) => {
-          // X1 = Stok Sistem (Catatan komputer sebelum dihitung fisik, terkunci di saat report opname dibuat)
-          const x1 = Math.max(0, Number(wi.opname_stock_qty) || 0);
+          // X1 = Stok Sistem Akhir (Hasil hitung: Stok Awal - Terpakai - Rusak)
+          const x1 = Number(wi.opname_stock_qty) || 0;
           
-          // X2 = Stok Fisik (Barang nyata yang dihitung karyawan saat opname)
-          const x2 = Math.max(0, (Number(wi.actual_opname_qty) || 0) - (Number(wi.damaged) || 0));
+          // X2 = Stok Fisik (Diambil hanya dari SO Mingguan terbaru)
+          const x2 = Number(wi.actual_opname_qty) || 0;
           
           // Selisih = X1 - X2
           const selisih = x1 - x2;
@@ -852,50 +858,46 @@ export default function DashboardPage() {
 
     (async () => {
       try {
-        // Tentukan target outlet
-        let targetOutlets: { id: string; name: string }[] = [];
-        if (selectedOutletIds.length > 0) {
-          targetOutlets = selectedOutletIds.map((id) => ({
-            id,
-            name: outletOptions.find((o) => o.id === id)?.name || "",
-          }));
-        } else {
-          const res = await fetch("/api/outlet?page=1&limit=200");
-          const json = await res.json().catch(() => ({}));
-          const rows: any[] = Array.isArray(json?.data) ? json.data : [];
-          targetOutlets = rows.map((o: any) => ({
-            id: String(o.id),
-            name: (o.name as string) || "Tanpa Nama",
-          }));
-          if (!outletOptions.length && rows.length) setOutletOptions(targetOutlets);
-        }
-
-        if (!targetOutlets.length) {
-          if (!cancelled) { setUsageRows([]); setUsageLoading(false); setUsageTotalPages(1); }
+        // Tentukan target outlet — hanya proses jika ada outlet yang dipilih
+        if (selectedOutletIds.length === 0) {
+          if (!cancelled) {
+            setUsageRows([]);
+            setUsageLoading(false);
+            setUsageTotalPages(1);
+          }
           return;
         }
 
-        const ITEMS_PER_PAGE = 50;
-        const totalP = Math.ceil(targetOutlets.length / ITEMS_PER_PAGE);
-        if (!cancelled) setUsageTotalPages(totalP);
+        let targetOutlets: { id: string; name: string }[] = selectedOutletIds.map((id) => ({
+          id,
+          name: outletOptions.find((o) => o.id === id)?.name || "",
+        }));
 
-        // Batch proses hanya pada halaman yang sedang aktif. Render 1x di akhir.
-        const startIdx = (usageCurrentPage - 1) * ITEMS_PER_PAGE;
-        const pageOutlets = targetOutlets.slice(startIdx, startIdx + ITEMS_PER_PAGE);
+        // Batch proses untuk semua outlet yang dipilih
         const allRows: UsageRow[] = [];
         
-        for (let i = 0; i < pageOutlets.length; i += BATCH_SIZE) {
+        for (let i = 0; i < targetOutlets.length; i += BATCH_SIZE) {
           if (cancelled) return;
-          const batch = pageOutlets.slice(i, i + BATCH_SIZE);
+          const batch = targetOutlets.slice(i, i + BATCH_SIZE);
           const results = await Promise.all(batch.map(processOutlet));
           for (const r of results) allRows.push(...r);
         }
 
         if (cancelled) return;
-        setUsageRows(allRows.sort((a, b) => {
+        
+        // Urutkan data
+        const sortedRows = allRows.sort((a, b) => {
           const cmp = a.outlet_name.localeCompare(b.outlet_name, "id");
           return cmp !== 0 ? cmp : Math.abs(b.selisih) - Math.abs(a.selisih);
-        }));
+        });
+
+        // Hitung total halaman berdasarkan jumlah outlet unik yang ADA datanya
+        const uniqueOutletsWithData = new Set(sortedRows.map(r => r.outlet_name)).size;
+        const ITEMS_PER_PAGE = 10;
+        const totalP = Math.max(1, Math.ceil(uniqueOutletsWithData / ITEMS_PER_PAGE));
+        
+        setUsageTotalPages(totalP);
+        setUsageRows(sortedRows);
       } catch (e: any) {
         if (!cancelled) setUsageError(e?.message || "Gagal memuat selisih bahan");
       } finally {
@@ -2190,7 +2192,7 @@ export default function DashboardPage() {
                     >
                       <span className="flex-1 truncate">
                         {selectedOutletIds.length === 0
-                          ? "Semua Outlet"
+                          ? "Pilih Outlet"
                           : selectedOutletIds.length === 1
                           ? (outletOptions.find((o) => o.id === selectedOutletIds[0])?.name || "1 outlet")
                           : `${selectedOutletIds.length} outlet dipilih`}
@@ -2344,6 +2346,7 @@ export default function DashboardPage() {
                         onChange={(e) => setUsageWeek(e.target.value)}
                         className="border border-[#d1d5db] bg-white rounded px-2 py-1 text-xs font-normal text-[#475569] hover:border-[#3b82f6] outline-none cursor-pointer min-w-[90px]"
                       >
+                        <option value="">Semua Minggu</option>
                         <option value="1">Minggu 1</option>
                         <option value="2">Minggu 2</option>
                         <option value="3">Minggu 3</option>
@@ -2397,13 +2400,24 @@ export default function DashboardPage() {
                 </div>
               )}
               {!usageLoading && (() => {
-                // Hitung rowspan per outlet
+                // 1) Identifikasi semua outlet unik yang ADA datanya
+                const uniqueOutletNames = Array.from(new Set(usageRows.map((r) => r.outlet_name)));
+                
+                // 2) Ambil outlet untuk halaman saat ini
+                const ITEMS_PER_PAGE = 10;
+                const startIdx = (usageCurrentPage - 1) * ITEMS_PER_PAGE;
+                const pageOutletNames = uniqueOutletNames.slice(startIdx, startIdx + ITEMS_PER_PAGE);
+
+                // 3) Filter rows hanya untuk outlet di halaman ini
+                const rowsToShow = usageRows.filter((r) => pageOutletNames.includes(r.outlet_name));
+
+                // 4) Hitung rowspan per outlet untuk baris yang akan ditampilkan
                 const rowspanMap = new Map<number, number>();
                 let ri = 0;
-                while (ri < usageRows.length) {
-                  const oName = usageRows[ri].outlet_name;
+                while (ri < rowsToShow.length) {
+                  const oName = rowsToShow[ri].outlet_name;
                   let count = 0;
-                  while (ri + count < usageRows.length && usageRows[ri + count].outlet_name === oName) count++;
+                  while (ri + count < rowsToShow.length && rowsToShow[ri + count].outlet_name === oName) count++;
                   rowspanMap.set(ri, count);
                   ri += count;
                 }
@@ -2428,7 +2442,7 @@ export default function DashboardPage() {
                             <div className="flex flex-col gap-1.5 h-full">
                               <span>Stok Awal</span>
                               <span className="text-[10px] text-[#9ca3af] font-normal">
-                                {usageOpnameType === "besar_rutin" ? "Awal Bulan" : "Awal Minggu"}
+                                {usageOpnameType === "besar_rutin" ? "Awal Bulan" : (!usageWeek ? "Awal Bulan" : "Awal Minggu")}
                               </span>
                             </div>
                           </th>
@@ -2491,7 +2505,7 @@ export default function DashboardPage() {
                             </td>
                           </tr>
                         )}
-                        {usageRows.map((row, idx) => {
+                        {rowsToShow.map((row, idx) => {
                           const colorClass =
                             row.selisih === 0 ? "text-green-600"
                             : row.selisih > 0 ? "text-red-600"     // Sistem > Fisik => Minus/Bocor
@@ -2569,7 +2583,9 @@ export default function DashboardPage() {
                         {usageRows.length === 0 && (
                           <tr>
                             <td colSpan={9} className="px-3 py-6 text-center text-[#64748b]">
-                              Belum ada data selisih bahan.
+                              {selectedOutletIds.length === 0 
+                                ? "Silakan pilih outlet terlebih dahulu untuk melihat data selisih bahan."
+                                : "Belum ada data selisih bahan untuk outlet yang dipilih."}
                             </td>
                           </tr>
                         )}
