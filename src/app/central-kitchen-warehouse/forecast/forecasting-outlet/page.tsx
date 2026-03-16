@@ -64,6 +64,7 @@ export default function ForecastPage() {
   const outletFilterRef = useRef<HTMLDivElement | null>(null);
   const [totalOutletActive, setTotalOutletActive] = useState<number | null>(null);
   const [perOutletExportSearch, setPerOutletExportSearch] = useState("");
+  const [activeOutletIdx, setActiveOutletIdx] = useState(0);
 
   // Helper untuk toggle seleksi outlet agar konsisten dipakai di row & checkbox
   const toggleOutletSelection = (id: string) => {
@@ -108,6 +109,36 @@ export default function ForecastPage() {
     return sunday.toLocaleDateString('en-CA'); // YYYY-MM-DD
   });
 
+  const [selectedMonth, setSelectedMonth] = useState(() => (new Date().getMonth() + 1).toString().padStart(2, '0'));
+  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear().toString());
+
+  const months = [
+    { name: "Januari", value: "01" },
+    { name: "Februari", value: "02" },
+    { name: "Maret", value: "03" },
+    { name: "April", value: "04" },
+    { name: "Mei", value: "05" },
+    { name: "Juni", value: "06" },
+    { name: "Juli", value: "07" },
+    { name: "Agustus", value: "08" },
+    { name: "September", value: "09" },
+    { name: "Oktober", value: "10" },
+    { name: "November", value: "11" },
+    { name: "Desember", value: "12" },
+  ];
+
+  const years = Array.from({ length: 5 }, (_, i) => (new Date().getFullYear() - 2 + i).toString());
+
+  // Update dates when Month/Year changes
+  useEffect(() => {
+    if (selectedMonth && selectedYear) {
+      const first = `${selectedYear}-${selectedMonth}-01`;
+      const last = new Date(parseInt(selectedYear), parseInt(selectedMonth), 0).toLocaleDateString('en-CA');
+      setStartDate(first);
+      setEndDate(last);
+    }
+  }, [selectedMonth, selectedYear]);
+
   const [forecastLoading, setForecastLoading] = useState(false);
   const [forecastError, setForecastError] = useState<string | null>(null);
   const [forecastOutlets, setForecastOutlets] = useState<
@@ -137,7 +168,7 @@ export default function ForecastPage() {
 
     if (selectedOutletIds.length === 1) {
       const outletId = selectedOutletIds[0];
-      fetch(`/api/warehouse/so-history?outlet_id=${outletId}&opname_type=bahan_baku`)
+      fetch(`/api/warehouse/so-history?outlet_id=${outletId}&opname_type=bahan_baku&start_date=${startDate}&end_date=${endDate}`)
         .then((res) => res.json())
         .then((json) => {
           if (json.success && Array.isArray(json.data)) {
@@ -886,6 +917,8 @@ export default function ForecastPage() {
             params.append("outlet_id", outletId);
             // Gunakan "bahan_baku" agar mencakup Harian, Besar Rutin, dan Besar Khusus
             params.append("opname_type", "bahan_baku");
+            params.append("start_date", startDate);
+            params.append("end_date", endDate);
 
             // Jika filter SO spesifik dipilih (hanya berlaku jika pilih 1 outlet)
             if (selectedOpnameId && selectedOutletIds.length === 1) {
@@ -1140,10 +1173,35 @@ export default function ForecastPage() {
     return arr.slice(0, 10);
   }, [filteredRecommendationRows]);
 
+  // Logic untuk Slide/Pagination per Outlet
+  const visibleOutlets = useMemo(() => {
+    const ids = new Set<string>();
+    const list: { id: string; name: string }[] = [];
+    filteredRecommendationRows.forEach((r: any) => {
+      if (!ids.has(r._outletId)) {
+        ids.add(r._outletId);
+        list.push({ id: r._outletId, name: r._outletName });
+      }
+    });
+    return list;
+  }, [filteredRecommendationRows]);
+
+  // Reset index jika list outlet berubah (misal ganti filter atau search)
+  useEffect(() => {
+    setActiveOutletIdx(0);
+  }, [visibleOutlets.length]);
+
+  const visibleTableRows = useMemo(() => {
+    if (visibleOutlets.length === 0) return [];
+    const safeIdx = activeOutletIdx >= visibleOutlets.length ? 0 : activeOutletIdx;
+    const targetId = visibleOutlets[safeIdx].id;
+    return filteredRecommendationRows.filter((r: any) => r._outletId === targetId);
+  }, [filteredRecommendationRows, visibleOutlets, activeOutletIdx]);
+
   const hasBebanGudang = totalBebanGudangData.length > 0;
 
   return (
-    <div className="min-h-screen bg-gray-50 overflow-x-hidden">
+    <div className="min-h-screen bg-gray-50">
       <div className="max-w-full mx-auto px-4 py-6 space-y-4">
         {/* Judul halaman */}
         <div className="flex items-center justify-between mb-2">
@@ -1188,7 +1246,7 @@ export default function ForecastPage() {
           </div>
 
           {/* Multiplier Factor (compact card - non-lg) */}
-          <div className="flex flex-col justify-between border border-emerald-100 rounded-lg px-3 py-3 sm:px-4 sm:py-4 bg-emerald-50 lg:hidden">
+          <div className="flex flex-col justify-between border border-emerald-100 rounded-lg px-3 py-3 sm:px-4 sm:py-4 bg-emerald-50 lg:hidden sticky top-[48px] sm:top-[64px] z-30 shadow-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-emerald-900">
                 Multiplier Factor
@@ -1231,7 +1289,7 @@ export default function ForecastPage() {
         {/* Rekomendasi Pengiriman Per Outlet */}
         <div className="flex flex-col lg:flex-row gap-4 items-start">
           <div className="flex-1 min-w-0 bg-white border border-gray-200 rounded-xl shadow-sm overflow-visible">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between px-4 py-3 border-b border-gray-100 gap-3 lg:gap-4">
+            <div className="sticky top-[48px] sm:top-[64px] z-40 bg-white rounded-t-xl flex flex-col lg:flex-row lg:items-center lg:justify-between px-4 py-2 border-b border-gray-100 gap-3 lg:gap-4 shadow-[0_2px_4px_-1px_rgba(0,0,0,0.05)]">
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 flex-1">
                 <h2 className="text-sm sm:text-base font-semibold text-gray-900">
                   Rekomendasi Pengiriman Per Outlet
@@ -1247,7 +1305,72 @@ export default function ForecastPage() {
                 </div>
               </div>
 
+              {/* Filter Tanggal, Bulan, Tahun */}
+              <div className="flex flex-wrap items-center gap-2 bg-gray-50 border border-gray-100 rounded-lg p-1.5">
+                <div className="flex items-center gap-1">
+                  <select
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="text-[11px] font-semibold bg-white border border-gray-300 rounded px-1.5 py-1 text-gray-700 outline-none focus:ring-1 focus:ring-emerald-500"
+                  >
+                    {months.map(m => (
+                      <option key={m.value} value={m.value}>{m.name}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={selectedYear}
+                    onChange={(e) => setSelectedYear(e.target.value)}
+                    className="text-[11px] font-semibold bg-white border border-gray-300 rounded px-1.5 py-1 text-gray-700 outline-none focus:ring-1 focus:ring-emerald-500"
+                  >
+                    {years.map(y => (
+                      <option key={y} value={y}>{y}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="h-4 w-px bg-gray-300 mx-1 hidden sm:block" />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="text-[10px] bg-white border border-gray-300 rounded px-1 py-0.5 text-gray-600 outline-none"
+                  />
+                  <span className="text-[10px] text-gray-400">-</span>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="text-[10px] bg-white border border-gray-300 rounded px-1 py-0.5 text-gray-600 outline-none"
+                  />
+                </div>
+              </div>
+
               <div className="flex items-center gap-2">
+                {visibleOutlets.length > 1 && (
+                  <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg p-1 mr-2">
+                    <button
+                      type="button"
+                      disabled={activeOutletIdx === 0}
+                      onClick={() => setActiveOutletIdx(prev => prev - 1)}
+                      className="p-1 hover:bg-white hover:shadow-sm rounded transition-all disabled:opacity-30 disabled:cursor-not-allowed text-gray-600"
+                      title="Outlet Sebelumnya"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+                    </button>
+                    <div className="px-2 py-0.5 text-[10px] font-bold text-gray-700 whitespace-nowrap bg-white rounded border border-gray-100 min-w-[60px] text-center shadow-inner">
+                      Outlet {activeOutletIdx + 1} / {visibleOutlets.length}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={activeOutletIdx >= visibleOutlets.length - 1}
+                      onClick={() => setActiveOutletIdx(prev => prev + 1)}
+                      className="p-1 hover:bg-white hover:shadow-sm rounded transition-all disabled:opacity-30 disabled:cursor-not-allowed text-gray-600"
+                      title="Outlet Selanjutnya"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                    </button>
+                  </div>
+                )}
                 <div className="relative z-30">
                   <button
                     type="button"
@@ -1413,57 +1536,44 @@ export default function ForecastPage() {
             </div>
 
             <div
-              className="overflow-x-auto relative z-0"
+              className="overflow-visible relative z-0"
               data-shortcut-scroll="true"
             >
-              <table className="min-w-full text-xs sm:text-sm">
+              <table className="min-w-full text-xs sm:text-sm border-collapse">
                 <thead>
                   <tr className="bg-gray-50 text-gray-500 text-xs">
-                    <th className="px-2 py-3 text-left font-semibold w-32 min-w-[120px]">
+                    <th className="sticky top-[260px] lg:top-[148px] z-30 bg-gray-50 px-2 py-3 text-left font-semibold w-32 min-w-[120px] shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                       Nama Outlet
                     </th>
-                    <th className="px-2 py-3 text-left font-semibold w-32 min-w-[120px]">
+                    <th className="sticky top-[260px] lg:top-[148px] z-30 bg-gray-50 px-2 py-3 text-left font-semibold w-32 min-w-[120px] shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                       Bahan Baku
                     </th>
-                    <th className="px-2 py-3 text-center font-semibold w-12 min-w-[50px]">
+                    <th className="sticky top-[260px] lg:top-[148px] z-30 bg-gray-50 px-2 py-3 text-center font-semibold w-12 min-w-[50px] shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                       Satuan
                     </th>
-                    <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
+                    <th className="sticky top-[260px] lg:top-[148px] z-30 bg-gray-50 px-2 py-3 text-center font-semibold w-20 min-w-[80px] shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                       Stok Awal
                       <br />
-                      <span className="text-[10px] font-normal">(Awal Minggu)</span>
+                      <span className="text-[10px] font-normal italic">({formatDateID(startDate)})</span>
                     </th>
-                    <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
+                    <th className="sticky top-[260px] lg:top-[148px] z-30 bg-gray-50 px-2 py-3 text-center font-semibold w-20 min-w-[80px] shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                       Waste
                       <br />
                       <span className="text-[10px] font-normal">Rusak/Tumpah</span>
                     </th>
-                    <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
+                    {/* <th className="sticky top-[138px] lg:top-[125px] z-20 bg-gray-50 px-2 py-3 text-center font-semibold w-20 min-w-[80px] shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                       Penggunaan
                       <br />
-                      Mingguan
-                      {/* Filter Tanggal Pindah Sini */}
-                      <div className="flex flex-col gap-1 mt-1 w-full max-w-[100px] mx-auto">
-                        <input
-                          type="date"
-                          value={startDate}
-                          onChange={(e) => setStartDate(e.target.value)}
-                          className="w-full text-[9px] px-1 py-0.5 border border-gray-300 rounded text-gray-700 bg-white"
-                        />
-                        <input
-                          type="date"
-                          value={endDate}
-                          onChange={(e) => setEndDate(e.target.value)}
-                          className="w-full text-[9px] px-1 py-0.5 border border-gray-300 rounded text-gray-700 bg-white"
-                        />
-                      </div>
-                    </th>
-                    <th className="px-2 py-3 text-center font-semibold w-20 min-w-[80px]">
+                      <span className="text-[10px] font-normal italic">({selectedMonth}/{selectedYear})</span>
+                    </th> */}
+                    <th className="sticky top-[260px] lg:top-[148px] z-30 bg-gray-50 px-2 py-3 text-center font-semibold w-20 min-w-[80px] shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                       X1
                       <br />
-                      <span className="text-[10px] font-normal">(Sisa Saldo by Sistem)</span>
+                      <span className="text-[10px] font-normal italic">(Sisa Bahan Baku by System)</span>
+                      <br />
+                      <span className="text-[9px] text-gray-400 italic">({formatDateID(endDate)})</span>
                     </th>
-                    <th className="px-2 py-3 text-center font-semibold w-36 min-w-[140px]">
+                    <th className="sticky top-[260px] lg:top-[148px] z-30 bg-gray-50 px-2 py-3 text-center font-semibold w-36 min-w-[140px] shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                       <div className="flex flex-col gap-1 items-center">
                         <span>
                           X2
@@ -1498,13 +1608,15 @@ export default function ForecastPage() {
                         </div>
                       </div>
                     </th>
-                    <th className="px-2 py-3 text-center font-semibold w-16 min-w-[70px]">
+                    <th className="sticky top-[260px] lg:top-[148px] z-30 bg-gray-50 px-2 py-3 text-center font-semibold w-16 min-w-[70px] shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                       Selisih
                     </th>
-                    <th className="px-2 py-3 text-center font-semibold text-emerald-600 w-20 min-w-[80px]">
+                    <th className="sticky top-[260px] lg:top-[148px] z-30 bg-gray-50 px-2 py-3 text-center font-semibold text-emerald-600 w-20 min-w-[80px] shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                       Rekomendasi
                       <br />
                       Kirim
+                      <br />
+                      <span className="text-[10px] font-normal">(Penggunaan Mingguan x Multiplier Factor - X1)</span>
                     </th>
                   </tr>
                 </thead>
@@ -1527,7 +1639,7 @@ export default function ForecastPage() {
                         {forecastError}
                       </td>
                     </tr>
-                  ) : filteredRecommendationRows.length === 0 ? (
+                  ) : visibleTableRows.length === 0 ? (
                     <tr>
                       <td
                         colSpan={6}
@@ -1537,7 +1649,7 @@ export default function ForecastPage() {
                       </td>
                     </tr>
                   ) : (
-                    filteredRecommendationRows.map((row: any, idx: number) => (
+                    visibleTableRows.map((row: any, idx: number) => (
                       <tr
                         key={`${row._outletId || "-"}-${row.item_id || row.warehouse_item_id || idx}`}
                         className="hover:bg-gray-50/60"
@@ -1592,11 +1704,11 @@ export default function ForecastPage() {
                                 <p>{(Number(row._damaged_qty) || 0) > 0 ? `-${(Number(row._damaged_qty) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}` : "0"}</p>
                               </div>
                             </td>
-                            <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
+                            {/* <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
                               <div className="space-y-1 text-gray-800 text-xs">
                                 <p>{row._usage.toFixed(2)}</p>
                               </div>
-                            </td>
+                            </td> */}
                             <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
                               <div className="space-y-1 text-gray-800 text-xs font-medium">
                                 <p>{(Number(row._sisaOpname) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}</p>
@@ -1636,7 +1748,7 @@ export default function ForecastPage() {
           </div>
 
           {/* Panel Multiplier Factor & Total Beban Gudang (KANAN, hanya lg+) */}
-          <div className="hidden lg:flex w-72 xl:w-80 flex-col gap-4 shrink-0">
+          <div className="hidden lg:flex w-72 xl:w-80 flex-col gap-4 shrink-0 sticky top-[64px] z-30 self-start">
             <div className="bg-emerald-100 border border-emerald-200 rounded-xl px-4 py-4 flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold text-emerald-900">
@@ -1854,3 +1966,4 @@ export default function ForecastPage() {
     </div >
   );
 }
+

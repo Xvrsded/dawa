@@ -62,7 +62,7 @@ const SortButton = ({ label, subLabel, field, sortField, sortDir, onSort, align 
   const active = sortField === field;
   return (
     <th
-      className={`px-4 py-3 text-${align} text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer select-none group`}
+      className={`sticky top-[112px] lg:top-[324px] z-30 bg-gray-50 px-4 py-3 text-${align} text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer select-none group shadow-[0_1px_0_0_rgba(0,0,0,0.05)]`}
       onClick={() => onSort(field)}
     >
       <span className="inline-flex items-center gap-1">
@@ -107,11 +107,11 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
     : null;
 
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-gray-200">
+    <div className="overflow-visible relative">
+      <table className="min-w-full divide-y divide-gray-200 border-separate border-spacing-0">
         <thead className="bg-gray-50">
           <tr>
-            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">No</th>
+                    <th className="sticky top-[112px] lg:top-[324px] z-30 bg-gray-50 px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider shadow-[0_1px_0_0_rgba(0,0,0,0.05)] font-bold">No</th>
             <SortButton
               label="Bahan Baku"
               field="bahanBaku"
@@ -120,14 +120,14 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
               onSort={onSort}
               align="left"
             />
-            <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+            <th className="sticky top-[112px] lg:top-[324px] z-30 bg-gray-50 px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
               Total Penjualan WH
               {isCustomDate && dateRangeLabel && (
                 <span className="block text-[10px] text-emerald-600 mt-0.5">({dateRangeLabel})</span>
               )}
               {!isCustomDate && <span className="block text-[10px] text-blue-600 mt-0.5">(Mingguan)</span>}
             </th>
-            <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Sisa Stok Realtime</th>
+            <th className="sticky top-[112px] lg:top-[324px] z-30 bg-gray-50 px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">Sisa Stok Realtime</th>
             <SortButton
               label="Rekomendasi Belanja"
               field="rekomendasiKirim"
@@ -348,116 +348,119 @@ export default function ForecastingWarehousePage() {
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
       <div className="max-w-full mx-auto space-y-6">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-0.5 mt-1 relative top-1">
-            <h1 className="text-xl font-semibold text-gray-900 truncate">Forecast Warehouse</h1>
+        <div className="sticky top-[48px] sm:top-[64px] z-50 bg-gray-50 pt-2 pb-3 -mx-4 px-4">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-0.5 mt-1 relative top-1">
+              <h1 className="text-xl font-semibold text-gray-900 truncate">Forecast Warehouse</h1>
+            </div>
+            <div className="flex-shrink-0 flex items-center gap-2">
+              {!customStartDate && !customEndDate && (
+                <div className="flex items-center border border-gray-300 rounded-lg p-0.5 bg-gray-100 max-[450px]:hidden">
+                  <button onClick={() => setView('current')} className={`px-3 py-1 text-sm sm:px-3 sm:text-sm font-semibold rounded-md transition-colors ${view === 'current' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:bg-gray-200'}`}>
+                    <span className="sm:hidden">Ini</span>
+                    <span className="hidden sm:inline truncate">Minggu Ini</span>
+                  </button>
+                  <button onClick={() => setView('last')} className={`px-3 py-1 text-sm sm:px-3 sm:text-sm font-semibold rounded-md transition-colors ${view === 'last' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:bg-gray-200'}`}>
+                    <span className="sm:hidden">Lalu</span>
+                    <span className="hidden sm:inline truncate">Minggu Lalu</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-          <div className="flex-shrink-0 flex items-center gap-2">
-            {!customStartDate && !customEndDate && (
-              <div className="flex items-center border border-gray-300 rounded-lg p-0.5 bg-gray-100 max-[450px]:hidden">
-                <button onClick={() => setView('current')} className={`px-3 py-1 text-sm sm:px-3 sm:text-sm font-semibold rounded-md transition-colors ${view === 'current' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:bg-gray-200'}`}>
-                  <span className="sm:hidden">Ini</span>
-                  <span className="hidden sm:inline truncate">Minggu Ini</span>
-                </button>
-                <button onClick={() => setView('last')} className={`px-3 py-1 text-sm sm:px-3 sm:text-sm font-semibold rounded-md transition-colors ${view === 'last' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:bg-gray-200'}`}>
-                  <span className="sm:hidden">Lalu</span>
-                  <span className="hidden sm:inline truncate">Minggu Lalu</span>
-                </button>
-              </div>
+        </div>
+
+        <div className="lg:sticky lg:top-[125px] z-40 bg-gray-50 pb-4 -mx-4 px-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {loading ? (
+              Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 animate-pulse"><div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div><div className="h-8 bg-gray-200 rounded w-1/2"></div></div>
+              ))
+            ) : error ? (
+              <div className="col-span-full bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded"><strong className="font-bold">Error:</strong><span className="ml-2">{error}</span></div>
+            ) : displayedData && (
+              <>
+                {/* Shared date range label for summary cards */}
+                {(() => {
+                  const isCustom = !!(customStartDate && customEndDate);
+                  const fmt = (dateStr: string) => new Date(`${dateStr}T00:00:00+07:00`)
+                    .toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+                  const dateRangeLabel = isCustom
+                    ? `(${fmt(customStartDate)} \u2013 ${fmt(customEndDate)})`
+                    : null;
+
+                  const totalRp = displayedData.summary.totalRekomendasiKirim;
+                  const itemsNeedBuying = displayedData.details.filter(d => d.rekomendasiKirim > 0).length;
+                  const missingPrice = totalRp === 0 && itemsNeedBuying > 0;
+
+                  return (
+                    <>
+                      {/* Total Kebutuhan */}
+                      <SummaryCard
+                        title="Total Kebutuhan"
+                        value={formatRupiah(displayedData.summary.totalKebutuhanMingguan)}
+                        subLabel={dateRangeLabel ?? '(Mingguan)'}
+                      />
+
+                      {/* Total Rekomendasi Belanja — with warning if Rp 0 but items exist */}
+                      <div className={`bg-white p-4 rounded-lg shadow-sm border ${missingPrice ? 'border-amber-300' : 'border-gray-200'}`}>
+                        <div className="flex flex-col">
+                          <h3 className="text-sm font-medium text-gray-500 truncate">Total Rekomendasi Belanja</h3>
+                        </div>
+                        <p className={`text-2xl font-semibold mt-1 ${missingPrice ? 'text-amber-500' : 'text-gray-900'}`}>
+                          {formatRupiah(totalRp)}
+                        </p>
+                        {missingPrice && (
+                          <div className="mt-2 flex items-start gap-1.5">
+                            <span className="text-amber-500 text-sm mt-0.5 flex-shrink-0">⚠️</span>
+                            <p className="text-[11px] text-amber-700 leading-snug">
+                              <span className="font-semibold">{itemsNeedBuying} item</span> perlu dibeli tapi harga beli belum diatur di sistem gudang.
+                              Isi <span className="font-semibold">Harga Beli (base_cost)</span> agar estimasi muncul.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  );
+                })()}
+
+                <div className="sm:col-span-2 lg:col-span-3 flex justify-start lg:justify-end">
+                  <div className="flex flex-col items-start gap-1 bg-white p-3 rounded-lg border border-emerald-200 shadow-sm w-full lg:w-fit">
+                    <span className="text-[10px] sm:text-xs font-semibold text-emerald-700 px-1 uppercase tracking-wider">
+                      Atur Tanggal Penjualan Sendiri:
+                    </span>
+                    <div className="flex w-full items-center gap-2">
+                      <div className="flex flex-1 lg:flex-initial flex-col">
+                        <span className="text-[9px] text-gray-400 ml-1">Mulai Tanggal</span>
+                        <input
+                          type="date"
+                          value={customStartDate}
+                          onChange={e => { setCustomStartDate(e.target.value); setView('current'); }}
+                          className="px-2 py-1.5 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-gray-50 hover:bg-white transition-colors w-full"
+                        />
+                      </div>
+                      <span className="text-gray-400 text-sm mt-4">-</span>
+                      <div className="flex flex-1 lg:flex-initial flex-col">
+                        <span className="text-[9px] text-gray-400 ml-1">Sampai Tanggal</span>
+                        <input
+                          type="date"
+                          value={customEndDate}
+                          onChange={e => { setCustomEndDate(e.target.value); setView('current'); }}
+                          className="px-2 py-1.5 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-gray-50 hover:bg-white transition-colors w-full"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
             )}
           </div>
         </div>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {loading ? (
-            Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 animate-pulse"><div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div><div className="h-8 bg-gray-200 rounded w-1/2"></div></div>
-            ))
-          ) : error ? (
-            <div className="col-span-full bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded"><strong className="font-bold">Error:</strong><span className="ml-2">{error}</span></div>
-          ) : displayedData && (
-            <>
-              {/* Shared date range label for summary cards */}
-              {(() => {
-                const isCustom = !!(customStartDate && customEndDate);
-                const fmt = (dateStr: string) => new Date(`${dateStr}T00:00:00+07:00`)
-                  .toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-                const dateRangeLabel = isCustom
-                  ? `(${fmt(customStartDate)} \u2013 ${fmt(customEndDate)})`
-                  : null;
-
-                const totalRp = displayedData.summary.totalRekomendasiKirim;
-                const itemsNeedBuying = displayedData.details.filter(d => d.rekomendasiKirim > 0).length;
-                const missingPrice = totalRp === 0 && itemsNeedBuying > 0;
-
-                return (
-                  <>
-                    {/* Total Kebutuhan */}
-                    <SummaryCard
-                      title="Total Kebutuhan"
-                      value={formatRupiah(displayedData.summary.totalKebutuhanMingguan)}
-                      subLabel={dateRangeLabel ?? '(Mingguan)'}
-                    />
-
-                    {/* Total Rekomendasi Belanja — with warning if Rp 0 but items exist */}
-                    <div className={`bg-white p-4 rounded-lg shadow-sm border ${missingPrice ? 'border-amber-300' : 'border-gray-200'}`}>
-                      <div className="flex flex-col">
-                        <h3 className="text-sm font-medium text-gray-500 truncate">Total Rekomendasi Belanja</h3>
-                      </div>
-                      <p className={`text-2xl font-semibold mt-1 ${missingPrice ? 'text-amber-500' : 'text-gray-900'}`}>
-                        {formatRupiah(totalRp)}
-                      </p>
-                      {missingPrice && (
-                        <div className="mt-2 flex items-start gap-1.5">
-                          <span className="text-amber-500 text-sm mt-0.5 flex-shrink-0">⚠️</span>
-                          <p className="text-[11px] text-amber-700 leading-snug">
-                            <span className="font-semibold">{itemsNeedBuying} item</span> perlu dibeli tapi harga beli belum diatur di sistem gudang.
-                            Isi <span className="font-semibold">Harga Beli (base_cost)</span> agar estimasi muncul.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </>
-                );
-              })()}
-
-              <div className="sm:col-span-2 lg:col-span-3 flex justify-start lg:justify-end">
-                <div className="flex flex-col items-start gap-1 bg-white p-3 rounded-lg border border-emerald-200 shadow-sm w-full lg:w-fit">
-                  <span className="text-[10px] sm:text-xs font-semibold text-emerald-700 px-1 uppercase tracking-wider">
-                    Atur Tanggal Penjualan Sendiri:
-                  </span>
-                  <div className="flex w-full items-center gap-2">
-                    <div className="flex flex-1 lg:flex-initial flex-col">
-                      <span className="text-[9px] text-gray-400 ml-1">Mulai Tanggal</span>
-                      <input
-                        type="date"
-                        value={customStartDate}
-                        onChange={e => { setCustomStartDate(e.target.value); setView('current'); }}
-                        className="px-2 py-1.5 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-gray-50 hover:bg-white transition-colors w-full"
-                      />
-                    </div>
-                    <span className="text-gray-400 text-sm mt-4">-</span>
-                    <div className="flex flex-1 lg:flex-initial flex-col">
-                      <span className="text-[9px] text-gray-400 ml-1">Sampai Tanggal</span>
-                      <input
-                        type="date"
-                        value={customEndDate}
-                        onChange={e => { setCustomEndDate(e.target.value); setView('current'); }}
-                        className="px-2 py-1.5 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-gray-50 hover:bg-white transition-colors w-full"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-
         {/* Main Content: Table and Multiplier */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-10 bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center md:gap-4 lg:justify-between">
+          <div className="lg:col-span-10 bg-white p-4 rounded-lg shadow-sm border border-gray-200 overflow-visible">
+            <div className="lg:sticky lg:top-[260px] z-40 bg-white flex flex-col gap-3 sm:flex-row sm:items-center md:gap-4 lg:justify-between pt-1 pb-4 -mt-4 -mx-4 px-4 border-b border-gray-100 rounded-t-lg">
               <div className="flex-1 flex flex-wrap items-center gap-2 sm:gap-3">
                 <input
                   type="text"
@@ -547,7 +550,7 @@ export default function ForecastingWarehousePage() {
           </div>
 
           <div className="hidden lg:col-span-2 lg:block">
-            <div className="bg-emerald-100 border border-emerald-200 rounded-xl px-4 py-4 flex flex-col gap-4">
+            <div className="sticky top-[260px] z-40 bg-emerald-100 border border-emerald-200 rounded-xl px-4 py-4 flex flex-col gap-4 shadow-sm">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold text-emerald-900">
                   Multiplier Factor
