@@ -73,18 +73,6 @@ export async function GET(req: NextRequest) {
     // 2) DATA BAHAN BAKU PER OUTLET (outlet_stock) + usage_per_kg dari recipe_item
     //    – Setiap outlet menampilkan semua bahan baku berdasarkan outlet_stock 
     // =========================
-    let outletItems: any[] = [];
-    let outletStockMap: Record<string, number> = {};
-    if (outletId) {
-      const stockRes = await pool.query(
-        `SELECT item_id, qty FROM outlet_stock WHERE outlet_id = $1`,
-        [outletId]
-      );
-      for (const row of stockRes.rows) {
-        outletStockMap[String(row.item_id)] = Number(row.qty) || 0;
-      }
-    }
-
     // =========================
     // 3) SISA STOK (LATEST STOCK OPNAME) UNTUK OUTLET TERPILIH
     //    – Sumber data dan query mengikuti API /api/warehouse/monitor-so-outlet
@@ -257,9 +245,6 @@ export async function GET(req: NextRequest) {
             category_name: r.category_name,
           })),
         };
-        outletItems = rows.filter((r) =>
-          (r.category_name || "").toLowerCase().includes("bahan baku")
-        );
       }
     }
 
@@ -341,10 +326,14 @@ export async function GET(req: NextRequest) {
           actual_opname_qty: physicalStock, // Mapping ke X2
           rekomendasi_kirim: 0,
         };
-      }).filter(row => 
-          (row.category_name || "").toLowerCase().includes("bahan baku") || 
-          allItemIds.has(String(row.item_id))
-      );
+      }).filter(row => {
+        const cat = (row.category_name || "").toLowerCase();
+        // Hanya buang jika kategorinya secara eksplisit mengandung 'peralatan'
+        if (cat.includes("peralatan")) return false;
+        
+        // Tampilkan jika kategorinya 'bahan baku' ATAU item ini memiliki aktivitas (perilaku asli)
+        return cat.includes("bahan baku") || allItemIds.has(String(row.item_id));
+      });
     }
 
     // Merge logic (by name & unit)
