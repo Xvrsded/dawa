@@ -46,6 +46,11 @@ export default function TransaksiPage() {
   const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
 
+  const [bonusRules, setBonusRules] = useState<{
+    daily: { omzet: number; bonus: number }[];
+    monthly: { omzet: number; bonus: number }[];
+  }>({ daily: [], monthly: [] });
+
   // Chart state
   const [pieIndex, setPieIndex] = useState<number | undefined>(undefined);
 
@@ -54,6 +59,8 @@ export default function TransaksiPage() {
   const [detailTx, setDetailTx] = useState<any>(null);
   const [isClient, setIsClient] = useState(false);
   useEffect(() => setIsClient(true), []);
+
+  const lastMonthlyBonusSyncRef = useRef<string | null>(null);
 
   // Fetch payment methods and products
   useEffect(() => {
@@ -84,6 +91,45 @@ export default function TransaksiPage() {
     if (user) {
       fetchPaymentMethods();
       fetchProducts();
+    }
+  }, [user]);
+
+  useEffect(() => {
+    const fetchBonusRules = async () => {
+      try {
+        const res = await fetch("/api/outlet-keeper-bonus-rules");
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json?.success && json?.data) {
+          const daily = Array.isArray(json.data.daily) ? json.data.daily : [];
+          const monthly = Array.isArray(json.data.monthly) ? json.data.monthly : [];
+
+          setBonusRules({
+            daily: daily
+              .map((r: any) => ({
+                omzet: Number(r.omzet || 0),
+                bonus: Number(r.bonus || 0),
+              }))
+              .filter((r: any) => Number.isFinite(r.omzet) && Number.isFinite(r.bonus))
+              .sort((a: any, b: any) => a.omzet - b.omzet),
+            monthly: monthly
+              .map((r: any) => ({
+                omzet: Number(r.omzet || 0),
+                bonus: Number(r.bonus || 0),
+              }))
+              .filter((r: any) => Number.isFinite(r.omzet) && Number.isFinite(r.bonus))
+              .sort((a: any, b: any) => a.omzet - b.omzet),
+          });
+        } else {
+          setBonusRules({ daily: [], monthly: [] });
+        }
+      } catch (error) {
+        console.error("Error fetching bonus rules:", error);
+        setBonusRules({ daily: [], monthly: [] });
+      }
+    };
+
+    if (user) {
+      fetchBonusRules();
     }
   }, [user]);
 
@@ -962,6 +1008,24 @@ export default function TransaksiPage() {
     });
   })();
 
+  // Pagination (client-side)
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [statusFilter, timeFilter, paymentFilter, orderNumberFilter]);
+
+  const totalRows = filteredTransactions.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const pageStartIndex = (safePage - 1) * pageSize;
+  const pageEndIndex = Math.min(pageStartIndex + pageSize, totalRows);
+
+  const paginatedTransactions = useMemo(() => {
+    return filteredTransactions.slice(pageStartIndex, pageEndIndex);
+  }, [filteredTransactions, pageStartIndex, pageEndIndex]);
+
   // Computed values untuk statistik dan chart
   const chartData = useMemo(() => {
     const stats: Record<string, { count: number; total: number }> = {};
@@ -1017,6 +1081,101 @@ export default function TransaksiPage() {
     },
     [filteredTransactions]
   );
+
+  const bonusTiers = useMemo(() => bonusRules.daily || [], [bonusRules.daily]);
+
+  const omzetHariIni = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayTime = today.getTime();
+
+    return visibleTransactions
+      .filter((t) => normalizeStatus(t.status) === "success")
+      .filter((t) => {
+        const d = getTransactionDate(t);
+        if (!d) return false;
+        d.setHours(0, 0, 0, 0);
+        return d.getTime() === todayTime;
+      })
+      .reduce((s, t) => s + Number(t.total || 0), 0);
+  }, [visibleTransactions]);
+
+  const bonusHariIni = useMemo(() => {
+    let found = 0;
+    for (const tier of bonusTiers) {
+      if (omzetHariIni >= tier.omzet) found = tier.bonus;
+    }
+    return found;
+  }, [bonusTiers, omzetHariIni]);
+
+  const nextBonusTier = useMemo(() => {
+    for (const tier of bonusTiers) {
+      if (omzetHariIni < tier.omzet) return tier;
+    }
+    return null;
+  }, [bonusTiers, omzetHariIni]);
+
+  const bonusBulananTiers = useMemo(
+    () => bonusRules.monthly || [],
+    [bonusRules.monthly]
+  );
+
+  const omzetBulanIni = useMemo(() => {
+    const now = new Date();
+    const month = now.getMonth();
+    const year = now.getFullYear();
+
+    return visibleTransactions
+      .filter((t) => normalizeStatus(t.status) === "success")
+      .filter((t) => {
+        const d = getTransactionDate(t);
+        if (!d) return false;
+        return d.getMonth() === month && d.getFullYear() === year;
+      })
+      .reduce((s, t) => s + Number(t.total || 0), 0);
+  }, [visibleTransactions]);
+
+  const bonusBulanIni = useMemo(() => {
+    let found = 0;
+    for (const tier of bonusBulananTiers) {
+      if (omzetBulanIni >= tier.omzet) found = tier.bonus;
+    }
+    return found;
+  }, [bonusBulananTiers, omzetBulanIni]);
+
+  const nextBonusBulananTier = useMemo(() => {
+    for (const tier of bonusBulananTiers) {
+      if (omzetBulanIni < tier.omzet) return tier;
+    }
+    return null;
+  }, [bonusBulananTiers, omzetBulanIni]);
+
+  useEffect(() => {
+    const syncMonthlyBonus = async () => {
+      try {
+        if (!user) return;
+
+        const now = new Date();
+        const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+        // Guard: only sync once per month key for this page session
+        if (lastMonthlyBonusSyncRef.current === monthKey) return;
+        lastMonthlyBonusSyncRef.current = monthKey;
+
+        await fetch("/api/outlet-keeper-bonus", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+      } catch (error) {
+        console.error("Error syncing monthly bonus:", error);
+      }
+    };
+
+    if (user && Number.isFinite(omzetBulanIni)) {
+      syncMonthlyBonus();
+    }
+  }, [user, omzetBulanIni]);
 
   const COLORS = [
     "#0ea5e9", // Sky 500
@@ -1286,14 +1445,14 @@ export default function TransaksiPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredTransactions.length > 0 ? (
-                      filteredTransactions.map((transaction, index) => (
+                    {paginatedTransactions.length > 0 ? (
+                      paginatedTransactions.map((transaction, index) => (
                         <tr
                           key={`${transaction.id}-${index}`}
                           className={`border-b text-sm ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
                             }`}
                         >
-                          <td className="px-4 py-3 text-center font-semibold text-gray-600">{index + 1}</td>
+                          <td className="px-4 py-3 text-center font-semibold text-gray-600">{pageStartIndex + index + 1}</td>
                           <td className="px-4 py-3">
                             <div
                               className="font-medium text-gray-900 text-center overflow-hidden"
@@ -1377,8 +1536,8 @@ export default function TransaksiPage() {
 
               {/* Mobile/Tablet Cards */}
               <div className="lg:hidden">
-                {filteredTransactions.length > 0 ? (
-                  filteredTransactions.map((transaction, index) => (
+                {paginatedTransactions.length > 0 ? (
+                  paginatedTransactions.map((transaction, index) => (
                     <div
                       key={`${transaction.id}-${index}`}
                       className="p-3 sm:p-4 border-b border-gray-100 space-y-2"
@@ -1477,6 +1636,55 @@ export default function TransaksiPage() {
                     Belum ada transaksi
                   </div>
                 )}
+              </div>
+            </div>
+
+            {/* Pagination Controls */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-3">
+              <div className="text-xs sm:text-sm text-gray-600">
+                Menampilkan <span className="font-semibold text-gray-800">{totalRows === 0 ? 0 : pageStartIndex + 1}</span>
+                -<span className="font-semibold text-gray-800">{pageEndIndex}</span> dari{' '}
+                <span className="font-semibold text-gray-800">{totalRows}</span> transaksi
+              </div>
+
+              <div className="flex items-center justify-between sm:justify-end gap-2">
+                <select
+                  value={pageSize}
+                  onChange={(e) => {
+                    const next = parseInt(e.target.value || '10');
+                    setPageSize(Number.isFinite(next) && next > 0 ? next : 10);
+                    setCurrentPage(1);
+                  }}
+                  className="px-2 py-1.5 text-xs sm:text-sm border border-gray-300 rounded-lg bg-white"
+                >
+                  {[5, 10, 20, 50].map((n) => (
+                    <option key={n} value={n}>
+                      {n}/hal
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  className="px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50"
+                >
+                  Sebelumnya
+                </button>
+
+                <div className="text-xs sm:text-sm text-gray-700">
+                  Hal <span className="font-semibold">{safePage}</span> / <span className="font-semibold">{totalPages}</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                  className="px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50"
+                >
+                  Berikutnya
+                </button>
               </div>
             </div>
 
@@ -1608,6 +1816,24 @@ export default function TransaksiPage() {
                   </div>
                 </div>
 
+                <div className="bg-white rounded-lg border p-3 sm:p-4">
+                  <div className="text-xs text-gray-600">
+                    Bonus Harian
+                  </div>
+                  <div className="text-sm sm:text-lg font-bold text-gray-900">
+                    {formatRp(bonusHariIni)}
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-lg border p-3 sm:p-4">
+                  <div className="text-xs text-gray-600">
+                    Bonus Bulanan
+                  </div>
+                  <div className="text-sm sm:text-lg font-bold text-gray-900">
+                    {formatRp(bonusBulanIni)}
+                  </div>
+                </div>
+
                 {/* 3. Jumlah metode pembayaran Cash */}
                 <div className="bg-white rounded-lg border p-3 sm:p-4">
                   <div className="text-xs text-gray-600">
@@ -1656,6 +1882,146 @@ export default function TransaksiPage() {
                   <div className="text-sm sm:text-lg font-bold text-gray-900">
                     {formatRp(rataNilai)}
                   </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-lg border p-4 sm:p-5 mt-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                    <div className="text-sm font-semibold text-gray-900">
+                      Bonus Harian
+                    </div>
+                    <div className="text-xs text-gray-600">
+                      Omset hari ini: <span className="font-semibold text-gray-900">{formatRp(omzetHariIni)}</span>
+                      <span className="mx-1">|</span>
+                      Bonus: <span className="font-semibold text-green-700">{formatRp(bonusHariIni)}</span>
+                    </div>
+                  </div>
+
+                  <div className="text-xs text-gray-600 mb-3">
+                    Bonus harian dihitung bertahap (step) berdasarkan omset: mulai dari omset awal, lalu naik setiap kelipatan omset step.
+                  </div>
+
+                  {nextBonusTier ? (
+                    <div className="text-xs text-gray-600 mb-3">
+                      Target berikutnya: <span className="font-semibold text-gray-900">{formatRp(nextBonusTier.omzet)}</span>
+                      <span className="mx-1">(kurang</span>
+                      <span className="font-semibold text-gray-900">{formatRp(Math.max(0, nextBonusTier.omzet - omzetHariIni))}</span>
+                      <span className="ml-1">)</span>
+                    </div>
+                  ) : bonusTiers.length > 0 ? (
+                    <div className="text-xs text-gray-600 mb-3">
+                      Target bonus tertinggi sudah tercapai.
+                    </div>
+                  ) : (
+                    <div className="text-xs text-gray-600 mb-3">
+                      Aturan bonus harian belum tersedia.
+                    </div>
+                  )}
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[360px] text-xs">
+                      <thead>
+                        <tr className="bg-gray-50">
+                          <th className="px-3 py-2 text-left font-semibold text-gray-700 border">Omset</th>
+                          <th className="px-3 py-2 text-right font-semibold text-gray-700 border">Bonus</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {bonusTiers.length > 0 ? (
+                          bonusTiers.slice(0, 5).map((tier) => {
+                            const active = omzetHariIni >= tier.omzet;
+                            return (
+                              <tr key={tier.omzet} className={active ? "bg-green-50" : "bg-white"}>
+                                <td className="px-3 py-2 border font-medium text-gray-900">{formatRp(tier.omzet)}</td>
+                                <td className="px-3 py-2 border text-right font-semibold text-gray-900">{formatRp(tier.bonus)}</td>
+                              </tr>
+                            );
+                          })
+                        ) : (
+                          <tr>
+                            <td colSpan={2} className="px-3 py-3 border text-center text-gray-500">
+                              Aturan bonus harian belum tersedia
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {bonusTiers.length > 5 && (
+                    <div className="mt-2 text-[11px] text-gray-500">
+                      dan seterusnya
+                    </div>
+                  )}
+                </div>
+
+                <div className="lg:border-l lg:pl-4 border-gray-200">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                    <div className="text-sm font-semibold text-gray-900">
+                      Bonus Bulanan
+                    </div>
+                    <div className="text-xs text-gray-600">
+                      Omset bulan ini: <span className="font-semibold text-gray-900">{formatRp(omzetBulanIni)}</span>
+                      <span className="mx-1">|</span>
+                      Bonus: <span className="font-semibold text-green-700">{formatRp(bonusBulanIni)}</span>
+                    </div>
+                  </div>
+
+                  <div className="text-xs text-gray-600 mb-3">
+                    Bonus bulanan mengikuti aturan step berdasarkan total akumulasi omset harian dalam bulan berjalan.
+                  </div>
+
+                  {nextBonusBulananTier ? (
+                    <div className="text-xs text-gray-600 mb-3">
+                      Target berikutnya: <span className="font-semibold text-gray-900">{formatRp(nextBonusBulananTier.omzet)}</span>
+                      <span className="mx-1">(kurang</span>
+                      <span className="font-semibold text-gray-900">{formatRp(Math.max(0, nextBonusBulananTier.omzet - omzetBulanIni))}</span>
+                      <span className="ml-1">)</span>
+                    </div>
+                  ) : (
+                    <div className="text-xs text-gray-600 mb-3">
+                      Target bonus tertinggi sudah tercapai.
+                    </div>
+                  )}
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[360px] text-xs">
+                      <thead>
+                        <tr className="bg-gray-50">
+                          <th className="px-3 py-2 text-left font-semibold text-gray-700 border">Omset</th>
+                          <th className="px-3 py-2 text-right font-semibold text-gray-700 border">Bonus</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {bonusBulananTiers.length > 0 ? (
+                          bonusBulananTiers.slice(0, 5).map((tier) => {
+                            const active = omzetBulanIni >= tier.omzet;
+                            return (
+                              <tr key={tier.omzet} className={active ? "bg-green-50" : "bg-white"}>
+                                <td className="px-3 py-2 border font-medium text-gray-900">{formatRp(tier.omzet)}</td>
+                                <td className="px-3 py-2 border text-right font-semibold text-gray-900">{formatRp(tier.bonus)}</td>
+                              </tr>
+                            );
+                          })
+                        ) : (
+                          <tr>
+                            <td colSpan={2} className="px-3 py-3 border text-center text-gray-500">
+                              Aturan bonus bulanan belum tersedia
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {bonusBulananTiers.length > 5 && (
+                    <div className="mt-2 text-[11px] text-gray-500">
+                      dan seterusnya
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

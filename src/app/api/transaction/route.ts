@@ -6,7 +6,105 @@ import { v4 as uuidv4 } from "uuid";
 import {
   readAuthFromRequestPerUserAsync,
   getOutletIdForUser,
+  getOutletKeeperIdForUser,
 } from "@/lib/auth";
+
+function computeStepBonus(revenue: number, rule: any) {
+  const r = Number(revenue || 0);
+  if (!Number.isFinite(r) || r <= 0) return 0;
+
+  const startOmset = Number(rule?.start_omset ?? 0);
+  const omsetStep = Number(rule?.omset_step ?? 0);
+  const startBonus = Number(rule?.start_bonus ?? 0);
+  const bonusStep = Number(rule?.bonus_step ?? 0);
+
+  if (
+    !Number.isFinite(startOmset) ||
+    !Number.isFinite(omsetStep) ||
+    !Number.isFinite(startBonus) ||
+    !Number.isFinite(bonusStep)
+  ) {
+    return 0;
+  }
+
+  if (r < startOmset) return 0;
+  if (omsetStep <= 0) return Math.max(0, startBonus);
+
+  const steps = Math.floor((r - startOmset) / omsetStep);
+  const bonus = startBonus + steps * bonusStep;
+  return Number.isFinite(bonus) ? Math.max(0, bonus) : 0;
+}
+
+async function upsertOutletKeeperDailyBonus(client: any, params: {
+  outletKeeperId: string;
+  bonusDate: string; // YYYY-MM-DD
+  revenueDelta: number;
+}) {
+  const outletKeeperId = String(params.outletKeeperId);
+  const bonusDate = String(params.bonusDate);
+  const revenueDelta = Number(params.revenueDelta || 0);
+
+  if (!outletKeeperId || !bonusDate || !Number.isFinite(revenueDelta) || revenueDelta <= 0) {
+    return;
+  }
+
+  // Lock / fetch existing row for this keeper & date (if any)
+  const existingRes = await client.query(
+    `SELECT id, revenue
+       FROM outlet_keeper_bonus
+      WHERE outlet_keeper_id = $1
+        AND bonus_date = $2
+        AND bonus_type = 'daily'
+        AND archived = FALSE
+      LIMIT 1
+      FOR UPDATE`,
+    [outletKeeperId, bonusDate]
+  );
+
+  const currentRevenue =
+    existingRes.rows.length > 0 ? Number(existingRes.rows[0].revenue || 0) : 0;
+  const nextRevenue = currentRevenue + revenueDelta;
+
+  // Determine bonus based on rules (daily) - step based
+  const ruleRes = await client.query(
+    `SELECT start_omset, omset_step, start_bonus, bonus_step
+       FROM outlet_keeper_bonus_rules
+      WHERE bonus_period = 'daily'
+        AND archived = FALSE
+      ORDER BY created_at DESC NULLS LAST, updated_at DESC NULLS LAST
+      LIMIT 1`
+  );
+
+  const ruleRow = ruleRes.rows?.[0] || null;
+  const nextBonus = computeStepBonus(nextRevenue, ruleRow);
+
+  if (existingRes.rows.length > 0) {
+    await client.query(
+      `UPDATE outlet_keeper_bonus
+          SET revenue = $1,
+              bonus = $2,
+              updated_at = NOW()
+        WHERE id = $3`,
+      [nextRevenue, nextBonus, existingRes.rows[0].id]
+    );
+    return;
+  }
+
+  await client.query(
+    `INSERT INTO outlet_keeper_bonus (
+        id,
+        outlet_keeper_id,
+        revenue,
+        bonus,
+        bonus_date,
+        bonus_type,
+        created_at,
+        updated_at,
+        archived
+      ) VALUES ($1,$2,$3,$4,$5,$6,NOW(),NOW(),FALSE)`,
+    [uuidv4(), outletKeeperId, nextRevenue, nextBonus, bonusDate, "daily"]
+  );
+}
 
 // Simple in-memory lock per-outlet to prevent concurrent transaction writes
 // NOTE: This is process-local and won't sync across multiple server instances.
@@ -323,6 +421,7 @@ export async function PUT(request: NextRequest) {
       );
     }
     outlet_id = await getOutletIdForUser(user.id);
+    const outlet_keeper_id = await getOutletKeeperIdForUser(user.id);
     if (!outlet_id) {
       return NextResponse.json(
         { success: false, message: "Outlet pengguna tidak ditemukan" },
@@ -704,6 +803,18 @@ export async function PUT(request: NextRequest) {
       );
     }
 
+    if (normalizedStatus === "success" && outlet_keeper_id) {
+      const subtotal = Number(total_amount || 0);
+      const disc = Number(discount_amount || 0);
+      const revenueDelta = Math.max(0, subtotal - disc);
+      const bonusDate = new Date().toISOString().slice(0, 10);
+      await upsertOutletKeeperDailyBonus(client, {
+        outletKeeperId: outlet_keeper_id,
+        bonusDate,
+        revenueDelta,
+      });
+    }
+
     await client.query("COMMIT");
 
     return NextResponse.json({
@@ -812,6 +923,7 @@ export async function POST(request: NextRequest) {
       );
     }
     outlet_id = await getOutletIdForUser(user.id);
+    const outlet_keeper_id = await getOutletKeeperIdForUser(user.id);
     if (!outlet_id) {
       return NextResponse.json(
         { success: false, message: "Outlet pengguna tidak ditemukan" },
@@ -1412,6 +1524,18 @@ export async function POST(request: NextRequest) {
           }
         }, { status: 500 });
       }
+    }
+
+    if (normalizedStatus === "success" && outlet_keeper_id) {
+      const subtotal = Number(total_amount || 0);
+      const disc = Number(effectiveDiscountAmount || 0);
+      const revenueDelta = Math.max(0, subtotal - disc);
+      const bonusDate = new Date().toISOString().slice(0, 10);
+      await upsertOutletKeeperDailyBonus(client, {
+        outletKeeperId: outlet_keeper_id,
+        bonusDate,
+        revenueDelta,
+      });
     }
 
     // 5️⃣ Update Stok Outlet Berdasarkan Resep (POS Deduction)
