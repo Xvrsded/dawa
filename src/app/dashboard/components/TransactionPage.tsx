@@ -208,66 +208,171 @@ export default function TransactionPage() {
       // Buat cell dengan nilai + style
       const cell = (v: any, style: any) => ({ v, s: style, t: typeof v === "number" ? "n" : "s" });
 
-      // ─── SHEET 1: DATA TRANSAKSI ─────────────────────────────────────────
-      const TX_COLS = 9;
+      // ─── SHEET 1: DATA TRANSAKSI (dengan kolom menu dinamis) ──────────────
+
+      // Kumpulkan semua nama menu unik dari seluruh transaksi (urut alfabet)
+      const allMenuNames: string[] = Array.from(
+        new Set(
+          filteredData.flatMap(t =>
+            Array.isArray((t as any).items)
+              ? (t as any).items.map((it: any) => (it.menu_name || "Unknown").toString().trim())
+              : []
+          )
+        )
+      ).sort();
+
+      // Kolom kiri tetap: No, No. Order, Waktu, Outlet, Pelanggan, Status, Metode Bayar
+      const LEFT_COLS = 7;
+      // Kolom kanan tetap setelah menu: ALL MENU, Total Nominal, Keterangan
+      const RIGHT_COLS = 3;
+      const TX_COLS = LEFT_COLS + allMenuNames.length + RIGHT_COLS;
+
       const ws1: any = {};
 
-      // Title (row 0) — akan di-merge A1:I1
+      // ── Title row (row 0) — merge seluruh lebar
       ws1['A1'] = cell("LAPORAN TRANSAKSI OUTLET", cs({ bold: true, sz: 14, color: WHITE, bg: BRAND, align: "center", border: false }));
-      // Info rows
-      ws1['A2'] = cell(`Tanggal Cetak : ${dateStr}`,      cs({ sz: 10, italic: true, color: "FF555F70", border: false }));
+
+      // ── Info rows (row 1–3)
+      ws1['A2'] = cell(`Tanggal Cetak : ${dateStr}`,       cs({ sz: 10, italic: true, color: "FF555F70", border: false }));
       ws1['A3'] = cell(`Filter Status  : ${filterStatusStr}`, cs({ sz: 10, italic: true, color: "FF555F70", border: false }));
       ws1['A4'] = cell(`Filter Outlet  : ${filterOutletStr}`, cs({ sz: 10, italic: true, color: "FF555F70", border: false }));
-      ws1['A5'] = cell("", cs({ border: false })); // blank row
+      // blank row (row 4)
+      ws1['A5'] = cell("", cs({ border: false }));
 
-      // Headers (row 5, 0-based)
-      ["No","No. Order","Waktu","Outlet","Pelanggan","Status","Metode Bayar","Total Nominal","Keterangan"].forEach((h, ci) => {
-        ws1[XLSX.utils.encode_cell({ r: 5, c: ci })] = cell(h, cs({ bold: true, sz: 10, color: WHITE, bg: BRAND, align: "center", border: true }));
-      });
+      // ── Header row (row 5, 0-based = index 5)
+      const fixedHeaders = ["No", "No. Order", "Waktu", "Outlet", "Pelanggan", "Status", "Metode Bayar"];
+      const rightHeaders  = ["ALL MENU", "Total Nominal", "Keterangan"];
 
-      // Data rows (from row 6)
-      filteredData.forEach((item, ri) => {
-        const bg = ri % 2 === 0 ? WHITE : GRAY_BG;
-        const rowData: any[] = [
-          ri + 1, item.order_number || "-",
-          new Date(item.created_at).toLocaleString("id-ID"),
-          item.outlet?.name || "-", item.customer?.name || "Umum",
-          item.status || "-", item.payment_method_name || "-",
-          Number(item.total_amount || 0), item.note || "-",
-        ];
-        rowData.forEach((val, ci) => {
-          const addr = XLSX.utils.encode_cell({ r: 6 + ri, c: ci });
-          const align = ci === 0 ? "center" : ci === 7 ? "right" : "left";
-          const baseStyle = cs({ sz: 10, bg, align, border: true });
-          if (ci === 7) {
-            ws1[addr] = { v: val, s: { ...baseStyle, numFmt: '"Rp "#,##0' }, t: "n" };
-          } else {
-            ws1[addr] = { v: val, s: baseStyle, t: ci === 0 ? "n" : "s" };
-          }
+      [...fixedHeaders, ...allMenuNames, ...rightHeaders].forEach((h, ci) => {
+        const isMenuCol = ci >= LEFT_COLS && ci < LEFT_COLS + allMenuNames.length;
+        const isAllMenu = ci === LEFT_COLS + allMenuNames.length;
+        const hdrStyle = cs({
+          bold: true, sz: 10, color: WHITE,
+          bg: isMenuCol ? "FF0F6FC6" : isAllMenu ? "FF0A4D8C" : BRAND, // menu kolom sedikit lebih gelap
+          align: "center", border: true,
         });
+        ws1[XLSX.utils.encode_cell({ r: 5, c: ci })] = cell(h, hdrStyle);
       });
 
-      // Total row
-      const grandTotal = filteredData.reduce((s, t) => s + Number(t.total_amount || 0), 0);
-      const totalRowIdx = 6 + filteredData.length;
+      // ── Data rows (mulai row 6)
+      filteredData.forEach((item: any, ri) => {
+        const bg = ri % 2 === 0 ? WHITE : GRAY_BG;
+        const rowR = 6 + ri;
+
+        // Buat map menu_name → total qty untuk transaksi ini
+        const menuQtyMap: Record<string, number> = {};
+        if (Array.isArray(item.items)) {
+          item.items.forEach((it: any) => {
+            const mn = (it.menu_name || "Unknown").toString().trim();
+            menuQtyMap[mn] = (menuQtyMap[mn] || 0) + Number(it.qty || 0);
+          });
+        }
+        const totalQtyRow = Object.values(menuQtyMap).reduce((s: number, v: number) => s + v, 0);
+
+        // Kolom kiri tetap
+        const leftVals: any[] = [
+          ri + 1,
+          item.order_number || "-",
+          // Waktu: tanggal + jam
+          new Date(item.created_at).toLocaleString("id-ID", {
+            day: "2-digit", month: "2-digit", year: "numeric",
+            hour: "2-digit", minute: "2-digit", second: "2-digit",
+            hour12: false,
+          }),
+          item.outlet?.name || "-",
+          item.customer?.name || "Umum",
+          item.status || "-",
+          item.payment_method_name || "-",
+        ];
+
+        leftVals.forEach((val, ci) => {
+          const addr  = XLSX.utils.encode_cell({ r: rowR, c: ci });
+          const align = ci === 0 ? "center" : "left";
+          ws1[addr] = { v: val, s: cs({ sz: 10, bg, align, border: true }), t: ci === 0 ? "n" : "s" };
+        });
+
+        // Kolom menu dinamis
+        allMenuNames.forEach((menuName, mi) => {
+          const ci   = LEFT_COLS + mi;
+          const addr = XLSX.utils.encode_cell({ r: rowR, c: ci });
+          const qty  = menuQtyMap[menuName] ?? 0;
+          // Tampilkan angka (0 jika tidak ada, tapi bisa diganti blank dengan: qty || "")
+          ws1[addr] = { v: qty || "", s: cs({ sz: 10, bg, align: "center", border: true }), t: qty ? "n" : "s" };
+        });
+
+        // Kolom ALL MENU (total qty baris ini)
+        const allMenuCi   = LEFT_COLS + allMenuNames.length;
+        const allMenuAddr = XLSX.utils.encode_cell({ r: rowR, c: allMenuCi });
+        ws1[allMenuAddr] = { v: totalQtyRow, s: cs({ sz: 10, bg, align: "center", border: true, bold: true }), t: "n" };
+
+        // Kolom Total Nominal
+        const totalCi   = allMenuCi + 1;
+        const totalAddr = XLSX.utils.encode_cell({ r: rowR, c: totalCi });
+        ws1[totalAddr] = { v: Number(item.total_amount || 0), s: { ...cs({ sz: 10, bg, align: "right", border: true }), numFmt: '"Rp "#,##0' }, t: "n" };
+
+        // Kolom Keterangan
+        const ketCi   = totalCi + 1;
+        const ketAddr = XLSX.utils.encode_cell({ r: rowR, c: ketCi });
+        ws1[ketAddr] = { v: item.note || "-", s: cs({ sz: 10, bg, align: "left", border: true }), t: "s" };
+      });
+
+      // ── Total row
+      const totalRowIdx  = 6 + filteredData.length;
+      const grandTotal   = filteredData.reduce((s, t) => s + Number((t as any).total_amount || 0), 0);
+      const allMenuTotalCi = LEFT_COLS + allMenuNames.length;
+      const nominalTotalCi = allMenuTotalCi + 1;
+
+      // Hitung total qty ALL MENU keseluruhan
+      const grandTotalQty = filteredData.reduce((s, t: any) => {
+        if (!Array.isArray(t.items)) return s;
+        return s + t.items.reduce((ss: number, it: any) => ss + Number(it.qty || 0), 0);
+      }, 0);
+
       for (let ci = 0; ci < TX_COLS; ci++) {
         const addr = XLSX.utils.encode_cell({ r: totalRowIdx, c: ci });
-        const baseStyle = cs({ bold: true, sz: 10, bg: "FFEBF5FF", border: true });
-        if (ci === 6) {
-          ws1[addr] = cell("TOTAL", cs({ bold: true, sz: 10, bg: "FFEBF5FF", align: "right", border: true }));
-        } else if (ci === 7) {
-          ws1[addr] = { v: grandTotal, s: { ...cs({ bold: true, sz: 10, bg: "FFEBF5FF", align: "right", border: true }), numFmt: '"Rp "#,##0' }, t: "n" };
+        const totalBg = "FFEBF5FF";
+        if (ci === LEFT_COLS - 1) {
+          // Kolom "Metode Bayar" → label TOTAL
+          ws1[addr] = cell("TOTAL", cs({ bold: true, sz: 10, bg: totalBg, align: "right", border: true }));
+        } else if (ci >= LEFT_COLS && ci < allMenuTotalCi) {
+          // Kolom tiap menu → total qty menu tersebut
+          const menuName = allMenuNames[ci - LEFT_COLS];
+          const menuTotal = filteredData.reduce((s, t: any) => {
+            if (!Array.isArray(t.items)) return s;
+            const found = t.items.find((it: any) => (it.menu_name || "").trim() === menuName);
+            return s + (found ? Number(found.qty || 0) : 0);
+          }, 0);
+          ws1[addr] = { v: menuTotal, s: cs({ bold: true, sz: 10, bg: totalBg, align: "center", border: true }), t: "n" };
+        } else if (ci === allMenuTotalCi) {
+          // Kolom ALL MENU total
+          ws1[addr] = { v: grandTotalQty, s: cs({ bold: true, sz: 10, bg: totalBg, align: "center", border: true }), t: "n" };
+        } else if (ci === nominalTotalCi) {
+          // Kolom Total Nominal total
+          ws1[addr] = { v: grandTotal, s: { ...cs({ bold: true, sz: 10, bg: totalBg, align: "right", border: true }), numFmt: '"Rp "#,##0' }, t: "n" };
         } else {
-          ws1[addr] = cell("", baseStyle);
+          ws1[addr] = cell("", cs({ bold: true, bg: totalBg, border: true }));
         }
       }
 
+      // ── Sheet metadata
       ws1['!ref'] = XLSX.utils.encode_range({ r: 0, c: 0 }, { r: totalRowIdx, c: TX_COLS - 1 });
       if (!ws1['!merges']) ws1['!merges'] = [];
-      ws1['!merges'].push({ s: { r: 0, c: 0 }, e: { r: 0, c: TX_COLS - 1 } }); // merge title
+      // Merge title row across all columns
+      ws1['!merges'].push({ s: { r: 0, c: 0 }, e: { r: 0, c: TX_COLS - 1 } });
+
+      // Lebar kolom: kiri tetap, menu kolom ~12, kanan tetap
       ws1['!cols'] = [
-        { wch: 5 }, { wch: 20 }, { wch: 22 }, { wch: 20 },
-        { wch: 18 }, { wch: 12 }, { wch: 15 }, { wch: 18 }, { wch: 25 },
+        { wch: 5 },  // No
+        { wch: 20 }, // No. Order
+        { wch: 22 }, // Waktu
+        { wch: 20 }, // Outlet
+        { wch: 18 }, // Pelanggan
+        { wch: 12 }, // Status
+        { wch: 15 }, // Metode Bayar
+        ...allMenuNames.map(() => ({ wch: 14 })), // Menu kolom
+        { wch: 12 }, // ALL MENU
+        { wch: 18 }, // Total Nominal
+        { wch: 25 }, // Keterangan
       ];
       ws1['!rows'] = [{ hpt: 28 }];
 
@@ -399,12 +504,121 @@ export default function TransactionPage() {
       ws4['!cols'] = [{ wch: 5 }, { wch: 28 }, { wch: 22 }];
       ws4['!rows'] = [{ hpt: 28 }];
 
+      // ─── HELPER: BUILD DETAIL TIMESTAMP SHEET (QRIS / CASH) ─────────────
+      const buildDetailTimestampSheet = (txList: typeof filteredData, label: string) => {
+        const ws: any = {};
+        let r = 0;
+        const NON_SUCCESS_BG    = "FFFFF3E0"; // oranye muda — cancelled/failed
+        const NON_SUCCESS_COLOR = "FF9E9E9E"; // abu
+        const NCOLS = 8; // No, Tanggal, Jam, No. Order, Outlet, Pelanggan, Status, Total
+
+        // Title
+        ws[XLSX.utils.encode_cell({ r, c: 0 })] = cell(
+          `DETAIL TRANSAKSI ${label} — TIMESTAMP`,
+          cs({ bold: true, sz: 14, color: WHITE, bg: BRAND, align: "center", border: false })
+        );
+        r++;
+
+        // Info rows
+        [
+          `Tanggal Cetak : ${dateStr}`,
+          `Periode          : ${periodStr}`,
+          `Filter Outlet    : ${filterOutletStr}`,
+          `Total Transaksi ${label} : ${txList.length}`,
+        ].forEach(txt => {
+          ws[XLSX.utils.encode_cell({ r, c: 0 })] = cell(txt, cs({ sz: 10, italic: true, color: "FF555F70", border: false }));
+          r++;
+        });
+        r++; // blank row
+
+        // Headers
+        ["No", "Tanggal", "Jam", "No. Order", "Outlet", "Pelanggan", "Status", "Total"].forEach((h, ci) => {
+          ws[XLSX.utils.encode_cell({ r, c: ci })] = cell(h, cs({ bold: true, sz: 10, color: WHITE, bg: BRAND, align: "center", border: true }));
+        });
+        r++;
+
+        let totalSuccess = 0;
+
+        txList.forEach((item, ri) => {
+          const isOk  = item.status === 'success';
+          const evenBg = ri % 2 === 0 ? WHITE : GRAY_BG;
+          const txDate = new Date(item.created_at);
+
+          const tglStr = txDate.toLocaleDateString("id-ID", { day: "2-digit", month: "2-digit", year: "numeric" });
+          const jamStr = txDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+
+          const rowVals: any[] = [
+            ri + 1, tglStr, jamStr,
+            item.order_number || "-",
+            item.outlet?.name || "-",
+            item.customer?.name || "Umum",
+            item.status || "-",
+            Number(item.total_amount || 0),
+          ];
+
+          rowVals.forEach((val, ci) => {
+            const addr = XLSX.utils.encode_cell({ r, c: ci });
+            const rowBg    = isOk ? evenBg : NON_SUCCESS_BG;
+            const rowColor = isOk ? undefined : NON_SUCCESS_COLOR;
+            const align    = ci === 0 ? "center" : ci === 7 ? "right" : (ci === 1 || ci === 2) ? "center" : "left";
+            const style    = cs({ sz: 10, bg: rowBg, align, border: true, color: rowColor, italic: !isOk });
+
+            ws[addr] = ci === 7
+              ? { v: val, s: { ...style, numFmt: '"Rp "#,##0' }, t: "n" }
+              : { v: val, s: style, t: (ci === 0 || ci === 7) ? "n" : "s" };
+          });
+
+          // Hanya transaksi success yang masuk total
+          if (isOk) totalSuccess += Number(item.total_amount || 0);
+          r++;
+        });
+
+        // Total row
+        for (let ci = 0; ci < NCOLS; ci++) {
+          const addr = XLSX.utils.encode_cell({ r, c: ci });
+          if (ci === 6) {
+            ws[addr] = cell("TOTAL (Success)", cs({ bold: true, sz: 10, bg: "FFEBF5FF", align: "right", border: true }));
+          } else if (ci === 7) {
+            ws[addr] = { v: totalSuccess, s: { ...cs({ bold: true, sz: 10, bg: "FFEBF5FF", align: "right", border: true }), numFmt: '"Rp "#,##0' }, t: "n" };
+          } else {
+            ws[addr] = cell("", cs({ bold: true, bg: "FFEBF5FF", border: true }));
+          }
+        }
+
+        ws['!ref'] = XLSX.utils.encode_range({ r: 0, c: 0 }, { r, c: NCOLS - 1 });
+        if (!ws['!merges']) ws['!merges'] = [];
+        ws['!merges'].push({ s: { r: 0, c: 0 }, e: { r: 0, c: NCOLS - 1 } });
+        ws['!cols'] = [
+          { wch: 5  }, // No
+          { wch: 14 }, // Tanggal
+          { wch: 12 }, // Jam
+          { wch: 20 }, // No. Order
+          { wch: 20 }, // Outlet
+          { wch: 18 }, // Pelanggan
+          { wch: 12 }, // Status
+          { wch: 18 }, // Total
+        ];
+        ws['!rows'] = [{ hpt: 28 }];
+        return ws;
+      };
+
+      const wsDetailQris = buildDetailTimestampSheet(
+        filteredData.filter(t => (t.payment_method_name || "").toLowerCase().includes("qris")),
+        "QRIS"
+      );
+      const wsDetailCash = buildDetailTimestampSheet(
+        filteredData.filter(t => (t.payment_method_name || "").toLowerCase().includes("cash")),
+        "CASH"
+      );
+
       // ─── ASSEMBLE & SAVE ─────────────────────────────────────────────────
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws1, 'Data Transaksi');
       XLSX.utils.book_append_sheet(wb, wsRingkasanQris, 'Ringkasan (QRIS)');
       XLSX.utils.book_append_sheet(wb, wsRingkasanCash, 'Ringkasan (CASH)');
       XLSX.utils.book_append_sheet(wb, ws4, 'Rekap Harian');
+      XLSX.utils.book_append_sheet(wb, wsDetailQris, 'Detail QRIS');
+      XLSX.utils.book_append_sheet(wb, wsDetailCash, 'Detail CASH');
 
       const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
       const fileName = `Laporan_Transaksi_${dateStr.replace(/ /g, "_")}.xlsx`;
