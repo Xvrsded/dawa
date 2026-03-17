@@ -1561,11 +1561,11 @@ export default function ForecastPage() {
                       <br />
                       <span className="text-[10px] font-normal">Rusak/Tumpah</span>
                     </th>
-                    {/* <th className="sticky top-[138px] lg:top-[125px] z-20 bg-gray-50 px-2 py-3 text-center font-semibold w-20 min-w-[80px] shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
-                      Penggunaan
+                    <th className="sticky top-[260px] lg:top-[148px] z-30 bg-gray-50 px-2 py-3 text-center font-semibold w-20 min-w-[80px] shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
+                      Penggunaan Mingguan
                       <br />
                       <span className="text-[10px] font-normal italic">({selectedMonth}/{selectedYear})</span>
-                    </th> */}
+                    </th>
                     <th className="sticky top-[260px] lg:top-[148px] z-30 bg-gray-50 px-2 py-3 text-center font-semibold w-20 min-w-[80px] shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                       X1
                       <br />
@@ -1701,7 +1701,8 @@ export default function ForecastPage() {
                             </td>
                             <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
                               <div className="space-y-1 text-red-600 text-xs font-medium">
-                                <p>{(Number(row._damaged_qty) || 0) > 0 ? `-${(Number(row._damaged_qty) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}` : "0"}</p>
+                                <p>{(Number(row._damaged_qty) || 0) > 0 ? `${(Number(row._damaged_qty) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}` : "0"}</p>
+                                {/* <p>{(Number(row._damaged_qty) || 0) > 0 ? `-${(Number(row._damaged_qty) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}` : "0"}</p> */}
                               </div>
                             </td>
                             {/* <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
