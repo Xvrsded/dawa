@@ -69,7 +69,7 @@ export default function AbsensiKaryawanPage() {
 
   const handleDelete = async (ids: string[]) => {
     if (ids.length === 0) return;
-    
+
     if (!confirm(`Apakah Anda yakin ingin menghapus ${ids.length} data absensi? Data akan dipindahkan ke Recycle Bin.`)) {
       return;
     }
@@ -117,25 +117,22 @@ export default function AbsensiKaryawanPage() {
               (r.status || "").toLowerCase() === "present"
                 ? "Hadir"
                 : (r.status || "").toLowerCase() === "late"
-                ? "Hadir"
-                : (r.status || "").toLowerCase() === "absent"
-                ? "Alfa"
-                : (r.status || "").toLowerCase() === "outside_area"
-                ? "Izin"
-                : ((r.status || "Hadir") as Attendance["status"]),
+                  ? "Hadir"
+                  : (r.status || "").toLowerCase() === "absent"
+                    ? "Alfa"
+                    : (r.status || "").toLowerCase() === "outside_area"
+                      ? "Izin"
+                      : ((r.status || "Hadir") as Attendance["status"]),
             checkInPhoto: r.checkInPhoto || r.check_in_photo || null,
             checkOutPhoto: r.checkOutPhoto || r.check_out_photo || null,
             lateMins: (() => {
-              // Hitung keterlambatan dari jam masuk vs jam buka standar 16:00
-              // Jika API sudah punya field lateMins/late_mins, pakai itu
               if (typeof r.lateMins === 'number') return r.lateMins;
               if (typeof r.late_mins === 'number') return r.late_mins;
-              // Hitung client-side
               const jamStr = r.jamMasuk || r.jam_masuk || "";
               if (!jamStr) return 0;
               const [hh, mm] = jamStr.split(':').map(Number);
               if (isNaN(hh) || isNaN(mm)) return 0;
-              const masukTotal  = hh * 60 + mm;  // dalam menit
+              const masukTotal = hh * 60 + mm;  // dalam menit
               const standardBuka = 16 * 60;       // 16:00 = 960 menit
               return masukTotal > standardBuka ? masukTotal - standardBuka : 0;
             })(),
@@ -203,7 +200,7 @@ export default function AbsensiKaryawanPage() {
             if (!jamStr) return 0;
             const [hh, mm] = jamStr.split(':').map(Number);
             if (isNaN(hh) || isNaN(mm)) return 0;
-            const masukTotal  = hh * 60 + mm;
+            const masukTotal = hh * 60 + mm;
             const standardBuka = 16 * 60; // 16:00
             return masukTotal > standardBuka ? masukTotal - standardBuka : 0;
           })(),
@@ -338,7 +335,7 @@ export default function AbsensiKaryawanPage() {
           const data = await refresh.json();
           setOutlets((data.data || []) as any);
         }
-      } catch {}
+      } catch { }
 
       setTimeout(() => {
         setShowGpsToleranceModal(false);
@@ -401,7 +398,7 @@ export default function AbsensiKaryawanPage() {
       if (jamStr) {
         const [hh, mm] = jamStr.split(':').map(Number);
         if (!isNaN(hh) && !isNaN(mm)) {
-          const masukTotal   = hh * 60 + mm;
+          const masukTotal = hh * 60 + mm;
           // Pakai schedule_in outlet, fallback 16:00 jika outlet tidak ditemukan
           const scheduleMins = att.outletId
             ? (outletScheduleMap.get(att.outletId) ?? 16 * 60)
@@ -411,7 +408,7 @@ export default function AbsensiKaryawanPage() {
       }
       return { ...att, lateMins };
     }),
-  [filtered, outletScheduleMap]);
+    [filtered, outletScheduleMap]);
 
   // ── Rekap Horizontal: per karyawan × per tanggal
   const rekapHorizontal = useMemo(() => {
@@ -521,28 +518,28 @@ export default function AbsensiKaryawanPage() {
               const { dates, emps, lookup } = rekapHorizontal;
 
               // ── STYLE HELPERS ──────────────────────────────────────────────
-              const BRAND  = "FF1283E3";
-              const WHITE  = "FFFFFFFF";
-              const GRAY   = "FFB0B8C4"; // teks header abu
+              const BRAND = "FF1283E3";
+              const WHITE = "FFFFFFFF";
+              const GRAY = "FFB0B8C4"; // teks header abu
               const CELL_EMPTY_BG = "FFD9D9D9"; // abu = belum diisi
               const CELL_HADIR_BG = WHITE;
-              const DARK   = "FF1A2235";
-              const BORDER  = "FFD0D5E0";
+              const DARK = "FF1A2235";
+              const BORDER = "FFD0D5E0";
 
               const thinB = {
-                top:    { style: "thin", color: { rgb: BORDER } },
+                top: { style: "thin", color: { rgb: BORDER } },
                 bottom: { style: "thin", color: { rgb: BORDER } },
-                left:   { style: "thin", color: { rgb: BORDER } },
-                right:  { style: "thin", color: { rgb: BORDER } },
+                left: { style: "thin", color: { rgb: BORDER } },
+                right: { style: "thin", color: { rgb: BORDER } },
               };
 
               const cellStyle = (opts: {
                 bold?: boolean; sz?: number; color?: string; bg?: string;
-                align?: "left"|"center"|"right"; valign?: string;
+                align?: "left" | "center" | "right"; valign?: string;
                 wrap?: boolean; border?: boolean; italic?: boolean;
               }) => ({
-                font:  { bold: opts.bold ?? false, sz: opts.sz ?? 9, color: { rgb: opts.color ?? DARK }, italic: opts.italic ?? false, name: "Calibri" },
-                fill:  opts.bg ? { fgColor: { rgb: opts.bg }, patternType: "solid" } : { patternType: "none" },
+                font: { bold: opts.bold ?? false, sz: opts.sz ?? 9, color: { rgb: opts.color ?? DARK }, italic: opts.italic ?? false, name: "Calibri" },
+                fill: opts.bg ? { fgColor: { rgb: opts.bg }, patternType: "solid" } : { patternType: "none" },
                 alignment: { horizontal: opts.align ?? "center", vertical: opts.valign ?? "center", wrapText: opts.wrap ?? false },
                 border: opts.border !== false ? thinB : {},
               });
@@ -561,13 +558,13 @@ export default function AbsensiKaryawanPage() {
 
               // Detect apakah lintas bulan
               const firstDateObj = dates[0] ? new Date(dates[0]) : new Date();
-              const lastDateObj  = dates[dates.length - 1] ? new Date(dates[dates.length - 1]) : firstDateObj;
+              const lastDateObj = dates[dates.length - 1] ? new Date(dates[dates.length - 1]) : firstDateObj;
               const isMultiMonth = firstDateObj.getMonth() !== lastDateObj.getMonth()
-                                || firstDateObj.getFullYear() !== lastDateObj.getFullYear();
+                || firstDateObj.getFullYear() !== lastDateObj.getFullYear();
 
               // Format label judul
               const fmtMonthYear = (d: Date) => d.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
-              const fmtShort     = (d: Date) => d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+              const fmtShort = (d: Date) => d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
               const titleLabel = isMultiMonth
                 ? `${fmtShort(firstDateObj)} s/d ${fmtShort(lastDateObj)}`
                 : fmtMonthYear(firstDateObj);
@@ -579,9 +576,9 @@ export default function AbsensiKaryawanPage() {
               );
 
               // Row 1: Fixed headers + day number headers (merged per 3 sub-cols)
-              ws[XLSX.utils.encode_cell({ r: 1, c: 0 })] = mkCell("NO.",    cellStyle({ bold: true, sz: 9, bg: "FFF0F4FA", align: "center" }));
+              ws[XLSX.utils.encode_cell({ r: 1, c: 0 })] = mkCell("NO.", cellStyle({ bold: true, sz: 9, bg: "FFF0F4FA", align: "center" }));
               ws[XLSX.utils.encode_cell({ r: 1, c: 1 })] = mkCell("OUTLET", cellStyle({ bold: true, sz: 9, bg: "FFF0F4FA", align: "center" }));
-              ws[XLSX.utils.encode_cell({ r: 1, c: 2 })] = mkCell("NAMA",   cellStyle({ bold: true, sz: 9, bg: "FFF0F4FA", align: "center" }));
+              ws[XLSX.utils.encode_cell({ r: 1, c: 2 })] = mkCell("NAMA", cellStyle({ bold: true, sz: 9, bg: "FFF0F4FA", align: "center" }));
 
               if (!ws['!merges']) ws['!merges'] = [];
               // Merge title
@@ -593,7 +590,7 @@ export default function AbsensiKaryawanPage() {
 
               dates.forEach((dateStr, di) => {
                 const [, mm, dd] = dateStr.split('-');
-                const dayNum  = parseInt(dd, 10);
+                const dayNum = parseInt(dd, 10);
                 // Tampilkan "DD/MM" jika lintas bulan, cukup "DD" jika same month
                 const dayLabel = isMultiMonth ? `${dd}/${mm}` : dayNum;
                 const startCol = FIXED + di * DAY_COLS;
@@ -663,8 +660,10 @@ export default function AbsensiKaryawanPage() {
                     vals.forEach((v, si) => {
                       ws[XLSX.utils.encode_cell({ r: dataRow, c: startCol + si })] = {
                         v,
-                        s: cellStyle({ bg: CELL_HADIR_BG, align: "center", sz: 8,
-                          color: si === 2 && Number(v) > 0 ? "FFD32F2F" : DARK }),
+                        s: cellStyle({
+                          bg: CELL_HADIR_BG, align: "center", sz: 8,
+                          color: si === 2 && Number(v) > 0 ? "FFD32F2F" : DARK
+                        }),
                         t: typeof v === "number" ? "n" : "s",
                       };
                     });
@@ -707,7 +706,7 @@ export default function AbsensiKaryawanPage() {
 
               // Column widths
               ws['!cols'] = [
-                { wch: 5  }, // NO.
+                { wch: 5 }, // NO.
                 { wch: 22 }, // OUTLET
                 { wch: 22 }, // NAMA
                 ...dates.flatMap(() => [{ wch: 10 }, { wch: 10 }, { wch: 10 }]),
@@ -764,22 +763,20 @@ export default function AbsensiKaryawanPage() {
           <button
             type="button"
             onClick={() => setActiveTab("riwayat")}
-            className={`px-5 py-3 text-sm font-medium transition-colors ${
-              activeTab === "riwayat"
+            className={`px-5 py-3 text-sm font-medium transition-colors ${activeTab === "riwayat"
                 ? "bg-[#e9f6ff] text-[#1283e3] border-b-2 border-[#1283e3]"
                 : "text-[#7a8190] hover:text-[#1d2430] hover:bg-[#f8fafc]"
-            }`}
+              }`}
           >
             Riwayat Absensi
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("rekap")}
-            className={`px-5 py-3 text-sm font-medium transition-colors ${
-              activeTab === "rekap"
+            className={`px-5 py-3 text-sm font-medium transition-colors ${activeTab === "rekap"
                 ? "bg-[#e9f6ff] text-[#1283e3] border-b-2 border-[#1283e3]"
                 : "text-[#7a8190] hover:text-[#1d2430] hover:bg-[#f8fafc]"
-            }`}
+              }`}
           >
             Rekap Absensi
           </button>
@@ -929,7 +926,7 @@ export default function AbsensiKaryawanPage() {
                   <th className="sticky left-[130px] z-30 bg-[#1283e3] text-white px-3 py-1 border border-[#0e6cc4] text-center min-w-[120px]" rowSpan={2}>NAMA</th>
                   {(() => {
                     const firstD = rekapHorizontal.dates[0];
-                    const lastD  = rekapHorizontal.dates[rekapHorizontal.dates.length - 1];
+                    const lastD = rekapHorizontal.dates[rekapHorizontal.dates.length - 1];
                     const isMulti = firstD && lastD && (
                       new Date(firstD).getMonth() !== new Date(lastD).getMonth() ||
                       new Date(firstD).getFullYear() !== new Date(lastD).getFullYear()
@@ -949,9 +946,9 @@ export default function AbsensiKaryawanPage() {
                 <tr>
                   {rekapHorizontal.dates.map((d) => (
                     <>
-                      <th key={d + '-masuk'}  className="bg-[#e8f4fd] text-[#1283e3] px-1 py-1 border border-[#d0dde8] text-center min-w-[60px] font-medium">Masuk</th>
+                      <th key={d + '-masuk'} className="bg-[#e8f4fd] text-[#1283e3] px-1 py-1 border border-[#d0dde8] text-center min-w-[60px] font-medium">Masuk</th>
                       <th key={d + '-pulang'} className="bg-[#e8f4fd] text-[#1283e3] px-1 py-1 border border-[#d0dde8] text-center min-w-[60px] font-medium">Pulang</th>
-                      <th key={d + '-late'}   className="bg-[#e8f4fd] text-[#7a8190] px-1 py-1 border border-[#d0dde8] text-center min-w-[55px] font-medium">Mnt</th>
+                      <th key={d + '-late'} className="bg-[#e8f4fd] text-[#7a8190] px-1 py-1 border border-[#d0dde8] text-center min-w-[55px] font-medium">Mnt</th>
                     </>
                   ))}
                 </tr>
@@ -979,18 +976,18 @@ export default function AbsensiKaryawanPage() {
                             if (!att) {
                               return (
                                 <>
-                                  <td key={d+'m'} className="border border-[#e6eef7] bg-gray-200 text-center"> </td>
-                                  <td key={d+'p'} className="border border-[#e6eef7] bg-gray-200 text-center"> </td>
-                                  <td key={d+'l'} className="border border-[#e6eef7] bg-gray-200 text-center"> </td>
+                                  <td key={d + 'm'} className="border border-[#e6eef7] bg-gray-200 text-center"> </td>
+                                  <td key={d + 'p'} className="border border-[#e6eef7] bg-gray-200 text-center"> </td>
+                                  <td key={d + 'l'} className="border border-[#e6eef7] bg-gray-200 text-center"> </td>
                                 </>
                               );
                             }
                             const late = att.lateMins ?? 0;
                             return (
                               <>
-                                <td key={d+'m'} className="border border-[#e6eef7] text-center text-[#1d2430] px-1">{att.jamMasuk || '-'}</td>
-                                <td key={d+'p'} className="border border-[#e6eef7] text-center text-[#1d2430] px-1">{att.jamPulang || '-'}</td>
-                                <td key={d+'l'} className={`border border-[#e6eef7] text-center px-1 ${late > 0 ? 'text-red-600 font-semibold' : 'text-[#7a8190]'}`}>{late}</td>
+                                <td key={d + 'm'} className="border border-[#e6eef7] text-center text-[#1d2430] px-1">{att.jamMasuk || '-'}</td>
+                                <td key={d + 'p'} className="border border-[#e6eef7] text-center text-[#1d2430] px-1">{att.jamPulang || '-'}</td>
+                                <td key={d + 'l'} className={`border border-[#e6eef7] text-center px-1 ${late > 0 ? 'text-red-600 font-semibold' : 'text-[#7a8190]'}`}>{late}</td>
                               </>
                             );
                           })}
