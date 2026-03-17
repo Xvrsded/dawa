@@ -553,7 +553,7 @@ export default function Navigation() {
               {/* Refresh Button */}
               <button
                 onClick={handleRefresh}
-                className="hidden md:flex p-2 hover:bg-white/10 rounded-lg transition-colors cursor-pointer -mx-1"
+                className="flex p-2 hover:bg-white/10 rounded-lg transition-colors cursor-pointer -mx-1"
                 title="Refresh Page"
               >
                 <svg
