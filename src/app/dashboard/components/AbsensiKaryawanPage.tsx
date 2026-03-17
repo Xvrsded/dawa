@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import * as XLSX from 'xlsx';
+import * as XLSX from 'xlsx-js-style';
 import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
+
 
 type Attendance = {
   id: string;
   nama: string;
-  tanggal: string; // YYYY-MM-DD untuk filtering
-  timestamp: string; // DD/MM/YYYY, HH.MM.SS WIB untuk display
-  jamMasuk: string; // HH:mm
-  jamPulang: string; // HH:mm
+  tanggal: string;       // YYYY-MM-DD
+  timestamp: string;     // DD/MM/YYYY, HH.MM.SS WIB
+  jamMasuk: string;      // HH:mm
+  jamPulang: string;     // HH:mm
+  lateMins?: number;     // menit keterlambatan
   status: "Hadir" | "Izin" | "Sakit" | "Alfa";
   checkInPhoto?: string | null;
   checkOutPhoto?: string | null;
@@ -18,6 +20,7 @@ type Attendance = {
   outletId?: string;
   outletName?: string;
 };
+
 
 type OutletKeeper = {
   id: string;
@@ -40,8 +43,9 @@ export default function AbsensiKaryawanPage() {
   const [keepersLoading, setKeepersLoading] = useState(false);
   const [selectedKeeperIds, setSelectedKeeperIds] = useState<string[]>([]);
   const [outlets, setOutlets] = useState<
-    { id: string; name: string; gps_tolerance_meters?: number | null }[]
+    { id: string; name: string; gps_tolerance_meters?: number | null; schedule_in?: string; schedule_out?: string }[]
   >([]);
+
   const [selectedOutlet, setSelectedOutlet] = useState<string>("");
   const [rows, setRows] = useState<Attendance[]>([]);
   const [loading, setLoading] = useState(false);
@@ -121,6 +125,20 @@ export default function AbsensiKaryawanPage() {
                 : ((r.status || "Hadir") as Attendance["status"]),
             checkInPhoto: r.checkInPhoto || r.check_in_photo || null,
             checkOutPhoto: r.checkOutPhoto || r.check_out_photo || null,
+            lateMins: (() => {
+              // Hitung keterlambatan dari jam masuk vs jam buka standar 16:00
+              // Jika API sudah punya field lateMins/late_mins, pakai itu
+              if (typeof r.lateMins === 'number') return r.lateMins;
+              if (typeof r.late_mins === 'number') return r.late_mins;
+              // Hitung client-side
+              const jamStr = r.jamMasuk || r.jam_masuk || "";
+              if (!jamStr) return 0;
+              const [hh, mm] = jamStr.split(':').map(Number);
+              if (isNaN(hh) || isNaN(mm)) return 0;
+              const masukTotal  = hh * 60 + mm;  // dalam menit
+              const standardBuka = 16 * 60;       // 16:00 = 960 menit
+              return masukTotal > standardBuka ? masukTotal - standardBuka : 0;
+            })(),
           }));
           setRows(mapped);
         } catch (e: any) {
@@ -178,6 +196,17 @@ export default function AbsensiKaryawanPage() {
                     : ((r.status || "Hadir") as Attendance["status"]),
           checkInPhoto: r.checkInPhoto || r.check_in_photo || null,
           checkOutPhoto: r.checkOutPhoto || r.check_out_photo || null,
+          lateMins: (() => {
+            if (typeof r.lateMins === 'number') return r.lateMins;
+            if (typeof r.late_mins === 'number') return r.late_mins;
+            const jamStr = r.jamMasuk || r.jam_masuk || "";
+            if (!jamStr) return 0;
+            const [hh, mm] = jamStr.split(':').map(Number);
+            if (isNaN(hh) || isNaN(mm)) return 0;
+            const masukTotal  = hh * 60 + mm;
+            const standardBuka = 16 * 60; // 16:00
+            return masukTotal > standardBuka ? masukTotal - standardBuka : 0;
+          })(),
         }));
         setRows(mapped);
       } catch (e: any) {
@@ -351,6 +380,73 @@ export default function AbsensiKaryawanPage() {
     });
   }, [filtered]);
 
+  // ── Map outletId → menit schedule_in dari field API outlet (schedule_in: "16:00:00")
+  const outletScheduleMap = useMemo(() => {
+    const map = new Map<string, number>(); // outletId → menit sejak tengah malam
+    outlets.forEach(o => {
+      if (!o.schedule_in) return;
+      const parts = o.schedule_in.split(':').map(Number); // "16:00:00" → [16, 0, 0]
+      if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        map.set(o.id, parts[0] * 60 + parts[1]);
+      }
+    });
+    return map;
+  }, [outlets]);
+
+  // ── filteredEnriched: filtered + lateMins dihitung ulang berdasarkan jadwal outlet
+  const filteredEnriched = useMemo(() =>
+    filtered.map(att => {
+      const jamStr = att.jamMasuk;
+      let lateMins = 0;
+      if (jamStr) {
+        const [hh, mm] = jamStr.split(':').map(Number);
+        if (!isNaN(hh) && !isNaN(mm)) {
+          const masukTotal   = hh * 60 + mm;
+          // Pakai schedule_in outlet, fallback 16:00 jika outlet tidak ditemukan
+          const scheduleMins = att.outletId
+            ? (outletScheduleMap.get(att.outletId) ?? 16 * 60)
+            : 16 * 60;
+          lateMins = masukTotal > scheduleMins ? masukTotal - scheduleMins : 0;
+        }
+      }
+      return { ...att, lateMins };
+    }),
+  [filtered, outletScheduleMap]);
+
+  // ── Rekap Horizontal: per karyawan × per tanggal
+  const rekapHorizontal = useMemo(() => {
+    const dateSet = new Set<string>();
+    filteredEnriched.forEach(r => { if (r.tanggal) dateSet.add(r.tanggal); });
+    const dates = Array.from(dateSet).sort();
+
+    type EmpKey = { outletId: string; outletName: string; nama: string; keeperId: string };
+    const empMap = new Map<string, EmpKey>();
+    filteredEnriched.forEach(r => {
+      const key = `${r.outletId || ''}::${r.outletKeeperId || r.nama}`;
+      if (!empMap.has(key)) {
+        empMap.set(key, {
+          outletId: r.outletId || '',
+          outletName: r.outletName || '-',
+          nama: r.nama || '-',
+          keeperId: r.outletKeeperId || '',
+        });
+      }
+    });
+
+    const lookup = new Map<string, Attendance & { lateMins: number }>();
+    filteredEnriched.forEach(r => {
+      const empKey = `${r.outletId || ''}::${r.outletKeeperId || r.nama}`;
+      lookup.set(`${empKey}::${r.tanggal}`, r);
+    });
+
+    const emps = Array.from(empMap.values()).sort((a, b) => {
+      const oc = a.outletName.localeCompare(b.outletName);
+      return oc !== 0 ? oc : a.nama.localeCompare(b.nama);
+    });
+
+    return { dates, emps, lookup, empMap };
+  }, [filteredEnriched]);
+
   const keeperFiltered = useMemo(() => {
     const s = keeperSearch.trim().toLowerCase();
     if (!s) return keepers;
@@ -422,90 +518,219 @@ export default function AbsensiKaryawanPage() {
         <button
           onClick={() => {
             try {
-              // Prepare data for Excel export (exclude photo columns)
-              const exportData = filtered.map(row => ({
-                'Tanggal': row.timestamp,
-                'Outlet': row.outletName || '-',
-                'Nama': row.nama,
-                'Jam Masuk': row.jamMasuk || '-',
-                'Jam Pulang': row.jamPulang || '-',
-                'Status': row.status
-              }));
+              const { dates, emps, lookup } = rekapHorizontal;
 
-              const rekapMap = new Map<string, { Nama: string; Total: number }>();
-              for (const row of filtered) {
-                const st = String(row.status || "").trim().toLowerCase();
-                if (st !== "hadir") continue;
-                const key = row.nama || '-';
-                const prev = rekapMap.get(key) || { Nama: key, Total: 0 };
-                prev.Total += 1;
-                rekapMap.set(key, prev);
+              // ── STYLE HELPERS ──────────────────────────────────────────────
+              const BRAND  = "FF1283E3";
+              const WHITE  = "FFFFFFFF";
+              const GRAY   = "FFB0B8C4"; // teks header abu
+              const CELL_EMPTY_BG = "FFD9D9D9"; // abu = belum diisi
+              const CELL_HADIR_BG = WHITE;
+              const DARK   = "FF1A2235";
+              const BORDER  = "FFD0D5E0";
+
+              const thinB = {
+                top:    { style: "thin", color: { rgb: BORDER } },
+                bottom: { style: "thin", color: { rgb: BORDER } },
+                left:   { style: "thin", color: { rgb: BORDER } },
+                right:  { style: "thin", color: { rgb: BORDER } },
+              };
+
+              const cellStyle = (opts: {
+                bold?: boolean; sz?: number; color?: string; bg?: string;
+                align?: "left"|"center"|"right"; valign?: string;
+                wrap?: boolean; border?: boolean; italic?: boolean;
+              }) => ({
+                font:  { bold: opts.bold ?? false, sz: opts.sz ?? 9, color: { rgb: opts.color ?? DARK }, italic: opts.italic ?? false, name: "Calibri" },
+                fill:  opts.bg ? { fgColor: { rgb: opts.bg }, patternType: "solid" } : { patternType: "none" },
+                alignment: { horizontal: opts.align ?? "center", vertical: opts.valign ?? "center", wrapText: opts.wrap ?? false },
+                border: opts.border !== false ? thinB : {},
+              });
+
+              const mkCell = (v: any, s: any) => ({ v, s, t: typeof v === "number" ? "n" : "s" });
+
+              // ── WORKSHEET SETUP ────────────────────────────────────────────
+              //  Row 0 : Title (merged)
+              //  Row 1 : [empty] [empty] [NAMA] [day1 merged 3 cols] [day2 merged 3 cols] ...
+              //  Row 2 : [NO.] [OUTLET] [NAMA] per day: [Jam Masuk] [Jam Keluar] [Menit Terlambat]
+              //  Row 3+ : data
+              const FIXED = 3; // NO., OUTLET, NAMA
+              const DAY_COLS = 3; // Jam Masuk, Jam Keluar, Menit Keterlambatan
+              const TOTAL_COLS = FIXED + dates.length * DAY_COLS;
+              const ws: any = {};
+
+              // Detect apakah lintas bulan
+              const firstDateObj = dates[0] ? new Date(dates[0]) : new Date();
+              const lastDateObj  = dates[dates.length - 1] ? new Date(dates[dates.length - 1]) : firstDateObj;
+              const isMultiMonth = firstDateObj.getMonth() !== lastDateObj.getMonth()
+                                || firstDateObj.getFullYear() !== lastDateObj.getFullYear();
+
+              // Format label judul
+              const fmtMonthYear = (d: Date) => d.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+              const fmtShort     = (d: Date) => d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+              const titleLabel = isMultiMonth
+                ? `${fmtShort(firstDateObj)} s/d ${fmtShort(lastDateObj)}`
+                : fmtMonthYear(firstDateObj);
+
+              // Row 0: Title
+              ws[XLSX.utils.encode_cell({ r: 0, c: 0 })] = mkCell(
+                `REKAP ABSENSI KARYAWAN — ${titleLabel.toUpperCase()}`,
+                cellStyle({ bold: true, sz: 13, color: WHITE, bg: BRAND, align: "center" })
+              );
+
+              // Row 1: Fixed headers + day number headers (merged per 3 sub-cols)
+              ws[XLSX.utils.encode_cell({ r: 1, c: 0 })] = mkCell("NO.",    cellStyle({ bold: true, sz: 9, bg: "FFF0F4FA", align: "center" }));
+              ws[XLSX.utils.encode_cell({ r: 1, c: 1 })] = mkCell("OUTLET", cellStyle({ bold: true, sz: 9, bg: "FFF0F4FA", align: "center" }));
+              ws[XLSX.utils.encode_cell({ r: 1, c: 2 })] = mkCell("NAMA",   cellStyle({ bold: true, sz: 9, bg: "FFF0F4FA", align: "center" }));
+
+              if (!ws['!merges']) ws['!merges'] = [];
+              // Merge title
+              ws['!merges'].push({ s: { r: 0, c: 0 }, e: { r: 0, c: TOTAL_COLS - 1 } });
+              // Merge NO./OUTLET/NAMA vertically (rows 1–2)
+              ws['!merges'].push({ s: { r: 1, c: 0 }, e: { r: 2, c: 0 } });
+              ws['!merges'].push({ s: { r: 1, c: 1 }, e: { r: 2, c: 1 } });
+              ws['!merges'].push({ s: { r: 1, c: 2 }, e: { r: 2, c: 2 } });
+
+              dates.forEach((dateStr, di) => {
+                const [, mm, dd] = dateStr.split('-');
+                const dayNum  = parseInt(dd, 10);
+                // Tampilkan "DD/MM" jika lintas bulan, cukup "DD" jika same month
+                const dayLabel = isMultiMonth ? `${dd}/${mm}` : dayNum;
+                const startCol = FIXED + di * DAY_COLS;
+                // Merge day header across 3 sub-cols
+                ws['!merges'].push({ s: { r: 1, c: startCol }, e: { r: 1, c: startCol + DAY_COLS - 1 } });
+                ws[XLSX.utils.encode_cell({ r: 1, c: startCol })] = mkCell(
+                  dayLabel,
+                  cellStyle({ bold: true, sz: 9, color: WHITE, bg: BRAND, align: "center" })
+                );
+
+                // Row 2: sub-headers per hari
+                const subHeaders = ["Jam Masuk", "Jam Keluar", "Mnt Terlambat"];
+                subHeaders.forEach((h, si) => {
+                  ws[XLSX.utils.encode_cell({ r: 2, c: startCol + si })] = mkCell(
+                    h, cellStyle({ bold: true, sz: 8, bg: "FFF0F4FA", align: "center", wrap: true })
+                  );
+                });
+              });
+
+              // ── DATA ROWS ─────────────────────────────────────────────────
+              // Group by outlet for NO. column
+              let empNo = 0;
+              let prevOutletId = "";
+              let outletStartRow = 3;
+              const outletMergeRanges: { r1: number; r2: number }[] = [];
+
+              emps.forEach((emp, ei) => {
+                const dataRow = 3 + ei;
+                const empKey = `${emp.outletId}::${emp.keeperId || emp.nama}`;
+                const isNewOutlet = emp.outletId !== prevOutletId;
+
+                if (isNewOutlet) {
+                  empNo++;
+                  if (ei > 0) outletMergeRanges.push({ r1: outletStartRow, r2: dataRow - 1 });
+                  outletStartRow = dataRow;
+                  prevOutletId = emp.outletId;
+                }
+
+                // NO.
+                ws[XLSX.utils.encode_cell({ r: dataRow, c: 0 })] = mkCell(
+                  empNo, cellStyle({ sz: 9, align: "center" })
+                );
+                // OUTLET
+                ws[XLSX.utils.encode_cell({ r: dataRow, c: 1 })] = mkCell(
+                  emp.outletName, cellStyle({ sz: 9, align: "left", bold: true })
+                );
+                // NAMA
+                ws[XLSX.utils.encode_cell({ r: dataRow, c: 2 })] = mkCell(
+                  emp.nama, cellStyle({ sz: 9, align: "left" })
+                );
+
+                // Per hari
+                dates.forEach((dateStr, di) => {
+                  const startCol = FIXED + di * DAY_COLS;
+                  const att = lookup.get(`${empKey}::${dateStr}`);
+
+                  if (!att) {
+                    // Kosong = abu (belum diisi)
+                    for (let si = 0; si < DAY_COLS; si++) {
+                      ws[XLSX.utils.encode_cell({ r: dataRow, c: startCol + si })] = mkCell(
+                        "", cellStyle({ bg: CELL_EMPTY_BG, align: "center", sz: 8 })
+                      );
+                    }
+                  } else {
+                    const late = typeof att.lateMins === 'number' ? att.lateMins : 0;
+                    const vals = [att.jamMasuk || "-", att.jamPulang || "-", late];
+                    vals.forEach((v, si) => {
+                      ws[XLSX.utils.encode_cell({ r: dataRow, c: startCol + si })] = {
+                        v,
+                        s: cellStyle({ bg: CELL_HADIR_BG, align: "center", sz: 8,
+                          color: si === 2 && Number(v) > 0 ? "FFD32F2F" : DARK }),
+                        t: typeof v === "number" ? "n" : "s",
+                      };
+                    });
+                  }
+                });
+              });
+
+              // Finish last outlet merge group
+              if (emps.length > 0) outletMergeRanges.push({ r1: outletStartRow, r2: 3 + emps.length - 1 });
+
+              // Apply outlet NO. merge
+              // (we only merge NO. col, outlet name stays per-row but no.s repeat per outlet so merge NO. col)
+              // Actually NO. should be merged vertically per outlet group
+              // We re-track: rebuild no. & outlet cells with merge
+              {
+                let no = 0;
+                let prevOid = "";
+                let groupStart = 3;
+                emps.forEach((emp, ei) => {
+                  const dataRow = 3 + ei;
+                  if (emp.outletId !== prevOid) {
+                    if (ei > 0 && groupStart < dataRow) {
+                      ws['!merges'].push({ s: { r: groupStart, c: 0 }, e: { r: dataRow - 1, c: 0 } });
+                    }
+                    no++;
+                    groupStart = dataRow;
+                    prevOid = emp.outletId;
+                  }
+                  ws[XLSX.utils.encode_cell({ r: dataRow, c: 0 })] = mkCell(
+                    no, cellStyle({ sz: 9, align: "center" })
+                  );
+                });
+                // Last group
+                ws['!merges'].push({ s: { r: groupStart, c: 0 }, e: { r: 3 + emps.length - 1, c: 0 } });
               }
-              const rekapData = Array.from(rekapMap.values()).sort((a, b) => a.Nama.localeCompare(b.Nama));
 
-              // Create worksheet
-              const ws = XLSX.utils.json_to_sheet(exportData);
-              const periodeText = `Periode: ${range.start || 'Semua'} s/d ${range.end || 'Semua'}`;
-              const rekapAoa: any[][] = [
-                [periodeText, ""],
-                ["", ""],
-                ["Nama", "Total Absensi"],
-                ...rekapData.map((r) => [r.Nama, r.Total]),
+              // ── SHEET METADATA ─────────────────────────────────────────────
+              const lastRow = 2 + emps.length;
+              ws['!ref'] = XLSX.utils.encode_range({ r: 0, c: 0 }, { r: lastRow, c: TOTAL_COLS - 1 });
+
+              // Column widths
+              ws['!cols'] = [
+                { wch: 5  }, // NO.
+                { wch: 22 }, // OUTLET
+                { wch: 22 }, // NAMA
+                ...dates.flatMap(() => [{ wch: 10 }, { wch: 10 }, { wch: 10 }]),
               ];
-              const wsRekap = XLSX.utils.aoa_to_sheet(rekapAoa);
-              (wsRekap as any)['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
-              (wsRekap as any)['!cols'] = [{ wch: 35 }, { wch: 16 }];
 
-              // Set column widths for better readability
-              const colWidths = [
-                { wch: 15 }, // Tanggal
-                { wch: 25 }, // Outlet
-                { wch: 30 }, // Nama
-                { wch: 15 }, // Jam Masuk
-                { wch: 15 }, // Jam Pulang
-                { wch: 12 }, // Status
+              // Row heights
+              ws['!rows'] = [
+                { hpt: 24 }, // title
+                { hpt: 20 }, // day header
+                { hpt: 28 }, // sub-header (wrap)
+                ...emps.map(() => ({ hpt: 18 })),
               ];
-              ws['!cols'] = colWidths;
 
-              // Apply text center alignment - simpler approach
-              const excelRange = XLSX.utils.decode_range(ws['!ref'] || 'A1');
-              for (let R = excelRange.s.r; R <= excelRange.e.r; ++R) {
-                // Skip header row (R = 0)
-                if (R === 0) continue;
-                
-                // Timestamp (Column A - index 0)
-                const cellTimestamp = ws[XLSX.utils.encode_cell({ r: R, c: 0 })];
-                if (cellTimestamp && !cellTimestamp.s) {
-                  cellTimestamp.s = { alignment: { horizontal: 'center' } };
-                }
+              // Freeze pane: freeze 3 header rows + 3 fixed cols (NO, OUTLET, NAMA)
+              ws['!freeze'] = { xSplit: 3, ySplit: 3 };
 
-                // Jam Masuk (Column D - index 3)
-                const cellJamMasuk = ws[XLSX.utils.encode_cell({ r: R, c: 3 })];
-                if (cellJamMasuk && !cellJamMasuk.s) {
-                  cellJamMasuk.s = { alignment: { horizontal: 'center' } };
-                }
-
-                // Jam Pulang (Column E - index 4)
-                const cellJamPulang = ws[XLSX.utils.encode_cell({ r: R, c: 4 })];
-                if (cellJamPulang && !cellJamPulang.s) {
-                  cellJamPulang.s = { alignment: { horizontal: 'center' } };
-                }
-
-                // Status (Column F - index 5)
-                const cellStatus = ws[XLSX.utils.encode_cell({ r: R, c: 5 })];
-                if (cellStatus && !cellStatus.s) {
-                  cellStatus.s = { alignment: { horizontal: 'center' } };
-                }
-              }
-
-              // Create workbook
+              // ── BUILD WORKBOOK ─────────────────────────────────────────────
               const wb = XLSX.utils.book_new();
-              XLSX.utils.book_append_sheet(wb, ws, 'Absensi Karyawan');
-              XLSX.utils.book_append_sheet(wb, wsRekap, 'Rekap');
+              XLSX.utils.book_append_sheet(wb, ws, 'Rekap Absensi');
 
-              // Generate Excel file
               const dateRange = `${range.start || 'all'}_to_${range.end || 'all'}`;
-              XLSX.writeFile(wb, `Absensi_Karyawan_${dateRange}.xlsx`);
+
+              XLSX.writeFile(wb, `Rekap_Absensi_${dateRange}.xlsx`);
             } catch (error) {
               console.error('Error exporting to Excel:', error);
               setError('Gagal mengekspor data ke Excel');
@@ -516,6 +741,7 @@ export default function AbsensiKaryawanPage() {
         >
           Export ke Excel
         </button>
+
         <button
           onClick={openGpsToleranceModal}
           className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
@@ -589,26 +815,27 @@ export default function AbsensiKaryawanPage() {
                 <th className="text-left px-4 py-2 border-b">Jam Pulang (24h)</th>
                 <th className="text-left px-4 py-2 border-b">Foto Masuk</th>
                 <th className="text-left px-4 py-2 border-b">Foto Pulang</th>
+                <th className="text-left px-4 py-2 border-b">Terlambat (Mnt)</th>
                 <th className="text-left px-4 py-2 border-b">Status</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
+                  <td colSpan={10} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-6 text-center text-red-600">{error}</td>
+                  <td colSpan={10} className="px-4 py-6 text-center text-red-600">{error}</td>
                 </tr>
-              ) : filtered.length === 0 ? (
+              ) : filteredEnriched.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-6 text-center text-[#7a8190]">
+                  <td colSpan={10} className="px-4 py-6 text-center text-[#7a8190]">
                     Tidak ada data
                   </td>
                 </tr>
               ) : (
-                filtered.map((row) => (
+                filteredEnriched.map((row) => (
                   <tr key={row.id} className="hover:bg-[#fafcff]">
                     <td className="text-center px-4 py-2 border-b">
                       <input
@@ -667,6 +894,9 @@ export default function AbsensiKaryawanPage() {
                         "-"
                       )}
                     </td>
+                    <td className={`px-4 py-2 border-b font-medium ${row.lateMins && row.lateMins > 0 ? 'text-red-600' : 'text-gray-500'}`}>
+                      {row.lateMins || 0}
+                    </td>
                     <td className="px-4 py-2 border-b">{row.status}</td>
                   </tr>
                 ))
@@ -677,49 +907,103 @@ export default function AbsensiKaryawanPage() {
       ) : (
         <div
           key="tab-rekap"
-          className="bg-white rounded-lg border border-[#e6eef7] overflow-auto"
+          className="bg-white rounded-lg border border-[#e6eef7] overflow-auto max-h-[75vh]"
         >
-          <div className="px-4 py-3 border-b border-[#e6eef7] text-sm text-[#1d2430]">
-            <span className="font-medium">Total Kehadiran Semua Karyawan:</span>{" "}
-            {rekapRows.length}
+          <div className="px-4 py-3 border-b border-[#e6eef7] text-sm text-[#1d2430] flex items-center gap-4">
+            <span className="font-medium">Total Karyawan: <span className="text-[#1283e3]">{rekapHorizontal.emps.length}</span></span>
+            <span className="font-medium">Total Hari: <span className="text-[#1283e3]">{rekapHorizontal.dates.length}</span></span>
+            <span className="text-[#7a8190] text-xs">
+              <span className="inline-block w-3 h-3 rounded-sm bg-gray-300 mr-1 align-middle" />
+              = belum ada data absen (akan diisi manual HR)
+            </span>
           </div>
-          <table key="rekap-table" className="min-w-[520px] w-full text-sm">
-            <thead>
-              <tr className="bg-[#f6f7f9] text-[#1d2430]">
-                <th className="text-left px-4 py-2 border-b w-16">No</th>
-                <th className="text-left px-4 py-2 border-b">Outlet</th>
-                <th className="text-left px-4 py-2 border-b">Nama</th>
-                <th className="text-left px-4 py-2 border-b">Total Kehadiran</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
+
+          {/* Horizontal rekap table */}
+          <div className="overflow-auto">
+            <table className="text-[11px] border-collapse" style={{ minWidth: `${3 * 120 + rekapHorizontal.dates.length * 3 * 70}px` }}>
+              <thead className="sticky top-0 z-20">
+                {/* Row 1: tanggal headers */}
                 <tr>
-                  <td colSpan={4} className="px-4 py-6 text-center text-[#7a8190]">Memuat...</td>
+                  <th className="sticky left-0 z-30 bg-[#1283e3] text-white px-2 py-1 border border-[#0e6cc4] text-center w-10" rowSpan={2}>NO.</th>
+                  <th className="sticky left-10 z-30 bg-[#1283e3] text-white px-3 py-1 border border-[#0e6cc4] text-center min-w-[120px]" rowSpan={2}>OUTLET</th>
+                  <th className="sticky left-[130px] z-30 bg-[#1283e3] text-white px-3 py-1 border border-[#0e6cc4] text-center min-w-[120px]" rowSpan={2}>NAMA</th>
+                  {(() => {
+                    const firstD = rekapHorizontal.dates[0];
+                    const lastD  = rekapHorizontal.dates[rekapHorizontal.dates.length - 1];
+                    const isMulti = firstD && lastD && (
+                      new Date(firstD).getMonth() !== new Date(lastD).getMonth() ||
+                      new Date(firstD).getFullYear() !== new Date(lastD).getFullYear()
+                    );
+                    return rekapHorizontal.dates.map((d) => {
+                      const [, mm, dd] = d.split('-');
+                      const label = isMulti ? `${dd}/${mm}` : parseInt(dd, 10);
+                      return (
+                        <th key={d} colSpan={3} className="bg-[#1283e3] text-white px-1 py-1 border border-[#0e6cc4] text-center font-bold text-[10px]">
+                          {label}
+                        </th>
+                      );
+                    });
+                  })()}
                 </tr>
-              ) : error ? (
+                {/* Row 2: sub-headers */}
                 <tr>
-                  <td colSpan={4} className="px-4 py-6 text-center text-red-600">{error}</td>
+                  {rekapHorizontal.dates.map((d) => (
+                    <>
+                      <th key={d + '-masuk'}  className="bg-[#e8f4fd] text-[#1283e3] px-1 py-1 border border-[#d0dde8] text-center min-w-[60px] font-medium">Masuk</th>
+                      <th key={d + '-pulang'} className="bg-[#e8f4fd] text-[#1283e3] px-1 py-1 border border-[#d0dde8] text-center min-w-[60px] font-medium">Pulang</th>
+                      <th key={d + '-late'}   className="bg-[#e8f4fd] text-[#7a8190] px-1 py-1 border border-[#d0dde8] text-center min-w-[55px] font-medium">Mnt</th>
+                    </>
+                  ))}
                 </tr>
-              ) : rekapRows.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-4 py-6 text-center text-[#7a8190]">
-                    Tidak ada data
-                  </td>
-                </tr>
-              ) : (
-                rekapRows.map((r, idx) => (
-                  <tr key={`${r.outlet}__${r.nama}`} className="hover:bg-[#fafcff]">
-                    <td className="px-4 py-2 border-b">{idx + 1}</td>
-                    <td className="px-4 py-2 border-b">{r.outlet}</td>
-                    <td className="px-4 py-2 border-b">{r.nama}</td>
-                    <td className="px-4 py-2 border-b">{r.total}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan={3 + rekapHorizontal.dates.length * 3} className="text-center py-8 text-[#7a8190]">Memuat...</td></tr>
+                ) : rekapHorizontal.emps.length === 0 ? (
+                  <tr><td colSpan={3 + rekapHorizontal.dates.length * 3} className="text-center py-8 text-[#7a8190]">Tidak ada data</td></tr>
+                ) : (
+                  (() => {
+                    let no = 0;
+                    let prevOid = "";
+                    return rekapHorizontal.emps.map((emp, ei) => {
+                      const empKey = `${emp.outletId}::${emp.keeperId || emp.nama}`;
+                      const isNewOutlet = emp.outletId !== prevOid;
+                      if (isNewOutlet) { no++; prevOid = emp.outletId; }
+                      return (
+                        <tr key={empKey} className="hover:bg-[#f0f8ff]">
+                          <td className="sticky left-0 bg-white border border-[#e6eef7] text-center font-semibold text-[#1283e3] px-1">{no}</td>
+                          <td className="sticky left-10 bg-white border border-[#e6eef7] px-2 font-medium text-[#1d2430] min-w-[120px]">{emp.outletName}</td>
+                          <td className="sticky left-[130px] bg-white border border-[#e6eef7] px-2 text-[#1d2430] min-w-[120px]">{emp.nama}</td>
+                          {rekapHorizontal.dates.map((d) => {
+                            const att = rekapHorizontal.lookup.get(`${empKey}::${d}`);
+                            if (!att) {
+                              return (
+                                <>
+                                  <td key={d+'m'} className="border border-[#e6eef7] bg-gray-200 text-center"> </td>
+                                  <td key={d+'p'} className="border border-[#e6eef7] bg-gray-200 text-center"> </td>
+                                  <td key={d+'l'} className="border border-[#e6eef7] bg-gray-200 text-center"> </td>
+                                </>
+                              );
+                            }
+                            const late = att.lateMins ?? 0;
+                            return (
+                              <>
+                                <td key={d+'m'} className="border border-[#e6eef7] text-center text-[#1d2430] px-1">{att.jamMasuk || '-'}</td>
+                                <td key={d+'p'} className="border border-[#e6eef7] text-center text-[#1d2430] px-1">{att.jamPulang || '-'}</td>
+                                <td key={d+'l'} className={`border border-[#e6eef7] text-center px-1 ${late > 0 ? 'text-red-600 font-semibold' : 'text-[#7a8190]'}`}>{late}</td>
+                              </>
+                            );
+                          })}
+                        </tr>
+                      );
+                    });
+                  })()
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
+
       )}
 
 

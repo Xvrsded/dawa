@@ -89,7 +89,7 @@ export default function AbsensiPage() {
 
   // Outlet info for the logged-in user
   const [outlet, setOutlet] = useState<OutletInfo>(null);
-  const [loadingOutlet, setLoadingOutlet] = useState(false);
+  const [loadingOutlet, setLoadingOutlet] = useState(true); // true = loading saat init, hindari race condition
   const [outletError, setOutletError] = useState<string | null>(null);
 
   // Current location
@@ -498,7 +498,12 @@ export default function AbsensiPage() {
   };
 
   // Get today's attendance record berdasarkan window hari absensi per user & outlet
+  // PENTING: outlet harus ada di deps agar windowStart dihitung ulang
+  // ketika data outlet selesai di-fetch (bukan pakai fallback midnight yang salah)
   const today = useMemo(() => {
+    // Selama outlet belum selesai loading, jangan hitung apa-apa
+    // untuk menghindari false-positive "belum absen"
+    if (loadingOutlet) return null;
     const now = new Date();
     const windowStart = getAttendanceWindowStart(now).getTime();
 
@@ -512,7 +517,6 @@ export default function AbsensiPage() {
     });
     if (open) return open;
 
-
     const candidates = records.filter((r) => {
       if (!r.check_in_time) return false;
       const d = getJakartaDate(r.check_in_time);
@@ -524,7 +528,8 @@ export default function AbsensiPage() {
 
     // Records already ordered DESC by created_at from API, so first is latest
     return candidates[0] || null;
-  }, [records]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [records, outlet, loadingOutlet]);
 
   // Set check-in note from today's record
   useEffect(() => {
