@@ -56,7 +56,7 @@ export default function DynamicLaporanPage() {
   const [warningPlaceholder, setWarningPlaceholder] = useState<string>("");
   const [warningType, setWarningType] = useState<"urgent" | "upcoming" | "completed">("upcoming");
   const [nextSODate, setNextSODate] = useState<string>("");
-  const [currentSOPeriod, setCurrentSOPeriod] = useState<{ start: string; end: string } | null>(null);
+  const [currentSOPeriod, setCurrentSOPeriod] = useState<{ start: string; end: string; ids: string[] } | null>(null);
   const [hasReportToday, setHasReportToday] = useState(false);
   const [isSOTimeValid, setIsSOTimeValid] = useState(false);
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
@@ -159,10 +159,18 @@ export default function DynamicLaporanPage() {
       const currentPeriod = findCurrentSOPeriod(soDates, today);
       setCurrentSOPeriod(currentPeriod);
 
-      // 4. Cek apakah sudah laporan di hari ini (API sudah difilter berdasarkan SO type)
+      // 4. Cek apakah sudah laporan dalam periode ini (mingguan/bulanan/harian)
       const hasReportedToday = resultsData.data?.some((result: any) => {
-        // Normalisasi tanggal dari database (bisa berupa datetime) ke date format
+        // Cek berdasarkan ID (paling akurat)
+        if (currentPeriod && currentPeriod.ids.includes(result.stock_opname_date_id)) {
+          return true;
+        }
+
+        // Fallback: cek berdasarkan range tanggal (jika ID tidak cocok/kosong)
         const resultDate = new Date(result.opname_date).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+        if (currentPeriod) {
+          return isDateInRange(resultDate, currentPeriod.start, currentPeriod.end);
+        }
         return resultDate === today;
       }) || false;
       setHasReportToday(hasReportedToday);
@@ -185,7 +193,7 @@ export default function DynamicLaporanPage() {
           // Sudah laporan
           const nextPeriod = findNextSOPeriod(soDates, today);
           const nextDate = nextPeriod ? formatDateIndonesian(nextPeriod.start) : '';
-          setWarningPlaceholder(`Anda sudah Laporan pada tanggal ini, Tunggu di laporan berikutnya pada tanggal ${nextDate}`);
+          setWarningPlaceholder(`Anda sudah melakukan laporan Stock Opname untuk periode ini, Tunggu di laporan berikutnya pada tanggal ${nextDate}`);
           setWarningType('completed');
           setNextSODate(nextPeriod?.start || '');
         } else {
@@ -234,34 +242,23 @@ export default function DynamicLaporanPage() {
     // Cari tanggal yang cocok dengan hari ini atau tolerance yang mencakup hari ini
     for (const date of soDates) {
       if (!date.is_tolerance) {
-        // Cek apakah hari ini adalah tanggal utama
-        if (date.date === today) {
-          // Cari tolerance yang terkait
-          const toleranceDates = soDates.filter((d: any) => d.related_to === date.date);
-
-          // Buat range dari tanggal utama sampai tolerance terakhir
-          const allDates = [date.date, ...toleranceDates.map((t: any) => t.date)];
-          const startDate = Math.min(...allDates.map((d: any) => new Date(d).getTime()));
-          const endDate = Math.max(...allDates.map((d: any) => new Date(d).getTime()));
-
-          return {
-            start: new Date(startDate).toISOString().split('T')[0],
-            end: new Date(endDate).toISOString().split('T')[0]
-          };
-        }
-
-        // Cek apakah hari ini adalah tolerance dari tanggal utama
+        // Kumpulkan semua tanggal dalam satu periode (utama + tolerance)
         const toleranceDates = soDates.filter((d: any) => d.related_to === date.date);
+        const allPeriodDates = [date, ...toleranceDates];
 
-        if (toleranceDates.some((t: any) => t.date === today)) {
-          // Hari ini adalah tolerance, buat range dari tanggal utama sampai tolerance terakhir
-          const allDates = [date.date, ...toleranceDates.map((t: any) => t.date)];
-          const startDate = Math.min(...allDates.map((d: any) => new Date(d).getTime()));
-          const endDate = Math.max(...allDates.map((d: any) => new Date(d).getTime()));
+        // Cek apakah hari ini bagian dari periode ini
+        if (allPeriodDates.some((d: any) => d.date === today)) {
+          // Cari tanggal terkecil dan terbesar dalam periode ini
+          // Gunakan format YYYY-MM-DD langsung untuk menghindari shift timezone
+          const dateStrings = allPeriodDates.map(d => d.date).sort();
+          const startDate = dateStrings[0];
+          const endDate = dateStrings[dateStrings.length - 1];
+          const ids = allPeriodDates.map(d => d.id);
 
           return {
-            start: new Date(startDate).toISOString().split('T')[0],
-            end: new Date(endDate).toISOString().split('T')[0]
+            start: startDate,
+            end: endDate,
+            ids: ids
           };
         }
       }
@@ -279,13 +276,15 @@ export default function DynamicLaporanPage() {
     const nextMainDate = futureDates[0];
     const toleranceDates = soDates.filter(d => d.related_to === nextMainDate.date);
 
-    const allDates = [nextMainDate.date, ...toleranceDates.map(t => t.date)];
-    const startDate = Math.min(...allDates.map(d => new Date(d).getTime()));
-    const endDate = Math.max(...allDates.map(d => new Date(d).getTime()));
+    const allDates = [nextMainDate.date, ...toleranceDates.map(t => t.date)].sort();
+    const startDate = allDates[0];
+    const endDate = allDates[allDates.length - 1];
+    const ids = [nextMainDate.id, ...toleranceDates.map(t => t.id)];
 
     return {
-      start: new Date(startDate).toISOString().split('T')[0],
-      end: new Date(endDate).toISOString().split('T')[0]
+      start: startDate,
+      end: endDate,
+      ids: ids
     };
   };
 
