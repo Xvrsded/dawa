@@ -415,8 +415,7 @@ export default function AbsensiKaryawanPage() {
     const dateSet = new Set<string>();
     filteredEnriched.forEach(r => { if (r.tanggal) dateSet.add(r.tanggal); });
     const dates = Array.from(dateSet).sort();
-
-    type EmpKey = { outletId: string; outletName: string; nama: string; keeperId: string };
+    type EmpKey = { outletId: string; outletName: string; nama: string; keeperId: string; totalKerja: number; totalLembur: number; totalSakit: number; totalMutasi: number; totalLateMins: number };
     const empMap = new Map<string, EmpKey>();
     filteredEnriched.forEach(r => {
       const key = `${r.outletId || ''}::${r.outletKeeperId || r.nama}`;
@@ -426,7 +425,23 @@ export default function AbsensiKaryawanPage() {
           outletName: r.outletName || '-',
           nama: r.nama || '-',
           keeperId: r.outletKeeperId || '',
+          totalKerja: 0,
+          totalLembur: 0,
+          totalSakit: 0,
+          totalMutasi: 0,
+          totalLateMins: 0,
         });
+      }
+      // Tambahkan data kehadiran dan keterlambatan langsung saat grouping
+      const emp = empMap.get(key);
+      if (emp) {
+        const s = (r.status || "").toLowerCase();
+        if (s === "hadir") emp.totalKerja += 1;
+        else if (s === "sakit") emp.totalSakit += 1;
+        // Kita bisa asumsikan mutasi/lembur/libur dapat diisi sesuai kebutuhan bisnis kedepannya
+        // Misal jika 'izin' dianggap mutasi atau lembur bisa di logic disini.
+        
+        emp.totalLateMins += r.lateMins || 0;
       }
     });
 
@@ -579,14 +594,29 @@ export default function AbsensiKaryawanPage() {
               ws[XLSX.utils.encode_cell({ r: 1, c: 0 })] = mkCell("NO.", cellStyle({ bold: true, sz: 9, bg: "FFF0F4FA", align: "center" }));
               ws[XLSX.utils.encode_cell({ r: 1, c: 1 })] = mkCell("OUTLET", cellStyle({ bold: true, sz: 9, bg: "FFF0F4FA", align: "center" }));
               ws[XLSX.utils.encode_cell({ r: 1, c: 2 })] = mkCell("NAMA", cellStyle({ bold: true, sz: 9, bg: "FFF0F4FA", align: "center" }));
+              
+              // Tambahkan Header "TOTAL" di ujung kanan
+              const totalIndex = FIXED + dates.length * DAY_COLS;
+              ws[XLSX.utils.encode_cell({ r: 1, c: totalIndex })] = mkCell("TOTAL", cellStyle({ bold: true, sz: 9, align: "center" }));
+              
+              // Kolom : KERJA, LEMBUR (LIBUR), SAKIT, MUTASI, TERLAMBAT
+              ws[XLSX.utils.encode_cell({ r: 2, c: totalIndex })] = mkCell("KERJA", cellStyle({ bg: "FFFF00FF", bold: true, sz: 8, align: "center", color: WHITE })); // Magenta
+              ws[XLSX.utils.encode_cell({ r: 2, c: totalIndex + 1 })] = mkCell("LEMBUR", cellStyle({ bg: "FFFF0000", bold: true, sz: 8, align: "center", color: WHITE })); // Merah
+              ws[XLSX.utils.encode_cell({ r: 2, c: totalIndex + 2 })] = mkCell("SAKIT", cellStyle({ bg: "FFFFFF00", bold: true, sz: 8, align: "center" })); // Kuning
+              ws[XLSX.utils.encode_cell({ r: 2, c: totalIndex + 3 })] = mkCell("Mutasi", cellStyle({ bg: "FF00FFFF", bold: true, sz: 8, align: "center", color: DARK })); // Cyan
+              ws[XLSX.utils.encode_cell({ r: 2, c: totalIndex + 4 })] = mkCell("Terlambat (Mnt)", cellStyle({ bold: true, sz: 8, bg: "FFF0F4FA", align: "center", wrap: true }));
+
 
               if (!ws['!merges']) ws['!merges'] = [];
               // Merge title
-              ws['!merges'].push({ s: { r: 0, c: 0 }, e: { r: 0, c: TOTAL_COLS - 1 } });
+              ws['!merges'].push({ s: { r: 0, c: 0 }, e: { r: 0, c: TOTAL_COLS + 4 } });
               // Merge NO./OUTLET/NAMA vertically (rows 1–2)
+
               ws['!merges'].push({ s: { r: 1, c: 0 }, e: { r: 2, c: 0 } });
               ws['!merges'].push({ s: { r: 1, c: 1 }, e: { r: 2, c: 1 } });
               ws['!merges'].push({ s: { r: 1, c: 2 }, e: { r: 2, c: 2 } });
+              // Merge header "TOTAL" across 5 sub-cols
+              ws['!merges'].push({ s: { r: 1, c: totalIndex }, e: { r: 1, c: totalIndex + 4 } });
 
               dates.forEach((dateStr, di) => {
                 const [, mm, dd] = dateStr.split('-');
@@ -669,6 +699,44 @@ export default function AbsensiKaryawanPage() {
                     });
                   }
                 });
+
+                // Tulis kolom Total KERJA
+                ws[XLSX.utils.encode_cell({ r: dataRow, c: totalIndex })] = {
+                  v: emp.totalKerja,
+                  s: cellStyle({ bg: CELL_HADIR_BG, align: "center", sz: 9, bold: true }),
+                  t: "n",
+                };
+                
+                // Tulis kolom Total LEMBUR / LIBUR
+                ws[XLSX.utils.encode_cell({ r: dataRow, c: totalIndex + 1 })] = {
+                  v: emp.totalLembur,
+                  s: cellStyle({ bg: CELL_HADIR_BG, align: "center", sz: 9, bold: true }),
+                  t: "n",
+                };
+                
+                // Tulis kolom Total SAKIT
+                ws[XLSX.utils.encode_cell({ r: dataRow, c: totalIndex + 2 })] = {
+                  v: emp.totalSakit,
+                  s: cellStyle({ bg: CELL_HADIR_BG, align: "center", sz: 9, bold: true }),
+                  t: "n",
+                };
+                
+                // Tulis kolom Total MUTASI
+                ws[XLSX.utils.encode_cell({ r: dataRow, c: totalIndex + 3 })] = {
+                  v: emp.totalMutasi,
+                  s: cellStyle({ bg: CELL_HADIR_BG, align: "center", sz: 9, bold: true }),
+                  t: "n",
+                };
+                
+                // Tulis kolom Total Menit Terlambat
+                ws[XLSX.utils.encode_cell({ r: dataRow, c: totalIndex + 4 })] = {
+                  v: emp.totalLateMins,
+                  s: cellStyle({ 
+                    bg: CELL_HADIR_BG, align: "center", sz: 9, bold: true,
+                    color: emp.totalLateMins > 0 ? "FFD32F2F" : DARK 
+                  }),
+                  t: "n",
+                };
               });
 
               // Finish last outlet merge group
@@ -702,7 +770,7 @@ export default function AbsensiKaryawanPage() {
 
               // ── SHEET METADATA ─────────────────────────────────────────────
               const lastRow = 2 + emps.length;
-              ws['!ref'] = XLSX.utils.encode_range({ r: 0, c: 0 }, { r: lastRow, c: TOTAL_COLS - 1 });
+              ws['!ref'] = XLSX.utils.encode_range({ r: 0, c: 0 }, { r: lastRow, c: TOTAL_COLS + 4 });
 
               // Column widths
               ws['!cols'] = [
@@ -710,6 +778,11 @@ export default function AbsensiKaryawanPage() {
                 { wch: 22 }, // OUTLET
                 { wch: 22 }, // NAMA
                 ...dates.flatMap(() => [{ wch: 10 }, { wch: 10 }, { wch: 10 }]),
+                { wch: 10 }, // Total KERJA
+                { wch: 10 }, // Total LEMBUR
+                { wch: 10 }, // Total SAKIT
+                { wch: 10 }, // Total MUTASI
+                { wch: 12 }, // Total Terlambat
               ];
 
               // Row heights
