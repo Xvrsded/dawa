@@ -51,6 +51,23 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
   const [reportType, setReportType] = useState<"management" | "investor" | "warehouse">(
     mode === "warehouse" ? "warehouse" : "management"
   );
+
+  const debugEnabled =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('debug') === '1';
+
+  useEffect(() => {
+    if (!debugEnabled) return;
+    console.info('[LaporanLabaRugi][debug] enabled', {
+      href: typeof window !== 'undefined' ? window.location.href : '',
+      mode,
+      forcedWarehouseId,
+    });
+  }, [debugEnabled, mode, forcedWarehouseId]);
+
+  const now = new Date();
+  const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1);
   const [outletDropdownOpen, setOutletDropdownOpen] = useState(false);
   const [outletSearch, setOutletSearch] = useState("");
   const outletDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -75,6 +92,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
   const [isLoadingPenjualan, setIsLoadingPenjualan] = useState(false);
   const [isLoadingPembelian, setIsLoadingPembelian] = useState(false);
   const [isLoadingStokAwal, setIsLoadingStokAwal] = useState(false);
+  const [isLoadingStokAkhir, setIsLoadingStokAkhir] = useState(false);
   const [formData, setFormData] = useState({
     // Penjualan & COGS
     penjualan: "",
@@ -258,10 +276,19 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
 
 
   const handleOutletSelect = (outletId: string) => {
+    if (debugEnabled) {
+      console.info('[LaporanLabaRugi][debug] handleOutletSelect', {
+        outletId,
+        prevSelectedOutlet: selectedOutlet,
+      });
+    }
     if (!outletId) {
       setSelectedOutlet("");
       setSelectedStartDate("");
       setSelectedEndDate("");
+      setDataWarningMessage("");
+      setSelectedYear(now.getFullYear());
+      setSelectedMonth(now.getMonth() + 1);
       setDataWarningMessage("");
       setShowDataCheck(false);
       setDataComplete(false);
@@ -295,16 +322,18 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       stokAkhir: "",
     }));
 
-    const now = new Date();
-    const endDate = formatDate(now);
-    const startDateObj = new Date(now);
-    startDateObj.setDate(now.getDate() - 6);
-    const startDate = formatDate(startDateObj);
+    const next = getMonthDateRange(selectedYear, selectedMonth);
+    setSelectedStartDate(next.startDate);
+    setSelectedEndDate(next.endDate);
 
-    setSelectedStartDate(startDate);
-    setSelectedEndDate(endDate);
+    if (debugEnabled) {
+      console.info('[LaporanLabaRugi][debug] auto date range', {
+        startDate: next.startDate,
+        endDate: next.endDate,
+      });
+    }
 
-    checkDataKelengkapan(outletId, startDate, endDate);
+    checkDataKelengkapan(outletId, next.startDate, next.endDate);
   };
 
   const handleWarehouseSelect = (warehouseId: string) => {
@@ -328,10 +357,10 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       return;
     }
 
-    const now = new Date();
-    const endDate = formatDate(now);
-    const startDateObj = new Date(now);
-    startDateObj.setDate(now.getDate() - 6);
+    const n = new Date();
+    const endDate = formatDate(n);
+    const startDateObj = new Date(n);
+    startDateObj.setDate(n.getDate() - 6);
     const startDate = formatDate(startDateObj);
     setSelectedStartDate(startDate);
     setSelectedEndDate(endDate);
@@ -351,17 +380,14 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       // Saat form akan ditampilkan, ambil otomatis nilai penjualan bulan berjalan
       // Hanya untuk laporan management (berbasis outlet)
       if ((reportType === 'management' || reportType === 'investor') && selectedOutlet) {
-        const now = new Date();
-        const fallbackEnd = formatDate(now);
-        const fallbackStartObj = new Date(now);
-        fallbackStartObj.setDate(now.getDate() - 6);
-        const fallbackStart = formatDate(fallbackStartObj);
-        const start = selectedStartDate || fallbackStart;
-        const end = selectedEndDate || fallbackEnd;
+        const fallback = getMonthDateRange(selectedYear, selectedMonth);
+        const start = selectedStartDate || fallback.startDate;
+        const end = selectedEndDate || fallback.endDate;
 
         fetchPenjualanBulanIni(selectedOutlet, start, end);
         fetchPembelianBahanBakuBulanIni(selectedOutlet, start, end);
         fetchStokAwalDariStockOpnameBulanLalu(selectedOutlet);
+        fetchStokAkhirDariStockOpnameBulanIni(selectedOutlet, start, end);
       }
 
       if (reportType === 'warehouse' && selectedWarehouse) {
@@ -402,6 +428,97 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
     return `${year}-${month}-${day}`;
   };
 
+  const formatCurrencyIDR = (value: number) => {
+    const n = Number(value || 0);
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(Number.isFinite(n) ? n : 0);
+  };
+
+  const parseCurrencyToNumberString = (raw: string) => {
+    const s = String(raw || '');
+    const digits = s.replace(/[^0-9]/g, '');
+    return digits;
+  };
+
+  const formatCurrencyFromState = (raw: string) => {
+    if (raw === '') return '';
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return '';
+    return formatCurrencyIDR(n);
+  };
+
+  const fetchStokAkhirDariStockOpnameBulanIni = async (
+    outletId: string,
+    startDateOverride?: string,
+    endDateOverride?: string
+  ) => {
+    try {
+      setIsLoadingStokAkhir(true);
+      const now = new Date();
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+      const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+      const startDate = startDateOverride || formatDate(firstDay);
+      const endDate = endDateOverride || formatDate(lastDay);
+
+      const params = new URLSearchParams({
+        outlet_id: outletId,
+        start_date: startDate,
+        end_date: endDate,
+      });
+
+      const res = await fetch(`/api/stock-opname-closing-summary?${params.toString()}`);
+      if (!res.ok) {
+        console.error('Gagal mengambil stok akhir untuk laporan L/R, status:', res.status);
+        return;
+      }
+
+      const data = await res.json().catch(() => null);
+      const closingValue = Number(data?.data?.closing_value || 0);
+
+      setFormData(prev => ({
+        ...prev,
+        stokAkhir: closingValue.toString(),
+      }));
+    } catch (e) {
+      console.error('Error fetching monthly closing stock for profit & loss:', e);
+    } finally {
+      setIsLoadingStokAkhir(false);
+    }
+  };
+
+  const getMonthDateRange = (year: number, month1to12: number) => {
+    const y = Number(year);
+    const m = Number(month1to12);
+    if (!Number.isFinite(y) || !Number.isFinite(m) || m < 1 || m > 12) {
+      const fallback = new Date();
+      const first = new Date(fallback.getFullYear(), fallback.getMonth(), 1);
+      const last = new Date(fallback.getFullYear(), fallback.getMonth() + 1, 0);
+      return { startDate: formatDate(first), endDate: formatDate(last) };
+    }
+
+    const firstDay = new Date(y, m - 1, 1);
+    const lastDay = new Date(y, m, 0);
+    return { startDate: formatDate(firstDay), endDate: formatDate(lastDay) };
+  };
+
+  const handleMonthYearChange = (nextYear: number, nextMonth: number) => {
+    setSelectedYear(nextYear);
+    setSelectedMonth(nextMonth);
+
+    if (reportType !== 'management' && reportType !== 'investor') return;
+    if (!selectedOutlet) return;
+
+    const next = getMonthDateRange(nextYear, nextMonth);
+    setSelectedStartDate(next.startDate);
+    setSelectedEndDate(next.endDate);
+    handleDateRangeChange(next.startDate, next.endDate);
+  };
+
   const handleDateRangeChange = (nextStart: string, nextEnd: string) => {
     if (!nextStart || !nextEnd) return;
 
@@ -412,6 +529,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       if (selectedAdmin) {
         fetchPenjualanBulanIni(selectedOutlet, nextStart, nextEnd);
         fetchPembelianBahanBakuBulanIni(selectedOutlet, nextStart, nextEnd);
+        fetchStokAkhirDariStockOpnameBulanIni(selectedOutlet, nextStart, nextEnd);
       }
       return;
     }
@@ -593,8 +711,8 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       const data = await res.json();
       const rows = Array.isArray(data.data) ? data.data : [];
 
-      const now = new Date();
-      const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const base = selectedStartDate ? new Date(selectedStartDate) : new Date();
+      const prevMonthDate = new Date(base.getFullYear(), base.getMonth() - 1, 1);
       const prevMonth = prevMonthDate.getMonth();
       const prevYear = prevMonthDate.getFullYear();
 
@@ -727,7 +845,11 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
         end_date: endDate,
       });
 
-      const res = await fetch(`/api/warehouse-sale-summary?${params.toString()}`);
+      if (debugEnabled) {
+        params.set('debug', '1');
+      }
+
+      const res = await fetch(`/api/warehouse-sale-summary?${params.toString()}`, { cache: 'no-store' });
       if (!res.ok) {
         console.error('Gagal mengambil pembelian bahan baku untuk laporan L/R, status:', res.status);
         return;
@@ -735,10 +857,25 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
 
       const data = await res.json();
       const totalAmount = Number(data?.data?.total_amount || 0);
+      const bebanPerlengkapanDapur = Number(data?.data?.beban_perlengkapan_dapur_total || 0);
+      const bebanPerlengkapanKasir = Number(data?.data?.beban_perlengkapan_kasir_total || 0);
+      const biayaUtilitas = Number(data?.data?.biaya_utilitas_total || 0);
+
+      if (debugEnabled) {
+        console.info('[LaporanLabaRugi][warehouse-sale-summary][debug]', {
+          outlet_id: outletId,
+          start_date: startDate,
+          end_date: endDate,
+          response_data: data?.data,
+        });
+      }
 
       setFormData(prev => ({
         ...prev,
         pembelianBahanBaku: totalAmount.toString(),
+        bebanPerlengkapanDapur: bebanPerlengkapanDapur.toString(),
+        bebanPerlengkapanKasir: bebanPerlengkapanKasir.toString(),
+        biayaUtilitas: biayaUtilitas.toString(),
       }));
     } catch (e) {
       console.error('Error fetching monthly raw material purchase for profit & loss:', e);
@@ -788,30 +925,30 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
 
   const handleFormSubmit = async () => {
     setIsGenerating(true);
-
     try {
-      // Calculate values based on Excel structure
-      const penjualan = parseInt(formData.penjualan || "0");
-      const stokAwal = parseInt(formData.stokAwal || "0");
-      const pembelianBahanBaku = parseInt(formData.pembelianBahanBaku || "0");
-      const stokAkhir = parseInt(formData.stokAkhir || "0");
+      const penjualan = parseInt(formData.penjualan || "0") || 0;
+      const stokAwal = parseInt(formData.stokAwal || "0") || 0;
+      const pembelianBahanBaku = parseInt(formData.pembelianBahanBaku || "0") || 0;
+      const stokAkhir = parseInt(formData.stokAkhir || "0") || 0;
 
-      const bahanBakuTersediaComputed = stokAwal + pembelianBahanBaku;
+      // (A) belum diketahui: sementara dipaksa 0 (sesuai tampilan).
+      const bahanBakuTersediaComputed = 0;
       const bahanBakuTersedia =
         formData.bahanBakuTersedia !== ""
-          ? parseInt(formData.bahanBakuTersedia || "0")
+          ? parseInt(formData.bahanBakuTersedia || "0") || 0
           : bahanBakuTersediaComputed;
 
+      // HPP = A - B
       const stokTerpakaiComputed = bahanBakuTersedia - stokAkhir;
       const stokTerpakai =
         formData.stokTerpakai !== ""
-          ? parseInt(formData.stokTerpakai || "0")
+          ? parseInt(formData.stokTerpakai || "0") || 0
           : stokTerpakaiComputed;
 
       const labaKotorComputed = penjualan - stokTerpakai;
       const labaKotor =
         formData.labaKotor !== ""
-          ? parseInt(formData.labaKotor || "0")
+          ? parseInt(formData.labaKotor || "0") || 0
           : labaKotorComputed;
 
       const totalPengeluaranComputed =
@@ -846,7 +983,6 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
           : totalPengeluaranKasComputed;
       const sisaKas = kasAwal + labaBersih - totalPengeluaranKas;
 
-      // Create variables array
       const variables = [
         { variable_name: "Penjualan", variable_type: "revenue", amount: penjualan },
         { variable_name: "Stok Awal", variable_type: "cost", amount: stokAwal },
@@ -862,7 +998,6 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
         { variable_name: "Biaya Utilitas", variable_type: "expense", amount: parseInt(formData.biayaUtilitas || "0") },
       ];
 
-      // Create profit loss report
       const periodDate = (() => {
         if (!selectedEndDate) return new Date();
         const d = new Date(selectedEndDate);
@@ -1378,6 +1513,55 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
           </div>
         </div>
 
+        {(reportType === 'management' || reportType === 'investor') && selectedOutlet && (
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-[#1d2430] mb-2">
+              Periode Laporan
+            </label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[#6e7787] mb-1">Tahun</label>
+                <select
+                  value={String(selectedYear)}
+                  onChange={(e) => handleMonthYearChange(parseInt(e.target.value || String(new Date().getFullYear())), selectedMonth)}
+                  className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent bg-white"
+                >
+                  {Array.from({ length: 7 }).map((_, i) => {
+                    const y = new Date().getFullYear() - 5 + i;
+                    return (
+                      <option key={y} value={String(y)}>
+                        {y}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#6e7787] mb-1">Bulan</label>
+                <select
+                  value={String(selectedMonth)}
+                  onChange={(e) => handleMonthYearChange(selectedYear, parseInt(e.target.value || '1'))}
+                  className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent bg-white"
+                >
+                  <option value="1">Januari</option>
+                  <option value="2">Februari</option>
+                  <option value="3">Maret</option>
+                  <option value="4">April</option>
+                  <option value="5">Mei</option>
+                  <option value="6">Juni</option>
+                  <option value="7">Juli</option>
+                  <option value="8">Agustus</option>
+                  <option value="9">September</option>
+                  <option value="10">Oktober</option>
+                  <option value="11">November</option>
+                  <option value="12">Desember</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+
         {showDataCheck && (reportType === 'management' || reportType === 'investor') && (
           <div className="mb-6">
             <label className="block text-sm font-medium text-[#1d2430] mb-2">
@@ -1422,7 +1606,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
               const pembelian = parseInt(formData.pembelianBahanBaku || "0") || 0;
               const stokAkhir = parseInt(formData.stokAkhir || "0") || 0;
 
-              const bahanBakuTersediaComputed = stokAwal + pembelian;
+              const bahanBakuTersediaComputed = 0;
               const bahanBakuTersedia =
                 formData.bahanBakuTersedia !== ""
                   ? parseInt(formData.bahanBakuTersedia || "0") || 0
@@ -1482,8 +1666,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
 
               const sisaKas = kasAwal + labaBersih - totalPengeluaranKas;
 
-              const formatAmount = (value: number) =>
-                new Intl.NumberFormat("id-ID").format(value);
+              const formatAmount = (value: number) => formatCurrencyIDR(value);
 
               const formatPercent = (value: number) => {
                 if (!penjualan || penjualan <= 0) return "0%";
@@ -1562,7 +1745,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                           <td className={`${cellRight} border-r border-black`}></td>
                           <td className={`${cellRight} border-r border-black`}>
                             <div className="flex flex-col items-end">
-                              <div className="text-right">Rp {formatAmount(penjualan)}</div>
+                              <div className="text-right">{formatAmount(penjualan)}</div>
                               {isLoadingPenjualan && (
                                 <div className="text-[11px] text-gray-600">Menghitung penjualan...</div>
                               )}
@@ -1589,7 +1772,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         <tr className="border-b border-black font-semibold">
                           <td className={`${cellLeft} border-r border-black`}>Penjualan Bersih</td>
                           <td className={`${cellRight} border-r border-black`}></td>
-                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(penjualanBersih)}</td>
+                          <td className={`${cellRight} border-r border-black`}>{formatAmount(penjualanBersih)}</td>
                           <td className={`${cellPct}`}>{penjualanBersih > 0 ? "100%" : "0%"}</td>
                         </tr>
 
@@ -1609,14 +1792,14 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
 
                         <tr className="border-b border-black">
                           <td className={`${cellLeft} border-r border-black`}>Persediaan Awal</td>
-                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(stokAwal)}</td>
+                          <td className={`${cellRight} border-r border-black`}>{formatAmount(stokAwal)}</td>
                           <td className={`${cellRight} border-r border-black`}></td>
                           <td className={`${cellPct}`}>{pctOfNetSales(stokAwal)}</td>
                         </tr>
 
                         <tr className="border-b border-black">
                           <td className={`${cellLeft} border-r border-black`}>Pembelian Bahan Baku</td>
-                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(pembelian)}</td>
+                          <td className={`${cellRight} border-r border-black`}>{formatAmount(pembelian)}</td>
                           <td className={`${cellRight} border-r border-black`}></td>
                           <td className={`${cellPct}`}>{pctOfNetSales(pembelian)}</td>
                         </tr>
@@ -1624,28 +1807,28 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         <tr className="border-b border-black">
                           <td className={`${cellLeft} border-r border-black font-semibold`}>Total Bahan Baku</td>
                           <td className={`${cellRight} border-r border-black`}></td>
-                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(bahanBakuTersedia)}</td>
+                          <td className={`${cellRight} border-r border-black`}>{formatAmount(bahanBakuTersedia)}</td>
                           <td className={`${cellPct}`}>{pctOfNetSales(bahanBakuTersedia)}</td>
                         </tr>
 
                         <tr className="border-b border-black">
                           <td className={`${cellLeft} border-r border-black`}>Persediaan Akhir</td>
                           <td className={`${cellRight} border-r border-black`}></td>
-                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(stokAkhir)}</td>
+                          <td className={`${cellRight} border-r border-black`}>{formatAmount(stokAkhir)}</td>
                           <td className={`${cellPct}`}>{pctOfNetSales(stokAkhir)}</td>
                         </tr>
 
                         <tr className="border-b border-black font-semibold">
                           <td className={`${cellLeft} border-r border-black`}>Bahan Baku Yang Terpakai</td>
                           <td className={`${cellRight} border-r border-black`}></td>
-                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(stokTerpakai)}</td>
+                          <td className={`${cellRight} border-r border-black`}>{formatAmount(stokTerpakai)}</td>
                           <td className={`${cellPct}`}>{pctOfNetSales(stokTerpakai)}</td>
                         </tr>
 
                         <tr className="border-b border-black font-bold">
                           <td className={`${cellLeft} border-r border-black`}>Laba Kotor</td>
                           <td className={`${cellRight} border-r border-black`}></td>
-                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(labaKotor)}</td>
+                          <td className={`${cellRight} border-r border-black`}>{formatAmount(labaKotor)}</td>
                           <td className={`${cellPct}`}>{pctOfNetSales(labaKotor)}</td>
                         </tr>
 
@@ -1665,25 +1848,25 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
 
                         <tr className="border-b border-black">
                           <td className={`${cellLeft} border-r border-black`}>Beban Gaji</td>
-                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(bebanGaji)}</td>
+                          <td className={`${cellRight} border-r border-black`}>{formatAmount(bebanGaji)}</td>
                           <td className={`${cellRight} border-r border-black`}></td>
                           <td className={`${cellPct}`}>{pctOfNetSales(bebanGaji)}</td>
                         </tr>
                         <tr className="border-b border-black">
                           <td className={`${cellLeft} border-r border-black`}>Beban Ongkos Pengiriman</td>
-                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(bebanPengiriman)}</td>
+                          <td className={`${cellRight} border-r border-black`}>{formatAmount(bebanPengiriman)}</td>
                           <td className={`${cellRight} border-r border-black`}></td>
                           <td className={`${cellPct}`}>{pctOfNetSales(bebanPengiriman)}</td>
                         </tr>
                         <tr className="border-b border-black">
                           <td className={`${cellLeft} border-r border-black`}>Beban Perlengkapan Dapur</td>
-                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(bebanPerlengkapanDapur)}</td>
+                          <td className={`${cellRight} border-r border-black`}>{formatAmount(bebanPerlengkapanDapur)}</td>
                           <td className={`${cellRight} border-r border-black`}></td>
                           <td className={`${cellPct}`}>{pctOfNetSales(bebanPerlengkapanDapur)}</td>
                         </tr>
                         <tr className="border-b border-black">
                           <td className={`${cellLeft} border-r border-black`}>Beban Perlengkapan Kasir</td>
-                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(bebanPerlengkapanKasir)}</td>
+                          <td className={`${cellRight} border-r border-black`}>{formatAmount(bebanPerlengkapanKasir)}</td>
                           <td className={`${cellRight} border-r border-black`}></td>
                           <td className={`${cellPct}`}>{pctOfNetSales(bebanPerlengkapanKasir)}</td>
                         </tr>
@@ -1745,14 +1928,14 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         <tr className="border-b border-black font-bold">
                           <td className={`${cellLeft} border-r border-black`}>Total Beban Operasional</td>
                           <td className={`${cellRight} border-r border-black`}></td>
-                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(totalBebanOperasional)}</td>
+                          <td className={`${cellRight} border-r border-black`}>{formatAmount(totalBebanOperasional)}</td>
                           <td className={`${cellPct}`}>{pctOfNetSales(totalBebanOperasional)}</td>
                         </tr>
 
                         <tr className="border-b border-black font-bold">
                           <td className={`${cellLeft} border-r border-black`}>Laba Bersih</td>
                           <td className={`${cellRight} border-r border-black`}></td>
-                          <td className={`${cellRight} border-r border-black`}>Rp {formatAmount(labaBersihInvestor)}</td>
+                          <td className={`${cellRight} border-r border-black`}>{formatAmount(labaBersihInvestor)}</td>
                           <td className={`${cellPct}`}>{pctOfNetSales(labaBersihInvestor)}</td>
                         </tr>
                       </tbody>
@@ -1797,9 +1980,10 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         <td className={`${cellLeft} border-r border-black`}>Stok Awal</td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
-                            value={formData.stokAwal}
-                            onChange={(e) => setFormData({ ...formData, stokAwal: e.target.value })}
+                            type="text"
+                            inputMode="numeric"
+                            value={formatCurrencyFromState(formData.stokAwal)}
+                            onChange={(e) => setFormData({ ...formData, stokAwal: parseCurrencyToNumberString(e.target.value) })}
                             className={inputClass}
                             placeholder="0"
                           />
@@ -1823,9 +2007,10 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         <td className={`${cellRight} border-r border-black`}>
                           <div className="flex flex-col items-end">
                             <input
-                              type="number"
-                              value={formData.pembelianBahanBaku}
-                              onChange={(e) => setFormData({ ...formData, pembelianBahanBaku: e.target.value })}
+                              type="text"
+                              inputMode="numeric"
+                              value={formatCurrencyFromState(formData.pembelianBahanBaku)}
+                              onChange={(e) => setFormData({ ...formData, pembelianBahanBaku: parseCurrencyToNumberString(e.target.value) })}
                               className={inputClass}
                               placeholder="0"
                             />
@@ -1854,28 +2039,31 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         </td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
-                            value={
-                              formData.bahanBakuTersedia === ""
-                                ? String(bahanBakuTersediaComputed)
-                                : formData.bahanBakuTersedia
-                            }
-                            onChange={(e) => setFormData({ ...formData, bahanBakuTersedia: e.target.value })}
+                            type="text"
+                            inputMode="numeric"
+                            value={formatAmount(0)}
+                            readOnly
                             className={inputClass}
                           />
                         </td>
-                        <td className={`${cellPct}`}>{formatPercent(bahanBakuTersedia)}</td>
+                        <td className={`${cellPct}`}>{formatPercent(0)}</td>
                       </tr>
                       <tr className="border-b border-gray-300">
                         <td className={`${cellLeft} border-r border-black`}>Stok Akhir (B)</td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
-                            value={formData.stokAkhir}
-                            onChange={(e) => setFormData({ ...formData, stokAkhir: e.target.value })}
+                            type="text"
+                            inputMode="numeric"
+                            value={formatCurrencyFromState(formData.stokAkhir)}
+                            onChange={(e) => setFormData({ ...formData, stokAkhir: parseCurrencyToNumberString(e.target.value) })}
                             className={inputClass}
                             placeholder="0"
                           />
+                          {isLoadingStokAkhir && (
+                            <div className="text-[11px] text-gray-600 text-right px-2 pb-1">
+                              Mengambil stok akhir...
+                            </div>
+                          )}
                         </td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
@@ -1897,13 +2085,16 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         </td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
+                            type="text"
+                            inputMode="numeric"
                             value={
-                              formData.stokTerpakai === ""
-                                ? String(stokTerpakaiComputed)
-                                : formData.stokTerpakai
+                              formatCurrencyFromState(
+                                formData.stokTerpakai === ""
+                                  ? String(stokTerpakaiComputed)
+                                  : formData.stokTerpakai
+                              )
                             }
-                            onChange={(e) => setFormData({ ...formData, stokTerpakai: e.target.value })}
+                            onChange={(e) => setFormData({ ...formData, stokTerpakai: parseCurrencyToNumberString(e.target.value) })}
                             className={inputClass}
                           />
                         </td>
@@ -1920,13 +2111,16 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         </td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
+                            type="text"
+                            inputMode="numeric"
                             value={
-                              formData.labaKotor === ""
-                                ? String(labaKotorComputed)
-                                : formData.labaKotor
+                              formatCurrencyFromState(
+                                formData.labaKotor === ""
+                                  ? String(labaKotorComputed)
+                                  : formData.labaKotor
+                              )
                             }
-                            onChange={(e) => setFormData({ ...formData, labaKotor: e.target.value })}
+                            onChange={(e) => setFormData({ ...formData, labaKotor: parseCurrencyToNumberString(e.target.value) })}
                             className={inputClass}
                           />
                         </td>
@@ -1950,9 +2144,10 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         <td className={`${cellLeft} border-r border-black`}>Beban Perlengkapan Dapur</td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
-                            value={formData.bebanPerlengkapanDapur}
-                            onChange={(e) => setFormData({ ...formData, bebanPerlengkapanDapur: e.target.value })}
+                            type="text"
+                            inputMode="numeric"
+                            value={formatCurrencyFromState(formData.bebanPerlengkapanDapur)}
+                            onChange={(e) => setFormData({ ...formData, bebanPerlengkapanDapur: parseCurrencyToNumberString(e.target.value) })}
                             className={inputClass}
                             placeholder="0"
                           />
@@ -1970,9 +2165,10 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         <td className={`${cellLeft} border-r border-black`}>Beban Perlengkapan Kasir</td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
-                            value={formData.bebanPerlengkapanKasir}
-                            onChange={(e) => setFormData({ ...formData, bebanPerlengkapanKasir: e.target.value })}
+                            type="text"
+                            inputMode="numeric"
+                            value={formatCurrencyFromState(formData.bebanPerlengkapanKasir)}
+                            onChange={(e) => setFormData({ ...formData, bebanPerlengkapanKasir: parseCurrencyToNumberString(e.target.value) })}
                             className={inputClass}
                             placeholder="0"
                           />
@@ -1990,9 +2186,15 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         <td className={`${cellLeft} border-r border-black`}>Beban perbaikan gerobak</td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
-                            value={formData.bebanPerbaikanGerobak}
-                            onChange={(e) => setFormData({ ...formData, bebanPerbaikanGerobak: e.target.value })}
+                            type="text"
+                            inputMode="numeric"
+                            value={formatCurrencyFromState(formData.bebanPerbaikanGerobak)}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                bebanPerbaikanGerobak: parseCurrencyToNumberString(e.target.value),
+                              })
+                            }
                             className={inputClass}
                             placeholder="0"
                           />
@@ -2010,9 +2212,10 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         <td className={`${cellLeft} border-r border-black`}>Beban Pengiriman</td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
-                            value={formData.bebanPengiriman}
-                            onChange={(e) => setFormData({ ...formData, bebanPengiriman: e.target.value })}
+                            type="text"
+                            inputMode="numeric"
+                            value={formatCurrencyFromState(formData.bebanPengiriman)}
+                            onChange={(e) => setFormData({ ...formData, bebanPengiriman: parseCurrencyToNumberString(e.target.value) })}
                             className={inputClass}
                             placeholder="0"
                           />
@@ -2030,9 +2233,15 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         <td className={`${cellLeft} border-r border-black`}>Biaya Sewa</td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
-                            value={formData.biayaSewa}
-                            onChange={(e) => setFormData({ ...formData, biayaSewa: e.target.value })}
+                            type="text"
+                            inputMode="numeric"
+                            value={formatCurrencyFromState(formData.biayaSewa)}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                biayaSewa: parseCurrencyToNumberString(e.target.value),
+                              })
+                            }
                             className={inputClass}
                             placeholder="0"
                           />
@@ -2050,9 +2259,10 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         <td className={`${cellLeft} border-r border-black`}>Beban Gaji (THP)</td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
-                            value={formData.bebanGaji}
-                            onChange={(e) => setFormData({ ...formData, bebanGaji: e.target.value })}
+                            type="text"
+                            inputMode="numeric"
+                            value={formatCurrencyFromState(formData.bebanGaji)}
+                            onChange={(e) => setFormData({ ...formData, bebanGaji: parseCurrencyToNumberString(e.target.value) })}
                             className={inputClass}
                             placeholder="0"
                           />
@@ -2070,9 +2280,10 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         <td className={`${cellLeft} border-r border-black`}>Beban Lain-Lain</td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
-                            value={formData.bebanLainLain}
-                            onChange={(e) => setFormData({ ...formData, bebanLainLain: e.target.value })}
+                            type="text"
+                            inputMode="numeric"
+                            value={formatCurrencyFromState(formData.bebanLainLain)}
+                            onChange={(e) => setFormData({ ...formData, bebanLainLain: parseCurrencyToNumberString(e.target.value) })}
                             className={inputClass}
                             placeholder="0"
                           />
@@ -2090,9 +2301,10 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         <td className={`${cellLeft} border-r border-black`}>Biaya Utilitas</td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
-                            value={formData.biayaUtilitas}
-                            onChange={(e) => setFormData({ ...formData, biayaUtilitas: e.target.value })}
+                            type="text"
+                            inputMode="numeric"
+                            value={formatCurrencyFromState(formData.biayaUtilitas)}
+                            onChange={(e) => setFormData({ ...formData, biayaUtilitas: parseCurrencyToNumberString(e.target.value) })}
                             className={inputClass}
                             placeholder="0"
                           />
@@ -2117,13 +2329,21 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                         </td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
+                            type="text"
+                            inputMode="numeric"
                             value={
-                              formData.totalPengeluaran === ""
-                                ? String(totalPengeluaranComputed)
-                                : formData.totalPengeluaran
+                              formatCurrencyFromState(
+                                formData.totalPengeluaran === ""
+                                  ? String(totalPengeluaranComputed)
+                                  : formData.totalPengeluaran
+                              )
                             }
-                            onChange={(e) => setFormData({ ...formData, totalPengeluaran: e.target.value })}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                totalPengeluaran: parseCurrencyToNumberString(e.target.value),
+                              })
+                            }
                             className={inputClass}
                           />
                         </td>
@@ -2147,7 +2367,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
               const pembelian = parseInt(formData.pembelianBahanBaku || "0") || 0;
               const stokAkhir = parseInt(formData.stokAkhir || "0") || 0;
 
-              const bahanBakuTersediaComputed = stokAwal + pembelian;
+              const bahanBakuTersediaComputed = 0;
               const bahanBakuTersedia =
                 formData.bahanBakuTersedia !== ""
                   ? parseInt(formData.bahanBakuTersedia || "0") || 0
@@ -2207,8 +2427,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
 
               const sisaKas = kasAwal + labaBersih - totalPengeluaranKas;
 
-              const formatAmount = (value: number) =>
-                new Intl.NumberFormat("id-ID").format(value);
+              const formatAmount = (value: number) => formatCurrencyIDR(value);
 
               const formatPercent = (value: number) => {
                 if (!penjualan || penjualan <= 0) return "0%";
@@ -2250,9 +2469,10 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                           <td className={`${cellLeft} border-r border-black`}>Kas Awal</td>
                           <td className={`${cellRight} border-r border-black`}>
                             <input
-                              type="number"
-                              value={formData.kasAwal}
-                              onChange={(e) => setFormData({ ...formData, kasAwal: e.target.value })}
+                              type="text"
+                              inputMode="numeric"
+                              value={formatCurrencyFromState(formData.kasAwal)}
+                              onChange={(e) => setFormData({ ...formData, kasAwal: parseCurrencyToNumberString(e.target.value) })}
                               className={inputClass}
                               placeholder="0"
                             />
@@ -2278,13 +2498,16 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                           </td>
                           <td className={`${cellRight} border-r border-black`}>
                             <input
-                              type="number"
+                              type="text"
+                              inputMode="numeric"
                               value={
-                                formData.labaBersihOverride === ""
-                                  ? String(labaBersihComputed)
-                                  : formData.labaBersihOverride
+                                formatCurrencyFromState(
+                                  formData.labaBersihOverride === ""
+                                    ? String(labaBersihComputed)
+                                    : formData.labaBersihOverride
+                                )
                               }
-                              onChange={(e) => setFormData({ ...formData, labaBersihOverride: e.target.value })}
+                              onChange={(e) => setFormData({ ...formData, labaBersihOverride: parseCurrencyToNumberString(e.target.value) })}
                               className={inputClass}
                             />
                           </td>
@@ -2295,9 +2518,10 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                           <td className={`${cellLeft} border-r border-black`}>Persediaan baru</td>
                           <td className={`${cellRight} border-r border-black`}>
                             <input
-                              type="number"
-                              value={formData.persediaanBaru}
-                              onChange={(e) => setFormData({ ...formData, persediaanBaru: e.target.value })}
+                              type="text"
+                              inputMode="numeric"
+                              value={formatCurrencyFromState(formData.persediaanBaru)}
+                              onChange={(e) => setFormData({ ...formData, persediaanBaru: parseCurrencyToNumberString(e.target.value) })}
                               className={inputClass}
                               placeholder="0"
                             />
@@ -2316,9 +2540,10 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                           <td className={`${cellLeft} border-r border-black`}>Peralatan</td>
                           <td className={`${cellRight} border-r border-black`}>
                             <input
-                              type="number"
-                              value={formData.peralatan}
-                              onChange={(e) => setFormData({ ...formData, peralatan: e.target.value })}
+                              type="text"
+                              inputMode="numeric"
+                              value={formatCurrencyFromState(formData.peralatan)}
+                              onChange={(e) => setFormData({ ...formData, peralatan: parseCurrencyToNumberString(e.target.value) })}
                               className={inputClass}
                               placeholder="0"
                             />
@@ -2344,13 +2569,16 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                           </td>
                           <td className={`${cellRight} border-r border-black`}>
                             <input
-                              type="number"
+                              type="text"
+                              inputMode="numeric"
                               value={
-                                formData.totalPengeluaranKas === ""
-                                  ? String(totalPengeluaranKasComputed)
-                                  : formData.totalPengeluaranKas
+                                formatCurrencyFromState(
+                                  formData.totalPengeluaranKas === ""
+                                    ? String(totalPengeluaranKasComputed)
+                                    : formData.totalPengeluaranKas
+                                )
                               }
-                              onChange={(e) => setFormData({ ...formData, totalPengeluaranKas: e.target.value })}
+                              onChange={(e) => setFormData({ ...formData, totalPengeluaranKas: parseCurrencyToNumberString(e.target.value) })}
                               className={inputClass}
                             />
                           </td>

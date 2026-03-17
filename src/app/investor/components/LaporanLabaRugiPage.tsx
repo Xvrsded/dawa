@@ -465,10 +465,16 @@ export default function LaporanLabaRugiPage() {
 
       const data = await res.json();
       const totalAmount = Number(data?.data?.total_amount || 0);
+      const bebanPerlengkapanDapur = Number(data?.data?.beban_perlengkapan_dapur_total || 0);
+      const bebanPerlengkapanKasir = Number(data?.data?.beban_perlengkapan_kasir_total || 0);
+      const biayaUtilitas = Number(data?.data?.biaya_utilitas_total || 0);
 
       setFormData(prev => ({
         ...prev,
         pembelianBahanBaku: totalAmount.toString(),
+        bebanPerlengkapanDapur: bebanPerlengkapanDapur.toString(),
+        bebanPerlengkapanKasir: bebanPerlengkapanKasir.toString(),
+        biayaUtilitas: biayaUtilitas.toString(),
       }));
     } catch (e) {
       console.error('Error fetching monthly raw material purchase for profit & loss:', e);
