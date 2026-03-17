@@ -641,6 +641,36 @@ export async function PUT(req: Request) {
     );
     const soCategoryCode = categoryCodeRes.rows[0]?.code || "";
 
+    // 🛑 VALIDASI DUPLIKASI: Jika status diubah menjadi 'success', cek apakah sudah ada laporan success 
+    // untuk outlet + so_category + stock_opname_date_id ini (Kecuali besar_khusus).
+    if (statusValue === "success" && soCategoryCode !== "besar_khusus") {
+      const existing = await client.query(
+        `
+        SELECT id
+        FROM stock_opname so
+        JOIN stock_opname_session sos
+          ON so.stock_opname_session_id = sos.id
+        WHERE so.outlet_id = $1
+          AND sos.stock_opname_date_id = $2
+          AND so.so_category = $3
+          AND so.status = 'success'
+          AND so.id <> $4
+        LIMIT 1;
+        `,
+        [outlet_id, stock_opname_date_id, soCategory, id]
+      );
+
+      if (existing.rowCount && existing.rowCount > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Laporan Stock Opname untuk periode ini sudah pernah dikirim. Silakan hapus draft ini atau tunggu jadwal berikutnya.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     const specialCategoryIdForUpdate =
       soCategoryCode === "besar_khusus" && special_category_id
         ? String(special_category_id).trim() || null
@@ -1010,6 +1040,8 @@ export async function GET(req: Request) {
         msc.is_active AS category_is_active,
         sos.opname_date,
         sos.opname_date AS periode_date,
+        sos.stock_opname_date_id,
+        so.stock_opname_session_id,
         o.id AS outlet_id,
         o.name AS outlet_name,
         soi.id AS item_detail_id,
@@ -1055,6 +1087,8 @@ export async function GET(req: Request) {
           special_category_id: row.special_category_id,
           special_category_name: row.special_category_name,
           special_category_code: row.special_category_code,
+          stock_opname_date_id: row.stock_opname_date_id,
+          stock_opname_session_id: row.stock_opname_session_id,
           opname_date: row.opname_date,
           periode_date: row.periode_date,
           status: row.status,
