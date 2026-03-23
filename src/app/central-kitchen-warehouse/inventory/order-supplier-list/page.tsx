@@ -97,6 +97,9 @@ export default function OrderSupplierListPage({
   const rowDropdownRef = useRef<HTMLDivElement | null>(null)
   const pageDropdownRef = useRef<HTMLDivElement | null>(null)
 
+  const [startDate, setStartDate] = useState<string>("");
+  const [endDate, setEndDate] = useState<string>("");
+
   useEffect(() => {
     if (!open || !rowBtnRef.current) return
 
@@ -418,6 +421,7 @@ export default function OrderSupplierListPage({
                 it.qty_received !== undefined && it.qty_received !== null
                   ? Number(it.qty_received)
                   : undefined,
+              unit_cost: Number(it.unit_cost || 0),
             }))
             : [],
         };
@@ -911,6 +915,55 @@ export default function OrderSupplierListPage({
 
   const pageNumbers = buildPageNumbers();
 
+  const filteredPoList = poList.filter((po) => {
+    if (!startDate && !endDate) return true;
+    
+    // Parse orderDate. Typical string in po.createdAt is "DD MMM YYYY" or similar.
+    // However po.createdAt might be tricky to parse if it's "15 Mar 2026".
+    // Alternatively, we use orderDate if it contains " - ". It is safer to rely on po.createdAt
+    // Note: po.createdAt earlier was mapped using toLocaleDateString('id-ID', ...).
+    // Let's assume we can parse it, or better: we should use the raw created_at which isn't saved in PoRow right now...
+    // Actually, po.createdAt in the mapping is a localized string.
+    // Let's filter by parsing po.createdAt. Or we can just filter using native Dates if we had raw dates.
+    // We'll parse the localized string: e.g. "12 Mar 2026".
+    const months: Record<string, string> = { jan: "01", feb: "02", mar: "03", apr: "04", mei: "05", jun: "06", jul: "07", agu: "08", sep: "09", okt: "10", nov: "11", des: "12" };
+    let isoDateStr = "";
+    if (po.createdAt) {
+      const parts = po.createdAt.split(" ");
+      if (parts.length === 3) {
+        let m = parts[1].toLowerCase().slice(0, 3);
+        const mm = months[m] || "01";
+        const dd = parts[0].padStart(2, "0");
+        isoDateStr = `${parts[2]}-${mm}-${dd}`;
+      }
+    }
+
+    if (!isoDateStr) return true;
+    
+    const d = new Date(`${isoDateStr}T12:00:00`);
+    if (isNaN(d.getTime())) return true;
+    
+    if (startDate) {
+      const from = new Date(startDate + "T00:00:00");
+      if (d < from) return false;
+    }
+    if (endDate) {
+      const to = new Date(endDate + "T23:59:59");
+      if (d > to) return false;
+    }
+    return true;
+  });
+
+  const totalFilteredNominal = filteredPoList
+    .filter(p => p.status !== "cancelled")
+    .reduce((sum, po) => {
+      const poTotal = po.items.reduce((itemSum, item) => itemSum + (item.qty_ordered * (item.unit_cost || 0)), 0);
+      return sum + poTotal;
+    }, 0);
+
+  const formatRp = (n: number | string | null | undefined) =>
+    `Rp ${Number(n || 0).toLocaleString("id-ID", { maximumFractionDigits: 0 })}`;
+
   if (isInitializing) {
     return (
       <div className="w-full flex-1 flex flex-col items-center justify-center min-h-[40vh] gap-6">
@@ -1267,6 +1320,46 @@ export default function OrderSupplierListPage({
       )}
 
       {/* Panel 2: Daftar PO */}
+      
+      {!showCreatePanel && (
+        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm flex flex-col justify-center">
+            <div className="flex items-center gap-1.5 h-9 bg-white sm:w-min px-2 rounded-md border border-gray-300">
+              <input
+                type="date"
+                className="bg-transparent border-none text-[11px] sm:text-xs md:text-sm text-gray-800 focus:outline-none focus:ring-0 px-0 outline-none"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                style={{ width: "105px" }}
+                title="Dari Tanggal"
+              />
+              <span className="text-gray-400">-</span>
+              <input
+                type="date"
+                className="bg-transparent border-none text-[11px] sm:text-xs md:text-sm text-gray-800 focus:outline-none focus:ring-0 px-0 outline-none"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                style={{ width: "105px" }}
+                title="Sampai Tanggal"
+              />
+            </div>
+            {(startDate || endDate) && (
+              <button
+                onClick={() => { setStartDate(""); setEndDate(""); }}
+                className="text-[10px] text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-medium mt-2 self-start"
+              >
+                Reset Filter Tanggal
+              </button>
+            )}
+          </div>
+          <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
+            <div className="text-sm font-medium text-gray-500">Total Nominal Pembelian</div>
+            <div className="text-2xl font-bold text-gray-900 mt-1">{formatRp(totalFilteredNominal)}</div>
+            <div className="text-xs text-gray-400 mt-1">{filteredPoList.filter(p => p.status !== "cancelled").length} Transaksi Selesai/Aktif</div>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white shadow-sm rounded-lg border border-gray-200 p-4 sm:p-6 mt-4">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
@@ -1282,7 +1375,7 @@ export default function OrderSupplierListPage({
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-100">
-              {paginatedPoList.map((po) => (
+              {filteredPoList.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((po) => (
                 <tr key={po.poNumber}>
                   <td className="px-3 py-2 text-gray-800 whitespace-nowrap">{po.poNumber}</td>
                   <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{po.supplier}</td>

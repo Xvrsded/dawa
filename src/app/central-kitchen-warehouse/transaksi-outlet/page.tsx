@@ -63,7 +63,12 @@ function RiwayatOutletPageInner({
   hideImportBulkButton = false,
 }: RiwayatOutletPageProps) {
   const searchParams = useSearchParams();
-  const buyerType = (searchParams?.get("buyer_type") || "OUTLET").toUpperCase();
+  const initialBuyerType = (searchParams?.get("buyer_type") || "OUTLET").toUpperCase();
+  const [buyerTypeFilter, setBuyerTypeFilter] = useState<"ALL" | "OUTLET" | "GENERAL">(
+    hideImportBulkButton ? "ALL" : (initialBuyerType as any)
+  );
+  
+  const buyerType = buyerTypeFilter;
 
   const [warehouseSales, setWarehouseSales] = useState<OutletSaleRow[]>([]);
   const [warehouseSalesLoading, setWarehouseSalesLoading] = useState(false);
@@ -600,10 +605,12 @@ function RiwayatOutletPageInner({
 
     if (buyerType === "GENERAL") {
       if (inferredBuyerType !== "GENERAL") return false;
-    } else {
-      // Default: tampilkan transaksi OUTLET (legacy behaviour)
+    } else if (buyerType === "OUTLET") {
       if (inferredBuyerType === "GENERAL") return false;
+    } else if (buyerType === "ALL") {
+      // Show both OUTLET and GENERAL
     }
+
     if (!isWithinRange(tx.createdAt)) return false;
     if (
       selectedOutletNames.length > 0 &&
@@ -630,6 +637,14 @@ function RiwayatOutletPageInner({
 
     return true;
   });
+
+  const totalFilteredNominal = filteredWarehouseSales
+    .filter(tx => tx.statusRaw !== "cancelled" && tx.statusRaw !== "failed")
+    .reduce((sum, tx) => sum + (tx.total || 0), 0);
+  
+  const formatRp = (n: number | string | null | undefined) =>
+    `Rp ${Number(n || 0).toLocaleString("id-ID", { maximumFractionDigits: 0 })}`;
+
 
   useEffect(() => {
     setTxPage(1);
@@ -755,7 +770,19 @@ function RiwayatOutletPageInner({
           </div>
         )}
 
-        <div className="flex items-center gap-2 text-[11px] sm:text-xs md:text-sm text-gray-700">
+        <div className="flex items-center flex-wrap gap-2 text-[11px] sm:text-xs md:text-sm text-gray-700">
+          {hideImportBulkButton && (
+            <select
+              value={buyerTypeFilter}
+              onChange={(e) => setBuyerTypeFilter(e.target.value as any)}
+              className="h-9 rounded-md border border-gray-300 bg-white px-2 text-[11px] sm:text-xs md:text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            >
+              <option value="ALL">Semua Jenis Transaksi</option>
+              <option value="OUTLET">Ke Outlet</option>
+              <option value="GENERAL">Ke Umum</option>
+            </select>
+          )}
+
           <div className="relative">
             <input
               type="text"
@@ -788,10 +815,30 @@ function RiwayatOutletPageInner({
             )}
           </div>
 
+          <div className="flex items-center gap-1.5 h-9 bg-white px-2 rounded-md border border-gray-300">
+            <input
+              type="date"
+              className="bg-transparent border-none text-[11px] sm:text-xs md:text-sm text-gray-800 focus:outline-none focus:ring-0 px-0 outline-none"
+              value={fromDate}
+              onChange={(e) => { setFromDate(e.target.value); setDatePreset("all"); }}
+              style={{ width: "95px" }}
+              title="Dari Tanggal"
+            />
+            <span className="text-gray-400">-</span>
+            <input
+              type="date"
+              className="bg-transparent border-none text-[11px] sm:text-xs md:text-sm text-gray-800 focus:outline-none focus:ring-0 px-0 outline-none"
+              value={toDate}
+              onChange={(e) => { setToDate(e.target.value); setDatePreset("all"); }}
+              style={{ width: "95px" }}
+              title="Sampai Tanggal"
+            />
+          </div>
+
           {!hideImportBulkButton && buyerType !== "GENERAL" && (
             <button
               onClick={() => (window.location.href = "/central-kitchen-warehouse/transaksi/import")}
-              className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 rounded-md border border-[#1283e3] bg-[#1283e3] text-white text-[11px] sm:text-xs font-semibold hover:bg-blue-600 whitespace-nowrap whitespace-nowrap shadow-sm transition"
+              className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 h-9 rounded-md border border-[#1283e3] bg-[#1283e3] text-white text-[11px] sm:text-xs font-semibold hover:bg-blue-600 whitespace-nowrap shadow-sm transition"
             >
               <svg className="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path
@@ -923,9 +970,9 @@ function RiwayatOutletPageInner({
                 <ListboxButton
                   className="
                   flex items-center justify-between
-                  w-24
+                  w-24 h-9
                   rounded-md border border-gray-300
-                  bg-white px-3 py-1.5
+                  bg-white px-3
                   text-[11px] sm:text-xs md:text-sm
                   font-medium text-gray-700
                   shadow-sm
@@ -983,6 +1030,20 @@ function RiwayatOutletPageInner({
           </div>
         </div>
       </div>
+
+      {activeTab === "transaksi" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div className="bg-white rounded-lg border p-4 shadow-sm">
+            <div className="text-sm font-medium text-gray-500">Total Transaksi Selesai</div>
+            <div className="text-2xl font-bold text-gray-900 mt-1">{filteredWarehouseSales.filter(t => t.statusRaw !== "cancelled" && t.statusRaw !== "failed").length}</div>
+          </div>
+          <div className="bg-white rounded-lg border p-4 shadow-sm">
+            <div className="text-sm font-medium text-gray-500">Total Nominal Pendapatan</div>
+            <div className="text-2xl font-bold text-gray-900 mt-1">{formatRp(totalFilteredNominal)}</div>
+          </div>
+        </div>
+      )}
+
 
       {activeTab === "transaksi" ? (
         <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
