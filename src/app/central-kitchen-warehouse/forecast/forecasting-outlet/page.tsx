@@ -66,6 +66,10 @@ export default function ForecastPage() {
   const [perOutletExportSearch, setPerOutletExportSearch] = useState("");
   const [activeOutletIdx, setActiveOutletIdx] = useState(0);
 
+  // States untuk modal kategori outlet
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [outletCategories, setOutletCategories] = useState<any[]>([]);
+
   // Helper untuk toggle seleksi outlet agar konsisten dipakai di row & checkbox
   const toggleOutletSelection = (id: string) => {
     setSelectedOutletIds((prev) =>
@@ -859,6 +863,19 @@ export default function ForecastPage() {
     };
 
     fetchOutlets();
+
+    const fetchCategories = async () => {
+      try {
+        const res = await fetch("/api/outlet-category", { cache: "no-store" });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.success && Array.isArray(json?.data)) {
+          setOutletCategories(json.data);
+        }
+      } catch (err) {
+        console.error("Gagal memuat kategori:", err);
+      }
+    };
+    fetchCategories();
   }, []);
 
   // Tutup popover filter outlet jika klik di luar
@@ -1216,8 +1233,11 @@ export default function ForecastPage() {
         {/* Panel ringkasan */}
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {/* Total Outlet Aktif */}
-          <div className="flex items-stretch gap-3 border border-gray-100 rounded-lg px-3 py-3 sm:px-4 sm:py-4 bg-white">
-            <div className="flex-1 flex flex-col justify-between min-w-0">
+          <div 
+            onClick={() => setShowCategoryModal(true)}
+            className="flex items-stretch gap-3 border border-gray-100 rounded-lg px-3 py-3 sm:px-4 sm:py-4 bg-white cursor-pointer hover:bg-gray-50 transition-colors shadow-sm hover:shadow"
+          >
+            <div className="flex-1 flex flex-col justify-between min-w-0 pointer-events-none">
               <p className="text-xs font-medium text-gray-500 tracking-wide">
                 Total Outlet Aktif
               </p>
@@ -1967,6 +1987,104 @@ export default function ForecastPage() {
           </div>
         )
       }
+
+      {/* Modal Kategori Outlet */}
+      {showCategoryModal && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/30" onClick={() => setShowCategoryModal(false)} />
+          <div className="fixed z-50 inset-x-0 top-1/2 -translate-y-1/2 mx-auto max-w-2xl w-[90%]">
+            <div className="bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden">
+              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-[#1d2430]">
+                  Jumlah Outlet Berdasarkan Kategori
+                </h3>
+                <button
+                  onClick={() => setShowCategoryModal(false)}
+                  className="text-[#7a8190] hover:text-[#1d2430]"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+              </div>
+
+              <div className="p-6">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-[#f8fafc]">
+                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">NO.</th>
+                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">KATEGORI</th>
+                        <th className="border border-[#e6eef7] px-4 py-3 text-left text-sm font-medium text-[#1d2430]">TERDAFTAR</th>
+                      </tr>
+                    </thead>
+                    {(() => {
+                      const getIds = (o: any) => {
+                         const raw = o.category_ids || o.categoryIds || [];
+                         return Array.isArray(raw) ? raw.map(String) : [];
+                      };
+                      
+                      const uncategorizedCount = outletList.filter((o) => getIds(o).length === 0).length;
+                      
+                      const categoryStats = outletCategories.map((c) => ({
+                        name: c.name,
+                        count: outletList.filter((o) => getIds(o).includes(String(c.id))).length,
+                      }));
+                      
+                      let index = 1;
+
+                      return (
+                        <tbody>
+                          {uncategorizedCount > 0 && (
+                            <tr className="hover:bg-[#f8fafc]">
+                              <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">{index++}</td>
+                              <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">BELUM DIKETAHUI</td>
+                              <td className="border border-[#e6eef7] px-4 py-3 text-sm font-semibold text-[#1d2430]">
+                                {uncategorizedCount}
+                              </td>
+                            </tr>
+                          )}
+                          {categoryStats.map((stat) => (
+                            <tr key={stat.name} className="hover:bg-[#f8fafc]">
+                              <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">{index++}</td>
+                              <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430]">{stat.name}</td>
+                              <td className="border border-[#e6eef7] px-4 py-3 text-sm font-semibold text-[#1d2430]">
+                                {stat.count}
+                              </td>
+                            </tr>
+                          ))}
+                          {categoryStats.length === 0 && uncategorizedCount === 0 && (
+                            <tr className="hover:bg-[#f8fafc]">
+                              <td colSpan={3} className="border border-[#e6eef7] px-4 py-3 text-sm text-center text-[#7a8190]">
+                                Tidak ada data outlet
+                              </td>
+                            </tr>
+                          )}
+                          <tr className="bg-[#f8fafc] font-semibold">
+                            <td colSpan={2} className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1d2430] text-right uppercase">
+                              Jumlah Total Outlet Terdaftar:
+                            </td>
+                            <td className="border border-[#e6eef7] px-4 py-3 text-sm text-[#1283e3] font-bold">
+                              {outletList.length}
+                            </td>
+                          </tr>
+                        </tbody>
+                      );
+                    })()}
+                  </table>
+                </div>
+
+                <div className="flex justify-end mt-6">
+                  <button
+                    onClick={() => setShowCategoryModal(false)}
+                    className="px-6 py-2 bg-[#1283e3] text-white rounded-lg hover:bg-[#0f6bb8] transition-colors"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div >
   );
 }
