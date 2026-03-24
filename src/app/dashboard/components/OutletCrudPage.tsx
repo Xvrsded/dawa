@@ -3222,7 +3222,7 @@ export default function OutletCrudPage() {
             <div className="bg-white rounded-2xl shadow-xl border border-[#e6eef7] overflow-hidden">
               <div className="px-6 py-4 border-b border-[#e6eef7] flex items-center justify-between">
                 <h3 className="text-lg font-semibold text-[#1d2430]">
-                  Lihat Limit Jumlah Outlet
+                  Jumlah Outlet Berdasarkan Kategori
                 </h3>
                 <button
                   onClick={() => setIsLimitModalOpen(false)}
