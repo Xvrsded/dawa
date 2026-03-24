@@ -864,10 +864,10 @@ const DawaMonitoring: React.FC<DawaMonitoringProps> = ({ embedded }) => {
             </div>
 
             <div
-              className={`overflow-x-auto ${sortedMaintenanceQueue.length > 8 ? "max-h-[400px] overflow-y-auto" : ""
+              className={`table-container overflow-x-auto ${sortedMaintenanceQueue.length > 8 ? "max-h-[400px] overflow-y-auto" : ""
                 }`}
             >
-              <table className="w-full min-w-[520px] text-left">
+              <table className="sticky-header w-full min-w-[520px] text-left">
                 <thead>
                   <tr className="text-emerald-300 uppercase text-xs sm:text-sm border-b border-emerald-700/50">
                     <th className="p-2">Timestamp</th>

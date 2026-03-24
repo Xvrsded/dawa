@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import { AuthProvider } from "./contexts/AuthContext";
 import { GlobalTimeoutOverlay } from "./components/GlobalTimeoutOverlay";
@@ -48,11 +50,15 @@ export const viewport = {
 export default function RootLayout({
   children,
 }: Readonly<{
-  children: React.ReactNode;
+  children: ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="stylesheet" href="/css/sticky-table.css" />
+      </head>
       <body
+        suppressHydrationWarning
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <ToastProvider>
@@ -62,6 +68,7 @@ export default function RootLayout({
             <PwaUpdater />
           </AuthProvider>
         </ToastProvider>
+        <Script src="/js/sticky-table.js" strategy="afterInteractive" />
       </body>
     </html>
   );
