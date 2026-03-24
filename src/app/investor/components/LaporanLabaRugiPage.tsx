@@ -465,10 +465,16 @@ export default function LaporanLabaRugiPage() {
 
       const data = await res.json();
       const totalAmount = Number(data?.data?.total_amount || 0);
+      const bebanPerlengkapanDapur = Number(data?.data?.beban_perlengkapan_dapur_total || 0);
+      const bebanPerlengkapanKasir = Number(data?.data?.beban_perlengkapan_kasir_total || 0);
+      const biayaUtilitas = Number(data?.data?.biaya_utilitas_total || 0);
 
       setFormData(prev => ({
         ...prev,
         pembelianBahanBaku: totalAmount.toString(),
+        bebanPerlengkapanDapur: bebanPerlengkapanDapur.toString(),
+        bebanPerlengkapanKasir: bebanPerlengkapanKasir.toString(),
+        biayaUtilitas: biayaUtilitas.toString(),
       }));
     } catch (e) {
       console.error('Error fetching monthly raw material purchase for profit & loss:', e);
@@ -1036,6 +1042,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.stokAwal}
                     onChange={(e) => setFormData({ ...formData, stokAwal: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />
@@ -1063,6 +1070,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.stokAkhir}
                     onChange={(e) => setFormData({ ...formData, stokAkhir: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />
@@ -1079,6 +1087,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.bebanPerlengkapanDapur}
                     onChange={(e) => setFormData({ ...formData, bebanPerlengkapanDapur: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />
@@ -1089,6 +1098,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.bebanPerlengkapanKasir}
                     onChange={(e) => setFormData({ ...formData, bebanPerlengkapanKasir: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />
@@ -1109,6 +1119,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.bebanGaji}
                     onChange={(e) => setFormData({ ...formData, bebanGaji: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />
@@ -1129,6 +1140,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.biayaUtilitas}
                     onChange={(e) => setFormData({ ...formData, biayaUtilitas: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />
@@ -1155,6 +1167,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.persediaanBaru}
                     onChange={(e) => setFormData({ ...formData, persediaanBaru: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />

@@ -1,10 +1,24 @@
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/database";
 
+function normalizeSoCategoryCode(raw: string | null): string {
+  if (!raw) return "";
+  const code = raw.trim();
+  if (!code) return "";
+
+  const lower = code.toLowerCase();
+  if (lower === "peralatan") {
+    return "peralatan_bulanan";
+  }
+
+  return code;
+}
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const code = searchParams.get("code");
+    const rawCode = searchParams.get("code");
+    const code = normalizeSoCategoryCode(rawCode);
     const categoryIds = searchParams.get("category_ids");
 
     if (!code) {
@@ -98,10 +112,11 @@ export async function GET(request: Request) {
     });
 
     // Step 5: Format response sesuai requirement
+    // Gunakan rawCode (code asli dari parameter) sebagai key di jenis_so
     const response: any = {
       success: true,
       jenis_so: {
-        [code]: groupedData
+        [rawCode || code]: groupedData
       },
       metadata: {
         so_category_id: soCategory.id,
