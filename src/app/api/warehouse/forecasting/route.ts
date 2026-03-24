@@ -94,7 +94,13 @@ export async function GET(req: NextRequest) {
     let fromDateStr = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     let toDateStr = new Date().toISOString();
 
-    if (week_str) {
+    const startDateParam = url.searchParams.get("start_date");
+    const endDateParam = url.searchParams.get("end_date");
+
+    if (startDateParam && endDateParam) {
+      fromDateStr = `${startDateParam} 00:00:00`;
+      toDateStr = `${endDateParam} 23:59:59`;
+    } else if (week_str) {
       const parts = week_str.split("-W");
       if (parts.length === 2) {
         const year = parseInt(parts[0], 10);
