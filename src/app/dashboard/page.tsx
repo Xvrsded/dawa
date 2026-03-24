@@ -885,8 +885,33 @@ export default function DashboardPage() {
 
         if (cancelled) return;
         
+        // --- Deduplikasi data yang double (berdasarkan outlet + nama bahan) ---
+        // Jika ada nama yang sama (misal "Jahe Merah kg" & "Jahe Merah gr"),
+        // KITA HANYA AMBIL SALAH SATU YANG TERBARU (diprioritaskan yang 'gr'), tanpa menjumlahkan angkanya.
+        const deduplicatedMap = new Map<string, UsageRow>();
+        
+        for (const row of allRows) {
+          const key = `${row.outlet_name}_${row.item_name.toLowerCase()}`;
+          const existing = deduplicatedMap.get(key);
+          
+          if (!existing) {
+            deduplicatedMap.set(key, row);
+          } else {
+            // Jika double, cek mana yang satuannya "gr"
+            const isCurrentGr = row.unit_name?.toLowerCase() === 'gr';
+            const isExistingGr = existing.unit_name?.toLowerCase() === 'gr';
+            
+            // Override dengan row saat ini JIKA row ini adalah 'gr' sedangkan existing bukan 'gr'
+            // Angka/nilai murni ditimpa (diabaikan), tidak ada penjumlahan sama sekali
+            if (isCurrentGr && !isExistingGr) {
+              deduplicatedMap.set(key, row);
+            }
+          }
+        }
+        const filteredRows = Array.from(deduplicatedMap.values());
+
         // Urutkan data
-        const sortedRows = allRows.sort((a, b) => {
+        const sortedRows = filteredRows.sort((a, b) => {
           const cmp = a.outlet_name.localeCompare(b.outlet_name, "id");
           return cmp !== 0 ? cmp : Math.abs(b.selisih) - Math.abs(a.selisih);
         });
