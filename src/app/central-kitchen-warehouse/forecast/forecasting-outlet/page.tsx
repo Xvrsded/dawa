@@ -312,7 +312,9 @@ export default function ForecastPage() {
             : usageFallback;
 
         // Use X1 (System Stock) for recommendation
-        const x1 = Number(wi.opname_stock_qty) || 0;
+        const x1 = Math.max(0, (Number(wi.stok_awal) || 0) - (Number(wi.damaged_qty) || 0) - usage);
+        const x2 = Math.max(0, Number(wi.actual_opname_qty) || 0);
+        const selisih = x1 - x2;
         const rawRekom = usage * multiplier - x1;
         const rekom = rawRekom > 0 ? rawRekom : 0;
 
@@ -321,8 +323,8 @@ export default function ForecastPage() {
           unit_name: wi.unit_name,
           _usage: usage,
           _sisaOpname: x1,
-          _countedStock: Number(wi.actual_opname_qty) || 0,
-          _selisih: (Number(wi.actual_opname_qty) || 0) - x1,
+          _countedStock: x2,
+          _selisih: selisih,
           _rekomendasi: rekom,
         });
       });
@@ -532,14 +534,13 @@ export default function ForecastPage() {
               ? usageFromMap
               : usageFallback;
 
-          // X1 = Stok Sistem (Catatan komputer sebelum dihitung fisik, terkunci di saat report opname dibuat)
-          const x1 = Math.max(0, Number(wi.opname_stock_qty) || 0);
+          // X1 = Stok Sistem
+          const x1 = Math.max(0, (Number(wi.stok_awal) || 0) - (Number(wi.damaged_qty) || 0) - usage);
           
-          // X2 = Stok Fisik (Barang nyata yang dihitung karyawan saat opname)
-          const x2 = Math.max(0, (Number(wi.actual_opname_qty) || 0) - (Number(wi.damaged) || 0));
+          // X2 = Stok Fisik
+          const x2 = Math.max(0, Number(wi.actual_opname_qty) || 0);
           
-          const physicalStock = (wi.actual_opname_qty !== undefined && wi.actual_opname_qty !== null) ? x2 : x1;
-          const rawRekom = usage * multiplier - physicalStock;
+          const rawRekom = usage * multiplier - x1;
           const rekom = rawRekom > 0 ? rawRekom : 0;
 
           allRows.push({
@@ -733,7 +734,9 @@ export default function ForecastPage() {
                   : usageFallback;
 
               // X1 = Stok Sistem
-              const x1 = Number(wi.opname_stock_qty) || 0;
+              const x1 = Math.max(0, (Number(wi.stok_awal) || 0) - (Number(wi.damaged_qty) || 0) - usage);
+              const x2 = Math.max(0, Number(wi.actual_opname_qty) || 0);
+
               const rawRekom = usage * multiplier - x1;
               const rekom = rawRekom > 0 ? rawRekom : 0;
 
@@ -746,8 +749,8 @@ export default function ForecastPage() {
                 _terpakai: Number(wi.usage_qty) || 0,
                 _damaged_qty: Number(wi.damaged_qty) || 0,
                 _sisaOpname: x1,
-                _countedStock: Number(wi.actual_opname_qty) || 0,
-                _selisih: x1 - (Number(wi.actual_opname_qty) || 0),
+                _countedStock: x2,
+                _selisih: x1 - x2,
                 _rekomendasi: rekom,
               });
             });
@@ -1107,16 +1110,16 @@ export default function ForecastPage() {
             ? usageFromMap
             : usageFallback;
 
-        // X1 = Stok Sistem (Catatan komputer sebelum dihitung fisik, terkunci di saat report opname dibuat)
-        const x1 = Math.max(0, Number(wi.opname_stock_qty) || 0);
+        // X1 = Stok Sistem
+        const x1 = Math.max(0, (Number(wi.stok_awal) || 0) - (Number(wi.damaged_qty) || 0) - usage);
 
-        // X2 = Stok Fisik (Barang nyata yang dihitung karyawan saat opname)
-        const x2 = Math.max(0, (Number(wi.actual_opname_qty) || 0) - (Number(wi.damaged) || 0));
+        // X2 = Stok Fisik
+        const x2 = Math.max(0, Number(wi.actual_opname_qty) || 0);
 
         // Selisih = X1 - X2
         const selisih = x1 - x2;
 
-        // Selalu gunakan X1 (Sistem) untuk perhitungan rekomendasi
+        // Perhitungan rekomendasi
         const rawRekom = usage * multiplier - x1;
         const rekom = rawRekom > 0 ? rawRekom : 0;
 
@@ -1705,18 +1708,18 @@ export default function ForecastPage() {
                                 {/* <p>{(Number(row._damaged_qty) || 0) > 0 ? `-${(Number(row._damaged_qty) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}` : "0"}</p> */}
                               </div>
                             </td>
-                            {/* <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
-                              <div className="space-y-1 text-gray-800 text-xs">
-                                <p>{row._usage.toFixed(2)}</p>
-                              </div>
-                            </td> */}
                             <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
-                              <div className="space-y-1 text-gray-800 text-xs font-medium">
+                              <div className="space-y-1 text-gray-800 text-xs">
+                                <p>{(Number(row._usage) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}</p>
+                              </div>
+                            </td>
+                            <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
+                              <div className="space-y-1 text-blue-700 text-xs font-bold">
                                 <p>{(Number(row._sisaOpname) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}</p>
                               </div>
                             </td>
                             <td className="px-2 py-2 align-top text-center w-36 min-w-[140px]">
-                              <div className="space-y-1 text-blue-700 font-bold text-xs">
+                              <div className="space-y-1 text-amber-600 font-bold text-xs">
                                 <p>{(Number(row._countedStock) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}</p>
                                 {row._opnameDate && (
                                   <p className="text-[9px] text-gray-400 font-normal">
@@ -1735,7 +1738,7 @@ export default function ForecastPage() {
                             </td>
                             <td className="px-2 py-2 align-top text-center w-20 min-w-[80px]">
                               <div className="space-y-1 text-emerald-600 font-semibold text-xs">
-                                <p>{row._rekomendasi.toFixed(2)}</p>
+                                <p>{(Number(row._rekomendasi) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 })}</p>
                               </div>
                             </td>
                           </>
