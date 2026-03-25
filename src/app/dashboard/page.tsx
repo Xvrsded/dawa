@@ -23,6 +23,7 @@ import BarcodePage from "./components/BarcodePage";
 import DepositPage from "./components/DepositPage";
 import CustomersSuppliersPage from "./components/CustomersSuppliersPage";
 import AbsensiKaryawanPage from "./components/AbsensiKaryawanPage";
+import DataGajiKaryawanPage from "./components/DataGajiKaryawanPage";
 import SlipGajiPage from "./components/SlipGajiPage";
 import SalesPage from "./components/SalesPage";
 import IncomeExpensePage from "./components/IncomeExpensePage";
@@ -1098,7 +1099,7 @@ export default function DashboardPage() {
         key: "kepegawaian",
         title: "Kepegawaian",
         icon: <ClockIcon className="w-5 h-5" />,
-        items: ["Absensi Karyawan", "Slip Gaji"],
+        items: ["Data Gaji Karyawan", "Absensi Karyawan", "Slip Gaji"],
       },
       {
         key: "outlet-crud",
@@ -1243,6 +1244,9 @@ export default function DashboardPage() {
             (currentSubPage === "Tipe Pelanggan"
               ? "Pelanggan / Tipe Pelanggan"
               : "Pelanggan / Pelanggan")}
+          {currentPage === "kepegawaian" &&
+            currentSubPage === "Data Gaji Karyawan" &&
+            "Kepegawaian / Data Gaji Karyawan"}
           {currentPage === "kepegawaian" &&
             currentSubPage === "Absensi Karyawan" &&
             "Kepegawaian / Absensi Karyawan"}
@@ -2805,6 +2809,8 @@ export default function DashboardPage() {
           currentSubPage === "Monitoring SO" && (
             <MonitoringSOOutletPage />
           )}
+        {currentPage === "kepegawaian" &&
+          currentSubPage === "Data Gaji Karyawan" && <DataGajiKaryawanPage />}
         {currentPage === "kepegawaian" &&
           currentSubPage === "Absensi Karyawan" && <AbsensiKaryawanPage />}
         {currentPage === "kepegawaian" &&
