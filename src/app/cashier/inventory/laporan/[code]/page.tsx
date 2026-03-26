@@ -168,6 +168,12 @@ export default function DynamicLaporanPage() {
       // Khusus peralatan bulanan: 1x per bulan, jadi cek berdasarkan bulan (WIB)
       const todayMonthKey = String(today).slice(0, 7); // YYYY-MM
       const hasReportedToday = resultsData.data?.some((result: any) => {
+        // PENTING: Hanya hitung laporan yang sudah dikirim (status = 'success')
+        // Laporan dengan status 'draft' tidak dihitung sebagai laporan yang sudah dilakukan
+        if (result.status !== 'success') {
+          return false;
+        }
+
         if (apiCode === "peralatan") {
           const categoryCode = String(result?.category_code || "").toLowerCase();
           if (categoryCode !== "peralatan_bulanan" && categoryCode !== "peralatan") return false;
