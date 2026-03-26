@@ -144,10 +144,12 @@ export default function DynamicLaporanPage() {
       }
 
       // 2. Fetch SO results untuk cek apakah sudah laporan hari ini
+      // Tambahkan from_date untuk hari ini agar hanya cek laporan hari ini
+      const todayForQuery = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }); // Format: YYYY-MM-DD in WIB timezone
       const resultsResponse = await fetch(
         apiCode === "peralatan"
-          ? `/api/stock-opname?user_id=${user.id}&outlet_id=${user.outlet_id}`
-          : `/api/stock-opname?user_id=${user.id}&outlet_id=${user.outlet_id}&so_category=${apiCode}`
+          ? `/api/stock-opname?user_id=${user.id}&outlet_id=${user.outlet_id}&from_date=${todayForQuery}`
+          : `/api/stock-opname?user_id=${user.id}&outlet_id=${user.outlet_id}&so_category=${apiCode}&from_date=${todayForQuery}`
       );
       const resultsData = await resultsResponse.json();
 
@@ -170,7 +172,13 @@ export default function DynamicLaporanPage() {
         currentPeriod,
         resultsDataCount: resultsData.data?.length || 0,
         apiCode,
-        canonicalApiCode
+        canonicalApiCode,
+        resultsData: resultsData.data?.map((r: any) => ({
+          id: r.id,
+          opname_date: r.opname_date,
+          status: r.status,
+          stock_opname_date_id: r.stock_opname_date_id
+        }))
       });
 
       // 4. Cek apakah sudah laporan dalam periode ini (mingguan/bulanan/harian)
@@ -179,14 +187,14 @@ export default function DynamicLaporanPage() {
       
       // Validasi: jika tidak ada data laporan sama sekali, hasReportedToday = false
       if (!resultsData.data || resultsData.data.length === 0) {
-        console.log('✅ No reports found in database');
+        console.log('✅ No reports found in database for today');
         setHasReportToday(false);
       } else {
         const hasReportedToday = resultsData.data?.some((result: any) => {
           // PENTING: Hanya hitung laporan yang sudah dikirim (status = 'success')
           // Laporan dengan status 'draft' tidak dihitung sebagai laporan yang sudah dilakukan
           if (result.status !== 'success') {
-            console.log('⏭️ Skipping draft report:', result.id);
+            console.log('⏭️ Skipping non-success report:', result.id, 'status:', result.status);
             return false;
           }
 
@@ -200,21 +208,10 @@ export default function DynamicLaporanPage() {
             return isMatch;
           }
 
-          // Cek berdasarkan ID (paling akurat)
-          if (currentPeriod && currentPeriod.ids.includes(result.stock_opname_date_id)) {
-            console.log('✅ Match by ID:', result.stock_opname_date_id);
-            return true;
-          }
-
-          // Fallback: cek berdasarkan range tanggal (jika ID tidak cocok/kosong)
+          // Untuk laporan harian, cek apakah opname_date adalah hari ini
           const resultDate = new Date(result.opname_date).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-          if (currentPeriod) {
-            const isInRange = isDateInRange(resultDate, currentPeriod.start, currentPeriod.end);
-            console.log('📅 Range check:', { resultDate, start: currentPeriod.start, end: currentPeriod.end, isInRange });
-            return isInRange;
-          }
           const isToday = resultDate === today;
-          console.log('📅 Today check:', { resultDate, today, isToday });
+          console.log('📅 Daily check:', { resultDate, today, isToday, opname_date: result.opname_date });
           return isToday;
         }) || false;
         setHasReportToday(hasReportedToday);
@@ -244,13 +241,7 @@ export default function DynamicLaporanPage() {
             const resultMonthKey = String(resultDate).slice(0, 7);
             return resultMonthKey === todayMonthKey;
           }
-          if (currentPeriod && currentPeriod.ids.includes(result.stock_opname_date_id)) {
-            return true;
-          }
           const resultDate = new Date(result.opname_date).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-          if (currentPeriod) {
-            return isDateInRange(resultDate, currentPeriod.start, currentPeriod.end);
-          }
           return resultDate === today;
         });
 
@@ -258,7 +249,8 @@ export default function DynamicLaporanPage() {
         currentPeriod: !!currentPeriod,
         isTodayValidSO,
         currentHasReportedToday,
-        today
+        today,
+        isDateInRange: currentPeriod ? isDateInRange(today, currentPeriod.start, currentPeriod.end) : false
       });
 
       if (currentPeriod && isDateInRange(today, currentPeriod.start, currentPeriod.end)) {
