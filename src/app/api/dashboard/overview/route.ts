@@ -105,7 +105,7 @@ export async function GET(req: NextRequest) {
          AND COALESCE(ti.archived, FALSE) = FALSE
          AND (t.created_at AT TIME ZONE 'Asia/Jakarta') >= b.start_date
          AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  (b.end_date + INTERVAL '1 day')
-         AND (mc.name IS NULL OR mc.name NOT ILIKE '%add%on%')
+         AND (mc.name ILIKE '%makanan%' OR mc.name ILIKE '%minuman%')
        GROUP BY m.id, m.name
        ORDER BY total_qty DESC`,
       [start, end]
