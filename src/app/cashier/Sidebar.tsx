@@ -302,22 +302,16 @@ export default function CashierSidebar() {
       expandKey: "riwayatOpen",
       children: [
         {
-          id: "transaksi-pelanggan",
-          name: "Pelanggan",
+            id: "transaksi-outlet",
+            name: "Transaksi Outlet",
           icon: <Users className="w-5 h-5" />,
           route: "/cashier/transaksi/transaksi-pelanggan",
         },
         {
-          id: "transaksi-suplayer",
-          name: "Central Warehouse",
+            id: "transaksi-supplier",
+            name: "Transaksi Ke Supplier",
           icon: <Truck className="w-5 h-5" />,
           route: "/cashier/transaksi/transaksi-suplayer",
-        },
-        {
-          id: "riwayat-setoran",
-          name: "Riwayat Setoran",
-          icon: <History className="w-5 h-5" />,
-          route: "/cashier/riwayat-setoran",
         },
       ],
     },
