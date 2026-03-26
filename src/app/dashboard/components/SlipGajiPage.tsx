@@ -69,11 +69,14 @@ export default function SlipGajiPage() {
   const [totalGaji, setTotalGaji] = useState<string>("");
   const [bonusBulanan, setBonusBulanan] = useState<string>("");
   const [bonusHarian, setBonusHarian] = useState<string>("");
+  const [uangMakan, setUangMakan] = useState<string>("");
+  const [uangTraining, setUangTraining] = useState<string>("");
   const [potonganKasbon, setPotonganKasbon] = useState<string>("");
   const [hppPersen, setHppPersen] = useState<string>("");
   const [potonganHpp, setPotonganHpp] = useState<string>("");
 
   const [meName, setMeName] = useState<string>("");
+  const [hrName, setHrName] = useState<string>("");
   const [attendanceDaysThisMonth, setAttendanceDaysThisMonth] = useState<number>(0);
   const [isGeneratingExcel, setIsGeneratingExcel] = useState<boolean>(false);
 
@@ -131,6 +134,7 @@ export default function SlipGajiPage() {
         setMeName(name);
       } catch {
         setMeName("");
+        setHrName("");
       }
     };
     loadMe();
@@ -202,7 +206,7 @@ export default function SlipGajiPage() {
         "(No HP Penjaga Outlet)": String(selectedKeeper.wa_number || ""),
         "(29/31 HARI)": `(${attendanceDaysThisMonth}/${daysInSelectedPeriod} HARI)`,
         "(Bulan saat ini)": bulanSaatIni,
-        "(Nama Dari User Yang Sedang Login)": meName || "",
+        "(Nama Dari User Yang Sedang Login)": hrName || "",
       };
 
       wb.eachSheet((ws) => {
@@ -292,6 +296,8 @@ export default function SlipGajiPage() {
   const nTotalGaji = useMemo(() => parseNumber(totalGaji), [totalGaji]);
   const nBonusBulanan = useMemo(() => parseNumber(bonusBulanan), [bonusBulanan]);
   const nBonusHarian = useMemo(() => parseNumber(bonusHarian), [bonusHarian]);
+  const nUangMakan = useMemo(() => parseNumber(uangMakan), [uangMakan]);
+  const nUangTraining = useMemo(() => parseNumber(uangTraining), [uangTraining]);
   const nPotonganKasbon = useMemo(
     () => parseNumber(potonganKasbon),
     [potonganKasbon]
@@ -299,8 +305,8 @@ export default function SlipGajiPage() {
   const nPotonganHpp = useMemo(() => parseNumber(potonganHpp), [potonganHpp]);
 
   const totalBonus = useMemo(
-    () => nBonusBulanan + nBonusHarian,
-    [nBonusBulanan, nBonusHarian]
+    () => nBonusBulanan + nBonusHarian + nUangMakan + nUangTraining,
+    [nBonusBulanan, nBonusHarian, nUangMakan, nUangTraining]
   );
   const totalPotongan = useMemo(
     () => nPotonganKasbon + nPotonganHpp,
@@ -430,6 +436,34 @@ export default function SlipGajiPage() {
                 </div>
 
                 <div className="p-3 font-semibold border-b border-r border-black bg-white">
+                  UANG MAKAN :
+                </div>
+                <div className="p-3 border-b border-black bg-white text-right">
+                  <input
+                    value={uangMakan}
+                    onChange={(e) => setUangMakan(e.target.value)}
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="w-full text-right bg-white outline-none border border-black rounded px-2 py-1"
+                  />
+                  <div className="text-xs text-[#7a8190]">{formatRupiah(nUangMakan)}</div>
+                </div>
+
+                <div className="p-3 font-semibold border-b border-r border-black bg-white">
+                  UANG TRAINING :
+                </div>
+                <div className="p-3 border-b border-black bg-white text-right">
+                  <input
+                    value={uangTraining}
+                    onChange={(e) => setUangTraining(e.target.value)}
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="w-full text-right bg-white outline-none border border-black rounded px-2 py-1"
+                  />
+                  <div className="text-xs text-[#7a8190]">{formatRupiah(nUangTraining)}</div>
+                </div>
+
+                <div className="p-3 font-semibold border-b border-r border-black bg-white">
                   TOTAL BONUS
                 </div>
                 <div className="p-3 border-b border-black bg-white text-right font-semibold">
@@ -489,8 +523,21 @@ export default function SlipGajiPage() {
                 <div className="p-3 font-semibold border-r border-black bg-white">
                   TOTAL PENERIMAAN (THP):
                 </div>
-                <div className="p-3 bg-white text-right font-bold">
+                <div className="p-3 border-b border-black bg-white text-right font-bold">
                   {formatRupiah(thp)}
+                </div>
+              </div>
+
+              <div className="border border-black border-t-0 bg-white p-3">
+                <div className="text-xs text-[#7a8190]">Mengetahui,</div>
+                <div className="mt-2 flex items-center gap-3">
+                  <label className="font-semibold text-sm text-[#1d2430]">NAMA HR :</label>
+                  <input
+                    value={hrName}
+                    onChange={(e) => setHrName(e.target.value)}
+                    placeholder="Input nama HR"
+                    className="w-full max-w-sm bg-white outline-none border border-black rounded px-2 py-1"
+                  />
                 </div>
               </div>
 
@@ -504,6 +551,7 @@ export default function SlipGajiPage() {
                   {isGeneratingExcel ? "Generating..." : "Generate Excel"}
                 </button>
               </div>
+
             </div>
           </div>
           </div>
