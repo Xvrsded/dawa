@@ -767,7 +767,7 @@ export async function PUT(req: Request) {
             LIMIT 1;
           `
           : `
-            SELECT id
+            SELECT so.id
             FROM stock_opname so
             JOIN stock_opname_session sos
               ON so.stock_opname_session_id = sos.id
