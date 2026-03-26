@@ -17,6 +17,11 @@ type OutletKeeper = {
   wa_number?: string | null;
 };
 
+type KeeperWithOutlet = OutletKeeper & {
+  outlet_name: string;
+  outlet_code: string;
+};
+
 function formatRupiah(value: number): string {
   const safe = Number.isFinite(value) ? value : 0;
   return new Intl.NumberFormat("id-ID", {
@@ -236,9 +241,7 @@ export default function SlipGajiPage() {
     const loadKeepers = async () => {
       try {
         setKeepersLoading(true);
-        const params = new URLSearchParams();
-        if (keeperSearch.trim()) params.set("q", keeperSearch.trim());
-        const res = await fetch(`/api/outlet-keeper?${params.toString()}`, {
+        const res = await fetch(`/api/outlet-keeper`, {
           signal: controller.signal,
         });
         const json = await res.json().catch(() => ({}));
@@ -259,13 +262,32 @@ export default function SlipGajiPage() {
     };
     loadKeepers();
     return () => controller.abort();
-  }, [showKeeperModal, keeperSearch]);
+  }, [showKeeperModal]);
 
   const selectedOutlet = useMemo(() => {
     if (!selectedKeeper) return null;
     const outletId = selectedKeeper.outlet_id;
     return outlets.find((o) => String(o.id) === String(outletId)) || null;
   }, [outlets, selectedKeeper]);
+
+  const filteredKeepers = useMemo<KeeperWithOutlet[]>(() => {
+    const enriched = keepers.map((k) => {
+      const outlet = outlets.find((o) => String(o.id) === String(k.outlet_id));
+      return {
+        ...k,
+        outlet_name: String(outlet?.name || ""),
+        outlet_code: String(outlet?.code || ""),
+      };
+    });
+
+    const q = keeperSearch.trim().toLowerCase();
+    if (!q) return enriched;
+
+    return enriched.filter((k) => {
+      const fields = [k.full_name, k.outlet_name, k.outlet_code, String(k.wa_number || "")];
+      return fields.some((field) => field.toLowerCase().includes(q));
+    });
+  }, [keeperSearch, keepers, outlets]);
 
   const nTotalGaji = useMemo(() => parseNumber(totalGaji), [totalGaji]);
   const nBonusBulanan = useMemo(() => parseNumber(bonusBulanan), [bonusBulanan]);
@@ -511,7 +533,7 @@ export default function SlipGajiPage() {
                   value={keeperSearch}
                   onChange={(e) => setKeeperSearch(e.target.value)}
                   className="border border-[#e6eef7] rounded-lg px-3 py-2 w-full"
-                  placeholder="Ketik nama karyawan..."
+                  placeholder="Cari nama, outlet, kode outlet, atau no WA..."
                 />
               </div>
 
@@ -519,10 +541,10 @@ export default function SlipGajiPage() {
                 <div className="max-h-[340px] overflow-auto">
                   {keepersLoading ? (
                     <div className="px-3 py-3 text-sm text-gray-500">Memuat...</div>
-                  ) : keepers.length === 0 ? (
+                  ) : filteredKeepers.length === 0 ? (
                     <div className="px-3 py-3 text-sm text-gray-500">Karyawan tidak ditemukan.</div>
                   ) : (
-                    keepers.map((k) => (
+                    filteredKeepers.map((k) => (
                       <button
                         key={k.id}
                         type="button"
@@ -533,6 +555,9 @@ export default function SlipGajiPage() {
                         }}
                       >
                         <div className="font-medium text-[#1d2430]">{k.full_name}</div>
+                        <div className="text-xs text-[#7a8190]">
+                          {k.outlet_name || "-"} {k.outlet_code ? `(${k.outlet_code})` : ""}
+                        </div>
                         <div className="text-xs text-[#7a8190]">{k.wa_number || "-"}</div>
                       </button>
                     ))
