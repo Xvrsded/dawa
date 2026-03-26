@@ -164,37 +164,62 @@ export default function DynamicLaporanPage() {
       const currentPeriod = findCurrentSOPeriod(soDates, today);
       setCurrentSOPeriod(currentPeriod);
 
+      // Debug: log data untuk troubleshooting
+      console.log('🔍 SO Status Check Debug:', {
+        today,
+        currentPeriod,
+        resultsDataCount: resultsData.data?.length || 0,
+        apiCode,
+        canonicalApiCode
+      });
+
       // 4. Cek apakah sudah laporan dalam periode ini (mingguan/bulanan/harian)
       // Khusus peralatan bulanan: 1x per bulan, jadi cek berdasarkan bulan (WIB)
       const todayMonthKey = String(today).slice(0, 7); // YYYY-MM
-      const hasReportedToday = resultsData.data?.some((result: any) => {
-        // PENTING: Hanya hitung laporan yang sudah dikirim (status = 'success')
-        // Laporan dengan status 'draft' tidak dihitung sebagai laporan yang sudah dilakukan
-        if (result.status !== 'success') {
-          return false;
-        }
+      
+      // Validasi: jika tidak ada data laporan sama sekali, hasReportedToday = false
+      if (!resultsData.data || resultsData.data.length === 0) {
+        console.log('✅ No reports found in database');
+        setHasReportToday(false);
+      } else {
+        const hasReportedToday = resultsData.data?.some((result: any) => {
+          // PENTING: Hanya hitung laporan yang sudah dikirim (status = 'success')
+          // Laporan dengan status 'draft' tidak dihitung sebagai laporan yang sudah dilakukan
+          if (result.status !== 'success') {
+            console.log('⏭️ Skipping draft report:', result.id);
+            return false;
+          }
 
-        if (apiCode === "peralatan") {
-          const categoryCode = String(result?.category_code || "").toLowerCase();
-          if (categoryCode !== "peralatan_bulanan" && categoryCode !== "peralatan") return false;
+          if (apiCode === "peralatan") {
+            const categoryCode = String(result?.category_code || "").toLowerCase();
+            if (categoryCode !== "peralatan_bulanan" && categoryCode !== "peralatan") return false;
+            const resultDate = new Date(result.opname_date).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+            const resultMonthKey = String(resultDate).slice(0, 7);
+            const isMatch = resultMonthKey === todayMonthKey;
+            console.log('📅 Peralatan check:', { resultDate, resultMonthKey, todayMonthKey, isMatch });
+            return isMatch;
+          }
+
+          // Cek berdasarkan ID (paling akurat)
+          if (currentPeriod && currentPeriod.ids.includes(result.stock_opname_date_id)) {
+            console.log('✅ Match by ID:', result.stock_opname_date_id);
+            return true;
+          }
+
+          // Fallback: cek berdasarkan range tanggal (jika ID tidak cocok/kosong)
           const resultDate = new Date(result.opname_date).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-          const resultMonthKey = String(resultDate).slice(0, 7);
-          return resultMonthKey === todayMonthKey;
-        }
-
-        // Cek berdasarkan ID (paling akurat)
-        if (currentPeriod && currentPeriod.ids.includes(result.stock_opname_date_id)) {
-          return true;
-        }
-
-        // Fallback: cek berdasarkan range tanggal (jika ID tidak cocok/kosong)
-        const resultDate = new Date(result.opname_date).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-        if (currentPeriod) {
-          return isDateInRange(resultDate, currentPeriod.start, currentPeriod.end);
-        }
-        return resultDate === today;
-      }) || false;
-      setHasReportToday(hasReportedToday);
+          if (currentPeriod) {
+            const isInRange = isDateInRange(resultDate, currentPeriod.start, currentPeriod.end);
+            console.log('📅 Range check:', { resultDate, start: currentPeriod.start, end: currentPeriod.end, isInRange });
+            return isInRange;
+          }
+          const isToday = resultDate === today;
+          console.log('📅 Today check:', { resultDate, today, isToday });
+          return isToday;
+        }) || false;
+        setHasReportToday(hasReportedToday);
+        console.log('📊 Final hasReportedToday:', hasReportedToday);
+      }
 
       // 5. Cek apakah hari ini dalam periode SO yang valid
       const isTodayValidSO = !!(
@@ -208,9 +233,37 @@ export default function DynamicLaporanPage() {
       }
 
       // 6. Generate placeholder berdasarkan kondisi
+      // Ambil nilai hasReportedToday dari state yang sudah di-set di atas
+      const currentHasReportedToday = !resultsData.data || resultsData.data.length === 0 ? false : 
+        resultsData.data.some((result: any) => {
+          if (result.status !== 'success') return false;
+          if (apiCode === "peralatan") {
+            const categoryCode = String(result?.category_code || "").toLowerCase();
+            if (categoryCode !== "peralatan_bulanan" && categoryCode !== "peralatan") return false;
+            const resultDate = new Date(result.opname_date).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+            const resultMonthKey = String(resultDate).slice(0, 7);
+            return resultMonthKey === todayMonthKey;
+          }
+          if (currentPeriod && currentPeriod.ids.includes(result.stock_opname_date_id)) {
+            return true;
+          }
+          const resultDate = new Date(result.opname_date).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+          if (currentPeriod) {
+            return isDateInRange(resultDate, currentPeriod.start, currentPeriod.end);
+          }
+          return resultDate === today;
+        });
+
+      console.log('🎯 Final condition check:', {
+        currentPeriod: !!currentPeriod,
+        isTodayValidSO,
+        currentHasReportedToday,
+        today
+      });
+
       if (currentPeriod && isDateInRange(today, currentPeriod.start, currentPeriod.end)) {
         // Hari ini dalam periode SO
-        if (hasReportedToday) {
+        if (currentHasReportedToday) {
           // Sudah laporan
           const nextPeriod = findNextSOPeriod(soDates, today);
           const nextDate = nextPeriod ? formatDateIndonesian(nextPeriod.start) : '';
@@ -243,7 +296,7 @@ export default function DynamicLaporanPage() {
       if (!opts?.silent) setIsCheckingStatus(false);
 
       return {
-        hasReportedToday,
+        hasReportedToday: currentHasReportedToday,
         isTodayValidSO,
       };
 
@@ -276,6 +329,8 @@ export default function DynamicLaporanPage() {
           const endDate = dateStrings[dateStrings.length - 1];
           const ids = allPeriodDates.map(d => d.id);
 
+          console.log('✅ Current SO period found:', { today, startDate, endDate, ids });
+
           return {
             start: startDate,
             end: endDate,
@@ -284,6 +339,7 @@ export default function DynamicLaporanPage() {
         }
       }
     }
+    console.log('⚠️ No current SO period found for today:', today);
     return null;
   };
 
@@ -292,7 +348,10 @@ export default function DynamicLaporanPage() {
       .filter(d => !d.is_tolerance && new Date(d.date) > new Date(today))
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
-    if (futureDates.length === 0) return null;
+    if (futureDates.length === 0) {
+      console.log('⚠️ No future SO dates found after:', today);
+      return null;
+    }
 
     const nextMainDate = futureDates[0];
     const toleranceDates = soDates.filter(d => d.related_to === nextMainDate.date);
@@ -301,6 +360,8 @@ export default function DynamicLaporanPage() {
     const startDate = allDates[0];
     const endDate = allDates[allDates.length - 1];
     const ids = [nextMainDate.id, ...toleranceDates.map(t => t.id)];
+
+    console.log('📅 Next SO period found:', { startDate, endDate });
 
     return {
       start: startDate,
