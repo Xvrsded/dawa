@@ -66,7 +66,6 @@ export default function SlipGajiPage() {
 
   const [selectedKeeper, setSelectedKeeper] = useState<OutletKeeper | null>(null);
 
-  const [totalGaji, setTotalGaji] = useState<string>("");
   const [bonusBulanan, setBonusBulanan] = useState<string>("");
   const [bonusHarian, setBonusHarian] = useState<string>("");
   const [uangMakan, setUangMakan] = useState<string>("");
@@ -74,6 +73,7 @@ export default function SlipGajiPage() {
   const [potonganKasbon, setPotonganKasbon] = useState<string>("");
   const [hppPersen, setHppPersen] = useState<string>("");
   const [potonganHpp, setPotonganHpp] = useState<string>("");
+  const [baseSalary, setBaseSalary] = useState<number>(0);
 
   const [meName, setMeName] = useState<string>("");
   const [hrName, setHrName] = useState<string>("");
@@ -177,6 +177,37 @@ export default function SlipGajiPage() {
     loadAttendance();
     return () => controller.abort();
   }, [range.end, range.start, selectedKeeper?.id]);
+
+  useEffect(() => {
+    if (!selectedKeeper?.id) {
+      setBaseSalary(0);
+      return;
+    }
+
+    const controller = new AbortController();
+    const loadBaseSalary = async () => {
+      try {
+        const params = new URLSearchParams();
+        if (selectedKeeper.outlet_id) params.set("outlet_id", String(selectedKeeper.outlet_id));
+        if (selectedKeeper.full_name) params.set("q", selectedKeeper.full_name);
+
+        const res = await fetch(`/api/outlet-keeper-salary?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        const json = await res.json().catch(() => ({}));
+        const rows = (json?.data || []) as any[];
+        const match = rows.find(
+          (r) => String(r?.outlet_keeper_id || "") === String(selectedKeeper.id)
+        );
+        setBaseSalary(Number(match?.base_salary || 0));
+      } catch (e: any) {
+        if (e?.name !== "AbortError") setBaseSalary(0);
+      }
+    };
+
+    loadBaseSalary();
+    return () => controller.abort();
+  }, [selectedKeeper?.id, selectedKeeper?.outlet_id, selectedKeeper?.full_name]);
 
   const handleGenerateExcel = async () => {
     if (!selectedKeeper) return;
@@ -293,7 +324,10 @@ export default function SlipGajiPage() {
     });
   }, [keeperSearch, keepers, outlets]);
 
-  const nTotalGaji = useMemo(() => parseNumber(totalGaji), [totalGaji]);
+  const nTotalGaji = useMemo(
+    () => (Number.isFinite(baseSalary) ? baseSalary : 0) * attendanceDaysThisMonth,
+    [attendanceDaysThisMonth, baseSalary]
+  );
   const nBonusBulanan = useMemo(() => parseNumber(bonusBulanan), [bonusBulanan]);
   const nBonusHarian = useMemo(() => parseNumber(bonusHarian), [bonusHarian]);
   const nUangMakan = useMemo(() => parseNumber(uangMakan), [uangMakan]);
@@ -398,8 +432,7 @@ export default function SlipGajiPage() {
                 </div>
                 <div className="p-3 border-b border-black bg-white text-right">
                   <input
-                    value={totalGaji}
-                    onChange={(e) => setTotalGaji(e.target.value)}
+                    value={String(nTotalGaji || 0)}
                     disabled
                     placeholder="0"
                     className="w-full text-right bg-transparent outline-none"
