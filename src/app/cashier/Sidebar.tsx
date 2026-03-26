@@ -297,7 +297,7 @@ export default function CashierSidebar() {
     { id: "pos", name: "Point of Sale", icon: <Store className="w-5 h-5" />, route: "/cashier/POS" },
     {
       id: "transaksi",
-      name: "Transaksi",
+      name: "Transaksi & Pembayaran",
       icon: <ReceiptText className="w-5 h-5" />,
       expandKey: "riwayatOpen",
       children: [
@@ -312,6 +312,12 @@ export default function CashierSidebar() {
           name: "Central Warehouse",
           icon: <Truck className="w-5 h-5" />,
           route: "/cashier/transaksi/transaksi-suplayer",
+        },
+        {
+          id: "riwayat-setoran",
+          name: "Riwayat Setoran",
+          icon: <History className="w-5 h-5" />,
+          route: "/cashier/riwayat-setoran",
         },
       ],
     },
