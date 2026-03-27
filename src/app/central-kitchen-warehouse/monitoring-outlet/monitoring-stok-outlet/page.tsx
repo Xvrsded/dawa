@@ -208,7 +208,7 @@ export default function MonitoringStokOutletPage() {
           </div>
 
           <div className="text-center space-y-1">
-            <p className="text-base font-semibold text-gray-700">Memuat Estimate Stok BB</p>
+            <p className="text-base font-semibold text-gray-700">Memuat Monitoring Outlet / Estimasi Stock</p>
             <p className="text-sm text-gray-400">Sedang mengambil data dari semua outlet...</p>
           </div>
         </div>
@@ -220,7 +220,7 @@ export default function MonitoringStokOutletPage() {
     <div className="p-4 sm:p-6 lg:p-8 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
         <h1 className="text-lg sm:text-xl font-semibold text-gray-900">
-          Estimate Stok BB
+          Monitoring Outlet / Estimasi Stock
         </h1>
 
         <div className="flex items-center justify-end" ref={outletFilterRef}>
@@ -398,69 +398,109 @@ export default function MonitoringStokOutletPage() {
             });
 
 
-            // Agregasi item yang duplikat (nama sama & satuan sama)
+            // Agregasi item yang duplikat (nama sama TAPI PINTAR mengatasi Gram - KG)
             const aggregatedMap = new Map();
             rawOutletRows.forEach((row: any) => {
               const name = (row.item_name || "(Tanpa nama)").trim();
-              const unit = (row.unit_name || row.unit || "-").trim();
-              const key = `${name.toLowerCase()}_${unit.toLowerCase()}`;
+              const key = name.toLowerCase();
               const currentStock = Math.max(0, Number(row.remaining_stock ?? 0));
+              let rowUnit = (row.unit_name || row.unit || "-").trim().toLowerCase();
+              
+              // Standardize gram to gr
+              if (rowUnit === 'gram') rowUnit = 'gr';
 
               if (aggregatedMap.has(key)) {
-                aggregatedMap.get(key).remaining_stock += currentStock;
+                const existing = aggregatedMap.get(key);
+                let extUnit = (existing.unit_name || "-").trim().toLowerCase();
+                if (extUnit === 'gram') extUnit = 'gr';
+
+                if (extUnit === 'gr' && rowUnit === 'kg') {
+                  existing.remaining_stock += (currentStock * 1000);
+                } else if (extUnit === 'kg' && rowUnit === 'gr') {
+                  existing.remaining_stock = (existing.remaining_stock * 1000) + currentStock;
+                  existing.unit_name = 'gr'; // Turunkan ke gr
+                } else if (extUnit === 'ml' && rowUnit === 'liter') {
+                  existing.remaining_stock += (currentStock * 1000);
+                } else if (extUnit === 'liter' && rowUnit === 'ml') {
+                  existing.remaining_stock = (existing.remaining_stock * 1000) + currentStock;
+                  existing.unit_name = 'ml'; // Turunkan ke ml
+                } else {
+                  // Jika sama atau tidak diketahui konversinya, gabung saja
+                  existing.remaining_stock += currentStock;
+                }
               } else {
-                aggregatedMap.set(key, { ...row, item_name: name, unit_name: unit, remaining_stock: currentStock });
+                aggregatedMap.set(key, { 
+                  ...row, 
+                  item_name: name, 
+                  unit_name: rowUnit === 'gr' ? 'gr' : (row.unit_name || row.unit || "-").trim(), 
+                  remaining_stock: currentStock 
+                });
               }
             });
 
             const outletRows = Array.from(aggregatedMap.values());
             outletRows.sort((a: any, b: any) => a.item_name.localeCompare(b.item_name));
 
+            // Kategorikan data by item_category_name
+            const bahanBaku = outletRows.filter(r => (r.item_category_name || "").toLowerCase().includes("bahan"));
+            const peralatan = outletRows.filter(r => (r.item_category_name || "").toLowerCase().includes("alat"));
+            const lainnya = outletRows.filter(r => {
+              const cat = (r.item_category_name || "").toLowerCase();
+              return !cat.includes("bahan") && !cat.includes("alat");
+            });
+
+            const renderTable = (title: string, dataRows: any[]) => {
+              if (dataRows.length === 0) return null;
+              return (
+                <div className="mt-4">
+                  <h3 className="text-sm font-semibold text-gray-700 mb-2 px-1 border-l-4 border-[#1283e3] pl-2">{title}</h3>
+                  <div className="relative overflow-x-auto bg-white shadow-xs rounded-md border border-neutral-200">
+                    <table className="w-full text-xs sm:text-sm text-left text-body">
+                      <thead className="text-xs sm:text-sm text-neutral-600 bg-stone-200 border-b border-default">
+                        <tr>
+                          <th className="px-3 py-2 text-center w-16">No</th>
+                          <th className="px-3 py-2 text-left">Nama Barang</th>
+                          <th className="px-3 py-2 text-center w-24">Sisa Stok</th>
+                          <th className="px-3 py-2 text-center w-24">Satuan</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dataRows.map((row: any, idx: number) => (
+                          <tr key={row.id || `${row.outlet_id || "-"}-${idx}`} className="bg-white border-b last:border-b-0 border-neutral-200">
+                            <td className="px-3 py-2 text-center text-neutral-700">{idx + 1}</td>
+                            <td className="px-3 py-2 text-neutral-800 text-left">{row.item_name || "(Tanpa nama)"}</td>
+                            <td className="px-3 py-2 text-center text-neutral-800">{Number(row.remaining_stock ?? 0)}</td>
+                            <td className="px-3 py-2 text-center text-neutral-800">{row.unit_name || row.unit || "-"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            };
+
             return (
               <div
                 key={outletId}
                 className="mt-3 bg-neutral-primary-soft border border-neutral-200 rounded-lg p-3 sm:p-4 space-y-2"
               >
-                <div className="flex items-center justify-between text-xs sm:text-sm text-gray-800">
+                <div className="flex items-center justify-between text-xs sm:text-sm text-gray-800 border-b border-neutral-200 pb-2">
                   <div>
-                    <span className="font-semibold">Outlet:</span>{" "}
-                    <span>{outletName}</span>
+                    <span className="font-semibold text-base">Outlet:</span>{" "}
+                    <span className="text-base">{outletName}</span>
                   </div>
                 </div>
 
-                <div className="relative overflow-x-auto bg-white shadow-xs rounded-md border border-neutral-200 mt-1">
-                  <table className="w-full text-xs sm:text-sm text-left text-body">
-                    <thead className="text-xs sm:text-sm text-neutral-600 bg-stone-200 border-b border-default">
-                      <tr>
-                        <th className="px-3 py-2 text-center">No</th>
-                        <th className="px-3 py-2 text-center ">Nama Barang</th>
-                        <th className="px-3 py-2 text-center">Sisa Stok</th>
-                        <th className="px-3 py-2 text-center">Satuan</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {outletRows.length === 0 ? (
-                        <tr className="bg-white">
-                          <td colSpan={4} className="px-3 py-4 text-center text-gray-500">
-                            Tidak ada data bahan baku stok untuk outlet ini.
-                          </td>
-                        </tr>
-                      ) : (
-                        outletRows.map((row: any, idx: number) => (
-                          <tr
-                            key={row.id || `${row.outlet_id || "-"}-${row.item_id || idx}`}
-                            className="bg-white border-b last:border-b-0 border-neutral-200"
-                          >
-                            <td className="px-3 py-2 text-center text-neutral-700">{idx + 1}</td>
-                            <td className="px-3 py-2 text-neutral-800">{row.item_name || "(Tanpa nama)"}</td>
-                            <td className="px-3 py-2 text-center text-neutral-800">{Number(row.remaining_stock ?? 0)}</td>
-                            <td className="px-3 py-2 text-center text-neutral-800">{row.unit_name || row.unit || "-"}</td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                {bahanBaku.length === 0 && peralatan.length === 0 && lainnya.length === 0 ? (
+                  <div className="text-center text-gray-500 py-4 text-sm">Tidak ada data stok untuk outlet ini.</div>
+                ) : (
+                  <>
+                    {renderTable("Bahan Baku", bahanBaku)}
+                    {renderTable("Peralatan", peralatan)}
+                    {renderTable("Lainnya", lainnya)}
+                  </>
+                )}
               </div>
             );
           })
