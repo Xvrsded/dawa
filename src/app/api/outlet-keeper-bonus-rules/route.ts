@@ -15,7 +15,44 @@ export async function GET(req: NextRequest) {
        ORDER BY bonus_period`
     );
 
-    return NextResponse.json({ data: rows });
+    // Transform data ke format yang diharapkan frontend
+    const daily: any[] = [];
+    const monthly: any[] = [];
+
+    (rows as any[]).forEach((row: any) => {
+      const startOmset = Number(row.start_omset) || 0;
+      const omsetStep = Number(row.omset_step) || 0;
+      const startBonus = Number(row.start_bonus) || 0;
+      const bonusStep = Number(row.bonus_step) || 0;
+
+      // Generate 10 baris perhitungan bonus berdasarkan step
+      const bonusArray: any[] = [];
+      for (let i = 0; i < 10; i++) {
+        const omzet = startOmset + (omsetStep * i);
+        const bonus = startBonus + (bonusStep * i);
+        bonusArray.push({
+          id: `${row.id}-${i}`,
+          omzet,
+          bonus,
+          omset_step: omsetStep,
+          bonus_step: bonusStep,
+        });
+      }
+
+      if (String(row.bonus_period || "").toLowerCase() === "daily") {
+        daily.push(...bonusArray);
+      } else if (String(row.bonus_period || "").toLowerCase() === "monthly") {
+        monthly.push(...bonusArray);
+      }
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        daily,
+        monthly,
+      },
+    });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || "Internal server error" }, { status: 500 });
   }

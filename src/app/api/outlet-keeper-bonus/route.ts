@@ -43,6 +43,79 @@ function toYmd(d: Date) {
   return d.toISOString().slice(0, 10);
 }
 
+// GET: Ambil bonus harian dan bulanan untuk hari/bulan ini
+export async function GET(req: NextRequest) {
+  try {
+    const { user, error } = await readAuthFromRequestPerUserAsync(req);
+    if (error || !user) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const outletKeeperId = await getOutletKeeperIdForUser(user.id);
+    if (!outletKeeperId) {
+      return NextResponse.json(
+        { success: false, message: "Outlet keeper tidak ditemukan" },
+        { status: 400 }
+      );
+    }
+
+    const pool = getPool();
+    const today = toYmd(new Date());
+
+    // Ambil bonus harian hari ini
+    const dailyRes = await pool.query(
+      `SELECT revenue, bonus FROM outlet_keeper_bonus
+       WHERE outlet_keeper_id = $1
+         AND bonus_date = $2
+         AND bonus_type = 'daily'
+         AND archived = FALSE
+       LIMIT 1`,
+      [outletKeeperId, today]
+    );
+
+    // Ambil bonus bulanan bulan ini
+    const monthlyRes = await pool.query(
+      `SELECT revenue, bonus FROM outlet_keeper_bonus
+       WHERE outlet_keeper_id = $1
+         AND bonus_date >= date_trunc('month', CURRENT_DATE)::date
+         AND bonus_date < (date_trunc('month', CURRENT_DATE) + INTERVAL '1 month')::date
+         AND bonus_type = 'monthly'
+         AND archived = FALSE
+       LIMIT 1`,
+      [outletKeeperId]
+    );
+
+    const dailyBonus = dailyRes.rows?.[0] || { revenue: 0, bonus: 0 };
+    const monthlyBonus = monthlyRes.rows?.[0] || { revenue: 0, bonus: 0 };
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        daily: {
+          revenue: Number(dailyBonus.revenue || 0),
+          bonus: Number(dailyBonus.bonus || 0),
+        },
+        monthly: {
+          revenue: Number(monthlyBonus.revenue || 0),
+          bonus: Number(monthlyBonus.bonus || 0),
+        },
+      },
+    });
+  } catch (e: any) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Gagal mengambil data bonus",
+        error: e?.message,
+      },
+      { status: 500 }
+    );
+  }
+}
+
 export async function POST(req: NextRequest) {
   const client = await getPool().connect();
   try {

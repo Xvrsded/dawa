@@ -1084,29 +1084,41 @@ export default function TransaksiPage() {
 
   const bonusTiers = useMemo(() => bonusRules.daily || [], [bonusRules.daily]);
 
-  const omzetHariIni = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayTime = today.getTime();
+  // State untuk bonus dari database
+  const [bonusData, setBonusData] = useState<{
+    daily: { revenue: number; bonus: number };
+    monthly: { revenue: number; bonus: number };
+  }>({ daily: { revenue: 0, bonus: 0 }, monthly: { revenue: 0, bonus: 0 } });
 
-    return visibleTransactions
-      .filter((t) => normalizeStatus(t.status) === "success")
-      .filter((t) => {
-        const d = getTransactionDate(t);
-        if (!d) return false;
-        d.setHours(0, 0, 0, 0);
-        return d.getTime() === todayTime;
-      })
-      .reduce((s, t) => s + Number(t.total || 0), 0);
-  }, [visibleTransactions]);
+  // Fetch bonus dari database
+  useEffect(() => {
+    const fetchBonus = async () => {
+      try {
+        const res = await fetch("/api/outlet-keeper-bonus");
+        const json = await res.json();
+        if (res.ok && json?.success && json?.data) {
+          setBonusData(json.data);
+        }
+      } catch (error) {
+        console.error("Error fetching bonus data:", error);
+      }
+    };
+
+    if (user) {
+      fetchBonus();
+      // Refresh setiap 30 detik
+      const interval = setInterval(fetchBonus, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [user]);
+
+  const omzetHariIni = useMemo(() => {
+    return bonusData.daily.revenue;
+  }, [bonusData.daily.revenue]);
 
   const bonusHariIni = useMemo(() => {
-    let found = 0;
-    for (const tier of bonusTiers) {
-      if (omzetHariIni >= tier.omzet) found = tier.bonus;
-    }
-    return found;
-  }, [bonusTiers, omzetHariIni]);
+    return bonusData.daily.bonus;
+  }, [bonusData.daily.bonus]);
 
   const nextBonusTier = useMemo(() => {
     for (const tier of bonusTiers) {
@@ -1121,27 +1133,12 @@ export default function TransaksiPage() {
   );
 
   const omzetBulanIni = useMemo(() => {
-    const now = new Date();
-    const month = now.getMonth();
-    const year = now.getFullYear();
-
-    return visibleTransactions
-      .filter((t) => normalizeStatus(t.status) === "success")
-      .filter((t) => {
-        const d = getTransactionDate(t);
-        if (!d) return false;
-        return d.getMonth() === month && d.getFullYear() === year;
-      })
-      .reduce((s, t) => s + Number(t.total || 0), 0);
-  }, [visibleTransactions]);
+    return bonusData.monthly.revenue;
+  }, [bonusData.monthly.revenue]);
 
   const bonusBulanIni = useMemo(() => {
-    let found = 0;
-    for (const tier of bonusBulananTiers) {
-      if (omzetBulanIni >= tier.omzet) found = tier.bonus;
-    }
-    return found;
-  }, [bonusBulananTiers, omzetBulanIni]);
+    return bonusData.monthly.bonus;
+  }, [bonusData.monthly.bonus]);
 
   const nextBonusBulananTier = useMemo(() => {
     for (const tier of bonusBulananTiers) {
@@ -1931,7 +1928,7 @@ export default function TransaksiPage() {
                       </thead>
                       <tbody>
                         {bonusTiers.length > 0 ? (
-                          bonusTiers.slice(0, 5).map((tier) => {
+                          bonusTiers.slice(0, 10).map((tier) => {
                             const active = omzetHariIni >= tier.omzet;
                             return (
                               <tr key={tier.omzet} className={active ? "bg-green-50" : "bg-white"}>
@@ -1951,7 +1948,7 @@ export default function TransaksiPage() {
                     </table>
                   </div>
 
-                  {bonusTiers.length > 5 && (
+                  {bonusTiers.length > 10 && (
                     <div className="mt-2 text-[11px] text-gray-500">
                       dan seterusnya
                     </div>
@@ -1997,7 +1994,7 @@ export default function TransaksiPage() {
                       </thead>
                       <tbody>
                         {bonusBulananTiers.length > 0 ? (
-                          bonusBulananTiers.slice(0, 5).map((tier) => {
+                          bonusBulananTiers.slice(0, 10).map((tier) => {
                             const active = omzetBulanIni >= tier.omzet;
                             return (
                               <tr key={tier.omzet} className={active ? "bg-green-50" : "bg-white"}>
@@ -2017,7 +2014,7 @@ export default function TransaksiPage() {
                     </table>
                   </div>
 
-                  {bonusBulananTiers.length > 5 && (
+                  {bonusBulananTiers.length > 10 && (
                     <div className="mt-2 text-[11px] text-gray-500">
                       dan seterusnya
                     </div>
