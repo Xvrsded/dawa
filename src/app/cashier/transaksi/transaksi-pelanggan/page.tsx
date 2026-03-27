@@ -1813,23 +1813,25 @@ export default function TransaksiPage() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-lg border p-3 sm:p-4">
+                {/* BONUS HARIAN - DIKOMENTARI */}
+                {/* <div className="bg-white rounded-lg border p-3 sm:p-4">
                   <div className="text-xs text-gray-600">
                     Bonus Harian
                   </div>
                   <div className="text-sm sm:text-lg font-bold text-gray-900">
                     {formatRp(bonusHariIni)}
                   </div>
-                </div>
+                </div> */}
 
-                <div className="bg-white rounded-lg border p-3 sm:p-4">
+                {/* BONUS BULANAN - DIKOMENTARI */}
+                {/* <div className="bg-white rounded-lg border p-3 sm:p-4">
                   <div className="text-xs text-gray-600">
                     Bonus Bulanan
                   </div>
                   <div className="text-sm sm:text-lg font-bold text-gray-900">
                     {formatRp(bonusBulanIni)}
                   </div>
-                </div>
+                </div> */}
 
                 {/* 3. Jumlah metode pembayaran Cash */}
                 <div className="bg-white rounded-lg border p-3 sm:p-4">
@@ -1883,7 +1885,8 @@ export default function TransaksiPage() {
               </div>
             </div>
 
-            <div className="bg-white rounded-lg border p-4 sm:p-5 mt-4">
+            {/* TABEL BONUS HARIAN DAN BULANAN - DIKOMENTARI */}
+            {/* <div className="bg-white rounded-lg border p-4 sm:p-5 mt-4">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
@@ -2021,7 +2024,7 @@ export default function TransaksiPage() {
                   )}
                 </div>
               </div>
-            </div>
+            </div> */}
           </div>
         </div>
       </div>
