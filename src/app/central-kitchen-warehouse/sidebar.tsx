@@ -1510,7 +1510,7 @@ export default function CashierSidebar() {
                           )}
                         </button>
 
-                        {/* Estimate Stok BB */}
+                        {/* Monitoring Outlet / Estimasi Stock */}
                         <button
                           type="button"
                           onClick={() => {
@@ -1539,7 +1539,7 @@ export default function CashierSidebar() {
                           }}
                           className={`w-full ${sidebarOpen ? "text-left px-5" : "text-center"
                             } py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-all duration-200 ease-smooth cursor-pointer`}
-                          title={!sidebarOpen ? "Estimate Stok BB" : undefined}
+                          title={!sidebarOpen ? "Monitoring Outlet / Estimasi Stock" : undefined}
                         >
                           {sidebarOpen ? (
                             <div className="flex items-center space-x-2">
@@ -1566,7 +1566,7 @@ export default function CashierSidebar() {
                                 </svg>
                               </span>
                               <span className="text-sm lg:text-[15px] font-semibold">
-                                Estimate Stok BB
+                                Monitoring Outlet / Estimasi Stock
                               </span>
                             </div>
                           ) : (
