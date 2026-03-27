@@ -384,6 +384,11 @@ export async function POST(req: Request) {
       const isPeralatanBulanan = String(soCategoryCode || "").toLowerCase() === "peralatan_bulanan";
       const monthRange = isPeralatanBulanan ? getMonthRangeUtc(opnameDateValue) : null;
 
+      // Untuk laporan harian, cek berdasarkan tanggal hari ini, bukan stock_opname_date_id
+      // karena bisa ada multiple stock_opname_date_id untuk hari yang sama (tolerance dates)
+      const isBahanBakuHarian = String(soCategoryCode || "").toLowerCase() === "bahan_baku_harian";
+      const todayDate = new Date(opnameDateValue).toISOString().split('T')[0]; // Format: YYYY-MM-DD
+
       const existing = await client.query(
         isPeralatanBulanan
           ? `
@@ -402,6 +407,18 @@ export async function POST(req: Request) {
               AND sos.opname_date::date < $3
             LIMIT 1;
           `
+          : isBahanBakuHarian
+          ? `
+            SELECT 1
+            FROM stock_opname so
+            JOIN stock_opname_session sos
+              ON so.stock_opname_session_id = sos.id
+            WHERE so.outlet_id = $1
+              AND sos.opname_date::date = $2::date
+              AND so.so_category = ANY($3::uuid[])
+              AND so.status = 'success'
+            LIMIT 1;
+          `
           : `
             SELECT 1
             FROM stock_opname so
@@ -415,6 +432,8 @@ export async function POST(req: Request) {
           `,
         isPeralatanBulanan
           ? [outlet_id, monthRange?.start, monthRange?.end]
+          : isBahanBakuHarian
+          ? [outlet_id, todayDate, duplicateCategoryIds]
           : [outlet_id, stock_opname_date_id, duplicateCategoryIds]
       );
 
@@ -747,6 +766,10 @@ export async function PUT(req: Request) {
       const isPeralatanBulanan = String(soCategoryCode || "").toLowerCase() === "peralatan_bulanan";
       const monthRange = isPeralatanBulanan ? getMonthRangeUtc(opnameDateValue) : null;
 
+      // Untuk laporan harian, cek berdasarkan tanggal hari ini, bukan stock_opname_date_id
+      const isBahanBakuHarian = String(soCategoryCode || "").toLowerCase() === "bahan_baku_harian";
+      const todayDate = new Date(opnameDateValue).toISOString().split('T')[0]; // Format: YYYY-MM-DD
+
       const existing = await client.query(
         isPeralatanBulanan
           ? `
@@ -766,6 +789,19 @@ export async function PUT(req: Request) {
               AND so.id <> $4
             LIMIT 1;
           `
+          : isBahanBakuHarian
+          ? `
+            SELECT so.id
+            FROM stock_opname so
+            JOIN stock_opname_session sos
+              ON so.stock_opname_session_id = sos.id
+            WHERE so.outlet_id = $1
+              AND sos.opname_date::date = $2::date
+              AND so.so_category = ANY($3::uuid[])
+              AND so.status = 'success'
+              AND so.id <> $4
+            LIMIT 1;
+          `
           : `
             SELECT so.id
             FROM stock_opname so
@@ -780,6 +816,8 @@ export async function PUT(req: Request) {
           `,
         isPeralatanBulanan
           ? [outlet_id, monthRange?.start, monthRange?.end, id]
+          : isBahanBakuHarian
+          ? [outlet_id, todayDate, duplicateCategoryIds, id]
           : [outlet_id, stock_opname_date_id, duplicateCategoryIds, id]
       );
 
