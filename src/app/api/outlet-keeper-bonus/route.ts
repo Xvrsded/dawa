@@ -96,13 +96,7 @@ export async function GET(req: NextRequest) {
     const dailyBonus = dailyRes.rows?.[0] || { revenue: 0, bonus: 0 };
     const monthlyBonus = monthlyRes.rows?.[0] || { revenue: 0, bonus: 0 };
 
-    console.log('📊 Bonus Data:', {
-      outletKeeperId,
-      daily: dailyBonus,
-      monthly: monthlyBonus,
-      dailyRowCount: dailyRes.rowCount,
-      monthlyRowCount: monthlyRes.rowCount,
-    });
+   
 
     return NextResponse.json({
       success: true,

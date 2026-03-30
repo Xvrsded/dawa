@@ -1885,6 +1885,32 @@ export default function TransaksiPage() {
               </div>
             </div>
 
+            {/* Keterangan Bonus Harian dan Bulanan - Full Width */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+              {/* Bonus Harian */}
+              <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-5 shadow-sm">
+                <div className="border-l-4 border-blue-500 pl-4 py-2">
+                  <h3 className="text-sm font-semibold text-gray-900 mb-1">Bonus Harian</h3>
+                  <p className="text-sm text-gray-700">
+                    Omzet hari ini <span className="font-semibold text-blue-600">{formatRp(omzetHariIni)}</span> | Bonus <span className="font-semibold text-green-600">{formatRp(bonusHariIni)}</span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Bonus Bulanan */}
+              <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-5 shadow-sm">
+                <div className="border-l-4 border-purple-500 pl-4 py-2">
+                  <h3 className="text-sm font-semibold text-gray-900 mb-1">Bonus Bulanan</h3>
+                  <p className="text-sm text-gray-700 mb-1">
+                    Estimasi bonus Bulananmu <span className="font-semibold text-purple-600">{formatRp(bonusBulanIni)}</span>
+                  </p>
+                  <p className="text-xs text-gray-500 italic">
+                    (Nilai ini tidak FIX, angka pastinya ada pada slip gaji yang dibagikan oleh Tim Management).
+                  </p>
+                </div>
+              </div>
+            </div>
+
             {/* TABEL BONUS HARIAN DAN BULANAN - DIKOMENTARI */}
             {/* <div className="bg-white rounded-lg border p-4 sm:p-5 mt-4">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
