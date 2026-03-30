@@ -962,6 +962,8 @@ export default function TransaksiPage() {
     today.setHours(0, 0, 0, 0);
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
+    const twoDaysAgo = new Date(today);
+    twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
 
     return visibleTransactions.filter((t) => {
       const normalizedStatus = normalizeStatus(t.status);
@@ -993,15 +995,19 @@ export default function TransaksiPage() {
         if (!hasOrderNumber) return false;
       }
 
-      // Waktu filter (Hari Ini / Kemarin)
-      if (timeFilter !== "all") {
-        const d = getTransactionDate(t);
-        if (!d) return false;
-        d.setHours(0, 0, 0, 0);
-        const time = d.getTime();
-        if (timeFilter === "today" && time !== today.getTime()) return false;
-        if (timeFilter === "yesterday" && time !== yesterday.getTime())
-          return false;
+      // Waktu filter (Hari Ini / Kemarin / Semua = 2 hari terakhir)
+      const d = getTransactionDate(t);
+      if (!d) return false;
+      d.setHours(0, 0, 0, 0);
+      const time = d.getTime();
+      
+      if (timeFilter === "today") {
+        if (time !== today.getTime()) return false;
+      } else if (timeFilter === "yesterday") {
+        if (time !== yesterday.getTime()) return false;
+      } else if (timeFilter === "all") {
+        // Filter "Semua" menampilkan 2 hari terakhir (hari ini dan kemarin)
+        if (time < twoDaysAgo.getTime()) return false;
       }
 
       return true;
