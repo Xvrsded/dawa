@@ -135,29 +135,39 @@ export default function MonitoringSOOutletPage() {
         setOutletList(data);
 
         // Auto-select HANYA outlet yang punya data SO
-        // Cek data untuk kategori pertama (bahan_baku_harian) sebagai sample
+        // Cek data untuk SEMUA kategori SO (bukan hanya bahan_baku_harian)
         if (data.length > 0) {
           const outletsWithData: string[] = [];
+          const allCategories = ["bahan_baku_harian", "bahan_baku_mingguan", "peralatan_bulanan", "besar_rutin", "besar_khusus"];
 
-          // Fetch data untuk setiap outlet (sample 1 kategori aja untuk cek)
+          // Fetch data untuk setiap outlet dan setiap kategori
           for (const outlet of data) {
-            try {
-              const checkRes = await fetch(
-                `/api/warehouse/monitor-so-outlet?outlet_id=${outlet.id}&opname_type=bahan_baku_harian`
-              );
-              const checkJson = await checkRes.json().catch(() => null);
+            let hasAnyData = false;
 
-              // Kalau ada data dan sukses, masukkan outlet ini ke list
-              if (checkRes.ok && checkJson?.success !== false && checkJson?.data) {
-                outletsWithData.push(String(outlet.id));
+            for (const category of allCategories) {
+              try {
+                const checkRes = await fetch(
+                  `/api/warehouse/monitor-so-outlet?outlet_id=${outlet.id}&opname_type=${category}`
+                );
+                const checkJson = await checkRes.json().catch(() => null);
+
+                // Kalau ada data dan sukses, outlet ini punya data SO
+                if (checkRes.ok && checkJson?.success !== false && checkJson?.data) {
+                  hasAnyData = true;
+                  break; // Sudah ketemu data, lanjut ke outlet berikutnya
+                }
+              } catch (err) {
+                // Skip kategori yang error, coba kategori lainnya
+                console.error(`Error checking ${category} for outlet`, outlet.id, err);
               }
-            } catch (err) {
-              // Skip outlet yang error
-              console.error("Error checking SO data for outlet", outlet.id, err);
+            }
+
+            if (hasAnyData) {
+              outletsWithData.push(String(outlet.id));
             }
           }
 
-          // Set selected outlets = hanya yang punya data
+          // Set selected outlets = hanya yang punya data di kategori manapun
           if (outletsWithData.length > 0) {
             setSelectedOutletIds(outletsWithData);
           }

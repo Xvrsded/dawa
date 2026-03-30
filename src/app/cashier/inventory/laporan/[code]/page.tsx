@@ -124,6 +124,7 @@ export default function DynamicLaporanPage() {
 
     try {
       const apiCode = (params?.code as string).replace(/-/g, "_");
+      const canonicalApiCode = apiCode === "peralatan" ? "peralatan_bulanan" : apiCode;
 
       // Tampilkan loading "Memeriksa" (skip untuk silent polling)
       if (!opts?.silent) {
@@ -133,7 +134,7 @@ export default function DynamicLaporanPage() {
       }
 
       // 1. Fetch SO dates dari API
-      const datesResponse = await fetch(`/api/stock-opname-date?code=${apiCode}`);
+      const datesResponse = await fetch(`/api/stock-opname-date?code=${canonicalApiCode}`);
       const datesData = await datesResponse.json();
 
       if (!datesData.success) {
@@ -143,7 +144,11 @@ export default function DynamicLaporanPage() {
       }
 
       // 2. Fetch SO results untuk cek apakah sudah laporan hari ini
-      const resultsResponse = await fetch(`/api/stock-opname?user_id=${user.id}&outlet_id=${user.outlet_id}&so_category=${apiCode}`);
+      const resultsResponse = await fetch(
+        apiCode === "peralatan"
+          ? `/api/stock-opname?user_id=${user.id}&outlet_id=${user.outlet_id}`
+          : `/api/stock-opname?user_id=${user.id}&outlet_id=${user.outlet_id}&so_category=${apiCode}`
+      );
       const resultsData = await resultsResponse.json();
 
       if (!resultsData.success) {
@@ -160,7 +165,17 @@ export default function DynamicLaporanPage() {
       setCurrentSOPeriod(currentPeriod);
 
       // 4. Cek apakah sudah laporan dalam periode ini (mingguan/bulanan/harian)
+      // Khusus peralatan bulanan: 1x per bulan, jadi cek berdasarkan bulan (WIB)
+      const todayMonthKey = String(today).slice(0, 7); // YYYY-MM
       const hasReportedToday = resultsData.data?.some((result: any) => {
+        if (apiCode === "peralatan") {
+          const categoryCode = String(result?.category_code || "").toLowerCase();
+          if (categoryCode !== "peralatan_bulanan" && categoryCode !== "peralatan") return false;
+          const resultDate = new Date(result.opname_date).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+          const resultMonthKey = String(resultDate).slice(0, 7);
+          return resultMonthKey === todayMonthKey;
+        }
+
         // Cek berdasarkan ID (paling akurat)
         if (currentPeriod && currentPeriod.ids.includes(result.stock_opname_date_id)) {
           return true;

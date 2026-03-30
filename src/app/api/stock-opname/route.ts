@@ -7,6 +7,19 @@ import {
 } from "@/lib/auth";
 import { v4 as uuidv4 } from "uuid"; // ✅ Tambahkan ini
 
+function getMonthRangeUtc(dateStr: string): { start: string; end: string } {
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) {
+    return { start: dateStr, end: dateStr };
+  }
+  const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+  const end = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+  return {
+    start: start.toISOString().slice(0, 10),
+    end: end.toISOString().slice(0, 10),
+  };
+}
+
 // =======================================================
 // 🔧 Helper function untuk handle stock_monthly_summary (khusus besar_rutin)
 // =======================================================
@@ -286,8 +299,20 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    const soCategoryId = categoryCheck.rows[0].id;
-    const soCategoryCode = categoryCheck.rows[0].code; // Dapatkan code untuk validasi
+    let soCategoryId = categoryCheck.rows[0].id;
+    let soCategoryCode = categoryCheck.rows[0].code; // Dapatkan code untuk validasi
+
+    // Normalisasi legacy code -> canonical code
+    // Kasus utama: peralatan (legacy) harus disimpan sebagai peralatan_bulanan (canonical)
+    if (String(soCategoryCode || "").toLowerCase() === "peralatan") {
+      const canonicalRes = await client.query(
+        "SELECT id, code FROM master_stock_opname_category WHERE LOWER(code) = 'peralatan_bulanan' AND (archived IS FALSE OR archived IS NULL) LIMIT 1"
+      );
+      if (canonicalRes.rowCount && canonicalRes.rowCount > 0) {
+        soCategoryId = canonicalRes.rows[0].id;
+        soCategoryCode = canonicalRes.rows[0].code;
+      }
+    }
 
     // Cek foreign key untuk stock_opname_date
     const dateCheck = await client.query(
@@ -313,6 +338,19 @@ export async function POST(req: Request) {
 
     const opnameDateValue = String(opname_date);
 
+    const getMonthRangeUtc = (dateStr: string): { start: string; end: string } => {
+      const d = new Date(dateStr);
+      if (Number.isNaN(d.getTime())) {
+        return { start: dateStr, end: dateStr };
+      }
+      const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+      const end = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+      return {
+        start: start.toISOString().slice(0, 10),
+        end: end.toISOString().slice(0, 10),
+      };
+    };
+
     // Tentukan status penyimpanan: success (default) atau draft
     const rawStatus = typeof status === "string" ? status.toLowerCase() : "";
     const statusValue = rawStatus === "draft" ? "draft" : "success";
@@ -328,19 +366,56 @@ export async function POST(req: Request) {
     // Catatan: untuk kategori "besar_khusus" tidak dibatasi jumlah laporan,
     // jadi pengecekan ini hanya berlaku untuk kategori lain.
     if (statusValue === "success" && soCategoryCode !== "besar_khusus") {
+      // Khusus peralatan: data lama bisa tersimpan sebagai legacy code 'peralatan'
+      // sehingga perlu cek dua category id sekaligus.
+      let duplicateCategoryIds: string[] = [String(soCategoryId)];
+      if (String(soCategoryCode || "").toLowerCase() === "peralatan_bulanan") {
+        const legacyRes = await client.query(
+          "SELECT id FROM master_stock_opname_category WHERE LOWER(code) = 'peralatan' AND (archived IS FALSE OR archived IS NULL) LIMIT 1"
+        );
+        const legacyId = legacyRes.rows?.[0]?.id;
+        if (legacyId) {
+          duplicateCategoryIds = Array.from(new Set([...duplicateCategoryIds, String(legacyId)]));
+        }
+      }
+
+      // Untuk peralatan_bulanan, aturan bisnis: 1 laporan per bulan.
+      // Jangan hanya bergantung pada stock_opname_date_id karena frontend bisa memilih jadwal berikutnya.
+      const isPeralatanBulanan = String(soCategoryCode || "").toLowerCase() === "peralatan_bulanan";
+      const monthRange = isPeralatanBulanan ? getMonthRangeUtc(opnameDateValue) : null;
+
       const existing = await client.query(
-        `
-        SELECT 1
-        FROM stock_opname so
-        JOIN stock_opname_session sos
-          ON so.stock_opname_session_id = sos.id
-        WHERE so.outlet_id = $1
-          AND sos.stock_opname_date_id = $2
-          AND so.so_category = $3
-          AND so.status = 'success'
-        LIMIT 1;
-        `,
-        [outlet_id, stock_opname_date_id, soCategoryId]
+        isPeralatanBulanan
+          ? `
+            SELECT 1
+            FROM stock_opname so
+            JOIN stock_opname_session sos
+              ON so.stock_opname_session_id = sos.id
+            JOIN master_stock_opname_category msc
+              ON msc.id = COALESCE(so.so_category, sos.so_category)
+            WHERE so.outlet_id = $1
+              AND (so.archived IS FALSE OR so.archived IS NULL)
+              AND so.status = 'success'
+              AND (msc.archived IS FALSE OR msc.archived IS NULL)
+              AND LOWER(msc.code) IN ('peralatan_bulanan', 'peralatan')
+              AND sos.opname_date::date >= $2
+              AND sos.opname_date::date < $3
+            LIMIT 1;
+          `
+          : `
+            SELECT 1
+            FROM stock_opname so
+            JOIN stock_opname_session sos
+              ON so.stock_opname_session_id = sos.id
+            WHERE so.outlet_id = $1
+              AND sos.stock_opname_date_id = $2
+              AND so.so_category = ANY($3::uuid[])
+              AND so.status = 'success'
+            LIMIT 1;
+          `,
+        isPeralatanBulanan
+          ? [outlet_id, monthRange?.start, monthRange?.end]
+          : [outlet_id, stock_opname_date_id, duplicateCategoryIds]
       );
 
       const existingCount = existing.rowCount ?? 0;
@@ -378,14 +453,14 @@ export async function POST(req: Request) {
         LIMIT 1
       `;
 
-      const validationResult = await client.query(validationQuery, [item.item_id, so_category]);
+      const validationResult = await client.query(validationQuery, [item.item_id, soCategoryId]);
 
       if (validationResult.rows.length === 0) {
         await client.query("ROLLBACK");
         return NextResponse.json(
           {
             success: false,
-            message: `Item dengan ID ${item.item_id} tidak valid untuk kategori ${so_category}. Item tidak ditemukan di required category.`
+            message: `Item dengan ID ${item.item_id} tidak valid untuk kategori ${soCategoryId}. Item tidak ditemukan di required category.`
           },
           { status: 400 }
         );
@@ -632,32 +707,80 @@ export async function PUT(req: Request) {
     }
 
     const sessionId = existingRes.rows[0].stock_opname_session_id as string;
-    const soCategory = existingRes.rows[0].so_category as string;
+    let soCategoryId = existingRes.rows[0].so_category as string;
 
     // Dapatkan code dari so_category untuk validasi
     const categoryCodeRes = await client.query(
-      "SELECT code FROM master_stock_opname_category WHERE id = $1 LIMIT 1",
-      [soCategory]
+      "SELECT id, code FROM master_stock_opname_category WHERE id = $1 LIMIT 1",
+      [soCategoryId]
     );
-    const soCategoryCode = categoryCodeRes.rows[0]?.code || "";
+    let soCategoryCode = categoryCodeRes.rows[0]?.code || "";
 
-    // 🛑 VALIDASI DUPLIKASI: Jika status diubah menjadi 'success', cek apakah sudah ada laporan success 
+    // Normalisasi legacy code -> canonical code
+    // Kasus utama: peralatan (legacy) harus diperlakukan sebagai peralatan_bulanan (canonical)
+    if (String(soCategoryCode || "").toLowerCase() === "peralatan") {
+      const canonicalRes = await client.query(
+        "SELECT id, code FROM master_stock_opname_category WHERE LOWER(code) = 'peralatan_bulanan' AND (archived IS FALSE OR archived IS NULL) LIMIT 1"
+      );
+      if (canonicalRes.rowCount && canonicalRes.rowCount > 0) {
+        soCategoryId = canonicalRes.rows[0].id;
+        soCategoryCode = canonicalRes.rows[0].code;
+      }
+    }
+
+    // 🛑 VALIDASI DUPLIKASI: Jika status diubah menjadi 'success', cek apakah sudah ada laporan success
     // untuk outlet + so_category + stock_opname_date_id ini (Kecuali besar_khusus).
     if (statusValue === "success" && soCategoryCode !== "besar_khusus") {
+      // Khusus peralatan: data lama bisa tersimpan sebagai legacy code 'peralatan'
+      // sehingga perlu cek dua category id sekaligus.
+      let duplicateCategoryIds: string[] = [String(soCategoryId)];
+      if (String(soCategoryCode || "").toLowerCase() === "peralatan_bulanan") {
+        const legacyRes = await client.query(
+          "SELECT id FROM master_stock_opname_category WHERE LOWER(code) = 'peralatan' AND (archived IS FALSE OR archived IS NULL) LIMIT 1"
+        );
+        const legacyId = legacyRes.rows?.[0]?.id;
+        if (legacyId) {
+          duplicateCategoryIds = Array.from(new Set([...duplicateCategoryIds, String(legacyId)]));
+        }
+      }
+
+      const isPeralatanBulanan = String(soCategoryCode || "").toLowerCase() === "peralatan_bulanan";
+      const monthRange = isPeralatanBulanan ? getMonthRangeUtc(opnameDateValue) : null;
+
       const existing = await client.query(
-        `
-        SELECT id
-        FROM stock_opname so
-        JOIN stock_opname_session sos
-          ON so.stock_opname_session_id = sos.id
-        WHERE so.outlet_id = $1
-          AND sos.stock_opname_date_id = $2
-          AND so.so_category = $3
-          AND so.status = 'success'
-          AND so.id <> $4
-        LIMIT 1;
-        `,
-        [outlet_id, stock_opname_date_id, soCategory, id]
+        isPeralatanBulanan
+          ? `
+            SELECT so.id
+            FROM stock_opname so
+            JOIN stock_opname_session sos
+              ON so.stock_opname_session_id = sos.id
+            JOIN master_stock_opname_category msc
+              ON msc.id = COALESCE(so.so_category, sos.so_category)
+            WHERE so.outlet_id = $1
+              AND (so.archived IS FALSE OR so.archived IS NULL)
+              AND so.status = 'success'
+              AND (msc.archived IS FALSE OR msc.archived IS NULL)
+              AND LOWER(msc.code) IN ('peralatan_bulanan', 'peralatan')
+              AND sos.opname_date::date >= $2
+              AND sos.opname_date::date < $3
+              AND so.id <> $4
+            LIMIT 1;
+          `
+          : `
+            SELECT id
+            FROM stock_opname so
+            JOIN stock_opname_session sos
+              ON so.stock_opname_session_id = sos.id
+            WHERE so.outlet_id = $1
+              AND sos.stock_opname_date_id = $2
+              AND so.so_category = ANY($3::uuid[])
+              AND so.status = 'success'
+              AND so.id <> $4
+            LIMIT 1;
+          `,
+        isPeralatanBulanan
+          ? [outlet_id, monthRange?.start, monthRange?.end, id]
+          : [outlet_id, stock_opname_date_id, duplicateCategoryIds, id]
       );
 
       if (existing.rowCount && existing.rowCount > 0) {
@@ -709,14 +832,14 @@ export async function PUT(req: Request) {
         LIMIT 1
       `;
 
-      const validationResult = await client.query(validationQuery, [item.item_id, soCategory]);
+      const validationResult = await client.query(validationQuery, [item.item_id, soCategoryId]);
 
       if (validationResult.rows.length === 0) {
         await client.query("ROLLBACK");
         return NextResponse.json(
           {
             success: false,
-            message: `Item dengan ID ${item.item_id} tidak valid untuk kategori ${soCategory}. Item tidak ditemukan di required category.`
+            message: `Item dengan ID ${item.item_id} tidak valid untuk kategori ${soCategoryId}. Item tidak ditemukan di required category.`
           },
           { status: 400 }
         );
@@ -734,7 +857,7 @@ export async function PUT(req: Request) {
           updated_at = NOW()
       WHERE id = $4;
       `,
-      [opnameDateValue, soCategory, stock_opname_date_id, sessionId]
+      [opnameDateValue, soCategoryId, stock_opname_date_id, sessionId]
     );
 
     // Update header
@@ -742,13 +865,14 @@ export async function PUT(req: Request) {
       `
       UPDATE stock_opname
       SET status = $1,
+          so_category = $6,
           special_category_id = $2,
           note = $3,
           report_number = $4,
           updated_at = NOW()
       WHERE id = $5;
       `,
-      [statusValue, specialCategoryIdForUpdate, note || "", report_number || null, id]
+      [statusValue, specialCategoryIdForUpdate, note || "", report_number || null, id, soCategoryId]
     );
 
     // Hapus semua item lama lalu insert ulang
@@ -806,7 +930,7 @@ export async function PUT(req: Request) {
     await client.query("COMMIT");
 
     // 🔄 Khusus untuk besar_rutin: handle stock_monthly_summary
-    if (soCategory === 'besar_rutin' && statusValue === 'success') {
+    if (soCategoryCode === 'besar_rutin' && statusValue === 'success') {
       try {
         // Get outlet_id from the updated record
         const outletRes = await client.query(

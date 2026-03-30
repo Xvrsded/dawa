@@ -1,10 +1,24 @@
 import { NextResponse } from "next/server";
 import { getPool } from "@/lib/database";
 
+function normalizeSoCategoryCode(raw: string | null): string {
+  if (!raw) return "";
+  const code = raw.trim();
+  if (!code) return "";
+
+  const lower = code.toLowerCase();
+  if (lower === "peralatan") {
+    return "peralatan_bulanan";
+  }
+
+  return code;
+}
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const soCode = searchParams.get("code");
+    const rawCode = searchParams.get("code");
+    const soCode = normalizeSoCategoryCode(rawCode);
 
     if (!soCode) {
       return NextResponse.json(

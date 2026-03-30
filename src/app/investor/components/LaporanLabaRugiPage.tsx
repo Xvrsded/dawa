@@ -1042,6 +1042,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.stokAwal}
                     onChange={(e) => setFormData({ ...formData, stokAwal: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />
@@ -1069,6 +1070,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.stokAkhir}
                     onChange={(e) => setFormData({ ...formData, stokAkhir: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />
@@ -1085,6 +1087,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.bebanPerlengkapanDapur}
                     onChange={(e) => setFormData({ ...formData, bebanPerlengkapanDapur: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />
@@ -1095,6 +1098,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.bebanPerlengkapanKasir}
                     onChange={(e) => setFormData({ ...formData, bebanPerlengkapanKasir: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />
@@ -1115,6 +1119,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.bebanGaji}
                     onChange={(e) => setFormData({ ...formData, bebanGaji: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />
@@ -1135,6 +1140,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.biayaUtilitas}
                     onChange={(e) => setFormData({ ...formData, biayaUtilitas: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />
@@ -1161,6 +1167,7 @@ export default function LaporanLabaRugiPage() {
                     type="number"
                     value={formData.persediaanBaru}
                     onChange={(e) => setFormData({ ...formData, persediaanBaru: e.target.value })}
+                    disabled
                     className="w-full px-3 py-2 border border-[#e6eef7] rounded-lg focus:ring-2 focus:ring-[#1283e3] focus:border-transparent"
                     placeholder="0"
                   />
