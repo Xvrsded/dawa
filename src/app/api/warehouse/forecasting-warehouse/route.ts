@@ -42,8 +42,7 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
        LEFT JOIN item_category ic ON ic.id = i.item_category_id AND COALESCE(ic.archived, FALSE) = FALSE
        LEFT JOIN unit u ON u.id = i.unit_id AND COALESCE(u.archived, FALSE) = FALSE
       WHERE ws.warehouse_id = $1
-        AND ws.archived = FALSE
-        AND (ic.name IS NULL OR LOWER(ic.name) <> 'peralatan')`,
+        AND ws.archived = FALSE`,
     [primaryWarehouseId]
   );
 
@@ -203,15 +202,10 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
     const itemData = itemAggregates[itemId];
     const masterInfo = itemMasterDetails[itemId] || { sku: null, name: null, unitCode: null, categoryName: null };
 
-    // Hanya proses kategori bahan baku.
-    // Exclude: Peralatan, Kemasan, dan kategori lain yang ingin dikecualikan.
-    if (masterInfo.categoryName) {
-      const cat = masterInfo.categoryName.toLowerCase();
-      if (cat === 'peralatan' || cat === 'kemasan') {
-        continue;
-      }
-    }
-
+    // Excluded items like Kemasan bisa ditangani di filter UI jika dikehendaki, 
+    // tetapi karena requirement adalah Semua, Bahan Baku, dan Peralatan,
+    // kita asumsikan semua di-load ke Frontend dan Frontend yang memfilter.
+    
     // Link stok gudang menggunakan SKU (agar konsisten dengan warehouse-item),
     // fallback ke itemId jika SKU tidak tersedia.
     const effectiveSku = itemData.sku || masterInfo.sku || null;
@@ -229,6 +223,7 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
         unitCode: warehouseInfo?.unitCode || masterInfo.unitCode,
         unitBasic: itemData.unitBasic,
         baseCost: warehouseInfo ? warehouseInfo.baseCost : 0,
+        categoryName: masterInfo.categoryName,
       };
     }
 
@@ -255,7 +250,7 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
       }
     }
 
-    delete item.baseCost;
+    // Dihapus baris delete item.baseCost agar frontend bisa memakainya
     return item;
   });
 

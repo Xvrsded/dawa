@@ -39,6 +39,8 @@ interface DetailItem {
   stokGudang: number;
   rekomendasiKirim: number;
   unitBasic?: string | null;
+  baseCost?: number;
+  categoryName?: string;
 }
 
 interface ForecastData {
@@ -86,6 +88,7 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
   sortField,
   sortDir,
   onSort,
+  visibleColumns,
 }: {
   loading: boolean;
   items: DetailItem[];
@@ -94,6 +97,7 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
   sortField: SortField;
   sortDir: SortDir;
   onSort: (f: SortField) => void;
+  visibleColumns: string[];
 }) {
   const isCustomDate = !!(customStartDate && customEndDate);
 
@@ -111,23 +115,34 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
       <table className="min-w-full divide-y divide-gray-200 border-separate border-spacing-0">
         <thead className="bg-gray-50">
           <tr>
-                    <th className="sticky top-[112px] lg:top-[324px] z-30 bg-gray-50 px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider shadow-[0_1px_0_0_rgba(0,0,0,0.05)] font-bold">No</th>
+            <th className="sticky top-[112px] lg:top-[324px] z-30 bg-gray-50 px-4 py-3 text-left text-[10px] font-bold text-gray-400 uppercase tracking-wider shadow-[0_1px_0_0_rgba(0,0,0,0.05)] w-12">No</th>
             <SortButton
-              label="Bahan Baku"
+              label="Bahan Baku / Peralatan"
               field="bahanBaku"
               sortField={sortField}
               sortDir={sortDir}
               onSort={onSort}
               align="left"
             />
-            <th className="sticky top-[112px] lg:top-[324px] z-30 bg-gray-50 px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
+            <th className="sticky top-[112px] lg:top-[324px] z-30 bg-gray-50 px-4 py-3 text-center text-[10px] font-bold text-gray-500 uppercase tracking-wider shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
               Total Penjualan WH
               {isCustomDate && dateRangeLabel && (
-                <span className="block text-[10px] text-emerald-600 mt-0.5">({dateRangeLabel})</span>
+                <span className="block text-[9px] text-emerald-600 mt-0.5">({dateRangeLabel})</span>
               )}
-              {!isCustomDate && <span className="block text-[10px] text-blue-600 mt-0.5">(Mingguan)</span>}
+              {!isCustomDate && <span className="block text-[9px] text-blue-600 mt-0.5">(Mingguan)</span>}
             </th>
-            <th className="sticky top-[112px] lg:top-[324px] z-30 bg-gray-50 px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">Sisa Stok Realtime</th>
+            {visibleColumns.includes('Harga Satuan') && (
+              <th className="sticky top-[112px] lg:top-[324px] z-30 bg-gray-50 px-4 py-3 text-center text-[10px] font-bold text-gray-500 uppercase tracking-wider shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
+                Harga Beli Satuan<br/>BB/Peralatan
+              </th>
+            )}
+            {visibleColumns.includes('Jumlah') && (
+              <th className="sticky top-[112px] lg:top-[324px] z-30 bg-gray-50 px-4 py-3 text-center text-[10px] font-bold text-gray-500 uppercase tracking-wider shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
+                Jumlah<br/>
+                <span className="text-[8px] text-gray-400 font-normal normal-case">(Total Penjualan WH * Harga Satuan)</span>
+              </th>
+            )}
+            <th className="sticky top-[112px] lg:top-[324px] z-30 bg-gray-50 px-4 py-3 text-center text-[10px] font-bold text-gray-500 uppercase tracking-wider shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">Sisa Stok WH Inventory</th>
             <SortButton
               label="Rekomendasi Belanja"
               field="rekomendasiKirim"
@@ -136,42 +151,75 @@ const ForecastDetailsTable = memo(function ForecastDetailsTable({
               onSort={onSort}
               align="center"
             />
+            {visibleColumns.includes('Rekomendasi Jumlah') && (
+              <th className="sticky top-[112px] lg:top-[324px] z-30 bg-gray-50 px-4 py-3 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
+                Rekomendasi Jumlah<br/>
+                <span className="text-[8px] text-gray-400 font-normal normal-case">(Rek. Belanja * Harga Satuan)</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody className="bg-white divide-y divide-gray-200">
           {loading ? (
             Array.from({ length: 10 }).map((_, i) => (
               <tr key={i}>
-                <td colSpan={5} className="px-4 py-4">
+                <td colSpan={5 + visibleColumns.length} className="px-4 py-4">
                   <div className="h-4 bg-gray-200 rounded animate-pulse" />
                 </td>
               </tr>
             ))
           ) : (
-            items.map((item, idx) => (
+            items.map((item, idx) => {
+              const formatRp = (val: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(val || 0);
+              const isPeralatan = item.categoryName?.toLowerCase().includes('peralatan');
+              const baseC = item.baseCost || 0;
+              const jumlahRp = item.penggunaanMingguan * baseC;
+              const rekRp = item.rekomendasiKirim * baseC;
+              
+              return (
               <tr key={item.id} className="hover:bg-gray-50">
-                <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">{idx + 1}</td>
-                <td className="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-800">{item.bahanBaku}</td>
-                <td className="px-4 py-4 whitespace-nowrap text-sm text-center text-gray-600">
+                <td className="px-4 py-4 whitespace-nowrap text-xs text-gray-500">{idx + 1}</td>
+                <td className="px-4 py-4 text-xs font-medium text-gray-800">
+                  <div className="flex flex-col">
+                    <span>{item.bahanBaku}</span>
+                    <span className="text-[9px] text-gray-400 font-normal mt-0.5">{item.categoryName || (isPeralatan ? 'Peralatan' : 'Bahan Baku')}</span>
+                  </div>
+                </td>
+                <td className="px-4 py-4 whitespace-nowrap text-xs text-center text-gray-600">
                   {item.penggunaanMingguan.toLocaleString('id-ID')}
                   {item.unitBasic && (
                     <span className="ml-1 text-gray-500">{item.unitBasic}</span>
                   )}
                 </td>
-                <td className="px-4 py-4 whitespace-nowrap text-sm text-center text-gray-600">
+                {visibleColumns.includes('Harga Satuan') && (
+                  <td className="px-4 py-4 whitespace-nowrap text-xs text-center text-gray-600">
+                    {formatRp(baseC)}
+                  </td>
+                )}
+                {visibleColumns.includes('Jumlah') && (
+                  <td className="px-4 py-4 whitespace-nowrap text-xs text-center font-bold text-gray-700">
+                    {formatRp(jumlahRp)}
+                  </td>
+                )}
+                <td className="px-4 py-4 whitespace-nowrap text-xs text-center text-gray-600 border-l border-gray-100">
                   {item.stokGudang.toLocaleString('id-ID')}
                   {item.unitBasic && (
                     <span className="ml-1 text-gray-500">{item.unitBasic}</span>
                   )}
                 </td>
-                <td className={`px-4 py-4 whitespace-nowrap text-sm text-center font-bold ${item.rekomendasiKirim > 0 ? 'text-red-600' : 'text-blue-600'}`}>
+                <td className={`px-4 py-4 whitespace-nowrap text-xs text-center font-bold border-l border-gray-100 ${item.rekomendasiKirim > 0 ? 'text-blue-600' : 'text-gray-500'}`}>
                   {item.rekomendasiKirim.toLocaleString('id-ID')}
                   {item.unitBasic && (
-                    <span className={`ml-1 font-normal ${item.rekomendasiKirim > 0 ? 'text-red-400' : 'text-blue-500'}`}>{item.unitBasic}</span>
+                    <span className={`ml-1 font-normal ${item.rekomendasiKirim > 0 ? 'text-blue-400' : 'text-gray-400'}`}>{item.unitBasic}</span>
                   )}
                 </td>
+                {visibleColumns.includes('Rekomendasi Jumlah') && (
+                  <td className="px-4 py-4 whitespace-nowrap text-xs text-right font-bold text-gray-700">
+                    {formatRp(rekRp)}
+                  </td>
+                )}
               </tr>
-            ))
+            )})
           )}
         </tbody>
       </table>
@@ -199,6 +247,8 @@ export default function ForecastingWarehousePage() {
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<'current' | 'last'>('current');
   const [searchTerm, setSearchTerm] = useState("");
+  const [filterType, setFilterType] = useState('Semua');
+  const [visibleColumns, setVisibleColumns] = useState<string[]>([]);
   const [exportMode, setExportMode] = useState<'current_view' | 'all_sku' | 'critical_only'>('current_view');
   const [multiplier, setMultiplier] = useState(1.2);
   const [customStartDate, setCustomStartDate] = useState("");
@@ -261,6 +311,12 @@ export default function ForecastingWarehousePage() {
         if (!haystack.includes(term)) return false;
       }
 
+      if (filterType !== 'Semua') {
+        const isOptPeralatan = item.categoryName?.toLowerCase().includes('peralatan');
+        if (filterType === 'Peralatan' && !isOptPeralatan) return false;
+        if (filterType === 'Bahan Baku' && isOptPeralatan) return false;
+      }
+
       return true;
     });
 
@@ -288,13 +344,14 @@ export default function ForecastingWarehousePage() {
     }
 
     return rows;
-  }, [displayedData, searchTerm, exportMode, sortField, sortDir]);
+  }, [displayedData, searchTerm, exportMode, sortField, sortDir, filterType]);
 
   const resetFilters = () => {
     setSearchTerm("");
     setCustomStartDate("");
     setCustomEndDate("");
     setView("current");
+    setFilterType("Semua");
   };
 
   const handleExportXlsx = () => {
@@ -320,13 +377,22 @@ export default function ForecastingWarehousePage() {
     }
 
     const rows = sourceRows.map((item, idx) => {
-      return {
+      const isPeralatan = item.categoryName?.toLowerCase().includes('peralatan');
+      const baseC = item.baseCost || 0;
+      const jumlahRp = item.penggunaanMingguan * baseC;
+      const rekRp = item.rekomendasiKirim * baseC;
+      const row: any = {
         "No": idx + 1,
-        "SKU / Bahan Baku": item.bahanBaku,
+        "Bahan Baku / Peralatan": item.bahanBaku,
+        "Kategori": item.categoryName || (isPeralatan ? 'Peralatan' : 'Bahan Baku'),
         "Total Penjualan WH": item.penggunaanMingguan,
-        "Sisa Stok Realtime": item.stokGudang,
-        "Rekomendasi Belanja": item.rekomendasiKirim,
       };
+      if (visibleColumns.includes('Harga Satuan')) row["Harga Beli Satuan"] = baseC;
+      if (visibleColumns.includes('Jumlah')) row["Jumlah"] = jumlahRp;
+      row["Sisa Stok WH Inventory"] = item.stokGudang;
+      row["Rekomendasi Belanja"] = item.rekomendasiKirim;
+      if (visibleColumns.includes('Rekomendasi Jumlah')) row["Rekomendasi Jumlah"] = rekRp;
+      return row;
     });
 
     const worksheet = XLSX.utils.json_to_sheet(rows);
@@ -390,8 +456,8 @@ export default function ForecastingWarehousePage() {
                     : null;
 
                   const totalRp = displayedData.summary.totalRekomendasiKirim;
-                  const itemsNeedBuying = displayedData.details.filter(d => d.rekomendasiKirim > 0).length;
-                  const missingPrice = totalRp === 0 && itemsNeedBuying > 0;
+                  const originalItemsNeedBuying = displayedData.details.filter(d => d.rekomendasiKirim > 0).length;
+                  const hasMissingPrice = totalRp === 0 && originalItemsNeedBuying > 0;
 
                   return (
                     <>
@@ -403,18 +469,18 @@ export default function ForecastingWarehousePage() {
                       />
 
                       {/* Total Rekomendasi Belanja — with warning if Rp 0 but items exist */}
-                      <div className={`bg-white p-4 rounded-lg shadow-sm border ${missingPrice ? 'border-amber-300' : 'border-gray-200'}`}>
+                      <div className={`bg-white p-4 rounded-lg shadow-sm border ${hasMissingPrice ? 'border-amber-300' : 'border-gray-200'}`}>
                         <div className="flex flex-col">
                           <h3 className="text-sm font-medium text-gray-500 truncate">Total Rekomendasi Belanja</h3>
                         </div>
-                        <p className={`text-2xl font-semibold mt-1 ${missingPrice ? 'text-amber-500' : 'text-gray-900'}`}>
+                        <p className={`text-2xl font-semibold mt-1 ${hasMissingPrice ? 'text-amber-500' : 'text-gray-900'}`}>
                           {formatRupiah(totalRp)}
                         </p>
-                        {missingPrice && (
+                        {hasMissingPrice && (
                           <div className="mt-2 flex items-start gap-1.5">
                             <span className="text-amber-500 text-sm mt-0.5 flex-shrink-0">⚠️</span>
                             <p className="text-[11px] text-amber-700 leading-snug">
-                              <span className="font-semibold">{itemsNeedBuying} item</span> perlu dibeli tapi harga beli belum diatur di sistem gudang.
+                              <span className="font-semibold">{originalItemsNeedBuying} item</span> perlu dibeli tapi harga beli belum diatur di sistem gudang.
                               Isi <span className="font-semibold">Harga Beli (base_cost)</span> agar estimasi muncul.
                             </p>
                           </div>
@@ -423,9 +489,9 @@ export default function ForecastingWarehousePage() {
                     </>
                   );
                 })()}
-
-                <div className="sm:col-span-2 lg:col-span-3 flex justify-start lg:justify-end">
-                  <div className="flex flex-col items-start gap-1 bg-white p-3 rounded-lg border border-emerald-200 shadow-sm w-full lg:w-fit">
+                {/* Right Align container for Atur Tanggal & Multiplier */}
+                <div className="flex flex-col sm:flex-row gap-4 items-stretch lg:items-end lg:col-span-3 lg:justify-end shrink-0">
+                  <div className="flex flex-col items-start gap-1 bg-white p-3 rounded-lg border border-emerald-200 shadow-sm w-full lg:w-fit h-full">
                     <span className="text-[10px] sm:text-xs font-semibold text-emerald-700 px-1 uppercase tracking-wider">
                       Atur Tanggal Penjualan Sendiri:
                     </span>
@@ -451,6 +517,30 @@ export default function ForecastingWarehousePage() {
                       </div>
                     </div>
                   </div>
+
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 flex flex-col justify-center gap-2 shadow-sm min-w-[200px] h-full w-full lg:w-[220px]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] sm:text-xs font-semibold text-emerald-800 uppercase tracking-wider">
+                        Multiplier Factor
+                      </span>
+                      <span className="text-sm font-bold text-emerald-700">
+                        {multiplier.toFixed(1)}x
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={1}
+                      max={3}
+                      step={0.1}
+                      value={multiplier}
+                      onChange={(e) => setMultiplier(parseFloat(e.target.value))}
+                      className="w-full h-1.5 bg-emerald-200 rounded-lg appearance-none cursor-pointer accent-emerald-600 my-1"
+                    />
+                    <div className="flex justify-between text-[9px] text-emerald-700 font-medium">
+                      <span>Konservatif (1.0x)</span>
+                      <span>Agresif (3.0x)</span>
+                    </div>
+                  </div>
                 </div>
               </>
             )}
@@ -458,8 +548,8 @@ export default function ForecastingWarehousePage() {
         </div>
 
         {/* Main Content: Table and Multiplier */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-10 bg-white p-4 rounded-lg shadow-sm border border-gray-200 overflow-visible">
+        <div className="w-full">
+          <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 overflow-visible">
             <div className="lg:sticky lg:top-[260px] z-40 bg-white flex flex-col gap-3 sm:flex-row sm:items-center md:gap-4 lg:justify-between pt-1 pb-4 -mt-4 -mx-4 px-4 border-b border-gray-100 rounded-t-lg">
               <div className="flex-1 flex flex-wrap items-center gap-2 sm:gap-3">
                 <input
@@ -470,7 +560,51 @@ export default function ForecastingWarehousePage() {
                   className="w-full sm:flex-1 min-w-0 sm:max-w-[260px] px-3 py-2 border border-gray-300 rounded-md text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
               </div>
-              <div className="flex w-full flex-col md:flex-row items-stretch md:items-center gap-2 w-full md:w-auto shrink-0 justify-start sm:justify-end text-[10px] sm:text-xs">
+              <div className="flex w-full md:w-auto flex-col md:flex-row items-stretch md:items-center gap-2 shrink-0 justify-start sm:justify-end text-[10px] sm:text-xs">
+                {/* Filter Dropdown */}
+                <Listbox value={filterType} onChange={setFilterType}>
+                  <div className="relative w-full md:w-auto">
+                    <ListboxButton className="w-full md:min-w-[140px] flex items-center justify-between gap-2 min-w-0 h-8 rounded-lg border border-gray-200 bg-white px-3 text-sm shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+                      <span className="text-gray-500 text-xs truncate">Tipe:</span>
+                      <span className="font-medium text-gray-800 truncate">{filterType}</span>
+                      <ChevronDown className="h-4 w-4 text-gray-400" />
+                    </ListboxButton>
+                    <ListboxOptions className="absolute right-0 z-10 mt-2 w-48 rounded-xl bg-white shadow-lg focus:outline-none focus:ring-0 max-h-60 overflow-auto border border-gray-100">
+                      {['Semua', 'Bahan Baku', 'Peralatan'].map(opt => (
+                        <ListboxOption key={opt} value={opt} className={({ active, selected }) => `cursor-pointer px-3 py-2 text-sm ${active ? 'bg-emerald-50' : ''} ${selected ? 'bg-emerald-100 text-emerald-700 font-medium' : ''}`}>
+                          {opt}
+                        </ListboxOption>
+                      ))}
+                    </ListboxOptions>
+                  </div>
+                </Listbox>
+                {/* Kolom Dropdown */}
+                <Listbox value={visibleColumns} onChange={setVisibleColumns} multiple>
+                  <div className="relative w-full md:w-auto">
+                    <ListboxButton className="w-full md:min-w-[140px] flex items-center justify-between gap-2 min-w-0 h-8 rounded-lg border border-gray-200 bg-white px-3 text-sm shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+                      <span className="text-gray-500 text-xs truncate">Kolom:</span>
+                      <span className="font-medium text-gray-800 truncate">
+                         {visibleColumns.length === 3 ? 'Semua' : visibleColumns.length === 0 ? 'Default' : `${visibleColumns.length} dipilih`}
+                      </span>
+                      <ChevronDown className="h-4 w-4 text-gray-400" />
+                    </ListboxButton>
+                    <ListboxOptions className="absolute right-0 z-10 mt-2 w-52 rounded-xl bg-white shadow-lg focus:outline-none focus:ring-0 overflow-hidden border border-gray-100">
+                      <div className="max-h-60 overflow-y-auto w-full p-1 space-y-0.5">
+                        {['Harga Satuan', 'Jumlah', 'Rekomendasi Jumlah'].map(opt => {
+                          const isSelected = visibleColumns.includes(opt);
+                          return (
+                            <ListboxOption key={opt} value={opt} className={({ active }) => `cursor-pointer rounded-md px-3 py-2 text-xs flex items-center justify-between transition-colors ${active ? 'bg-emerald-50' : 'bg-white'}`}>
+                               <span className={isSelected ? 'font-medium text-gray-900' : 'text-gray-600'}>{opt}</span>
+                               <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${isSelected ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-gray-300'}`}>
+                                  {isSelected && <svg viewBox="0 0 14 14" fill="none" className="w-[10px] h-[10px]"><path d="M3 8L6 11L11 3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+                               </div>
+                            </ListboxOption>
+                          );
+                        })}
+                      </div>
+                    </ListboxOptions>
+                  </div>
+                </Listbox>
                 <Listbox value={exportMode} onChange={setExportMode}>
                   <div className="relative w-full md:w-auto">
                     <ListboxButton
@@ -546,35 +680,8 @@ export default function ForecastingWarehousePage() {
               sortField={sortField}
               sortDir={sortDir}
               onSort={handleSort}
+              visibleColumns={visibleColumns}
             />
-          </div>
-
-          <div className="hidden lg:col-span-2 lg:block">
-            <div className="sticky top-[260px] z-40 bg-emerald-100 border border-emerald-200 rounded-xl px-4 py-4 flex flex-col gap-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-emerald-900">
-                  Multiplier Factor
-                </span>
-                <span className="text-lg font-bold text-emerald-700">
-                  {multiplier.toFixed(1)}x
-                </span>
-              </div>
-
-              <input
-                type="range"
-                min={1}
-                max={3}
-                step={0.1}
-                value={multiplier}
-                onChange={(e) => setMultiplier(parseFloat(e.target.value))}
-                className="w-full h-2 bg-emerald-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
-              />
-
-              <div className="flex justify-between text-xs text-emerald-700">
-                <span>Konservatif (1.0x)</span>
-                <span>Agresif (3.0x)</span>
-              </div>
-            </div>
           </div>
         </div>
       </div>
