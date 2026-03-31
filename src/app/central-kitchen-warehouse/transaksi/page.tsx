@@ -149,7 +149,7 @@ const generateSuratJalanPdf = async (opts: {
   const headerBgRgb = hexToRgb(headerBgColorHex || "#0070c0") || [0, 112, 192];
   const headerTextRgb = hexToRgb(headerTextColorHex || "#ffffff") || [255, 255, 255];
 
-  const rowsPerPage = 20;
+  const rowsPerPage = 30;
 
   // Calculate derived values
   const totalItems = Array.isArray(items) ? items.length : 0;
@@ -273,7 +273,7 @@ const generateSuratJalanPdf = async (opts: {
       startY: 54,
       styles: {
         fontSize: 8,
-        cellPadding: 1.5,
+        cellPadding: 1.2,
         lineColor: [0, 0, 0],
         lineWidth: 0.1,
       },
@@ -493,7 +493,7 @@ const generateSuratJalanPdf = async (opts: {
       startY: 54,
       styles: {
         fontSize: 8,
-        cellPadding: 1.5,
+        cellPadding: 1.2,
         lineColor: [0, 0, 0],
         lineWidth: 0.1,
       },
