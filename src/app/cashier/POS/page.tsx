@@ -2033,6 +2033,21 @@ export default function POSPage() {
             category: item.category_name || "Uncategorized",
             unit_cost: Number(item.modal_plus_head || 0),
           }));
+
+          const getPrio = (cat: string) => {
+            const low = cat.toLowerCase();
+            if (low.includes("minuman")) return 1;
+            if (low.includes("makanan")) return 2;
+            if (low.includes("add on")) return 3;
+            return 4;
+          };
+          mappedProducts.sort((a: any, b: any) => {
+            const pA = getPrio(a.category);
+            const pB = getPrio(b.category);
+            if (pA !== pB) return pA - pB;
+            return a.name.localeCompare(b.name);
+          });
+
           setProducts(mappedProducts);
         }
       } catch (error) {
@@ -2064,6 +2079,19 @@ export default function POSPage() {
 
         if (data.success && data.data) {
           const categoryNames = data.data.map((item: any) => item.name);
+          const getPrio = (name: string) => {
+            const low = name.toLowerCase();
+            if (low.includes("minuman")) return 1;
+            if (low.includes("makanan")) return 2;
+            if (low.includes("add on")) return 3;
+            return 4;
+          };
+          categoryNames.sort((a: string, b: string) => {
+            const pA = getPrio(a);
+            const pB = getPrio(b);
+            if (pA !== pB) return pA - pB;
+            return a.localeCompare(b);
+          });
           setCategories(["Semua Kategori", ...categoryNames]);
         }
       } catch (error) {
