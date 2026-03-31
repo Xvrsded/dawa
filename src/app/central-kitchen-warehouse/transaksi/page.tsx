@@ -2362,6 +2362,8 @@ export default function POSPage() {
           warehouse_item_id: (item as any).warehouse_item_id ?? null,
         })),
         warehouse_sale_bank_accounts_id: selectedBankAccountId || undefined,
+        shipping_cost: shippingCost ? parseInt(shippingCost.replace(/[^0-9]/g, ""), 10) : 0,
+        shipping_method: shippingVia || undefined,
       };
 
       setShowSaveTxModal(true);

@@ -18,6 +18,8 @@ interface WarehouseTransactionPayload {
   note?: string;
   items: WarehouseTransactionItemPayload[];
   warehouse_sale_bank_accounts_id?: string | null;
+  shipping_cost?: number | null;
+  shipping_method?: string | null;
 }
 
 export async function POST(req: Request) {
@@ -44,6 +46,8 @@ export async function POST(req: Request) {
       note,
       items,
       warehouse_sale_bank_accounts_id,
+      shipping_cost,
+      shipping_method,
     } = body;
 
     // Default: transaksi ke outlet (legacy behaviour)
@@ -255,17 +259,21 @@ export async function POST(req: Request) {
         warehouse_id,
         buyer_id,
         total_amount,
+        shipping_cost,
+        shipping_method,
         note,
         verification_status,
         warehouse_sale_bank_accounts_id,
         created_at,
         updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
       RETURNING id`,
       [
         warehouseId,
         buyerId,
         totalAmount,
+        shipping_cost || 0,
+        shipping_method || null,
         note || null,
         verificationStatus,
         warehouse_sale_bank_accounts_id,

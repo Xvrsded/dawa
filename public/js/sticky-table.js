@@ -48,6 +48,8 @@
     // Auto-wrap and apply sticky header to all other tables
     var allTables = document.querySelectorAll('table');
     allTables.forEach(function (table) {
+      // Skip tables with no-sticky class
+      if (table.classList.contains('no-sticky')) return;
       if (table.classList.contains('sticky-header')) return; // Already processed
       
       var thead = table.querySelector('thead');
