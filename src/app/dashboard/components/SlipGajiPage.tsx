@@ -17,6 +17,11 @@ type OutletKeeper = {
   wa_number?: string | null;
 };
 
+type KeeperWithOutlet = OutletKeeper & {
+  outlet_name: string;
+  outlet_code: string;
+};
+
 function formatRupiah(value: number): string {
   const safe = Number.isFinite(value) ? value : 0;
   return new Intl.NumberFormat("id-ID", {
@@ -61,14 +66,17 @@ export default function SlipGajiPage() {
 
   const [selectedKeeper, setSelectedKeeper] = useState<OutletKeeper | null>(null);
 
-  const [totalGaji, setTotalGaji] = useState<string>("");
   const [bonusBulanan, setBonusBulanan] = useState<string>("");
   const [bonusHarian, setBonusHarian] = useState<string>("");
+  const [uangMakan, setUangMakan] = useState<string>("");
+  const [uangTraining, setUangTraining] = useState<string>("");
   const [potonganKasbon, setPotonganKasbon] = useState<string>("");
   const [hppPersen, setHppPersen] = useState<string>("");
   const [potonganHpp, setPotonganHpp] = useState<string>("");
+  const [baseSalary, setBaseSalary] = useState<number>(0);
 
   const [meName, setMeName] = useState<string>("");
+  const [hrName, setHrName] = useState<string>("");
   const [attendanceDaysThisMonth, setAttendanceDaysThisMonth] = useState<number>(0);
   const [isGeneratingExcel, setIsGeneratingExcel] = useState<boolean>(false);
 
@@ -126,6 +134,7 @@ export default function SlipGajiPage() {
         setMeName(name);
       } catch {
         setMeName("");
+        setHrName("");
       }
     };
     loadMe();
@@ -169,6 +178,37 @@ export default function SlipGajiPage() {
     return () => controller.abort();
   }, [range.end, range.start, selectedKeeper?.id]);
 
+  useEffect(() => {
+    if (!selectedKeeper?.id) {
+      setBaseSalary(0);
+      return;
+    }
+
+    const controller = new AbortController();
+    const loadBaseSalary = async () => {
+      try {
+        const params = new URLSearchParams();
+        if (selectedKeeper.outlet_id) params.set("outlet_id", String(selectedKeeper.outlet_id));
+        if (selectedKeeper.full_name) params.set("q", selectedKeeper.full_name);
+
+        const res = await fetch(`/api/outlet-keeper-salary?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        const json = await res.json().catch(() => ({}));
+        const rows = (json?.data || []) as any[];
+        const match = rows.find(
+          (r) => String(r?.outlet_keeper_id || "") === String(selectedKeeper.id)
+        );
+        setBaseSalary(Number(match?.base_salary || 0));
+      } catch (e: any) {
+        if (e?.name !== "AbortError") setBaseSalary(0);
+      }
+    };
+
+    loadBaseSalary();
+    return () => controller.abort();
+  }, [selectedKeeper?.id, selectedKeeper?.outlet_id, selectedKeeper?.full_name]);
+
   const handleGenerateExcel = async () => {
     if (!selectedKeeper) return;
     if (isGeneratingExcel) return;
@@ -197,7 +237,7 @@ export default function SlipGajiPage() {
         "(No HP Penjaga Outlet)": String(selectedKeeper.wa_number || ""),
         "(29/31 HARI)": `(${attendanceDaysThisMonth}/${daysInSelectedPeriod} HARI)`,
         "(Bulan saat ini)": bulanSaatIni,
-        "(Nama Dari User Yang Sedang Login)": meName || "",
+        "(Nama Dari User Yang Sedang Login)": hrName || "",
       };
 
       wb.eachSheet((ws) => {
@@ -236,9 +276,7 @@ export default function SlipGajiPage() {
     const loadKeepers = async () => {
       try {
         setKeepersLoading(true);
-        const params = new URLSearchParams();
-        if (keeperSearch.trim()) params.set("q", keeperSearch.trim());
-        const res = await fetch(`/api/outlet-keeper?${params.toString()}`, {
+        const res = await fetch(`/api/outlet-keeper`, {
           signal: controller.signal,
         });
         const json = await res.json().catch(() => ({}));
@@ -259,7 +297,7 @@ export default function SlipGajiPage() {
     };
     loadKeepers();
     return () => controller.abort();
-  }, [showKeeperModal, keeperSearch]);
+  }, [showKeeperModal]);
 
   const selectedOutlet = useMemo(() => {
     if (!selectedKeeper) return null;
@@ -267,9 +305,33 @@ export default function SlipGajiPage() {
     return outlets.find((o) => String(o.id) === String(outletId)) || null;
   }, [outlets, selectedKeeper]);
 
-  const nTotalGaji = useMemo(() => parseNumber(totalGaji), [totalGaji]);
+  const filteredKeepers = useMemo<KeeperWithOutlet[]>(() => {
+    const enriched = keepers.map((k) => {
+      const outlet = outlets.find((o) => String(o.id) === String(k.outlet_id));
+      return {
+        ...k,
+        outlet_name: String(outlet?.name || ""),
+        outlet_code: String(outlet?.code || ""),
+      };
+    });
+
+    const q = keeperSearch.trim().toLowerCase();
+    if (!q) return enriched;
+
+    return enriched.filter((k) => {
+      const fields = [k.full_name, k.outlet_name, k.outlet_code, String(k.wa_number || "")];
+      return fields.some((field) => field.toLowerCase().includes(q));
+    });
+  }, [keeperSearch, keepers, outlets]);
+
+  const nTotalGaji = useMemo(
+    () => (Number.isFinite(baseSalary) ? baseSalary : 0) * attendanceDaysThisMonth,
+    [attendanceDaysThisMonth, baseSalary]
+  );
   const nBonusBulanan = useMemo(() => parseNumber(bonusBulanan), [bonusBulanan]);
   const nBonusHarian = useMemo(() => parseNumber(bonusHarian), [bonusHarian]);
+  const nUangMakan = useMemo(() => parseNumber(uangMakan), [uangMakan]);
+  const nUangTraining = useMemo(() => parseNumber(uangTraining), [uangTraining]);
   const nPotonganKasbon = useMemo(
     () => parseNumber(potonganKasbon),
     [potonganKasbon]
@@ -277,8 +339,8 @@ export default function SlipGajiPage() {
   const nPotonganHpp = useMemo(() => parseNumber(potonganHpp), [potonganHpp]);
 
   const totalBonus = useMemo(
-    () => nBonusBulanan + nBonusHarian,
-    [nBonusBulanan, nBonusHarian]
+    () => nBonusBulanan + nBonusHarian + nUangMakan + nUangTraining,
+    [nBonusBulanan, nBonusHarian, nUangMakan, nUangTraining]
   );
   const totalPotongan = useMemo(
     () => nPotonganKasbon + nPotonganHpp,
@@ -366,12 +428,11 @@ export default function SlipGajiPage() {
 
               <div className="mt-4 grid grid-cols-2 border border-black">
                 <div className="p-3 font-semibold border-b border-r border-black bg-white">
-                  TOTAL GAJI :
+                  TOTAL GAJI ({attendanceDaysThisMonth}/{daysInSelectedPeriod} HARI):
                 </div>
                 <div className="p-3 border-b border-black bg-white text-right">
                   <input
-                    value={totalGaji}
-                    onChange={(e) => setTotalGaji(e.target.value)}
+                    value={String(nTotalGaji || 0)}
                     disabled
                     placeholder="0"
                     className="w-full text-right bg-transparent outline-none"
@@ -405,6 +466,34 @@ export default function SlipGajiPage() {
                     className="w-full text-right bg-transparent outline-none"
                   />
                   <div className="text-xs text-[#7a8190]">{formatRupiah(nBonusHarian)}</div>
+                </div>
+
+                <div className="p-3 font-semibold border-b border-r border-black bg-white">
+                  UANG MAKAN :
+                </div>
+                <div className="p-3 border-b border-black bg-white text-right">
+                  <input
+                    value={uangMakan}
+                    onChange={(e) => setUangMakan(e.target.value)}
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="w-full text-right bg-white outline-none border border-black rounded px-2 py-1"
+                  />
+                  <div className="text-xs text-[#7a8190]">{formatRupiah(nUangMakan)}</div>
+                </div>
+
+                <div className="p-3 font-semibold border-b border-r border-black bg-white">
+                  UANG TRAINING :
+                </div>
+                <div className="p-3 border-b border-black bg-white text-right">
+                  <input
+                    value={uangTraining}
+                    onChange={(e) => setUangTraining(e.target.value)}
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="w-full text-right bg-white outline-none border border-black rounded px-2 py-1"
+                  />
+                  <div className="text-xs text-[#7a8190]">{formatRupiah(nUangTraining)}</div>
                 </div>
 
                 <div className="p-3 font-semibold border-b border-r border-black bg-white">
@@ -467,8 +556,21 @@ export default function SlipGajiPage() {
                 <div className="p-3 font-semibold border-r border-black bg-white">
                   TOTAL PENERIMAAN (THP):
                 </div>
-                <div className="p-3 bg-white text-right font-bold">
+                <div className="p-3 border-b border-black bg-white text-right font-bold">
                   {formatRupiah(thp)}
+                </div>
+              </div>
+
+              <div className="border border-black border-t-0 bg-white p-3">
+                <div className="text-xs text-[#7a8190]">Mengetahui,</div>
+                <div className="mt-2 flex items-center gap-3">
+                  <label className="font-semibold text-sm text-[#1d2430]">NAMA HR :</label>
+                  <input
+                    value={hrName}
+                    onChange={(e) => setHrName(e.target.value)}
+                    placeholder="Input nama HR"
+                    className="w-full max-w-sm bg-white outline-none border border-black rounded px-2 py-1"
+                  />
                 </div>
               </div>
 
@@ -482,6 +584,7 @@ export default function SlipGajiPage() {
                   {isGeneratingExcel ? "Generating..." : "Generate Excel"}
                 </button>
               </div>
+
             </div>
           </div>
           </div>
@@ -511,7 +614,7 @@ export default function SlipGajiPage() {
                   value={keeperSearch}
                   onChange={(e) => setKeeperSearch(e.target.value)}
                   className="border border-[#e6eef7] rounded-lg px-3 py-2 w-full"
-                  placeholder="Ketik nama karyawan..."
+                  placeholder="Cari nama, outlet, kode outlet, atau no WA..."
                 />
               </div>
 
@@ -519,10 +622,10 @@ export default function SlipGajiPage() {
                 <div className="max-h-[340px] overflow-auto">
                   {keepersLoading ? (
                     <div className="px-3 py-3 text-sm text-gray-500">Memuat...</div>
-                  ) : keepers.length === 0 ? (
+                  ) : filteredKeepers.length === 0 ? (
                     <div className="px-3 py-3 text-sm text-gray-500">Karyawan tidak ditemukan.</div>
                   ) : (
-                    keepers.map((k) => (
+                    filteredKeepers.map((k) => (
                       <button
                         key={k.id}
                         type="button"
@@ -533,6 +636,9 @@ export default function SlipGajiPage() {
                         }}
                       >
                         <div className="font-medium text-[#1d2430]">{k.full_name}</div>
+                        <div className="text-xs text-[#7a8190]">
+                          {k.outlet_name || "-"} {k.outlet_code ? `(${k.outlet_code})` : ""}
+                        </div>
                         <div className="text-xs text-[#7a8190]">{k.wa_number || "-"}</div>
                       </button>
                     ))

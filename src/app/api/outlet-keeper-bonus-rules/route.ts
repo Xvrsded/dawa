@@ -1,101 +1,50 @@
-export const dynamic = "force-dynamic";
-
 import { NextRequest, NextResponse } from "next/server";
-import { getPool } from "@/lib/database";
+import { query } from "@/lib/db";
 import { readAuthFromRequestPerUserAsync } from "@/lib/auth";
 
-type BonusPeriod = "daily" | "monthly";
-
-function computeStepBonus(revenue: number, rule: any) {
-  const r = Number(revenue || 0);
-  if (!Number.isFinite(r) || r <= 0) return 0;
-
-  const startOmset = Number(rule?.start_omset ?? 0);
-  const omsetStep = Number(rule?.omset_step ?? 0);
-  const startBonus = Number(rule?.start_bonus ?? 0);
-  const bonusStep = Number(rule?.bonus_step ?? 0);
-
-  if (
-    !Number.isFinite(startOmset) ||
-    !Number.isFinite(omsetStep) ||
-    !Number.isFinite(startBonus) ||
-    !Number.isFinite(bonusStep)
-  ) {
-    return 0;
-  }
-
-  if (r < startOmset) return 0;
-  if (omsetStep <= 0) return Math.max(0, startBonus);
-
-  const steps = Math.floor((r - startOmset) / omsetStep);
-  const bonus = startBonus + steps * bonusStep;
-  return Number.isFinite(bonus) ? Math.max(0, bonus) : 0;
-}
-
-function buildTiersFromRule(rule: any, maxTiers: number) {
-  const startOmset = Number(rule?.start_omset ?? 0);
-  const omsetStep = Number(rule?.omset_step ?? 0);
-
-  if (!Number.isFinite(startOmset) || startOmset < 0) return [];
-  if (!Number.isFinite(omsetStep) || omsetStep <= 0) {
-    return [
-      {
-        omzet: Math.max(0, startOmset),
-        bonus: computeStepBonus(Math.max(0, startOmset), rule),
-      },
-    ];
-  }
-
-  const tiers: { omzet: number; bonus: number }[] = [];
-  for (let i = 0; i < maxTiers; i++) {
-    const omzet = startOmset + i * omsetStep;
-    tiers.push({
-      omzet,
-      bonus: computeStepBonus(omzet, rule),
-    });
-  }
-  return tiers;
-}
-
+// GET /api/outlet-keeper-bonus-rules
 export async function GET(req: NextRequest) {
   try {
-    const { user, error } = await readAuthFromRequestPerUserAsync(req);
-    if (error || !user) {
-      return NextResponse.json(
-        { success: false, message: "Unauthorized" },
-        { status: 401 }
-      );
-    }
+    const auth = await readAuthFromRequestPerUserAsync(req);
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const url = new URL(req.url);
-    const periodParam = (url.searchParams.get("period") || "").toLowerCase();
-    const period =
-      periodParam === "daily" || periodParam === "monthly"
-        ? (periodParam as BonusPeriod)
-        : null;
+    const rows = await query(
+      `SELECT id, bonus_period, start_omset, omset_step, start_bonus, bonus_step
+       FROM outlet_keeper_bonus_rules
+       WHERE archived = FALSE
+       ORDER BY bonus_period`
+    );
 
-    const pool = getPool();
+    // Transform data ke format yang diharapkan frontend
+    const daily: any[] = [];
+    const monthly: any[] = [];
 
-    const maxTiers = 20;
+    (rows as any[]).forEach((row: any) => {
+      const startOmset = Number(row.start_omset) || 0;
+      const omsetStep = Number(row.omset_step) || 0;
+      const startBonus = Number(row.start_bonus) || 0;
+      const bonusStep = Number(row.bonus_step) || 0;
 
-    const fetchRule = async (p: BonusPeriod) => {
-      const res = await pool.query(
-        `SELECT bonus_period, start_omset, omset_step, start_bonus, bonus_step
-           FROM outlet_keeper_bonus_rules
-          WHERE bonus_period = $1
-            AND archived = FALSE
-          ORDER BY created_at DESC NULLS LAST, updated_at DESC NULLS LAST
-          LIMIT 1`,
-        [p]
-      );
-      return res.rows?.[0] || null;
-    };
+      // Generate 10 baris perhitungan bonus berdasarkan step
+      const bonusArray: any[] = [];
+      for (let i = 0; i < 10; i++) {
+        const omzet = startOmset + (omsetStep * i);
+        const bonus = startBonus + (bonusStep * i);
+        bonusArray.push({
+          id: `${row.id}-${i}`,
+          omzet,
+          bonus,
+          omset_step: omsetStep,
+          bonus_step: bonusStep,
+        });
+      }
 
-    const dailyRule = period && period !== "daily" ? null : await fetchRule("daily");
-    const monthlyRule = period && period !== "monthly" ? null : await fetchRule("monthly");
-
-    const daily = dailyRule ? buildTiersFromRule(dailyRule, maxTiers) : [];
-    const monthly = monthlyRule ? buildTiersFromRule(monthlyRule, maxTiers) : [];
+      if (String(row.bonus_period || "").toLowerCase() === "daily") {
+        daily.push(...bonusArray);
+      } else if (String(row.bonus_period || "").toLowerCase() === "monthly") {
+        monthly.push(...bonusArray);
+      }
+    });
 
     return NextResponse.json({
       success: true,
@@ -104,15 +53,51 @@ export async function GET(req: NextRequest) {
         monthly,
       },
     });
-  } catch (error: any) {
-    console.error("Error fetching outlet keeper bonus rules:", error);
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Gagal mengambil aturan bonus",
-        error: error?.message,
-      },
-      { status: 500 }
+  } catch (e: any) {
+    return NextResponse.json({ error: e?.message || "Internal server error" }, { status: 500 });
+  }
+}
+
+// PUT /api/outlet-keeper-bonus-rules
+// Body: { id, start_omset, omset_step, start_bonus, bonus_step }
+export async function PUT(req: NextRequest) {
+  try {
+    const auth = await readAuthFromRequestPerUserAsync(req);
+    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const body = await req.json().catch(() => ({}));
+    const { id, start_omset, omset_step, start_bonus, bonus_step } = body;
+
+    if (!id) return NextResponse.json({ error: "id diperlukan" }, { status: 400 });
+
+    const fields = { start_omset, omset_step, start_bonus, bonus_step };
+    for (const [key, val] of Object.entries(fields)) {
+      const n = Number(val);
+      if (!Number.isFinite(n) || n < 0) {
+        return NextResponse.json({ error: `${key} harus berupa angka >= 0` }, { status: 400 });
+      }
+    }
+
+    const rows = await query(
+      `UPDATE outlet_keeper_bonus_rules
+       SET start_omset = $1, omset_step = $2, start_bonus = $3, bonus_step = $4, updated_at = NOW()
+       WHERE id = $5 AND archived = FALSE
+       RETURNING id, bonus_period, start_omset, omset_step, start_bonus, bonus_step`,
+      [
+        Number(start_omset),
+        Number(omset_step),
+        Number(start_bonus),
+        Number(bonus_step),
+        id,
+      ]
     );
+
+    if (!rows || (rows as any[]).length === 0) {
+      return NextResponse.json({ error: "Data tidak ditemukan" }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true, data: (rows as any[])[0] });
+  } catch (e: any) {
+    return NextResponse.json({ error: e?.message || "Internal server error" }, { status: 500 });
   }
 }

@@ -495,8 +495,8 @@ export default function RiwayatPage() {
           </h2>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-xs md:text-sm text-gray-800">
+        <div className="table-container overflow-x-auto">
+          <table className="sticky-header min-w-full text-xs md:text-sm text-gray-800">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
                 <th className="px-3 py-2 text-center font-semibold">ID SO</th>

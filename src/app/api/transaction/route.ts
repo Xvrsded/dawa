@@ -807,7 +807,9 @@ export async function PUT(request: NextRequest) {
       const subtotal = Number(total_amount || 0);
       const disc = Number(discount_amount || 0);
       const revenueDelta = Math.max(0, subtotal - disc);
-      const bonusDate = new Date().toISOString().slice(0, 10);
+      // Use Asia/Jakarta timezone for bonus date
+      const jakartaDate = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+      const bonusDate = jakartaDate.toISOString().slice(0, 10);
       await upsertOutletKeeperDailyBonus(client, {
         outletKeeperId: outlet_keeper_id,
         bonusDate,
@@ -1530,7 +1532,9 @@ export async function POST(request: NextRequest) {
       const subtotal = Number(total_amount || 0);
       const disc = Number(effectiveDiscountAmount || 0);
       const revenueDelta = Math.max(0, subtotal - disc);
-      const bonusDate = new Date().toISOString().slice(0, 10);
+      // Use Asia/Jakarta timezone for bonus date
+      const jakartaDate = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+      const bonusDate = jakartaDate.toISOString().slice(0, 10);
       await upsertOutletKeeperDailyBonus(client, {
         outletKeeperId: outlet_keeper_id,
         bonusDate,

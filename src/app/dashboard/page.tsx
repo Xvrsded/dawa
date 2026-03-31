@@ -23,6 +23,7 @@ import BarcodePage from "./components/BarcodePage";
 import DepositPage from "./components/DepositPage";
 import CustomersSuppliersPage from "./components/CustomersSuppliersPage";
 import AbsensiKaryawanPage from "./components/AbsensiKaryawanPage";
+import DataGajiKaryawanPage from "./components/DataGajiKaryawanPage";
 import SlipGajiPage from "./components/SlipGajiPage";
 import SalesPage from "./components/SalesPage";
 import IncomeExpensePage from "./components/IncomeExpensePage";
@@ -1098,7 +1099,7 @@ export default function DashboardPage() {
         key: "kepegawaian",
         title: "Kepegawaian",
         icon: <ClockIcon className="w-5 h-5" />,
-        items: ["Absensi Karyawan", "Slip Gaji"],
+        items: ["Data Gaji Karyawan", "Absensi Karyawan", "Slip Gaji"],
       },
       {
         key: "outlet-crud",
@@ -1123,7 +1124,7 @@ export default function DashboardPage() {
         key: "monitoring-outlet",
         title: "Monitoring Outlet",
         icon: <TrendingUpIcon className="w-5 h-5" />,
-        items: ["Estimasi Stock BB", "Monitoring SO"],
+        items: ["Monitoring Outlet / Estimasi Stock", "Monitoring SO"],
       },
       {
         key: "operasional",
@@ -1244,6 +1245,9 @@ export default function DashboardPage() {
               ? "Pelanggan / Tipe Pelanggan"
               : "Pelanggan / Pelanggan")}
           {currentPage === "kepegawaian" &&
+            currentSubPage === "Data Gaji Karyawan" &&
+            "Kepegawaian / Data Gaji Karyawan"}
+          {currentPage === "kepegawaian" &&
             currentSubPage === "Absensi Karyawan" &&
             "Kepegawaian / Absensi Karyawan"}
           {currentPage === "recipe" &&
@@ -1300,8 +1304,8 @@ export default function DashboardPage() {
               ? "Maintenance/Teknisi Ops / Rekening Bank Petty Cash"
               : "Maintenance/Teknisi Ops")}
           {currentPage === "monitoring-outlet" &&
-            (currentSubPage === "Estimasi Stock BB"
-              ? "Monitoring Outlet / Estimasi Stock BB"
+            (currentSubPage === "Monitoring Outlet / Estimasi Stock"
+              ? "Monitoring Outlet / Estimasi Stock"
               : currentSubPage === "Monitoring SO"
               ? "Monitoring Outlet / Monitoring SO"
               : "Monitoring Outlet")}
@@ -2163,7 +2167,7 @@ export default function DashboardPage() {
                         ? "bg-yellow-50 border-yellow-100"
                         : "bg-red-50 border-red-100"
                     }`}>
-                      <div className="text-[11px] font-medium mb-0.5 text-[#64748b]">% HPP</div>
+                      <div className="text-[11px] font-medium mb-0.5 text-[#64748b]"> % HPP</div>
                       {hppOmzetLoading ? (
                         <div className="text-base font-bold text-[#94a3b8]">…</div>
                       ) : hppPercent === null ? (
@@ -2193,7 +2197,7 @@ export default function DashboardPage() {
 
               {/* Filter Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3 mb-3 bg-[#f8fafc] border border-[#e5e7eb] rounded-lg px-3 py-2">
-                <div className="flex items-center gap-4 flex-wrap flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-4 flex-1 min-w-0">
                   
                   {/* Filter Outlet dipindah ke kiri agar lebih luas */}
 
@@ -2798,13 +2802,15 @@ export default function DashboardPage() {
           )}
 
         {currentPage === "monitoring-outlet" &&
-          currentSubPage === "Estimasi Stock BB" && (
+          currentSubPage === "Monitoring Outlet / Estimasi Stock" && (
             <MonitoringStokOutletPage />
           )}
         {currentPage === "monitoring-outlet" &&
           currentSubPage === "Monitoring SO" && (
             <MonitoringSOOutletPage />
           )}
+        {currentPage === "kepegawaian" &&
+          currentSubPage === "Data Gaji Karyawan" && <DataGajiKaryawanPage />}
         {currentPage === "kepegawaian" &&
           currentSubPage === "Absensi Karyawan" && <AbsensiKaryawanPage />}
         {currentPage === "kepegawaian" &&

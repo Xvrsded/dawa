@@ -993,15 +993,23 @@ export default function TransaksiPage() {
         if (!hasOrderNumber) return false;
       }
 
-      // Waktu filter (Hari Ini / Kemarin)
-      if (timeFilter !== "all") {
-        const d = getTransactionDate(t);
-        if (!d) return false;
-        d.setHours(0, 0, 0, 0);
-        const time = d.getTime();
-        if (timeFilter === "today" && time !== today.getTime()) return false;
-        if (timeFilter === "yesterday" && time !== yesterday.getTime())
-          return false;
+      // Waktu filter (Hari Ini / Kemarin / Semua = 2 hari terakhir)
+      const d = getTransactionDate(t);
+      if (!d) return false;
+      d.setHours(0, 0, 0, 0);
+      const time = d.getTime();
+      
+      if (timeFilter === "today") {
+        // Hanya hari ini
+        if (time !== today.getTime()) return false;
+      } else if (timeFilter === "yesterday") {
+        // Hanya kemarin
+        if (time !== yesterday.getTime()) return false;
+      } else if (timeFilter === "all") {
+        // Filter "Semua" menampilkan 2 hari terakhir: hari ini ATAU kemarin saja
+        const todayTime = today.getTime();
+        const yesterdayTime = yesterday.getTime();
+        if (time !== todayTime && time !== yesterdayTime) return false;
       }
 
       return true;
@@ -1084,29 +1092,41 @@ export default function TransaksiPage() {
 
   const bonusTiers = useMemo(() => bonusRules.daily || [], [bonusRules.daily]);
 
-  const omzetHariIni = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayTime = today.getTime();
+  // State untuk bonus dari database
+  const [bonusData, setBonusData] = useState<{
+    daily: { revenue: number; bonus: number };
+    monthly: { revenue: number; bonus: number };
+  }>({ daily: { revenue: 0, bonus: 0 }, monthly: { revenue: 0, bonus: 0 } });
 
-    return visibleTransactions
-      .filter((t) => normalizeStatus(t.status) === "success")
-      .filter((t) => {
-        const d = getTransactionDate(t);
-        if (!d) return false;
-        d.setHours(0, 0, 0, 0);
-        return d.getTime() === todayTime;
-      })
-      .reduce((s, t) => s + Number(t.total || 0), 0);
-  }, [visibleTransactions]);
+  // Fetch bonus dari database
+  useEffect(() => {
+    const fetchBonus = async () => {
+      try {
+        const res = await fetch("/api/outlet-keeper-bonus");
+        const json = await res.json();
+        if (res.ok && json?.success && json?.data) {
+          setBonusData(json.data);
+        }
+      } catch (error) {
+        console.error("Error fetching bonus data:", error);
+      }
+    };
+
+    if (user) {
+      fetchBonus();
+      // Refresh setiap 30 detik
+      const interval = setInterval(fetchBonus, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [user]);
+
+  const omzetHariIni = useMemo(() => {
+    return bonusData.daily.revenue;
+  }, [bonusData.daily.revenue]);
 
   const bonusHariIni = useMemo(() => {
-    let found = 0;
-    for (const tier of bonusTiers) {
-      if (omzetHariIni >= tier.omzet) found = tier.bonus;
-    }
-    return found;
-  }, [bonusTiers, omzetHariIni]);
+    return bonusData.daily.bonus;
+  }, [bonusData.daily.bonus]);
 
   const nextBonusTier = useMemo(() => {
     for (const tier of bonusTiers) {
@@ -1121,27 +1141,12 @@ export default function TransaksiPage() {
   );
 
   const omzetBulanIni = useMemo(() => {
-    const now = new Date();
-    const month = now.getMonth();
-    const year = now.getFullYear();
-
-    return visibleTransactions
-      .filter((t) => normalizeStatus(t.status) === "success")
-      .filter((t) => {
-        const d = getTransactionDate(t);
-        if (!d) return false;
-        return d.getMonth() === month && d.getFullYear() === year;
-      })
-      .reduce((s, t) => s + Number(t.total || 0), 0);
-  }, [visibleTransactions]);
+    return bonusData.monthly.revenue;
+  }, [bonusData.monthly.revenue]);
 
   const bonusBulanIni = useMemo(() => {
-    let found = 0;
-    for (const tier of bonusBulananTiers) {
-      if (omzetBulanIni >= tier.omzet) found = tier.bonus;
-    }
-    return found;
-  }, [bonusBulananTiers, omzetBulanIni]);
+    return bonusData.monthly.bonus;
+  }, [bonusData.monthly.bonus]);
 
   const nextBonusBulananTier = useMemo(() => {
     for (const tier of bonusBulananTiers) {
@@ -1816,23 +1821,25 @@ export default function TransaksiPage() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-lg border p-3 sm:p-4">
+                {/* BONUS HARIAN - DIKOMENTARI */}
+                {/* <div className="bg-white rounded-lg border p-3 sm:p-4">
                   <div className="text-xs text-gray-600">
                     Bonus Harian
                   </div>
                   <div className="text-sm sm:text-lg font-bold text-gray-900">
                     {formatRp(bonusHariIni)}
                   </div>
-                </div>
+                </div> */}
 
-                <div className="bg-white rounded-lg border p-3 sm:p-4">
+                {/* BONUS BULANAN - DIKOMENTARI */}
+                {/* <div className="bg-white rounded-lg border p-3 sm:p-4">
                   <div className="text-xs text-gray-600">
                     Bonus Bulanan
                   </div>
                   <div className="text-sm sm:text-lg font-bold text-gray-900">
                     {formatRp(bonusBulanIni)}
                   </div>
-                </div>
+                </div> */}
 
                 {/* 3. Jumlah metode pembayaran Cash */}
                 <div className="bg-white rounded-lg border p-3 sm:p-4">
@@ -1886,7 +1893,34 @@ export default function TransaksiPage() {
               </div>
             </div>
 
-            <div className="bg-white rounded-lg border p-4 sm:p-5 mt-4">
+            {/* Keterangan Bonus Harian dan Bulanan - Full Width */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+              {/* Bonus Harian */}
+              <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-5 shadow-sm">
+                <div className="border-l-4 border-blue-500 pl-4 py-2">
+                  <h3 className="text-sm font-semibold text-gray-900 mb-1">Bonus Harian</h3>
+                  <p className="text-sm text-gray-700">
+                    Omzet hari ini <span className="font-semibold text-blue-600">{formatRp(omzetHariIni)}</span> | Bonus <span className="font-semibold text-green-600">{formatRp(bonusHariIni)}</span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Bonus Bulanan */}
+              <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-5 shadow-sm">
+                <div className="border-l-4 border-purple-500 pl-4 py-2">
+                  <h3 className="text-sm font-semibold text-gray-900 mb-1">Bonus Bulanan</h3>
+                  <p className="text-sm text-gray-700 mb-1">
+                    Estimasi bonus Bulananmu <span className="font-semibold text-purple-600">{formatRp(bonusBulanIni)}</span>
+                  </p>
+                  <p className="text-xs text-gray-500 italic">
+                    (Nilai ini tidak FIX, angka pastinya ada pada slip gaji yang dibagikan oleh Tim Management).
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* TABEL BONUS HARIAN DAN BULANAN - DIKOMENTARI */}
+            {/* <div className="bg-white rounded-lg border p-4 sm:p-5 mt-4">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
@@ -1931,7 +1965,7 @@ export default function TransaksiPage() {
                       </thead>
                       <tbody>
                         {bonusTiers.length > 0 ? (
-                          bonusTiers.slice(0, 5).map((tier) => {
+                          bonusTiers.slice(0, 10).map((tier) => {
                             const active = omzetHariIni >= tier.omzet;
                             return (
                               <tr key={tier.omzet} className={active ? "bg-green-50" : "bg-white"}>
@@ -1951,7 +1985,7 @@ export default function TransaksiPage() {
                     </table>
                   </div>
 
-                  {bonusTiers.length > 5 && (
+                  {bonusTiers.length > 10 && (
                     <div className="mt-2 text-[11px] text-gray-500">
                       dan seterusnya
                     </div>
@@ -1997,7 +2031,7 @@ export default function TransaksiPage() {
                       </thead>
                       <tbody>
                         {bonusBulananTiers.length > 0 ? (
-                          bonusBulananTiers.slice(0, 5).map((tier) => {
+                          bonusBulananTiers.slice(0, 10).map((tier) => {
                             const active = omzetBulanIni >= tier.omzet;
                             return (
                               <tr key={tier.omzet} className={active ? "bg-green-50" : "bg-white"}>
@@ -2017,14 +2051,14 @@ export default function TransaksiPage() {
                     </table>
                   </div>
 
-                  {bonusBulananTiers.length > 5 && (
+                  {bonusBulananTiers.length > 10 && (
                     <div className="mt-2 text-[11px] text-gray-500">
                       dan seterusnya
                     </div>
                   )}
                 </div>
               </div>
-            </div>
+            </div> */}
           </div>
         </div>
       </div>

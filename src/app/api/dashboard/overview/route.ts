@@ -99,11 +99,13 @@ export async function GET(req: NextRequest) {
        JOIN transaction t ON t.id = ti.transaction_id
        CROSS JOIN bounds b
        LEFT JOIN menu m ON m.id = ti.menu_id
+       LEFT JOIN menu_category mc ON m.menu_category_id = mc.id
        WHERE t.status = 'success'
          AND COALESCE(t.archived, FALSE) = FALSE
          AND COALESCE(ti.archived, FALSE) = FALSE
          AND (t.created_at AT TIME ZONE 'Asia/Jakarta') >= b.start_date
          AND (t.created_at AT TIME ZONE 'Asia/Jakarta') <  (b.end_date + INTERVAL '1 day')
+         AND (mc.name ILIKE '%makanan%' OR mc.name ILIKE '%minuman%')
        GROUP BY m.id, m.name
        ORDER BY total_qty DESC`,
       [start, end]

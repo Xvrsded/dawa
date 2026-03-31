@@ -384,6 +384,32 @@ export async function POST(req: Request) {
       const isPeralatanBulanan = String(soCategoryCode || "").toLowerCase() === "peralatan_bulanan";
       const monthRange = isPeralatanBulanan ? getMonthRangeUtc(opnameDateValue) : null;
 
+      // Untuk laporan harian, cek berdasarkan tanggal hari ini, bukan stock_opname_date_id
+      // karena bisa ada multiple stock_opname_date_id untuk hari yang sama (tolerance dates)
+      const isBahanBakuHarian = String(soCategoryCode || "").toLowerCase() === "bahan_baku_harian";
+      const todayDate = new Date(opnameDateValue).toISOString().split('T')[0]; // Format: YYYY-MM-DD
+
+      // Untuk laporan mingguan, cek berdasarkan minggu ini (Senin - Minggu)
+      const isBahanBakuMingguan = String(soCategoryCode || "").toLowerCase() === "bahan_baku_mingguan";
+      let weekStart: string | null = null;
+      let weekEnd: string | null = null;
+      
+      if (isBahanBakuMingguan) {
+        const opnameDate = new Date(opnameDateValue);
+        const dayOfWeek = opnameDate.getDay(); // 0 = Minggu, 1 = Senin, ..., 6 = Sabtu
+        
+        // Hitung hari Senin minggu ini (awal minggu)
+        const daysToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek; // Jika Minggu, mundur 6 hari
+        const monday = new Date(opnameDate);
+        monday.setDate(opnameDate.getDate() + daysToMonday);
+        weekStart = monday.toISOString().split('T')[0];
+        
+        // Hitung hari Minggu minggu ini (akhir minggu)
+        const sunday = new Date(monday);
+        sunday.setDate(monday.getDate() + 6);
+        weekEnd = sunday.toISOString().split('T')[0];
+      }
+
       const existing = await client.query(
         isPeralatanBulanan
           ? `
@@ -402,6 +428,31 @@ export async function POST(req: Request) {
               AND sos.opname_date::date < $3
             LIMIT 1;
           `
+          : isBahanBakuHarian
+          ? `
+            SELECT 1
+            FROM stock_opname so
+            JOIN stock_opname_session sos
+              ON so.stock_opname_session_id = sos.id
+            WHERE so.outlet_id = $1
+              AND sos.opname_date::date = $2::date
+              AND so.so_category = ANY($3::uuid[])
+              AND so.status = 'success'
+            LIMIT 1;
+          `
+          : isBahanBakuMingguan
+          ? `
+            SELECT 1
+            FROM stock_opname so
+            JOIN stock_opname_session sos
+              ON so.stock_opname_session_id = sos.id
+            WHERE so.outlet_id = $1
+              AND sos.opname_date::date >= $2::date
+              AND sos.opname_date::date <= $3::date
+              AND so.so_category = ANY($4::uuid[])
+              AND so.status = 'success'
+            LIMIT 1;
+          `
           : `
             SELECT 1
             FROM stock_opname so
@@ -415,6 +466,10 @@ export async function POST(req: Request) {
           `,
         isPeralatanBulanan
           ? [outlet_id, monthRange?.start, monthRange?.end]
+          : isBahanBakuHarian
+          ? [outlet_id, todayDate, duplicateCategoryIds]
+          : isBahanBakuMingguan
+          ? [outlet_id, weekStart, weekEnd, duplicateCategoryIds]
           : [outlet_id, stock_opname_date_id, duplicateCategoryIds]
       );
 
@@ -747,6 +802,31 @@ export async function PUT(req: Request) {
       const isPeralatanBulanan = String(soCategoryCode || "").toLowerCase() === "peralatan_bulanan";
       const monthRange = isPeralatanBulanan ? getMonthRangeUtc(opnameDateValue) : null;
 
+      // Untuk laporan harian, cek berdasarkan tanggal hari ini, bukan stock_opname_date_id
+      const isBahanBakuHarian = String(soCategoryCode || "").toLowerCase() === "bahan_baku_harian";
+      const todayDate = new Date(opnameDateValue).toISOString().split('T')[0]; // Format: YYYY-MM-DD
+
+      // Untuk laporan mingguan, cek berdasarkan minggu ini (Senin - Minggu)
+      const isBahanBakuMingguan = String(soCategoryCode || "").toLowerCase() === "bahan_baku_mingguan";
+      let weekStart: string | null = null;
+      let weekEnd: string | null = null;
+      
+      if (isBahanBakuMingguan) {
+        const opnameDate = new Date(opnameDateValue);
+        const dayOfWeek = opnameDate.getDay(); // 0 = Minggu, 1 = Senin, ..., 6 = Sabtu
+        
+        // Hitung hari Senin minggu ini (awal minggu)
+        const daysToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek; // Jika Minggu, mundur 6 hari
+        const monday = new Date(opnameDate);
+        monday.setDate(opnameDate.getDate() + daysToMonday);
+        weekStart = monday.toISOString().split('T')[0];
+        
+        // Hitung hari Minggu minggu ini (akhir minggu)
+        const sunday = new Date(monday);
+        sunday.setDate(monday.getDate() + 6);
+        weekEnd = sunday.toISOString().split('T')[0];
+      }
+
       const existing = await client.query(
         isPeralatanBulanan
           ? `
@@ -766,8 +846,35 @@ export async function PUT(req: Request) {
               AND so.id <> $4
             LIMIT 1;
           `
+          : isBahanBakuHarian
+          ? `
+            SELECT so.id
+            FROM stock_opname so
+            JOIN stock_opname_session sos
+              ON so.stock_opname_session_id = sos.id
+            WHERE so.outlet_id = $1
+              AND sos.opname_date::date = $2::date
+              AND so.so_category = ANY($3::uuid[])
+              AND so.status = 'success'
+              AND so.id <> $4
+            LIMIT 1;
+          `
+          : isBahanBakuMingguan
+          ? `
+            SELECT so.id
+            FROM stock_opname so
+            JOIN stock_opname_session sos
+              ON so.stock_opname_session_id = sos.id
+            WHERE so.outlet_id = $1
+              AND sos.opname_date::date >= $2::date
+              AND sos.opname_date::date <= $3::date
+              AND so.so_category = ANY($4::uuid[])
+              AND so.status = 'success'
+              AND so.id <> $5
+            LIMIT 1;
+          `
           : `
-            SELECT id
+            SELECT so.id
             FROM stock_opname so
             JOIN stock_opname_session sos
               ON so.stock_opname_session_id = sos.id
@@ -780,6 +887,10 @@ export async function PUT(req: Request) {
           `,
         isPeralatanBulanan
           ? [outlet_id, monthRange?.start, monthRange?.end, id]
+          : isBahanBakuHarian
+          ? [outlet_id, todayDate, duplicateCategoryIds, id]
+          : isBahanBakuMingguan
+          ? [outlet_id, weekStart, weekEnd, duplicateCategoryIds, id]
           : [outlet_id, stock_opname_date_id, duplicateCategoryIds, id]
       );
 
