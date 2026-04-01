@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
       LEFT JOIN "user" u ON u.id = oa.user_id
       ${whereSql}
       ORDER BY COALESCE(oa.check_in_time, oa.created_at) DESC, ok.full_name NULLS LAST
-      LIMIT 500
+      LIMIT 50000
     `;
 
     const rows = await query(sql, params);
