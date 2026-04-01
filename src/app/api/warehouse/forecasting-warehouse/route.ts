@@ -49,17 +49,27 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
   // Map stok gudang per SKU agar bisa di-link dengan data penggunaan yang juga di-key berdasarkan SKU.
   const warehouseItemDetails = warehouseStockRes.rows.reduce((acc, row) => {
     const key = (row.sku as string | null) || (row.id as string);
+    
+    let unitCode = row.unit_code as string | null;
+    let stokGudang = Number(row.qty) || 0;
+    let baseCost = row.base_cost !== null && row.base_cost !== undefined ? Number(row.base_cost) : 0;
+    
+    if (unitCode?.toLowerCase() === 'kg') {
+      stokGudang *= 1000;
+      baseCost /= 1000;
+      unitCode = 'gr';
+    }
+    
     acc[key] = {
       sku: row.sku as string,
       name: row.name as string,
-      stokGudang: Number(row.qty) || 0,
-      unitCode: row.unit_code as string | null,
-      baseCost: row.base_cost !== null && row.base_cost !== undefined
-        ? Number(row.base_cost)
-        : 0,
+      stokGudang,
+      unitCode,
+      baseCost,
+      categoryName: row.category_name as string | null,
     };
     return acc;
-  }, {} as Record<string, { sku: string; name: string; stokGudang: number; unitCode: string | null; baseCost: number }>);
+  }, {} as Record<string, { sku: string | null; name: string; stokGudang: number; unitCode: string | null; baseCost: number; categoryName: string | null }>);
 
   // 3. Aggregate usage and stock opname from all outlets
   const itemAggregates: Record<string, { penggunaan: number; sisaStok: number; unitBasic: string | null; sku: string | null }> = {};
@@ -195,6 +205,14 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
   let totalKebutuhanMingguan = 0; // now represents total NOMINAL kebutuhan mingguan (Rp)
   let totalRekomendasiKirim = 0; // now represents total NOMINAL rekomendasi kirim (Rp)
 
+  const warehouseItemDetailsByName: Record<string, any> = {};
+  for (const key in warehouseItemDetails) {
+    const item = warehouseItemDetails[key];
+    if (item.name) {
+      warehouseItemDetailsByName[item.name.trim().toLowerCase()] = item;
+    }
+  }
+
   for (const itemId in itemAggregates) {
     // Skip if ID was filtered out from master query (safeguard)
     if (!allItemIds.includes(itemId)) continue;
@@ -202,35 +220,58 @@ async function calculateWarehouseForecast(startDate: Date, endDate: Date, primar
     const itemData = itemAggregates[itemId];
     const masterInfo = itemMasterDetails[itemId] || { sku: null, name: null, unitCode: null, categoryName: null };
 
-    // Excluded items like Kemasan bisa ditangani di filter UI jika dikehendaki, 
-    // tetapi karena requirement adalah Semua, Bahan Baku, dan Peralatan,
-    // kita asumsikan semua di-load ke Frontend dan Frontend yang memfilter.
-    
-    // Link stok gudang menggunakan SKU (agar konsisten dengan warehouse-item),
-    // fallback ke itemId jika SKU tidak tersedia.
     const effectiveSku = itemData.sku || masterInfo.sku || null;
-    const warehouseKey = effectiveSku || itemId;
-    const warehouseInfo = warehouseItemDetails[warehouseKey];
 
-    if (!detailedItemsMap[warehouseKey]) {
-      detailedItemsMap[warehouseKey] = {
-        id: warehouseKey,
-        bahanBaku: `${effectiveSku || warehouseInfo?.sku || ''} / ${warehouseInfo?.name || masterInfo.name || ''}`.trim(),
+    // Normalize usage data
+    let unitBasic = itemData.unitBasic || masterInfo.unitCode;
+    let penggunaan = itemData.penggunaan;
+    let sisaStok = itemData.sisaStok;
+
+    if (unitBasic?.toLowerCase() === 'kg') {
+      penggunaan *= 1000;
+      sisaStok *= 1000;
+      unitBasic = 'gr';
+    }
+
+    // Try finding warehouse data by SKU or ID
+    const warehouseKeyLookup = effectiveSku || itemId;
+    let warehouseInfo = warehouseItemDetails[warehouseKeyLookup];
+
+    // If not found, try by name
+    const rawName = masterInfo.name || warehouseInfo?.name || '';
+    const itemName = rawName.trim().toLowerCase();
+    
+    if (!warehouseInfo && itemName) {
+      warehouseInfo = warehouseItemDetailsByName[itemName];
+    }
+    
+    // Group Key prioritizes SKU, then Name, then Item ID
+    const groupKey = effectiveSku || (itemName || itemId);
+
+    if (!detailedItemsMap[groupKey]) {
+      const finalCategoryName = masterInfo.categoryName || warehouseInfo?.categoryName;
+      let bahanBakuName = warehouseInfo?.name || masterInfo.name || '';
+      let displaySku = effectiveSku || warehouseInfo?.sku || '';
+      let bahanBakuDisplay = displaySku ? `${displaySku} / ${bahanBakuName}` : bahanBakuName;
+      
+      detailedItemsMap[groupKey] = {
+        id: groupKey,
+        bahanBaku: bahanBakuDisplay.trim(),
         penggunaanMingguan: 0,
         sisaStokOpname: 0,
         rekomendasiKirim: 0,
         stokGudang: warehouseInfo ? warehouseInfo.stokGudang : 0,
-        unitCode: warehouseInfo?.unitCode || masterInfo.unitCode,
-        unitBasic: itemData.unitBasic,
+        unitCode: warehouseInfo?.unitCode || unitBasic,
+        unitBasic: unitBasic,
         baseCost: warehouseInfo ? warehouseInfo.baseCost : 0,
-        categoryName: masterInfo.categoryName,
+        categoryName: finalCategoryName,
       };
     }
 
-    detailedItemsMap[warehouseKey].penggunaanMingguan += itemData.penggunaan;
-    detailedItemsMap[warehouseKey].sisaStokOpname += itemData.sisaStok;
-    if (!detailedItemsMap[warehouseKey].unitBasic && itemData.unitBasic) {
-      detailedItemsMap[warehouseKey].unitBasic = itemData.unitBasic;
+    detailedItemsMap[groupKey].penggunaanMingguan += penggunaan;
+    detailedItemsMap[groupKey].sisaStokOpname += sisaStok;
+    if (!detailedItemsMap[groupKey].unitBasic && unitBasic) {
+      detailedItemsMap[groupKey].unitBasic = unitBasic;
     }
   }
 
