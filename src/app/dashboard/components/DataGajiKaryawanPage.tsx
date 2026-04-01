@@ -111,6 +111,7 @@ export default function DataGajiKaryawanPage() {
   const [showUnlimitedModal, setShowUnlimitedModal] = useState(false);
   const [unlimitedBonusSearch, setUnlimitedBonusSearch] = useState("");
   const [selectedUnlimitedIds, setSelectedUnlimitedIds] = useState<string[]>([]);
+  const [unlimitedSaving, setUnlimitedSaving] = useState(false);
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -1967,7 +1968,9 @@ export default function DataGajiKaryawanPage() {
                     }
 
                     try {
-                      const promises = [];
+                      // Prepare data for bulk operations
+                      const deleteIds = [];
+                      const createRules = [];
 
                       // Buat bonus rules baru untuk setiap karyawan yang dipilih
                       for (const employeeId of selectedOutletIds) {
@@ -1987,77 +1990,77 @@ export default function DataGajiKaryawanPage() {
                           rule.outlet_keeper_id === employeeId
                         );
                         
-                        // Hapus existing rules jika ada
+                        // Collect IDs for bulk delete
                         if (existingDailyRule) {
-                          console.log('Deleting existing daily rule:', existingDailyRule.id);
-                          promises.push(
-                            fetch("/api/outlet-keeper-bonus-rules", {
-                              method: "DELETE",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ id: existingDailyRule.id }),
-                            })
-                          );
+                          deleteIds.push(existingDailyRule.id);
                         }
-                        
                         if (existingMonthlyRule) {
-                          console.log('Deleting existing monthly rule:', existingMonthlyRule.id);
-                          promises.push(
-                            fetch("/api/outlet-keeper-bonus-rules", {
-                              method: "DELETE",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ id: existingMonthlyRule.id }),
-                            })
-                          );
+                          deleteIds.push(existingMonthlyRule.id);
                         }
                         
-                        // Buat limited rules baru
+                        // Prepare new limited rules for bulk create
                         if (selectedDailyBonus) {
                           const dailyRule = bonusRules.find(rule => rule.bonus_period === 'daily' && !rule.outlet_keeper_id);
                           if (dailyRule) {
-                            console.log('Creating new limited daily rule for employee:', employeeId);
-                            promises.push(
-                              fetch("/api/outlet-keeper-bonus-rules", {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({
-                                  outlet_id: outletId,
-                                  outlet_keeper_id: employeeId,
-                                  bonus_period: "daily",
-                                  start_omset: dailyRule.start_omset,
-                                  omset_step: dailyRule.omset_step,
-                                  start_bonus: dailyRule.start_bonus,
-                                  bonus_step: dailyRule.bonus_step,
-                                  max_omset: selectedDailyBonus.omset,
-                                  max_bonus: selectedDailyBonus.bonus,
-                                }),
-                              })
-                            );
+                            createRules.push({
+                              outlet_id: outletId,
+                              outlet_keeper_id: employeeId,
+                              bonus_period: "daily",
+                              start_omset: dailyRule.start_omset,
+                              omset_step: dailyRule.omset_step,
+                              start_bonus: dailyRule.start_bonus,
+                              bonus_step: dailyRule.bonus_step,
+                              max_omset: selectedDailyBonus.omset,
+                              max_bonus: selectedDailyBonus.bonus,
+                            });
                           }
                         }
 
                         if (selectedMonthlyBonus) {
                           const monthlyRule = bonusRules.find(rule => rule.bonus_period === 'monthly' && !rule.outlet_keeper_id);
                           if (monthlyRule) {
-                            console.log('Creating new limited monthly rule for employee:', employeeId);
-                            promises.push(
-                              fetch("/api/outlet-keeper-bonus-rules", {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({
-                                  outlet_id: outletId,
-                                  outlet_keeper_id: employeeId,
-                                  bonus_period: "monthly",
-                                  start_omset: monthlyRule.start_omset,
-                                  omset_step: monthlyRule.omset_step,
-                                  start_bonus: monthlyRule.start_bonus,
-                                  bonus_step: monthlyRule.bonus_step,
-                                  max_omset: selectedMonthlyBonus.omset,
-                                  max_bonus: selectedMonthlyBonus.bonus,
-                                }),
-                              })
-                            );
+                            createRules.push({
+                              outlet_id: outletId,
+                              outlet_keeper_id: employeeId,
+                              bonus_period: "monthly",
+                              start_omset: monthlyRule.start_omset,
+                              omset_step: monthlyRule.omset_step,
+                              start_bonus: monthlyRule.start_bonus,
+                              bonus_step: monthlyRule.bonus_step,
+                              max_omset: selectedMonthlyBonus.omset,
+                              max_bonus: selectedMonthlyBonus.bonus,
+                            });
                           }
                         }
+                      }
+
+                      console.log('Max omset bulk delete IDs:', deleteIds);
+                      console.log('Max omset bulk create rules:', createRules);
+
+                      // Execute bulk operations
+                      const promises = [];
+                      console.log(`Optimized: Using bulk operations instead of ${selectedOutletIds.length * 4} individual requests`);
+
+                      // Bulk delete existing rules
+                      if (deleteIds.length > 0) {
+                        promises.push(
+                          fetch("/api/outlet-keeper-bonus-rules", {
+                            method: "DELETE",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ ids: deleteIds }),
+                          })
+                        );
+                      }
+
+                      // Bulk create new rules
+                      if (createRules.length > 0) {
+                        promises.push(
+                          fetch("/api/outlet-keeper-bonus-rules", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ bulk: true, rules: createRules }),
+                          })
+                        );
                       }
 
                       // Execute all promises
@@ -2256,18 +2259,21 @@ export default function DataGajiKaryawanPage() {
                       return;
                     }
 
+                    setUnlimitedSaving(true);
                     try {
-                      const promises = [];
+                      // Prepare data for bulk operations
+                      const deleteIds = [];
+                      const createRules = [];
 
-                      // Untuk setiap karyawan yang dipilih, hapus rules yang ada dan buat yang baru
+                      // Untuk setiap karyawan yang dipilih, siapkan data untuk bulk operation
                       for (const employeeId of selectedUnlimitedIds) {
                         // Get outlet_id from employee data
                         const employee = allEmployees.find(emp => emp.id === employeeId);
                         const outletId = employee ? employee.outlet_id : null;
                         
                         console.log('Processing employee:', employeeId, 'outlet:', outletId);
-                        
-                        // Cari existing rules untuk karyawan ini
+                      
+                      // Cari existing rules untuk karyawan ini
                         const existingDailyRule = bonusRules.find(rule => 
                           rule.bonus_period === 'daily' && 
                           rule.outlet_keeper_id === employeeId
@@ -2277,73 +2283,71 @@ export default function DataGajiKaryawanPage() {
                           rule.outlet_keeper_id === employeeId
                         );
                         
-                        // Hapus existing rules jika ada
+                        // Collect IDs for bulk delete
                         if (existingDailyRule) {
-                          console.log('Deleting existing daily rule:', existingDailyRule.id);
-                          promises.push(
-                            fetch("/api/outlet-keeper-bonus-rules", {
-                              method: "DELETE",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ id: existingDailyRule.id }),
-                            })
-                          );
+                          deleteIds.push(existingDailyRule.id);
                         }
-                        
                         if (existingMonthlyRule) {
-                          console.log('Deleting existing monthly rule:', existingMonthlyRule.id);
-                          promises.push(
-                            fetch("/api/outlet-keeper-bonus-rules", {
-                              method: "DELETE",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ id: existingMonthlyRule.id }),
-                            })
-                          );
+                          deleteIds.push(existingMonthlyRule.id);
                         }
                         
-                        // Buat unlimited rules baru
-                        // Create unlimited daily rule if daily bonus is configured
+                        // Prepare new unlimited rules for bulk create
                         if (bonusFormData.daily_start_omset) {
-                          console.log('Creating new unlimited daily rule for employee:', employeeId);
-                          promises.push(
-                            fetch("/api/outlet-keeper-bonus-rules", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                outlet_id: outletId,
-                                outlet_keeper_id: employeeId,
-                                bonus_period: "daily",
-                                start_omset: Number(bonusFormData.daily_start_omset),
-                                omset_step: Number(bonusFormData.daily_omset_step),
-                                start_bonus: Number(bonusFormData.daily_start_bonus),
-                                bonus_step: Number(bonusFormData.daily_bonus_step),
-                                max_omset: null, // Unlimited
-                                max_bonus: null, // Unlimited
-                              }),
-                            })
-                          );
+                          createRules.push({
+                            outlet_id: outletId,
+                            outlet_keeper_id: employeeId,
+                            bonus_period: "daily",
+                            start_omset: Number(bonusFormData.daily_start_omset),
+                            omset_step: Number(bonusFormData.daily_omset_step),
+                            start_bonus: Number(bonusFormData.daily_start_bonus),
+                            bonus_step: Number(bonusFormData.daily_bonus_step),
+                            max_omset: null, // Unlimited
+                            max_bonus: null, // Unlimited
+                          });
                         }
                         
-                        // Create unlimited monthly rule if monthly bonus is configured
                         if (bonusFormData.monthly_start_omset) {
-                          console.log('Creating new unlimited monthly rule for employee:', employeeId);
-                          promises.push(
-                            fetch("/api/outlet-keeper-bonus-rules", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                outlet_id: outletId,
-                                outlet_keeper_id: employeeId,
-                                bonus_period: "monthly",
-                                start_omset: Number(bonusFormData.monthly_start_omset),
-                                omset_step: Number(bonusFormData.monthly_omset_step),
-                                start_bonus: Number(bonusFormData.monthly_start_bonus),
-                                bonus_step: Number(bonusFormData.monthly_bonus_step),
-                                max_omset: null, // Unlimited
-                                max_bonus: null, // Unlimited
-                              }),
-                            })
-                          );
+                          createRules.push({
+                            outlet_id: outletId,
+                            outlet_keeper_id: employeeId,
+                            bonus_period: "monthly",
+                            start_omset: Number(bonusFormData.monthly_start_omset),
+                            omset_step: Number(bonusFormData.monthly_omset_step),
+                            start_bonus: Number(bonusFormData.monthly_start_bonus),
+                            bonus_step: Number(bonusFormData.monthly_bonus_step),
+                            max_omset: null, // Unlimited
+                            max_bonus: null, // Unlimited
+                          });
                         }
+                      }
+
+                      console.log('Bulk delete IDs:', deleteIds);
+                      console.log('Bulk create rules:', createRules);
+
+                      // Execute bulk operations
+                      const promises = [];
+                      console.log(`Optimized: Using bulk operations instead of ${selectedUnlimitedIds.length * 4} individual requests`);
+
+                      // Bulk delete existing rules
+                      if (deleteIds.length > 0) {
+                        promises.push(
+                          fetch("/api/outlet-keeper-bonus-rules", {
+                            method: "DELETE",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ ids: deleteIds }),
+                          })
+                        );
+                      }
+
+                      // Bulk create new rules
+                      if (createRules.length > 0) {
+                        promises.push(
+                          fetch("/api/outlet-keeper-bonus-rules", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ bulk: true, rules: createRules }),
+                          })
+                        );
                       }
 
                       // Execute all promises
@@ -2369,12 +2373,14 @@ export default function DataGajiKaryawanPage() {
                     } catch (error: any) {
                       console.error('Error saving unlimited bonus:', error);
                       alert(error?.message || 'Gagal menyimpan bonus unlimited');
+                    } finally {
+                      setUnlimitedSaving(false);
                     }
                   }}
-                  className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
-                  disabled={selectedUnlimitedIds.length === 0}
+                  className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
+                  disabled={selectedUnlimitedIds.length === 0 || unlimitedSaving}
                 >
-                  Ubah ke Bonus Unlimited
+                  {unlimitedSaving ? "Menyimpan..." : "Ubah ke Bonus Unlimited"}
                 </button>
               </div>
             </div>

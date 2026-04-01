@@ -21,6 +21,8 @@ function computeStepBonus(revenue: number, rule: any) {
   const omsetStep = Number(rule?.omset_step ?? 0);
   const startBonus = Number(rule?.start_bonus ?? 0);
   const bonusStep = Number(rule?.bonus_step ?? 0);
+  const maxOmset = rule?.max_omset ? Number(rule.max_omset) : null;
+  const maxBonus = rule?.max_bonus ? Number(rule.max_bonus) : null;
 
   if (
     !Number.isFinite(startOmset) ||
@@ -34,13 +36,109 @@ function computeStepBonus(revenue: number, rule: any) {
   if (r < startOmset) return 0;
   if (omsetStep <= 0) return Math.max(0, startBonus);
 
+  // Calculate bonus based on steps
   const steps = Math.floor((r - startOmset) / omsetStep);
-  const bonus = startBonus + steps * bonusStep;
+  let bonus = startBonus + steps * bonusStep;
+
+  // Apply max omset limit if specified (not unlimited)
+  if (maxOmset !== null && Number.isFinite(maxOmset) && r > maxOmset) {
+    // Calculate bonus only up to max omset
+    const maxSteps = Math.floor((maxOmset - startOmset) / omsetStep);
+    bonus = startBonus + maxSteps * bonusStep;
+  }
+
+  // Apply max bonus limit if specified (not unlimited)
+  if (maxBonus !== null && Number.isFinite(maxBonus) && bonus > maxBonus) {
+    bonus = maxBonus;
+  }
+
   return Number.isFinite(bonus) ? Math.max(0, bonus) : 0;
 }
 
 function toYmd(d: Date) {
   return d.toISOString().slice(0, 10);
+}
+
+// Helper function to get bonus rule with priority system
+async function getBonusRuleWithPriority(client: any, outletKeeperId: string, bonusPeriod: string) {
+  // Get outlet_id for this outlet_keeper
+  const outletKeeperRes = await client.query(
+    `SELECT outlet_id FROM outlet_keeper WHERE id = $1 LIMIT 1`,
+    [outletKeeperId]
+  );
+
+  if (outletKeeperRes.rows.length === 0) {
+    console.warn(`[BONUS] outlet_keeper not found: ${outletKeeperId}`);
+    return null;
+  }
+
+  const outletId = outletKeeperRes.rows[0].outlet_id;
+
+  // Try employee-specific rules first
+  let ruleRes = await client.query(
+    `SELECT start_omset, omset_step, start_bonus, bonus_step, max_omset, max_bonus
+       FROM outlet_keeper_bonus_rules
+      WHERE bonus_period = $1
+        AND outlet_keeper_id = $2
+        AND archived = FALSE
+      ORDER BY created_at DESC NULLS LAST, updated_at DESC NULLS LAST
+      LIMIT 1`,
+    [bonusPeriod, outletKeeperId]
+  );
+
+  let ruleType = 'employee-specific';
+  
+  // If no employee-specific rule, try outlet-specific rules
+  if (ruleRes.rows.length === 0) {
+    ruleRes = await client.query(
+      `SELECT start_omset, omset_step, start_bonus, bonus_step, max_omset, max_bonus
+         FROM outlet_keeper_bonus_rules
+        WHERE bonus_period = $1
+          AND outlet_id = $2
+          AND outlet_keeper_id IS NULL
+          AND archived = FALSE
+        ORDER BY created_at DESC NULLS LAST, updated_at DESC NULLS LAST
+        LIMIT 1`,
+      [bonusPeriod, outletId]
+    );
+    ruleType = 'outlet-specific';
+  }
+
+  // If no outlet-specific rule, try general rules
+  if (ruleRes.rows.length === 0) {
+    ruleRes = await client.query(
+      `SELECT start_omset, omset_step, start_bonus, bonus_step, max_omset, max_bonus
+         FROM outlet_keeper_bonus_rules
+        WHERE bonus_period = $1
+          AND outlet_id IS NULL
+          AND outlet_keeper_id IS NULL
+          AND archived = FALSE
+        ORDER BY created_at DESC NULLS LAST, updated_at DESC NULLS LAST
+        LIMIT 1`,
+      [bonusPeriod]
+    );
+    ruleType = 'general';
+  }
+
+  const rule = ruleRes.rows?.[0] || null;
+  
+  if (rule) {
+    console.info(`[BONUS] Applied ${ruleType} rule for ${bonusPeriod}:`, {
+      outletKeeperId,
+      outletId,
+      rule: {
+        start_omset: rule.start_omset,
+        omset_step: rule.omset_step,
+        start_bonus: rule.start_bonus,
+        bonus_step: rule.bonus_step,
+        max_omset: rule.max_omset,
+        max_bonus: rule.max_bonus,
+        unlimited: rule.max_omset === null && rule.max_bonus === null
+      }
+    });
+  }
+
+  return rule;
 }
 
 // GET: Ambil bonus harian dan bulanan untuk hari/bulan ini
@@ -178,17 +276,7 @@ export async function POST(req: NextRequest) {
       [outletKeeperId, bonusDate, bonusType]
     );
 
-    const ruleRes = await client.query(
-      `SELECT start_omset, omset_step, start_bonus, bonus_step
-         FROM outlet_keeper_bonus_rules
-        WHERE bonus_period = $1
-          AND archived = FALSE
-        ORDER BY created_at DESC NULLS LAST, updated_at DESC NULLS LAST
-        LIMIT 1`,
-      [bonusType]
-    );
-
-    const ruleRow = ruleRes.rows?.[0] || null;
+    const ruleRow = await getBonusRuleWithPriority(client, outletKeeperId, bonusType);
     const nextBonus = computeStepBonus(revenue, ruleRow);
 
     if (existingRes.rows.length > 0) {
@@ -285,18 +373,8 @@ export async function PUT(req: NextRequest) {
 
     const revenue = Number(dailyRevenueRes.rows?.[0]?.revenue ?? 0);
 
-    // Ambil rule bonus harian
-    const ruleRes = await client.query(
-      `SELECT start_omset, omset_step, start_bonus, bonus_step
-       FROM outlet_keeper_bonus_rules
-       WHERE bonus_period = $1
-         AND archived = FALSE
-       ORDER BY created_at DESC NULLS LAST, updated_at DESC NULLS LAST
-       LIMIT 1`,
-      [bonusType]
-    );
-
-    const ruleRow = ruleRes.rows?.[0] || null;
+    // Ambil rule bonus harian dengan priority system
+    const ruleRow = await getBonusRuleWithPriority(client, outletKeeperId, bonusType);
     const bonus = computeStepBonus(revenue, ruleRow);
 
     // Cek apakah sudah ada data bonus harian hari ini

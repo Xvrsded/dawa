@@ -17,6 +17,8 @@ function computeStepBonus(revenue: number, rule: any) {
   const omsetStep = Number(rule?.omset_step ?? 0);
   const startBonus = Number(rule?.start_bonus ?? 0);
   const bonusStep = Number(rule?.bonus_step ?? 0);
+  const maxOmset = rule?.max_omset ? Number(rule.max_omset) : null;
+  const maxBonus = rule?.max_bonus ? Number(rule.max_bonus) : null;
 
   if (
     !Number.isFinite(startOmset) ||
@@ -30,8 +32,22 @@ function computeStepBonus(revenue: number, rule: any) {
   if (r < startOmset) return 0;
   if (omsetStep <= 0) return Math.max(0, startBonus);
 
+  // Calculate bonus based on steps
   const steps = Math.floor((r - startOmset) / omsetStep);
-  const bonus = startBonus + steps * bonusStep;
+  let bonus = startBonus + steps * bonusStep;
+
+  // Apply max omset limit if specified (not unlimited)
+  if (maxOmset !== null && Number.isFinite(maxOmset) && r > maxOmset) {
+    // Calculate bonus only up to max omset
+    const maxSteps = Math.floor((maxOmset - startOmset) / omsetStep);
+    bonus = startBonus + maxSteps * bonusStep;
+  }
+
+  // Apply max bonus limit if specified (not unlimited)
+  if (maxBonus !== null && Number.isFinite(maxBonus) && bonus > maxBonus) {
+    bonus = maxBonus;
+  }
+
   return Number.isFinite(bonus) ? Math.max(0, bonus) : 0;
 }
 
@@ -47,6 +63,19 @@ async function upsertOutletKeeperDailyBonus(client: any, params: {
   if (!outletKeeperId || !bonusDate || !Number.isFinite(revenueDelta) || revenueDelta <= 0) {
     return;
   }
+
+  // Get outlet_id for this outlet_keeper
+  const outletKeeperRes = await client.query(
+    `SELECT outlet_id FROM outlet_keeper WHERE id = $1 LIMIT 1`,
+    [outletKeeperId]
+  );
+
+  if (outletKeeperRes.rows.length === 0) {
+    console.warn(`[BONUS] outlet_keeper not found: ${outletKeeperId}`);
+    return;
+  }
+
+  const outletId = outletKeeperRes.rows[0].outlet_id;
 
   // Lock / fetch existing row for this keeper & date (if any)
   const existingRes = await client.query(
@@ -65,18 +94,79 @@ async function upsertOutletKeeperDailyBonus(client: any, params: {
     existingRes.rows.length > 0 ? Number(existingRes.rows[0].revenue || 0) : 0;
   const nextRevenue = currentRevenue + revenueDelta;
 
-  // Determine bonus based on rules (daily) - step based
-  const ruleRes = await client.query(
-    `SELECT start_omset, omset_step, start_bonus, bonus_step
+  // Determine bonus based on rules with priority system:
+  // 1. Employee-specific rules (outlet_keeper_id = outletKeeperId)
+  // 2. Outlet-specific rules (outlet_id = outletId AND outlet_keeper_id IS NULL)
+  // 3. General rules (outlet_id IS NULL AND outlet_keeper_id IS NULL)
+  
+  console.info(`[BONUS] Looking for bonus rules for keeper: ${outletKeeperId}, outlet: ${outletId}`);
+
+  // Try employee-specific rules first
+  let ruleRes = await client.query(
+    `SELECT start_omset, omset_step, start_bonus, bonus_step, max_omset, max_bonus
        FROM outlet_keeper_bonus_rules
       WHERE bonus_period = 'daily'
+        AND outlet_keeper_id = $1
         AND archived = FALSE
       ORDER BY created_at DESC NULLS LAST, updated_at DESC NULLS LAST
-      LIMIT 1`
+      LIMIT 1`,
+    [outletKeeperId]
   );
+
+  let ruleType = 'employee-specific';
+  
+  // If no employee-specific rule, try outlet-specific rules
+  if (ruleRes.rows.length === 0) {
+    ruleRes = await client.query(
+      `SELECT start_omset, omset_step, start_bonus, bonus_step, max_omset, max_bonus
+         FROM outlet_keeper_bonus_rules
+        WHERE bonus_period = 'daily'
+          AND outlet_id = $1
+          AND outlet_keeper_id IS NULL
+          AND archived = FALSE
+        ORDER BY created_at DESC NULLS LAST, updated_at DESC NULLS LAST
+        LIMIT 1`,
+      [outletId]
+    );
+    ruleType = 'outlet-specific';
+  }
+
+  // If no outlet-specific rule, try general rules
+  if (ruleRes.rows.length === 0) {
+    ruleRes = await client.query(
+      `SELECT start_omset, omset_step, start_bonus, bonus_step, max_omset, max_bonus
+         FROM outlet_keeper_bonus_rules
+        WHERE bonus_period = 'daily'
+          AND outlet_id IS NULL
+          AND outlet_keeper_id IS NULL
+          AND archived = FALSE
+        ORDER BY created_at DESC NULLS LAST, updated_at DESC NULLS LAST
+        LIMIT 1`
+    );
+    ruleType = 'general';
+  }
 
   const ruleRow = ruleRes.rows?.[0] || null;
   const nextBonus = computeStepBonus(nextRevenue, ruleRow);
+
+  console.info(`[BONUS] Applied ${ruleType} rule:`, {
+    outletKeeperId,
+    outletId,
+    bonusDate,
+    currentRevenue,
+    revenueDelta,
+    nextRevenue,
+    nextBonus,
+    rule: ruleRow ? {
+      start_omset: ruleRow.start_omset,
+      omset_step: ruleRow.omset_step,
+      start_bonus: ruleRow.start_bonus,
+      bonus_step: ruleRow.bonus_step,
+      max_omset: ruleRow.max_omset,
+      max_bonus: ruleRow.max_bonus,
+      unlimited: ruleRow.max_omset === null && ruleRow.max_bonus === null
+    } : null
+  });
 
   if (existingRes.rows.length > 0) {
     await client.query(
@@ -103,6 +193,155 @@ async function upsertOutletKeeperDailyBonus(client: any, params: {
         archived
       ) VALUES ($1,$2,$3,$4,$5,$6,NOW(),NOW(),FALSE)`,
     [uuidv4(), outletKeeperId, nextRevenue, nextBonus, bonusDate, "daily"]
+  );
+}
+
+async function upsertOutletKeeperMonthlyBonus(client: any, params: {
+  outletKeeperId: string;
+  bonusDate: string; // YYYY-MM-DD
+}) {
+  const outletKeeperId = String(params.outletKeeperId);
+  const bonusDate = String(params.bonusDate);
+
+  if (!outletKeeperId || !bonusDate) {
+    return;
+  }
+
+  // Get outlet_id for this outlet_keeper
+  const outletKeeperRes = await client.query(
+    `SELECT outlet_id FROM outlet_keeper WHERE id = $1 LIMIT 1`,
+    [outletKeeperId]
+  );
+
+  if (outletKeeperRes.rows.length === 0) {
+    console.warn(`[MONTHLY BONUS] outlet_keeper not found: ${outletKeeperId}`);
+    return;
+  }
+
+  const outletId = outletKeeperRes.rows[0].outlet_id;
+
+  // Calculate monthly revenue from daily bonuses for current month
+  const monthlyRevenueRes = await client.query(
+    `SELECT COALESCE(SUM(revenue), 0) AS revenue
+       FROM outlet_keeper_bonus
+      WHERE outlet_keeper_id = $1
+        AND bonus_type = 'daily'
+        AND archived = FALSE
+        AND bonus_date >= date_trunc('month', $2::date)::date
+        AND bonus_date < (date_trunc('month', $2::date) + INTERVAL '1 month')::date`,
+    [outletKeeperId, bonusDate]
+  );
+
+  const monthlyRevenue = Number(monthlyRevenueRes.rows?.[0]?.revenue ?? 0);
+
+  // Get monthly bonus rule with priority system
+  console.info(`[MONTHLY BONUS] Looking for monthly bonus rules for keeper: ${outletKeeperId}, outlet: ${outletId}`);
+
+  // Try employee-specific rules first
+  let ruleRes = await client.query(
+    `SELECT start_omset, omset_step, start_bonus, bonus_step, max_omset, max_bonus
+       FROM outlet_keeper_bonus_rules
+      WHERE bonus_period = 'monthly'
+        AND outlet_keeper_id = $1
+        AND archived = FALSE
+      ORDER BY created_at DESC NULLS LAST, updated_at DESC NULLS LAST
+      LIMIT 1`,
+    [outletKeeperId]
+  );
+
+  let ruleType = 'employee-specific';
+  
+  // If no employee-specific rule, try outlet-specific rules
+  if (ruleRes.rows.length === 0) {
+    ruleRes = await client.query(
+      `SELECT start_omset, omset_step, start_bonus, bonus_step, max_omset, max_bonus
+         FROM outlet_keeper_bonus_rules
+        WHERE bonus_period = 'monthly'
+          AND outlet_id = $1
+          AND outlet_keeper_id IS NULL
+          AND archived = FALSE
+        ORDER BY created_at DESC NULLS LAST, updated_at DESC NULLS LAST
+        LIMIT 1`,
+      [outletId]
+    );
+    ruleType = 'outlet-specific';
+  }
+
+  // If no outlet-specific rule, try general rules
+  if (ruleRes.rows.length === 0) {
+    ruleRes = await client.query(
+      `SELECT start_omset, omset_step, start_bonus, bonus_step, max_omset, max_bonus
+         FROM outlet_keeper_bonus_rules
+        WHERE bonus_period = 'monthly'
+          AND outlet_id IS NULL
+          AND outlet_keeper_id IS NULL
+          AND archived = FALSE
+        ORDER BY created_at DESC NULLS LAST, updated_at DESC NULLS LAST
+        LIMIT 1`
+    );
+    ruleType = 'general';
+  }
+
+  const ruleRow = ruleRes.rows?.[0] || null;
+  const monthlyBonus = computeStepBonus(monthlyRevenue, ruleRow);
+
+  console.info(`[MONTHLY BONUS] Applied ${ruleType} rule:`, {
+    outletKeeperId,
+    outletId,
+    bonusDate,
+    monthlyRevenue,
+    monthlyBonus,
+    rule: ruleRow ? {
+      start_omset: ruleRow.start_omset,
+      omset_step: ruleRow.omset_step,
+      start_bonus: ruleRow.start_bonus,
+      bonus_step: ruleRow.bonus_step,
+      max_omset: ruleRow.max_omset,
+      max_bonus: ruleRow.max_bonus,
+      unlimited: ruleRow.max_omset === null && ruleRow.max_bonus === null
+    } : null
+  });
+
+  // Check if monthly bonus record already exists for this month
+  const existingRes = await client.query(
+    `SELECT id, revenue, bonus
+       FROM outlet_keeper_bonus
+      WHERE outlet_keeper_id = $1
+        AND bonus_date = $2
+        AND bonus_type = 'monthly'
+        AND archived = FALSE
+      LIMIT 1
+      FOR UPDATE`,
+    [outletKeeperId, bonusDate]
+  );
+
+  if (existingRes.rows.length > 0) {
+    // Update existing monthly bonus
+    await client.query(
+      `UPDATE outlet_keeper_bonus
+          SET revenue = $1,
+              bonus = $2,
+              updated_at = NOW()
+        WHERE id = $3`,
+      [monthlyRevenue, monthlyBonus, existingRes.rows[0].id]
+    );
+    return;
+  }
+
+  // Insert new monthly bonus record
+  await client.query(
+    `INSERT INTO outlet_keeper_bonus (
+        id,
+        outlet_keeper_id,
+        revenue,
+        bonus,
+        bonus_date,
+        bonus_type,
+        created_at,
+        updated_at,
+        archived
+      ) VALUES ($1,$2,$3,$4,$5,$6,NOW(),NOW(),FALSE)`,
+    [uuidv4(), outletKeeperId, monthlyRevenue, monthlyBonus, bonusDate, "monthly"]
   );
 }
 
@@ -814,6 +1053,12 @@ export async function PUT(request: NextRequest) {
         outletKeeperId: outlet_keeper_id,
         bonusDate,
         revenueDelta,
+      });
+
+      // Update monthly bonus after daily bonus calculation
+      await upsertOutletKeeperMonthlyBonus(client, {
+        outletKeeperId: outlet_keeper_id,
+        bonusDate,
       });
     }
 
@@ -1539,6 +1784,12 @@ export async function POST(request: NextRequest) {
         outletKeeperId: outlet_keeper_id,
         bonusDate,
         revenueDelta,
+      });
+
+      // Update monthly bonus after daily bonus calculation
+      await upsertOutletKeeperMonthlyBonus(client, {
+        outletKeeperId: outlet_keeper_id,
+        bonusDate,
       });
     }
 
