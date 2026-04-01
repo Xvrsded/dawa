@@ -115,6 +115,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
     bebanGaji: "",
     bebanGajiKredit: "", // Tambahan untuk kolom KREDIT Beban Gaji
     bebanLainLain: "",
+    bebanLainLainKredit: "", // Tambahan untuk kolom KREDIT Beban Lain-Lain
     biayaUtilitas: "",
 
     // Override hasil perhitungan (editable)
@@ -522,6 +523,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
         outlet_id: outletId,
         start_date: startDate,
         end_date: endDate,
+        debug: '1',
       });
 
       const res = await fetch(`/api/stock-opname-closing-summary?${params.toString()}`);
@@ -532,6 +534,16 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
 
       const data = await res.json().catch(() => null);
       const closingValue = Number(data?.data?.closing_value || 0);
+
+      // SELALU log untuk debugging
+      console.info('[LaporanLabaRugi][stock-opname-closing-summary]', {
+        outlet_id: outletId,
+        start_date: startDate,
+        end_date: endDate,
+        closing_value: closingValue,
+        full_response: data,
+        debug_info: data?.debug,
+      });
 
       setFormData(prev => ({
         ...prev,
@@ -914,6 +926,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       const bebanPerlengkapanDapur = Number(data?.data?.beban_perlengkapan_dapur_total || 0);
       const bebanPerlengkapanKasir = Number(data?.data?.beban_perlengkapan_kasir_total || 0);
       const biayaUtilitas = Number(data?.data?.biaya_utilitas_total || 0);
+      const bebanPengiriman = Number(data?.data?.shipping_cost_total || 0);
 
       if (debugEnabled) {
         console.info('[LaporanLabaRugi][warehouse-sale-summary][debug]', {
@@ -930,6 +943,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
         bebanPerlengkapanDapur: bebanPerlengkapanDapur.toString(),
         bebanPerlengkapanKasir: bebanPerlengkapanKasir.toString(),
         biayaUtilitas: biayaUtilitas.toString(),
+        bebanPengiriman: bebanPengiriman.toString(),
       }));
     } catch (e) {
       console.error('Error fetching monthly raw material purchase for profit & loss:', e);
@@ -985,8 +999,9 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
       const pembelianBahanBaku = parseInt(formData.pembelianBahanBaku || "0") || 0;
       const stokAkhir = parseInt(formData.stokAkhir || "0") || 0;
 
-      // (A) belum diketahui: sementara dipaksa 0 (sesuai tampilan).
-      const bahanBakuTersediaComputed = 0;
+      // Bahan Baku yang Tersedia (A) = Stok Khusus Awal + Belanja BB ke Supplier
+      // Untuk saat ini, kita gunakan: Stok Awal + Pembelian Bahan Baku
+      const bahanBakuTersediaComputed = stokAwal + pembelianBahanBaku;
       const bahanBakuTersedia =
         formData.bahanBakuTersedia !== ""
           ? parseInt(formData.bahanBakuTersedia || "0") || 0
@@ -1137,6 +1152,34 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
           });
         };
 
+        const replacePlaceholderWithNumber = (placeholder: string, value: number, replaceAll = false) => {
+          let foundCount = 0;
+          worksheet.eachRow({ includeEmpty: true }, (row) => {
+            if (foundCount > 0 && !replaceAll) return; // Skip jika sudah ditemukan (kecuali replaceAll = true)
+            row.eachCell({ includeEmpty: true }, (cell) => {
+              if (foundCount > 0 && !replaceAll) return; // Skip jika sudah ditemukan (kecuali replaceAll = true)
+              const t = cellText(cell);
+              // Hanya replace jika cell persis sama dengan placeholder (case-insensitive, setelah trim)
+              // Atau jika cell mengandung placeholder dalam kurung
+              const trimmed = t ? t.trim().toLowerCase() : '';
+              const placeholderLower = placeholder.toLowerCase();
+              
+              if (trimmed === placeholderLower || trimmed === `(${placeholderLower.replace(/[()]/g, '')})`) {
+                // Hapus semua style dan format dari cell
+                cell.style = {};
+                cell.value = null;
+                cell.numFmt = 'General';
+                // Kemudian set nilai dan format yang benar
+                cell.value = value;
+                // Format tanpa kurung untuk negatif
+                cell.numFmt = '#,##0;-#,##0';
+                foundCount++;
+              }
+            });
+          });
+          return foundCount > 0;
+        };
+
         const replacePeriodLine = (periodLine: string) => {
           worksheet.eachRow({ includeEmpty: true }, (row) => {
             row.eachCell({ includeEmpty: true }, (cell) => {
@@ -1168,14 +1211,22 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
             if (typeof v.debit === 'number') {
               const cell = worksheet.getCell(pos.row, colConfig.debitCol);
               cell.value = v.debit;
+              // Format dengan separator ribuan - Excel akan menggunakan locale system
+              cell.numFmt = '_(* #,##0_);_(* (#,##0);_(* "-"_);_(@_)';
             }
             if (typeof v.credit === 'number') {
               const cell = worksheet.getCell(pos.row, colConfig.creditCol);
+              // Set nilai terlebih dahulu
               cell.value = v.credit;
+              // Pastikan format angka biasa, bukan persen
+              // Gunakan format accounting standar untuk angka
+              cell.numFmt = '_(* #,##0_);_(* (#,##0);_(* "-"_);_(@_)';
             }
             if (typeof v.pct === 'number') {
               const cell = worksheet.getCell(pos.row, colConfig.pctCol);
-              cell.value = v.pct;
+              // Konversi ke persentase (misal 0.5 -> 50) dan format sebagai angka biasa dengan %
+              cell.value = v.pct * 100;
+              cell.numFmt = '0.00"%"'; // Format angka dengan simbol % di belakang
             }
             return;
           }
@@ -1186,6 +1237,8 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
           if (!pos) return;
           const cell = worksheet.getCell(pos.row, pos.col + 1);
           cell.value = amount;
+          // Format dengan separator ribuan - Excel akan menggunakan locale system
+          cell.numFmt = '_(* #,##0_);_(* (#,##0);_(* "-"_);_(@_)';
         };
 
         // Fill header placeholders if template uses them
@@ -1199,6 +1252,9 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
           : `${outletOrWarehouseName}`.trim().toUpperCase() + ' OUTLET';
 
         replacePlaceholder('{{OUTLET}}', outletOrWarehouseName);
+
+        // Ganti teks "(Nama Outlet)" dengan nama outlet sebenarnya
+        replacePlaceholder('(Nama Outlet)', outletOrWarehouseName);
 
         // Template baru kadang tidak pakai placeholder, tapi memakai contoh teks outlet.
         // Contoh dari user: 'DAWA LE KASIRA OUTLET' -> harus diganti sesuai outlet yang dipilih.
@@ -1247,13 +1303,17 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
         const base = penjualan > 0 ? penjualan : 0;
         const pct = (n: number) => (base > 0 ? n / base : 0);
 
-        setDebitCreditPctByAnyLabel(['Penjualan'], { credit: penjualan, pct: 1 });
-        setDebitCreditPctByAnyLabel(['Stok Awal', 'Bahan Baku Awal'], { debit: stokAwal, pct: pct(stokAwal) });
-        setDebitCreditPctByAnyLabel(['Pembelian Bahan Baku'], { debit: pembelianBahanBaku, pct: pct(pembelianBahanBaku) });
-        setDebitCreditPctByAnyLabel(['Bahan Baku Yang Tersedia', 'Bahan Baku yang Tersedia (A)'], { debit: bahanBakuTersedia, pct: pct(bahanBakuTersedia) });
-        setDebitCreditPctByAnyLabel(['Stok Akhir', 'Bahan Baku Akhir', 'Stok Akhir (B)'], { debit: stokAkhir, pct: pct(stokAkhir) });
-        setDebitCreditPctByAnyLabel(['Stok yang terpakai', 'Bahan Baku Terpakai', 'Stok yang terpakai (HPP)', 'Stok yang terpakai (HPP) '], { debit: stokTerpakai, pct: pct(stokTerpakai) });
-        setDebitCreditPctByAnyLabel(['Laba Kotor'], { credit: labaKotor, pct: pct(labaKotor) });
+        // Gunakan placeholder untuk mengisi nilai - lebih akurat dan reliable
+        replacePlaceholderWithNumber('(penjualan)', penjualan);
+        replacePlaceholderWithNumber('(stok awal)', stokAwal);
+        replacePlaceholderWithNumber('(stock awal)', stokAwal); // Variasi ejaan
+        replacePlaceholderWithNumber('(pembelian bahan baku)', pembelianBahanBaku);
+        replacePlaceholderWithNumber('(bahan baku yang tersedia)', bahanBakuTersedia);
+        replacePlaceholderWithNumber('(stok akhir)', stokAkhir);
+        replacePlaceholderWithNumber('(stock akhir)', stokAkhir); // Variasi ejaan
+        replacePlaceholderWithNumber('(stok yang terpakai)', stokTerpakai);
+        replacePlaceholderWithNumber('(stock yang terpakai)', stokTerpakai); // Variasi ejaan
+        replacePlaceholderWithNumber('(laba kotor)', labaKotor);
 
         const bebanPerlengkapanDapurN = parseInt(formData.bebanPerlengkapanDapur || '0');
         const bebanPerlengkapanKasirN = parseInt(formData.bebanPerlengkapanKasir || '0');
@@ -1264,26 +1324,95 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
         const bebanLainLainN = parseInt(formData.bebanLainLain || '0');
         const biayaUtilitasN = parseInt(formData.biayaUtilitas || '0');
 
-        setDebitCreditPctByAnyLabel(['Beban Perlengkapan Dapur'], { debit: bebanPerlengkapanDapurN, pct: pct(bebanPerlengkapanDapurN) });
-        setDebitCreditPctByAnyLabel(['Beban Perlengkapan Kasir'], { debit: bebanPerlengkapanKasirN, pct: pct(bebanPerlengkapanKasirN) });
-        setDebitCreditPctByAnyLabel(['Beban perbaikan gerobak', 'Beban Perbaikan Gerobak'], { debit: bebanPerbaikanGerobakN, pct: pct(bebanPerbaikanGerobakN) });
-        setDebitCreditPctByAnyLabel(['Beban Pengiriman'], { debit: bebanPengirimanN, pct: pct(bebanPengirimanN) });
-        setDebitCreditPctByAnyLabel(['Biaya Sewa'], { debit: biayaSewaN, pct: pct(biayaSewaN) });
-        setDebitCreditPctByAnyLabel(['Beban Gaji'], { debit: bebanGajiN, pct: pct(bebanGajiN) });
-        setDebitCreditPctByAnyLabel(['Beban Lain-Lain', 'Beban Lain-Lain '], { debit: bebanLainLainN, pct: pct(bebanLainLainN) });
-        setDebitCreditPctByAnyLabel(['Biaya Utilitas'], { debit: biayaUtilitasN, pct: pct(biayaUtilitasN) });
+        replacePlaceholderWithNumber('(beban perlengkapan dapur)', bebanPerlengkapanDapurN);
+        replacePlaceholderWithNumber('(beban perlengkapan kasir)', bebanPerlengkapanKasirN);
+        replacePlaceholderWithNumber('(beban pengiriman)', bebanPengirimanN);
+        replacePlaceholderWithNumber('(biaya sewa)', biayaSewaN);
+        replacePlaceholderWithNumber('(beban gaji)', bebanGajiN);
+        replacePlaceholderWithNumber('(beban lain lain)', bebanLainLainN);
+        replacePlaceholderWithNumber('(biaya utilitas)', biayaUtilitasN);
+        replacePlaceholderWithNumber('(total pengeluaran)', totalPengeluaran);
+        replacePlaceholderWithNumber('(laba bersih)', labaBersih); // Untuk tabel utama saja
 
-        setDebitCreditPctByAnyLabel(['Total Pengeluaran'], { credit: totalPengeluaran, pct: pct(totalPengeluaran) });
-        setDebitCreditPctByAnyLabel(['Laba Bersih'], { credit: labaBersih, pct: pct(labaBersih) });
+        // Isi kolom persentase (%)
+        setDebitCreditPctByAnyLabel(['Penjualan'], { pct: pct(penjualan) });
+        setDebitCreditPctByAnyLabel(['Stok Awal'], { pct: pct(stokAwal) });
+        setDebitCreditPctByAnyLabel(['Pembelian Bahan Baku'], { pct: pct(pembelianBahanBaku) });
+        setDebitCreditPctByAnyLabel(['Bahan Baku yang Tersedia (A)'], { pct: pct(bahanBakuTersedia) });
+        setDebitCreditPctByAnyLabel(['Stok Akhir (B)'], { pct: pct(stokAkhir) });
+        setDebitCreditPctByAnyLabel(['Stok yang terpakai (HPP)'], { pct: pct(stokTerpakai) });
+        setDebitCreditPctByAnyLabel(['Laba Kotor'], { pct: pct(labaKotor) });
+        setDebitCreditPctByAnyLabel(['Beban Perlengkapan Dapur'], { pct: pct(bebanPerlengkapanDapurN) });
+        setDebitCreditPctByAnyLabel(['Beban Perlengkapan Kasir'], { pct: pct(bebanPerlengkapanKasirN) });
+        setDebitCreditPctByAnyLabel(['Beban Pengiriman'], { pct: pct(bebanPengirimanN) });
+        setDebitCreditPctByAnyLabel(['Biaya Sewa'], { pct: pct(biayaSewaN) });
+        setDebitCreditPctByAnyLabel(['Beban Gaji (THP)'], { pct: pct(bebanGajiN) });
+        setDebitCreditPctByAnyLabel(['Beban Lain-Lain'], { pct: pct(bebanLainLainN) });
+        setDebitCreditPctByAnyLabel(['Biaya Utilitas'], { pct: pct(biayaUtilitasN) });
+        setDebitCreditPctByAnyLabel(['Total Pengeluaran'], { pct: pct(totalPengeluaran) });
+        setDebitCreditPctByAnyLabel(['Laba Bersih'], { pct: pct(labaBersih) });
+        
+        // Fix: Pastikan kolom KREDIT untuk Laba Bersih di tabel utama menggunakan format angka, bukan persen
+        // Ini diperlukan karena template mungkin memiliki format persen yang "sticky"
+        const labaBersihPos = findCellExact('Laba Bersih');
+        if (labaBersihPos) {
+          const creditCell = worksheet.getCell(labaBersihPos.row, colConfig.creditCol);
+          // Hapus semua style dan format
+          creditCell.style = {};
+          creditCell.value = null;
+          creditCell.numFmt = 'General';
+          // Set nilai dan format yang benar
+          creditCell.value = labaBersih;
+          creditCell.numFmt = '#,##0;-#,##0';
+        }
 
-        // Cash Flow
-        setAmountNextToLabel('Kas Awal', kasAwal);
-        setAmountNextToLabel('Persediaan baru', persediaanBaru);
-        setAmountNextToLabel('Peralatan', peralatan);
-        setAmountNextToLabel('Total', kasAwal + labaBersih);
-        setAmountNextToLabel('Sisa kas', sisaKas);
+        // Cash Flow - gunakan placeholder untuk lebih akurat
+        replacePlaceholderWithNumber('(kas awal)', kasAwal);
+        replacePlaceholderWithNumber('(laba bersih arus kas)', labaBersih); // Placeholder khusus untuk Arus Kas
+        replacePlaceholderWithNumber('(persediaan baru)', persediaanBaru);
+        replacePlaceholderWithNumber('(peralatan)', peralatan);
+        
+        // Total = Persediaan baru + Peralatan (Total Pengeluaran Kas)
+        const totalPengeluaranKas = persediaanBaru + peralatan;
+        replacePlaceholderWithNumber('(total)', totalPengeluaranKas);
+        replacePlaceholderWithNumber('(sisa kas)', sisaKas);
 
-        setDebitCreditPctByAnyLabel(['Sisa kas', 'Sisa Kas'], { credit: sisaKas, pct: pct(sisaKas) });
+        // Isi kolom persentase (%) untuk Arus Kas menggunakan placeholder
+        // Gunakan Kas Awal sebagai basis untuk perhitungan persentase di Arus Kas
+        const kasAwalBase = kasAwal > 0 ? kasAwal : 1; // Hindari division by zero
+        const pctArusKas = (n: number) => (kasAwalBase > 0 ? n / kasAwalBase : 0);
+        
+        // Fungsi untuk replace placeholder (%) di baris yang sama dengan label tertentu
+        const replacePctInRow = (label: string, pctValue: number) => {
+          worksheet.eachRow({ includeEmpty: true }, (row) => {
+            let foundLabel = false;
+            row.eachCell({ includeEmpty: true }, (cell) => {
+              const t = cellText(cell);
+              if (t && t.trim().toLowerCase() === label.toLowerCase()) {
+                foundLabel = true;
+              }
+            });
+            
+            // Jika label ditemukan di baris ini, cari placeholder (%) di kolom pctCol
+            if (foundLabel) {
+              const pctCell = worksheet.getCell(row.number, colConfig.pctCol);
+              const pctCellText = cellText(pctCell);
+              // Hanya replace jika cell di kolom % berisi placeholder (%)
+              if (pctCellText && pctCellText.trim().toLowerCase() === '(%)') {
+                pctCell.value = pctValue * 100;
+                pctCell.numFmt = '0.00"%"';
+              }
+            }
+          });
+        };
+        
+        // Set persentase untuk setiap baris di Arus Kas
+        replacePctInRow('Kas Awal', 1); // 100%
+        replacePctInRow('Laba Bersih', pct(labaBersih)); // Untuk Laba Bersih di Arus Kas, gunakan penjualan sebagai basis
+        replacePctInRow('Persediaan baru', pctArusKas(persediaanBaru));
+        replacePctInRow('Peralatan', pctArusKas(peralatan));
+        replacePctInRow('Total', pctArusKas(totalPengeluaranKas));
+        replacePctInRow('Sisa kas', pct(sisaKas)); // Gunakan penjualan sebagai basis
 
         // Download
         const out = await workbook.xlsx.writeBuffer();
@@ -1299,6 +1428,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
           penjualan: "",
           diskonPenjualan: "",
           stokAwal: "",
+          stokAwalKredit: "",
           pembelianBahanBaku: "",
           stokAkhir: "",
           bebanPerlengkapanDapur: "",
@@ -1306,11 +1436,14 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
           bebanPerbaikanGerobak: "",
           bebanPengiriman: "",
           biayaSewa: "",
+          biayaSewaKredit: "",
           bebanSewaLahan: "",
           bebanSewaKontrakan: "",
           bebanSewaOlsera: "",
           bebanGaji: "",
+          bebanGajiKredit: "",
           bebanLainLain: "",
+          bebanLainLainKredit: "",
           biayaUtilitas: "",
           bahanBakuTersedia: "",
           stokTerpakai: "",
@@ -1319,6 +1452,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
           totalPengeluaranKas: "",
           labaBersihOverride: "",
           kasAwal: "",
+          kasAwalKredit: "",
           persediaanBaru: "",
           peralatan: "",
         });
@@ -1675,7 +1809,8 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
               const pembelian = parseInt(formData.pembelianBahanBaku || "0") || 0;
               const stokAkhir = parseInt(formData.stokAkhir || "0") || 0;
 
-              const bahanBakuTersediaComputed = 0;
+              // Bahan Baku yang Tersedia (A) = Stok Awal + Pembelian Bahan Baku
+              const bahanBakuTersediaComputed = stokAwal + pembelian;
               const bahanBakuTersedia =
                 formData.bahanBakuTersedia !== ""
                   ? parseInt(formData.bahanBakuTersedia || "0") || 0
@@ -1788,7 +1923,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
               if (reportType === "investor") {
                 return (
                   <div className="overflow-x-auto">
-                    <table className="w-full border border-black text-sm">
+                    <table className="w-full border border-black text-sm no-sticky">
                       <thead>
                         <tr className="border-b border-black">
                           <th className={`${cellLeft} border-r border-black`}></th>
@@ -2017,7 +2152,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
 
               return (
                 <div className="overflow-x-auto">
-                  <table className="w-full border border-black text-sm">
+                  <table className="w-full border border-black text-sm no-sticky">
                     <thead>
                       <tr className="bg-yellow-300 border-b border-black">
                         <th className={`${cellLeft} border-r border-black`}>POS-POS</th>
@@ -2070,7 +2205,8 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                             inputMode="numeric"
                             value={formatCurrencyFromState(formData.stokAwalKredit)}
                             onChange={(e) => setFormData({ ...formData, stokAwalKredit: parseCurrencyToNumberString(e.target.value) })}
-                            className="w-full bg-white text-right outline-none px-2 py-1 border border-gray-300 rounded focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                            disabled
+                            className={inputClass}
                             placeholder="0"
                           />
                         </td>
@@ -2078,7 +2214,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                       </tr>
                       <tr className="border-b border-gray-300">
                         <td className={`${cellLeft} border-r border-black`}>Pembelian Bahan Baku</td>
-                        <td className={`${cellRight} border-r border-black`}>
+                        <td className={`${cellRight} border-r border-black border-b border-black`}>
                           <div className="flex flex-col items-end">
                             <input
                               type="text"
@@ -2118,12 +2254,12 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                           <input
                             type="text"
                             inputMode="numeric"
-                            value={formatAmount(0)}
+                            value={formatAmount(bahanBakuTersedia)}
                             readOnly
                             className={inputClass}
                           />
                         </td>
-                        <td className={`${cellPct}`}>{formatPercent(0)}</td>
+                        <td className={`${cellPct}`}>{formatPercent(bahanBakuTersedia)}</td>
                       </tr>
                       <tr className="border-b border-gray-300">
                         <td className={`${cellLeft} border-r border-black`}>Stok Akhir (B)</td>
@@ -2143,7 +2279,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                             </div>
                           )}
                         </td>
-                        <td className={`${cellRight} border-r border-black`}>
+                        <td className={`${cellRight} border-r border-black border-b border-black`}>
                           <input
                             type="number"
                             disabled
@@ -2320,7 +2456,8 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                                 biayaSewaKredit: parseCurrencyToNumberString(e.target.value),
                               })
                             }
-                            className="w-full bg-white text-right outline-none px-2 py-1 border border-gray-300 rounded focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                            disabled
+                            className={inputClass}
                             placeholder="0"
                           />
                         </td>
@@ -2334,7 +2471,8 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                             inputMode="numeric"
                             value={formatCurrencyFromState(formData.bebanGaji)}
                             onChange={(e) => setFormData({ ...formData, bebanGaji: parseCurrencyToNumberString(e.target.value) })}
-                            className="w-full bg-white text-right outline-none px-2 py-1 border border-gray-300 rounded focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                            disabled
+                            className={inputClass}
                             placeholder="0"
                           />
                         </td>
@@ -2344,7 +2482,8 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                             inputMode="numeric"
                             value={formatCurrencyFromState(formData.bebanGajiKredit)}
                             onChange={(e) => setFormData({ ...formData, bebanGajiKredit: parseCurrencyToNumberString(e.target.value) })}
-                            className="w-full bg-white text-right outline-none px-2 py-1 border border-gray-300 rounded focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                            disabled
+                            className={inputClass}
                             placeholder="0"
                           />
                         </td>
@@ -2358,14 +2497,16 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
                             inputMode="numeric"
                             value={formatCurrencyFromState(formData.bebanLainLain)}
                             onChange={(e) => setFormData({ ...formData, bebanLainLain: parseCurrencyToNumberString(e.target.value) })}
-                            disabled
-                            className={inputClass}
+                            className="w-full bg-white text-right outline-none px-2 py-1 border border-gray-300 rounded focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                             placeholder="0"
                           />
                         </td>
                         <td className={`${cellRight} border-r border-black`}>
                           <input
-                            type="number"
+                            type="text"
+                            inputMode="numeric"
+                            value={formatCurrencyFromState(formData.bebanLainLainKredit)}
+                            onChange={(e) => setFormData({ ...formData, bebanLainLainKredit: parseCurrencyToNumberString(e.target.value) })}
                             disabled
                             className={inputClass}
                             placeholder="0"
@@ -2447,7 +2588,8 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
               const pembelian = parseInt(formData.pembelianBahanBaku || "0") || 0;
               const stokAkhir = parseInt(formData.stokAkhir || "0") || 0;
 
-              const bahanBakuTersediaComputed = 0;
+              // Bahan Baku yang Tersedia (A) = Stok Awal + Pembelian Bahan Baku
+              const bahanBakuTersediaComputed = stokAwal + pembelian;
               const bahanBakuTersedia =
                 formData.bahanBakuTersedia !== ""
                   ? parseInt(formData.bahanBakuTersedia || "0") || 0
@@ -2529,7 +2671,7 @@ export default function LaporanLabaRugiPage({ mode = "both", forcedWarehouseId }
               return (
                 <div className="border-t border-[#e6eef7] pt-6">
                   <div className="overflow-x-auto">
-                    <table className="w-full border border-black text-sm">
+                    <table className="w-full border border-black text-sm no-sticky">
                       <thead>
                         <tr className="bg-yellow-300 border-b border-black">
                           <th className={`${cellLeft} border-r border-black`}>ARUS KAS</th>

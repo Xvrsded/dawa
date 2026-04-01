@@ -35,6 +35,17 @@ export async function GET(request: NextRequest) {
             AND DATE(COALESCE(ws.sale_date, ws.created_at)) <= $3
         ), 0)::numeric AS warehouse_sale_total,
         COALESCE((
+          SELECT SUM(ws.shipping_cost)
+          FROM warehouse_sale ws
+          LEFT JOIN warehouse_buyer wb
+            ON wb.id = ws.buyer_id
+          WHERE COALESCE(ws.outlet_id, wb.outlet_id) = $1
+            AND (ws.archived IS FALSE OR ws.archived IS NULL)
+            AND (wb.archived IS FALSE OR wb.archived IS NULL OR wb.id IS NULL)
+            AND DATE(COALESCE(ws.sale_date, ws.created_at)) >= $2
+            AND DATE(COALESCE(ws.sale_date, ws.created_at)) <= $3
+        ), 0)::numeric AS shipping_cost_total,
+        COALESCE((
           SELECT SUM(wsi.total_price)
           FROM warehouse_sale ws
           LEFT JOIN warehouse_buyer wb
@@ -106,6 +117,7 @@ export async function GET(request: NextRequest) {
 
     const result = await pool.query(query, [outletId, startDate, endDate]);
     const warehouseSaleTotal = Number(result.rows?.[0]?.warehouse_sale_total || 0);
+    const shippingCostTotal = Number(result.rows?.[0]?.shipping_cost_total || 0);
     const bebanPerlengkapanDapurTotal = Number(result.rows?.[0]?.beban_perlengkapan_dapur_total || 0);
     const bebanPerlengkapanKasirTotal = Number(result.rows?.[0]?.beban_perlengkapan_kasir_total || 0);
     const cashLedgerTotal = Number(result.rows?.[0]?.cash_ledger_total || 0);
@@ -220,6 +232,7 @@ export async function GET(request: NextRequest) {
         end_date: endDate,
         total_amount: totalAmount,
         warehouse_sale_total: warehouseSaleTotal,
+        shipping_cost_total: shippingCostTotal,
         beban_perlengkapan_dapur_total: bebanPerlengkapanDapurTotal,
         beban_perlengkapan_kasir_total: bebanPerlengkapanKasirTotal,
         cash_ledger_total: cashLedgerTotal,

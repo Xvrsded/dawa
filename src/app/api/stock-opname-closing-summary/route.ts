@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
           AND (so.archived IS FALSE OR so.archived IS NULL)
           AND so.status = 'success'
           AND (msc.archived IS FALSE OR msc.archived IS NULL)
-          AND LOWER(msc.code) = 'besar_rutin'
+          AND LOWER(TRIM(msc.code)) = 'besar_rutin'
           AND sos.opname_date::date >= $2
           AND sos.opname_date::date <= $3
         ORDER BY sos.opname_date DESC, so.created_at DESC
@@ -59,9 +59,9 @@ export async function GET(request: NextRequest) {
       JOIN item_category ic
         ON ic.id = i.item_category_id
        AND (ic.archived IS FALSE OR ic.archived IS NULL)
-       AND LOWER(ic.name) = 'bahan baku'
+       AND LOWER(TRIM(ic.name)) = 'bahan baku'
       LEFT JOIN LATERAL (
-        SELECT MAX(COALESCE(wi.transfer_price, wi.base_cost, 0))::numeric AS price
+        SELECT COALESCE(MAX(wi.transfer_price), MAX(wi.base_cost), 0)::numeric AS price
         FROM warehouse_item wi
         WHERE wi.item_id = i.id
           AND (wi.archived IS FALSE OR wi.archived IS NULL)
@@ -90,7 +90,56 @@ export async function GET(request: NextRequest) {
             AND (so.archived IS FALSE OR so.archived IS NULL)
             AND so.status = 'success'
             AND (msc.archived IS FALSE OR msc.archived IS NULL)
-            AND LOWER(msc.code) = 'besar_rutin'
+            AND LOWER(TRIM(msc.code)) = 'besar_rutin'
+            AND sos.opname_date::date >= $2
+            AND sos.opname_date::date <= $3;
+        `,
+        [outletId, startDate, endDate]
+      );
+
+      // Check item categories available
+      const categoriesRes = await pool.query(
+        `
+          SELECT DISTINCT LOWER(TRIM(ic.name)) AS category_name, COUNT(*)::int AS item_count
+          FROM stock_opname so
+          JOIN stock_opname_session sos ON sos.id = so.stock_opname_session_id
+          JOIN master_stock_opname_category msc ON msc.id = COALESCE(so.so_category, sos.so_category)
+          JOIN stock_opname_item soi ON soi.stock_opname_id = so.id
+          JOIN item i ON i.id = soi.item_id
+          JOIN item_category ic ON ic.id = i.item_category_id
+          WHERE so.outlet_id = $1
+            AND (so.archived IS FALSE OR so.archived IS NULL)
+            AND so.status = 'success'
+            AND (msc.archived IS FALSE OR msc.archived IS NULL)
+            AND LOWER(TRIM(msc.code)) = 'besar_rutin'
+            AND sos.opname_date::date >= $2
+            AND sos.opname_date::date <= $3
+          GROUP BY LOWER(TRIM(ic.name))
+          ORDER BY item_count DESC;
+        `,
+        [outletId, startDate, endDate]
+      );
+
+      // Check if items have prices
+      const pricesRes = await pool.query(
+        `
+          SELECT 
+            COUNT(DISTINCT soi.item_id)::int AS total_items,
+            COUNT(DISTINCT CASE WHEN wi.id IS NOT NULL THEN soi.item_id END)::int AS items_with_warehouse_price,
+            SUM(soi.qty * COALESCE(wi.transfer_price, wi.base_cost, 0))::numeric AS total_value
+          FROM stock_opname so
+          JOIN stock_opname_session sos ON sos.id = so.stock_opname_session_id
+          JOIN master_stock_opname_category msc ON msc.id = COALESCE(so.so_category, sos.so_category)
+          JOIN stock_opname_item soi ON soi.stock_opname_id = so.id
+          JOIN item i ON i.id = soi.item_id
+          JOIN item_category ic ON ic.id = i.item_category_id
+          LEFT JOIN warehouse_item wi ON wi.item_id = i.id AND (wi.archived IS FALSE OR wi.archived IS NULL)
+          WHERE so.outlet_id = $1
+            AND (so.archived IS FALSE OR so.archived IS NULL)
+            AND so.status = 'success'
+            AND (msc.archived IS FALSE OR msc.archived IS NULL)
+            AND LOWER(TRIM(msc.code)) = 'besar_rutin'
+            AND LOWER(TRIM(ic.name)) = 'bahan baku'
             AND sos.opname_date::date >= $2
             AND sos.opname_date::date <= $3;
         `,
@@ -102,6 +151,8 @@ export async function GET(request: NextRequest) {
         min_opname_date: dbgRes.rows?.[0]?.min_opname_date ?? null,
         max_opname_date: dbgRes.rows?.[0]?.max_opname_date ?? null,
         latest_opname_found: !!row?.stock_opname_id,
+        available_categories: categoriesRes.rows || [],
+        price_info: pricesRes.rows?.[0] || null,
       };
     }
 
