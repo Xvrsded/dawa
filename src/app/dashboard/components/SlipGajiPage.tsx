@@ -68,24 +68,63 @@ export default function SlipGajiPage() {
 
   const [bonusBulanan, setBonusBulanan] = useState<string>("");
   const [bonusHarian, setBonusHarian] = useState<string>("");
-  const [uangMakan, setUangMakan] = useState<string>("");
-  const [uangTraining, setUangTraining] = useState<string>("");
-  const [potonganKasbon, setPotonganKasbon] = useState<string>("");
-  const [hppPersen, setHppPersen] = useState<string>("");
-  const [potonganHpp, setPotonganHpp] = useState<string>("");
-  const [baseSalary, setBaseSalary] = useState<number>(0);
+  const [bonusLoading, setBonusLoading] = useState(false);
+    // ...existing code...
 
-  const [meName, setMeName] = useState<string>("");
-  const [hrName, setHrName] = useState<string>("");
-  const [attendanceDaysThisMonth, setAttendanceDaysThisMonth] = useState<number>(0);
-  const [isGeneratingExcel, setIsGeneratingExcel] = useState<boolean>(false);
+    const [uangMakan, setUangMakan] = useState<string>("");
+    const [uangTraining, setUangTraining] = useState<string>("");
+    const [potonganKasbon, setPotonganKasbon] = useState<string>("");
+    const [hppPersen, setHppPersen] = useState<string>("");
+    const [potonganHpp, setPotonganHpp] = useState<string>("");
+    const [baseSalary, setBaseSalary] = useState<number>(0);
 
-  const [range, setRange] = useState<{ start: string; end: string }>(() => {
-    const now = new Date();
-    const start = new Date(now.getFullYear(), now.getMonth(), 1);
-    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    return { start: formatDateLocal(start), end: formatDateLocal(end) };
-  });
+    const [meName, setMeName] = useState<string>("");
+    const [hrName, setHrName] = useState<string>("");
+    const [attendanceDaysThisMonth, setAttendanceDaysThisMonth] = useState<number>(0);
+    const [isGeneratingExcel, setIsGeneratingExcel] = useState<boolean>(false);
+
+    const [range, setRange] = useState<{ start: string; end: string }>(() => {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      return { start: formatDateLocal(start), end: formatDateLocal(end) };
+    });
+
+    // Fetch & sum bonus harian/bulanan dari API saat karyawan/range berubah
+    useEffect(() => {
+      const fetchAndSumBonus = async () => {
+        if (!selectedKeeper?.id || !range.start || !range.end) {
+          setBonusBulanan("");
+          setBonusHarian("");
+          return;
+        }
+        setBonusLoading(true);
+        try {
+          const params = (type) =>
+            `outlet_keeper_id=${selectedKeeper.id}&bonus_type=${type}&start=${range.start}&end=${range.end}`;
+          // Fetch bonus bulanan
+          const resBulanan = await fetch(`/api/outlet-keeper-bonus?${params("monthly")}`);
+          const jsonBulanan = await resBulanan.json().catch(() => ({}));
+          const rowsBulanan = (jsonBulanan?.data || []) as any[];
+          const sumBulanan = rowsBulanan.reduce((acc, r) => acc + Number(r.bonus || 0), 0);
+          setBonusBulanan(sumBulanan ? String(sumBulanan) : "0");
+
+          // Fetch bonus harian
+          const resHarian = await fetch(`/api/outlet-keeper-bonus?${params("daily")}`);
+          const jsonHarian = await resHarian.json().catch(() => ({}));
+          const rowsHarian = (jsonHarian?.data || []) as any[];
+          const sumHarian = rowsHarian.reduce((acc, r) => acc + Number(r.bonus || 0), 0);
+          setBonusHarian(sumHarian ? String(sumHarian) : "0");
+        } catch {
+          setBonusBulanan("");
+          setBonusHarian("");
+        } finally {
+          setBonusLoading(false);
+        }
+      };
+      fetchAndSumBonus();
+    }, [selectedKeeper?.id, range.start, range.end]);
+
 
   const daysInSelectedPeriod = useMemo(() => {
     if (!range.start || !range.end) return 0;
@@ -447,9 +486,9 @@ export default function SlipGajiPage() {
                   <input
                     value={bonusBulanan}
                     onChange={(e) => setBonusBulanan(e.target.value)}
-                    disabled
                     placeholder="0"
-                    className="w-full text-right bg-transparent outline-none"
+                    className="w-full text-right bg-white outline-none border border-black rounded px-2 py-1"
+                    disabled={bonusLoading}
                   />
                   <div className="text-xs text-[#7a8190]">{formatRupiah(nBonusBulanan)}</div>
                 </div>
@@ -461,9 +500,9 @@ export default function SlipGajiPage() {
                   <input
                     value={bonusHarian}
                     onChange={(e) => setBonusHarian(e.target.value)}
-                    disabled
                     placeholder="0"
-                    className="w-full text-right bg-transparent outline-none"
+                    className="w-full text-right bg-white outline-none border border-black rounded px-2 py-1"
+                    disabled={bonusLoading}
                   />
                   <div className="text-xs text-[#7a8190]">{formatRupiah(nBonusHarian)}</div>
                 </div>
