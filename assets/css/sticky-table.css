@@ -1,0 +1,43 @@
+/* Reusable sticky table variables */
+:root {
+  --sticky-table-max-height: 460px;
+  --sticky-table-header-bg: #ffffff;
+  --sticky-table-header-shadow-default: 0 1px 0 rgba(15, 23, 42, 0.08);
+  --sticky-table-header-shadow-scrolled: 0 6px 14px rgba(15, 23, 42, 0.16);
+}
+
+/* Scroll wrapper: supports vertical and horizontal scrolling */
+.table-container {
+  max-height: var(--sticky-table-max-height);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Keep table layout stable while allowing horizontal scroll in narrow screens */
+.table-container > .sticky-header {
+  width: 100%;
+  min-width: max-content;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+/* Freeze header cells */
+.table-container .sticky-header thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--sticky-table-header-bg);
+  box-shadow: var(--sticky-table-header-shadow-default);
+}
+
+/* Stronger shadow when the container has been scrolled */
+.table-container .sticky-header thead.scrolled th {
+  box-shadow: var(--sticky-table-header-shadow-scrolled);
+}
+
+/* Mobile responsive tuning */
+@media (max-width: 768px) {
+  .table-container {
+    max-height: 62vh;
+  }
+}

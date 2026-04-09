@@ -246,6 +246,17 @@ export default function CashierSidebar() {
 
   // Variabel Menu Warehouse (diambil dari page.tsx)
   const menuItems: MenuItem[] = [
+        {
+          name: "Kas Masuk-Keluar",
+          icon: (
+            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000000" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round"><path d="M12 8v8m0 0l-3-3m3 3l3-3" /><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M16 3v2" /><path d="M8 3v2" /></svg>
+          ),
+          children: [
+            { name: "Form Kas Masuk", icon: "➕", route: "/central-kitchen-warehouse/form-kas-masuk" },
+            { name: "Form Kas Keluar", icon: "➖", route: "/central-kitchen-warehouse/form-kas-keluar" },
+            { name: "Form Setoran", icon: "💰", route: "/central-kitchen-warehouse/form-setoran" },
+          ],
+        },
     {
       name: "Forecast",
       icon: (

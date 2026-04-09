@@ -14,6 +14,8 @@ type AdminStateContextValue = {
   setResetDataOpen: (open: boolean) => void;
   pengaturanOpen: boolean;
   setPengaturanOpen: (open: boolean) => void;
+  managementFinanceOpen: boolean;
+  setManagementFinanceOpen: (open: boolean) => void;
   isPageLoading: boolean;
   setIsPageLoading: (loading: boolean) => void;
   showUserDetail: boolean;
@@ -37,6 +39,7 @@ export function CashierStateProvider({
   const [pengaturanOpen, setPengaturanOpen] = useState(false);
   const [isPageLoading, setIsPageLoading] = useState(false);
   const [showUserDetail, setShowUserDetail] = useState<boolean>(false);
+  const [managementFinanceOpen, setManagementFinanceOpen] = useState(false);
 
   const value: AdminStateContextValue = {
     sidebarOpen,
@@ -49,6 +52,8 @@ export function CashierStateProvider({
     setResetDataOpen,
     pengaturanOpen,
     setPengaturanOpen,
+    managementFinanceOpen,
+    setManagementFinanceOpen,
     isPageLoading,
     setIsPageLoading,
     showUserDetail,

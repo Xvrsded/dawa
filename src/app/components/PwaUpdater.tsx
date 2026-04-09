@@ -13,6 +13,33 @@ export default function PwaUpdater() {
     if (typeof window === "undefined") return;
     if (!("serviceWorker" in navigator)) return;
 
+    // In local/dev, disable SW entirely to avoid stale PWA bundles.
+    const isLocalHost =
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1" ||
+      window.location.hostname === "::1";
+    const isProd = process.env.NODE_ENV === "production";
+
+    if (!isProd || isLocalHost) {
+      void (async () => {
+        try {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(registrations.map((registration) => registration.unregister()));
+        } catch {
+          // ignore
+        }
+
+        try {
+          const cacheNames = await caches.keys();
+          await Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)));
+        } catch {
+          // ignore
+        }
+      })();
+
+      return;
+    }
+
     const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
     const attachRegistrationListeners = (registration: ServiceWorkerRegistration) => {

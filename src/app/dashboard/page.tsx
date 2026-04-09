@@ -1056,119 +1056,40 @@ export default function DashboardPage() {
 
   const sections = useMemo(
     () => [
+      // ...existing code...
       {
-        key: "dashboard",
-        title: "Dasbor",
-        icon: <HomeIcon className="w-5 h-5" />,
-        badge: "13 Hari",
-        items: [] as string[],
-      },
-      {
-        key: "produk",
-        title: "Produk",
-        icon: <PackageIcon className="w-5 h-5" />,
-        items: [
-          "Produk",
-        ],
-      },
-      {
-        key: "transaksi",
-        title: "Transaksi & Pembayaran",
+        key: "collector",
+        title: "Collector",
         icon: <ReceiptIcon className="w-5 h-5" />,
         items: [
-          "Transaksi Outlet",
-          "Transaksi Warehouse",
-          "Transaksi Ke Supplier",
+          "Dashboard Riwayat Setoran",
+          "Verifikasi Setoran Tunai",
+          "Verifikasi Omzet QRIS",
+          "CRUD & Setup AR - Outlet",
         ],
       },
-      {
-        key: "recipe",
-        title: "Recipe Management",
-        icon: <TagIcon className="w-5 h-5" />,
-        items: [
-          "Recipe",
-        ],
-      },
-      {
-        key: "pelanggan",
-        title: "Pelanggan",
-        icon: <UsersIcon className="w-5 h-5" />,
-        items: ["Pelanggan", "Supplier"],
-      },
-      {
-        key: "kepegawaian",
-        title: "Kepegawaian",
-        icon: <ClockIcon className="w-5 h-5" />,
-        items: ["Data Gaji Karyawan", "Absensi Karyawan", "Slip Gaji"],
-      },
-      {
-        key: "outlet-crud",
-        title: "CRUD Akun Outlet",
-        icon: <BuildingIcon className="w-5 h-5" />,
-        items: ["Kelola Outlet"],
-      },
-      {
-        key: "laporan",
-        title: "Laporan & Pembukuan",
-        icon: <ReceiptIcon className="w-5 h-5" />,
-        items: [
-          "Riwayat Kas Keluar Outlet",
-          "Riwayat Kas Masuk Outlet",
-          "Riwayat Laporan Penjualan WH",
-          "Riwayat Laporan Pembelian WH",
-          "Laporan Laba Rugi",
-          "Riwayat Laporan L/R Bulanan",
-        ],
-      },
-      {
-        key: "monitoring-outlet",
-        title: "Monitoring Outlet",
-        icon: <TrendingUpIcon className="w-5 h-5" />,
-        items: ["Monitoring Outlet / Estimasi Stock", "Monitoring SO"],
-      },
-      {
-        key: "operasional",
-        title: "Maintenance/Teknisi Ops",
-        icon: <MaintenanceToolIcon className="w-5 h-5" />,
-        items: ["Approval Petty Cash", "History Petty Cash", "Rekening Bank Petty Cash", "Reset Saldo Petty Cash"],
-      },
-      {
-        key: "warehouse",
-        title: "Warehouse",
-        icon: <ShoppingBagIcon className="w-5 h-5" />,
-        items: [
-          "Approval Management",
-          "Rekening Bank Penjualan Warehouse",
-          "Riwayat Stock Opname",
-        ],
-      },
-      {
-        key: "data-master",
-        title: "Manajemen Akun",
-        icon: <UserIcon className="w-5 h-5" />,
-        items: ["User"],
-      },
-      {
-        key: "pin-sprint-dashboard",
-        title: "Setting Pin Sprint Dashboard",
-        icon: <SettingsIcon className="w-5 h-5" />,
-        items: [] as string[],
-      },
-      {
-        key: "recycle-bin",
-        title: "Recycle Bin",
-        icon: <TrashIcon className="w-5 h-5" />,
-        items: [] as string[],
-      },
-      {
-        key: "info-bantuan",
-        title: "Info & Bantuan",
-        icon: <InfoIcon className="w-5 h-5" />,
-        items: [] as string[],
-      },
+      // ...existing code...
     ],
     []
   );
+// Import komponen Collector
+import DashboardSetoranPage from "./components/DashboardSetoranPage";
+import VerifikasiTunaiPage from "./components/VerifikasiTunaiPage";
+import VerifikasiQrisPage from "./components/VerifikasiQrisPage";
+import AROutletPage from "./components/AROutletPage";
+        {/* Collector menu rendering */}
+        {currentPage === "collector" && currentSubPage === "Dashboard Riwayat Setoran" && (
+          <DashboardSetoranPage />
+        )}
+        {currentPage === "collector" && currentSubPage === "Verifikasi Setoran Tunai" && (
+          <VerifikasiTunaiPage />
+        )}
+        {currentPage === "collector" && currentSubPage === "Verifikasi Omzet QRIS" && (
+          <VerifikasiQrisPage />
+        )}
+        {currentPage === "collector" && currentSubPage === "CRUD & Setup AR - Outlet" && (
+          <AROutletPage />
+        )}
 
   // Conditional returns after all hooks
   if (isLoading && !isLoadingTimeout) {

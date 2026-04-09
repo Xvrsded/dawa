@@ -26,7 +26,8 @@ import {
   ArrowLeftRight,
   Clock,
   Settings,
-  CircleHelp
+  CircleHelp,
+  HandCoins
 } from "lucide-react";
 
 
@@ -372,7 +373,22 @@ export default function CashierSidebar() {
       id: "cashflow",
       name: "Kas Masuk-Keluar",
       icon: <ArrowLeftRight className="w-5 h-5" />,
+      // expandKey: "cashflowOpen", // tidak perlu, undefined saja
       route: "/cashier/cash-flow",
+      children: [
+        {
+          id: "kas-masuk",
+          name: "Kas Masuk",
+          icon: <ArrowLeftRight className="w-5 h-5 rotate-180" />,
+          // route: "/cashier/cash-in", // tambahkan route jika sudah ada halaman
+        },
+        {
+          id: "kas-keluar",
+          name: "Kas Keluar Out",
+          icon: <ArrowLeftRight className="w-5 h-5" />,
+          route: "/cashier/cash-flow",
+        },
+      ],
     },
     { id: "absensi", name: "Absensi", icon: <Clock className="w-5 h-5" />, route: "/cashier/absensi" },
     {
@@ -581,9 +597,9 @@ export default function CashierSidebar() {
                       : `opacity-0 scale-0`) +
                     " " +
                     (item.id === "absensi"
-                      ? attendanceWarning === "needCheckIn"
+                      ? (attendanceWarning === "needCheckIn"
                         ? "bg-red-500"
-                        : "bg-amber-500"
+                        : "bg-amber-500")
                       : "bg-amber-500")
                   }
                 ></span>

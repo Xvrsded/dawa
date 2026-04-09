@@ -135,10 +135,17 @@ export function getJwtMasterSecret(): string {
     process.env.JWT_SECRET ||
     process.env.NEXTAUTH_SECRET ||
     "";
-  if (!secret)
+  if (!secret) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(
+        "JWT master secret is not configured. Using a development-only fallback secret."
+      );
+      return "dev-only-insecure-jwt-master-secret-change-me";
+    }
     throw new Error(
       "JWT master secret not configured (set JWT_MASTER_SECRET or JWT_SECRET)"
     );
+  }
   return secret;
 }
 

@@ -1,7 +1,7 @@
 // Image converter utilities for thermal printer
 // Convert PNG images to bitmap format for ESC/POS printing
 
-import { Jimp } from 'jimp';
+import Jimp from 'jimp';
 import path from 'path';
 import { convertImageToBitmap, createRasterImageCommand } from "./bluetoothUtils";
 

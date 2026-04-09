@@ -1,10 +1,16 @@
 "use client";
 
+
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCashierState } from "./StateContext";
 import SidebarUser from "./SidebarUser";
+import { useAuth } from "../contexts/AuthContext";
 import ResetFitur from "../ResetFitur/ResetFitur";
+import DashboardSetoranPage from "./components/DashboardSetoranPage";
+import VerifikasiTunaiPage from "./components/VerifikasiTunaiPage";
+import VerifikasiQrisPage from "./components/VerifikasiQrisPage";
+import AROutletPage from "./components/AROutletPage";
 
 type MenuItemCfg = {
   id: string;
@@ -20,11 +26,21 @@ type MenuItemCfg = {
     | "resetDataOpen"
     | "pengaturanOpen"
     | "laporanOpen"
-    | "besarOpen";
+    | "besarOpen"
+    | "managementFinanceOpen";
   children?: MenuItemCfg[];
 };
 
 export default function CashierSidebar() {
+  const { user } = useAuth();
+  useEffect(() => {
+    if (user) {
+      // Debug: log user object and role
+      // eslint-disable-next-line no-console
+      console.log("[Sidebar] user:", user);
+      console.log("[Sidebar] user.role:", user?.role);
+    }
+  }, [user]);
   const {
     sidebarOpen,
     setSidebarOpen,
@@ -36,6 +52,8 @@ export default function CashierSidebar() {
     setResetDataOpen,
     pengaturanOpen,
     setPengaturanOpen,
+    managementFinanceOpen,
+    setManagementFinanceOpen,
     setIsPageLoading,
   } = useCashierState();
   const router = useRouter();
@@ -65,10 +83,40 @@ export default function CashierSidebar() {
     setResetDataOpen,
     pengaturanOpen,
     setPengaturanOpen,
+    managementFinanceOpen,
+    setManagementFinanceOpen,
   } as const;
 
+  // Normalisasi role
+  const normalizedRole = (user?.role || "").toString().toLowerCase().replace(/\s+/g, " ").trim();
+
+  // Management Finance menu config
+  const managementFinanceMenu: MenuItemCfg = {
+    id: "management-finance",
+    name: "Management Finance",
+    icon: "💼",
+    expandKey: "managementFinanceOpen",
+    children: [
+      { id: "mf-dashboard", name: "Dashboard", icon: "📊", route: "/admin/management-finance/dashboard" },
+      { id: "mf-ar", name: "AR Management", icon: "💳", route: "/admin/management-finance/ar" },
+      { id: "mf-outlet", name: "Outlet Management", icon: "🏪", route: "/admin/management-finance/outlet" },
+      { id: "mf-verifikasi", name: "Verifikasi Setoran", icon: "✅", route: "/admin/management-finance/verifikasi" },
+    ],
+  };
+
   // Konfigurasi Sidebar via variable menuItems (flexibel & nested)
-  const menuItems: MenuItemCfg[] = [
+  let menuItems: MenuItemCfg[] = [
+    {
+      id: "collector",
+      name: "Collector",
+      icon: "🧾",
+      children: [
+        { id: "collector-dashboard-setoran", name: "Dashboard Riwayat Setoran", icon: "📋", route: "/admin/collector/dashboard-setoran" },
+        { id: "collector-verifikasi-tunai", name: "Verifikasi Setoran Tunai", icon: "💵", route: "/admin/collector/verifikasi-tunai" },
+        { id: "collector-verifikasi-qris", name: "Verifikasi Omzet QRIS", icon: "🏧", route: "/admin/collector/verifikasi-qris" },
+        { id: "collector-ar-outlet", name: "CRUD & Setup AR - Outlet", icon: "🏪", route: "/admin/collector/ar-outlet" },
+      ],
+    },
     {
       id: "data-master",
       name: "Data Master",
@@ -122,6 +170,17 @@ export default function CashierSidebar() {
       route: "/admin/info-bantuan",
     },
   ];
+
+  // Tampilkan menu Management Finance jika role cocok
+  // Sebelumnya:
+  // if (["management", "manager", "admin"].includes(normalizedRole)) {
+  //   menuItems = [managementFinanceMenu, ...menuItems];
+  // }
+
+  // Sementara: tampilkan ke semua user untuk testing
+  if (true) {
+    menuItems = [managementFinanceMenu, ...menuItems];
+  }
 
   // Renderer generik untuk menu dan children
   const renderMenuItems = (items: MenuItemCfg[], level = 0) => {
