@@ -30,7 +30,12 @@ export async function POST(request: NextRequest) {
     const keeperName = String(body?.keeper_name || "").trim();
     const proofAttachment = body?.proof_attachment ? String(body.proof_attachment) : null;
     const cashLedgerId = body?.cash_ledger_id ? String(body.cash_ledger_id) : null;
+    const collectionMethod = String(body?.collection_method || "visit").trim().toLowerCase();
     const submittedAtInput = body?.submitted_at ? new Date(body.submitted_at) : new Date();
+
+    const normalizedMethod = ["visit", "call", "direct_transfer"].includes(collectionMethod)
+      ? collectionMethod
+      : "visit";
 
     if (!setoranAmount || setoranAmount <= 0) {
       return NextResponse.json(
@@ -90,179 +95,85 @@ export async function POST(request: NextRequest) {
     const setoranHarian = Number(aggregateRes.rows?.[0]?.setoran_harian || 0);
 
     const cashShouldSettle = omzetCash - kasKeluar;
-    const outstandingHarian = cashShouldSettle - setoranHarian;
+    const outstandingHarian = cashShouldSettle - setoranAmount;
 
-    const previousRes = await client.query(
-      `SELECT omzet_akumulasi, setoran_akumulasi, outstanding_akumulasi
-       FROM collection_ticket
+    const dayCountRes = await client.query(
+      `SELECT COUNT(*)::int AS total
+       FROM collection_deposit
        WHERE outlet_id = $1
-         AND archived = FALSE
-         AND trx_date < $2
-       ORDER BY trx_date DESC, created_at DESC
-       LIMIT 1`,
+         AND DATE(deposit_datetime) = $2`,
       [outletId, trxDateText]
     );
+    const sequence = Number(dayCountRes.rows?.[0]?.total || 0) + 1;
 
-    const prevOmzet = Number(previousRes.rows?.[0]?.omzet_akumulasi || 0);
-    const prevSetoran = Number(previousRes.rows?.[0]?.setoran_akumulasi || 0);
-    const prevOutstanding = Number(previousRes.rows?.[0]?.outstanding_akumulasi || 0);
-
-    const omzetAkumulasi = prevOmzet + omzetCash;
-    const setoranAkumulasi = prevSetoran + setoranHarian;
-    const outstandingAkumulasi = prevOutstanding + outstandingHarian;
-
-    const existingRes = await client.query(
-      `SELECT id, ticket_number
-       FROM collection_ticket
-       WHERE outlet_id = $1
-         AND trx_date = $2
-         AND archived = FALSE
-       ORDER BY created_at DESC
-       LIMIT 1`,
-      [outletId, trxDateText]
+    const ticketNumber = formatCollectionTicketNumber(
+      String(outletRes.rows[0].code || "0"),
+      trxDate,
+      sequence
     );
 
-    let ticketId: string;
-    let ticketNumber: string;
+    const assignmentRes = await client.query(
+      `SELECT ar_profile_id
+       FROM collection_ar_outlet_assignment
+       WHERE outlet_id = $1
+         AND status = 'approved'
+         AND archived = FALSE
+       ORDER BY approved_at DESC NULLS LAST, updated_at DESC
+       LIMIT 1`,
+      [outletId]
+    );
 
-    if (existingRes.rowCount > 0) {
-      ticketId = String(existingRes.rows[0].id);
-      ticketNumber = String(existingRes.rows[0].ticket_number);
+    const collectorId = assignmentRes.rowCount > 0 ? assignmentRes.rows[0].ar_profile_id : null;
+    const combinedNote = `${receiverName ? `Penerima: ${receiverName}. ` : ""}${note}`.trim();
+    const finalNote = cashLedgerId
+      ? `${combinedNote}${combinedNote ? "\n" : ""}cash_ledger_id: ${cashLedgerId}`
+      : combinedNote;
 
-      await client.query(
-        `UPDATE collection_ticket
-         SET outlet_keeper_name = $1,
-             omzet_total = $2,
-             omzet_qris = $3,
-             omzet_cash = $4,
-             kas_keluar = $5,
-             cash_should_settle = $6,
-             setoran_harian = $7,
-             outstanding_harian = $8,
-             omzet_akumulasi = $9,
-             setoran_akumulasi = $10,
-             outstanding_akumulasi = $11,
-             outlet_submitted_at = $12,
-             outlet_proof_attachment = COALESCE($13, outlet_proof_attachment),
-             updated_at = NOW()
-         WHERE id = $14`,
-        [
-          keeperName || user.full_name || user.username || null,
-          omzetCash,
-          0,
-          omzetCash,
-          kasKeluar,
-          cashShouldSettle,
-          setoranHarian,
-          outstandingHarian,
-          omzetAkumulasi,
-          setoranAkumulasi,
-          outstandingAkumulasi,
-          submittedAtInput,
-          proofAttachment,
-          ticketId,
-        ]
-      );
-    } else {
-      const dayCountRes = await client.query(
-        `SELECT COUNT(*)::int AS total
-         FROM collection_ticket
-         WHERE outlet_id = $1
-           AND trx_date = $2`,
-        [outletId, trxDateText]
-      );
-      const sequence = Number(dayCountRes.rows?.[0]?.total || 0) + 1;
-
-      ticketNumber = formatCollectionTicketNumber(
-        String(outletRes.rows[0].code || "0"),
-        trxDate,
-        sequence
-      );
-
-      const insertRes = await client.query(
-        `INSERT INTO collection_ticket (
-          ticket_number,
-          outlet_id,
-          outlet_keeper_name,
-          trx_date,
-          omzet_total,
-          omzet_qris,
-          omzet_cash,
-          kas_keluar,
-          cash_should_settle,
-          setoran_harian,
-          outstanding_harian,
-          omzet_akumulasi,
-          setoran_akumulasi,
-          outstanding_akumulasi,
-          status_input,
-          verif1_status,
-          verif2_status,
-          verif3_status,
-          pending_v2_days,
-          outlet_submitted_at,
-          outlet_proof_attachment,
-          created_at,
-          updated_at
-        )
-        VALUES (
-          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
-          'pending','pending','pending','pending',0,$15,$16,NOW(),NOW()
-        )
-        RETURNING id`,
-        [
-          ticketNumber,
-          outletId,
-          keeperName || user.full_name || user.username || null,
-          trxDateText,
-          omzetCash,
-          0,
-          omzetCash,
-          kasKeluar,
-          cashShouldSettle,
-          setoranHarian,
-          outstandingHarian,
-          omzetAkumulasi,
-          setoranAkumulasi,
-          outstandingAkumulasi,
-          submittedAtInput,
-          proofAttachment,
-        ]
-      );
-
-      ticketId = String(insertRes.rows[0].id);
-    }
-
-    await client.query(
-      `INSERT INTO collection_verification_log (
-        collection_ticket_id,
-        verify_step,
-        actor_user_id,
-        actor_role,
-        action,
-        amount_received,
+    const insertRes = await client.query(
+      `INSERT INTO collection_deposit (
+        ticket_number,
+        outlet_id,
+        collector_id,
+        deposit_datetime,
+        revenue_snapshot,
+        expense_snapshot,
+        expected_amount_snapshot,
+        amount,
         note,
-        proof_attachment,
-        created_at
-      ) VALUES ($1, 1, $2, 'outlet_submit', 'verify', $3, $4, $5, NOW())`,
+        collection_method,
+        status,
+        created_at,
+        updated_at
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'pending_v1', NOW(), NOW()
+      )
+      RETURNING id`,
       [
-        ticketId,
-        user.id,
+        ticketNumber,
+        outletId,
+        collectorId,
+        submittedAtInput,
+        omzetCash,
+        kasKeluar,
+        cashShouldSettle,
         setoranAmount,
-        `${receiverName ? `Penerima: ${receiverName}. ` : ""}${note}`.trim() || null,
-        proofAttachment,
+        finalNote || null,
+        normalizedMethod,
       ]
     );
 
-    if (cashLedgerId) {
+    const depositId = String(insertRes.rows[0].id);
+
+    if (proofAttachment) {
       await client.query(
-        `UPDATE collection_ticket
-         SET verification_3_note = COALESCE(verification_3_note, '')
-                                || CASE WHEN verification_3_note IS NULL OR verification_3_note = '' THEN '' ELSE E'\n' END
-                                || $1,
-             updated_at = NOW()
-         WHERE id = $2`,
-        [`cash_ledger_id: ${cashLedgerId}`, ticketId]
+        `INSERT INTO collection_deposit_proof (
+          collection_deposit_id,
+          file_url,
+          file_name,
+          proof_type,
+          created_at
+        ) VALUES ($1, $2, $3, 'v1_outlet', NOW())`,
+        [depositId, proofAttachment, proofAttachment.split("/").pop() || null]
       );
     }
 
@@ -271,13 +182,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: {
-        collection_ticket_id: ticketId,
+        collection_deposit_id: depositId,
+        collection_ticket_id: depositId,
         ticket_number: ticketNumber,
         trx_date: trxDateText,
         cash_should_settle: cashShouldSettle,
-        setoran_harian: setoranHarian,
+        setoran_harian: setoranAmount,
         outstanding_harian: outstandingHarian,
-        outstanding_akumulasi: outstandingAkumulasi,
+        outstanding_akumulasi: outstandingHarian,
       },
     });
   } catch (error: any) {

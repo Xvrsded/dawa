@@ -55,6 +55,85 @@ export async function ensureCollectionSchema(clientArg?: Queryable) {
   await exec(
     client,
     `
+    CREATE TABLE IF NOT EXISTS collection_deposit (
+      id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+      ticket_number VARCHAR(100) UNIQUE NOT NULL,
+      outlet_id UUID NOT NULL REFERENCES outlet(id),
+      collector_id UUID NULL REFERENCES collection_ar_profile(id) ON DELETE SET NULL,
+      deposit_datetime TIMESTAMP NOT NULL DEFAULT NOW(),
+      revenue_snapshot NUMERIC(20,2) NOT NULL DEFAULT 0,
+      expense_snapshot NUMERIC(20,2) NOT NULL DEFAULT 0,
+      expected_amount_snapshot NUMERIC(20,2) NOT NULL DEFAULT 0,
+      amount NUMERIC(20,2) NOT NULL,
+      note TEXT NULL,
+      collection_method VARCHAR(30) NOT NULL DEFAULT 'visit'
+        CHECK (collection_method IN ('visit', 'call', 'direct_transfer')),
+      is_v1_verified BOOLEAN NOT NULL DEFAULT FALSE,
+      v1_verified_at TIMESTAMP NULL,
+      is_v2_verified BOOLEAN NOT NULL DEFAULT FALSE,
+      v2_verified_at TIMESTAMP NULL,
+      is_v3_verified BOOLEAN NOT NULL DEFAULT FALSE,
+      v3_verified_at TIMESTAMP NULL,
+      v3_verified_by UUID NULL REFERENCES "user"(id),
+      status VARCHAR(30) NOT NULL DEFAULT 'pending_v1'
+        CHECK (status IN ('pending_v1', 'pending_v2', 'pending_v3', 'completed', 'rejected')),
+      created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+      archived BOOLEAN NOT NULL DEFAULT FALSE,
+      updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+    )
+  `
+  );
+
+  await exec(
+    client,
+    `
+    CREATE TABLE IF NOT EXISTS collection_deposit_proof (
+      id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+      collection_deposit_id UUID NOT NULL REFERENCES collection_deposit(id) ON DELETE CASCADE,
+      file_url TEXT NOT NULL,
+      file_name VARCHAR(255) NULL,
+      proof_type VARCHAR(20) NOT NULL DEFAULT 'v1_outlet'
+        CHECK (proof_type IN ('v1_outlet', 'v2_transfer')),
+      created_at TIMESTAMP NOT NULL DEFAULT NOW()
+    )
+  `
+  );
+
+  await exec(
+    client,
+    `
+    CREATE INDEX IF NOT EXISTS idx_collection_deposit_outlet_datetime
+      ON collection_deposit (outlet_id, deposit_datetime DESC)
+  `
+  );
+
+  await exec(
+    client,
+    `
+    CREATE INDEX IF NOT EXISTS idx_collection_deposit_status
+      ON collection_deposit (status, is_v1_verified, is_v2_verified, is_v3_verified)
+  `
+  );
+
+  await exec(
+    client,
+    `
+    CREATE INDEX IF NOT EXISTS idx_collection_deposit_collector
+      ON collection_deposit (collector_id, archived)
+  `
+  );
+
+  await exec(
+    client,
+    `
+    CREATE INDEX IF NOT EXISTS idx_collection_deposit_proof_deposit
+      ON collection_deposit_proof (collection_deposit_id, proof_type, created_at DESC)
+  `
+  );
+
+  await exec(
+    client,
+    `
     CREATE TABLE IF NOT EXISTS collection_ticket (
       id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
       ticket_number VARCHAR(40) NOT NULL UNIQUE,

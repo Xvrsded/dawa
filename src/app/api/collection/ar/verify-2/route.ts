@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const ticketId = String(body?.collection_ticket_id || "").trim();
+    const ticketId = String(body?.collection_deposit_id || body?.collection_ticket_id || "").trim();
     const amountTransferred = Number(body?.amount_transferred || 0);
     const note = body?.note ? String(body.note).trim() : null;
     const transferProofAttachment = body?.transfer_proof_attachment
@@ -57,8 +57,8 @@ export async function POST(request: NextRequest) {
     await client.query("BEGIN");
 
     const ticketRes = await client.query(
-      `SELECT id, outlet_id, ticket_number, verif1_status, verif2_status
-       FROM collection_ticket
+      `SELECT id, outlet_id, ticket_number, is_v1_verified, is_v2_verified
+       FROM collection_deposit
        WHERE id = $1
          AND archived = FALSE
        LIMIT 1`,
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (String(ticket.verif1_status) !== "verified") {
+    if (!Boolean(ticket.is_v1_verified)) {
       await client.query("ROLLBACK");
       return NextResponse.json(
         { success: false, message: "Verifikasi 1 harus selesai terlebih dahulu" },
@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (String(ticket.verif2_status) === "verified") {
+    if (Boolean(ticket.is_v2_verified)) {
       await client.query("ROLLBACK");
       return NextResponse.json(
         { success: false, message: "Ticket sudah diverifikasi pada langkah 2" },
@@ -105,30 +105,30 @@ export async function POST(request: NextRequest) {
     }
 
     await client.query(
-      `UPDATE collection_ticket
-       SET ar_profile_id = $1,
-           verif2_status = 'verified',
-           ar_transfer_attachment = $2,
-           ar_transferred_at = NOW(),
-           pending_v2_days = 0,
+      `UPDATE collection_deposit
+       SET collector_id = $1,
+           is_v2_verified = TRUE,
+           v2_verified_at = NOW(),
+           status = 'pending_v3',
+           note = CASE
+             WHEN $2::text IS NULL OR $2::text = '' THEN note
+             WHEN note IS NULL OR note = '' THEN $2::text
+             ELSE note || E'\n' || $2::text
+           END,
            updated_at = NOW()
        WHERE id = $3`,
-      [arProfile.id, transferProofAttachment, ticketId]
+      [arProfile.id, note, ticketId]
     );
 
     await client.query(
-      `INSERT INTO collection_verification_log (
-        collection_ticket_id,
-        verify_step,
-        actor_user_id,
-        actor_role,
-        action,
-        amount_received,
-        note,
-        proof_attachment,
+      `INSERT INTO collection_deposit_proof (
+        collection_deposit_id,
+        file_url,
+        file_name,
+        proof_type,
         created_at
-      ) VALUES ($1, 2, $2, 'collector_ar', 'verify', $3, $4, $5, NOW())`,
-      [ticketId, user.id, amountTransferred, note, transferProofAttachment]
+      ) VALUES ($1, $2, $3, 'v2_transfer', NOW())`,
+      [ticketId, transferProofAttachment, transferProofAttachment.split("/").pop() || null]
     );
 
     await client.query("COMMIT");
@@ -138,6 +138,7 @@ export async function POST(request: NextRequest) {
       message: "Verifikasi 2 berhasil",
       data: {
         collection_ticket_id: ticketId,
+        collection_deposit_id: ticketId,
         ticket_number: ticket.ticket_number,
         amount_transferred: amountTransferred,
       },

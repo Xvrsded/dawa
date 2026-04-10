@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu as MenuIcon, User, LogOut, KeyRound, ChevronDown, ChevronUp, BriefcaseBusiness, CircleUserRound, HandCoins, Search } from "lucide-react";
+import { useAuth } from "../../contexts/AuthContext";
 
 const menu = [
   { name: "Dashboard", path: "/collection/collector-ar/dashboard", icon: <MenuIcon size={18} /> },
@@ -15,6 +16,7 @@ const menu = [
 export default function CollectorSidebar({ open }: { open: boolean }) {
   const pathname = usePathname();
   const [expand, setExpand] = useState<{ [key: string]: boolean }>({});
+  const { logout } = useAuth();
 
   useEffect(() => {
     // Listen for global toggleSidebar event
@@ -55,7 +57,11 @@ export default function CollectorSidebar({ open }: { open: boolean }) {
             <div className="rounded-2xl bg-[#1da1f2] p-4 flex flex-col items-center mb-2 shadow-md">
               <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center text-[#0e8ff6] text-3xl font-bold mb-2 border-4 border-blue-200 shadow">{user.avatar}</div>
               <div className="font-bold text-white text-lg leading-tight mb-1 truncate max-w-[160px]">{user.name}</div>
-              <button className="flex items-center gap-2 px-4 py-2 mt-2 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-base font-semibold shadow transition-all w-full justify-center">
+              <button
+                type="button"
+                onClick={logout}
+                className="flex items-center gap-2 px-4 py-2 mt-2 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-base font-semibold shadow transition-all w-full justify-center"
+              >
                 <LogOut size={18}/> Keluar
               </button>
             </div>

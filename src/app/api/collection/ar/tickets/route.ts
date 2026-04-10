@@ -20,8 +20,17 @@ export async function GET(request: NextRequest) {
     const arProfile = await resolveArProfileByUserId(client, user.id);
     if (!arProfile) {
       return NextResponse.json(
-        { success: false, message: "Profil AR tidak ditemukan untuk user ini" },
-        { status: 404 }
+        {
+          success: true,
+          message: "Profil AR belum terdaftar untuk user ini",
+          data: {
+            ar_profile: null,
+            stage: "verif1",
+            tickets: [],
+            profile_missing: true,
+          },
+        },
+        { status: 200 }
       );
     }
 
@@ -29,62 +38,65 @@ export async function GET(request: NextRequest) {
     const stage = (searchParams.get("stage") || "verif1").trim();
 
     const whereByStage: Record<string, string> = {
-      verif1: "ct.verif1_status = 'pending'",
-      verif2: "ct.verif1_status = 'verified' AND ct.verif2_status = 'pending'",
-      history: "ct.verif1_status IN ('verified','rejected') OR ct.verif2_status IN ('verified','rejected')",
+      verif1: "cd.is_v1_verified = FALSE",
+      verif2: "cd.is_v1_verified = TRUE AND cd.is_v2_verified = FALSE",
+      history:
+        "cd.is_v1_verified = TRUE OR cd.is_v2_verified = TRUE OR cd.is_v3_verified = TRUE OR cd.status = 'rejected'",
     };
 
     const stageWhere = whereByStage[stage] || whereByStage.verif1;
 
     const result = await client.query(
-      `SELECT ct.id,
-              ct.ticket_number,
-              ct.trx_date,
-              ct.outlet_id,
+      `SELECT cd.id,
+              cd.ticket_number,
+              DATE(cd.deposit_datetime) AS trx_date,
+              cd.outlet_id,
               o.code AS outlet_code,
               o.name AS outlet_name,
-              ct.outlet_keeper_name,
-              ct.omzet_cash,
-              ct.kas_keluar,
-              ct.cash_should_settle,
-              ct.setoran_harian,
-              ct.outstanding_harian,
-              ct.outstanding_akumulasi,
+              cd.revenue_snapshot AS omzet_cash,
+              cd.expense_snapshot AS kas_keluar,
+              cd.expected_amount_snapshot AS cash_should_settle,
+              cd.amount AS setoran_harian,
+              (cd.expected_amount_snapshot - cd.amount) AS outstanding_harian,
+              (cd.expected_amount_snapshot - cd.amount) AS outstanding_akumulasi,
+              CASE WHEN cd.is_v1_verified THEN 'verified' ELSE 'pending' END AS verif1_status,
+              CASE WHEN cd.is_v2_verified THEN 'verified' ELSE 'pending' END AS verif2_status,
+              cd.v1_verified_at AS ar_received_at,
+              cd.v2_verified_at AS ar_transferred_at,
+              cd.updated_at,
               CASE
-                WHEN ct.verif1_status = 'verified'
-
-                  const { searchParams } = new URL(request.url);
-                  const stage = (searchParams.get("stage") || "verif1").trim();
-
-                 AND ct.verif2_status = 'pending'
-                 AND ct.ar_received_at IS NOT NULL
-                THEN GREATEST(0, DATE_PART('day', NOW() - ct.ar_received_at)::int)
-                      {
-                        success: true,
-                        message: "Profil AR belum terdaftar untuk user ini",
-                        data: {
-                          ar_profile: null,
-                          stage,
-                          tickets: [],
-                          profile_missing: true,
-                        },
-                      },
-                      { status: 200 }
-              ct.verif1_status,
-              ct.verif2_status,
-              ct.ar_received_at,
-              ct.ar_transferred_at,
-              ct.updated_at
-       FROM collection_ticket ct
-       JOIN outlet o ON o.id = ct.outlet_id
+                WHEN cd.is_v1_verified = TRUE
+                 AND cd.is_v2_verified = FALSE
+                 AND cd.v1_verified_at IS NOT NULL
+                THEN GREATEST(0, DATE_PART('day', NOW() - cd.v1_verified_at)::int)
+                ELSE 0
+              END AS pending_v2_days,
+              (
+                SELECT dp.file_url
+                FROM collection_deposit_proof dp
+                WHERE dp.collection_deposit_id = cd.id
+                  AND dp.proof_type = 'v1_outlet'
+                ORDER BY dp.created_at DESC
+                LIMIT 1
+              ) AS outlet_proof_attachment,
+              (
+                SELECT dp.file_url
+                FROM collection_deposit_proof dp
+                WHERE dp.collection_deposit_id = cd.id
+                  AND dp.proof_type = 'v2_transfer'
+                ORDER BY dp.created_at DESC
+                LIMIT 1
+              ) AS ar_transfer_attachment
+       FROM collection_deposit cd
+       JOIN outlet o ON o.id = cd.outlet_id
        JOIN collection_ar_outlet_assignment a
-         ON a.outlet_id = ct.outlet_id
+         ON a.outlet_id = cd.outlet_id
         AND a.ar_profile_id = $1
         AND a.status = 'approved'
         AND a.archived = FALSE
-       WHERE ct.archived = FALSE
+       WHERE cd.archived = FALSE
          AND ${stageWhere}
-       ORDER BY ct.trx_date DESC, ct.created_at DESC`,
+       ORDER BY cd.deposit_datetime DESC, cd.created_at DESC`,
       [arProfile.id]
     );
 

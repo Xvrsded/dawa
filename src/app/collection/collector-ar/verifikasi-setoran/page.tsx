@@ -2,12 +2,40 @@
 "use client";
 import React, { useState } from "react";
 
+type Setoran = {
+  id: string;
+  outlet: string;
+  dateText: string;
+  omzet: number;
+  tagihan: number;
+  status: 1 | 2 | 3;
+  kasKeluarDetail: Array<{ keterangan: string; jumlah: number }>;
+  buktiTransfer?: string;
+};
 
-
-// Dummy data dipindah ke file terpisah agar bisa di-share ke management
-import { dummySetoran as sharedDummySetoran, Setoran } from "../../../management/collection/dashboard/dummySetoran";
-
-// Dummy data structure for demonstration
+const sharedDummySetoran: Setoran[] = [
+  {
+    id: "C-CB-027-26-03-26-000001",
+    outlet: "DAWA Sudirman",
+    dateText: "10/4/2026, 10.54.50",
+    omzet: 1200000,
+    tagihan: 950000,
+    status: 1,
+    kasKeluarDetail: [
+      { keterangan: "Operasional", jumlah: 150000 },
+      { keterangan: "Transport", jumlah: 100000 },
+    ],
+  },
+  {
+    id: "C-CB-027-26-03-26-000002",
+    outlet: "DAWA Kemang",
+    dateText: "10/4/2026, 09.20.10",
+    omzet: 900000,
+    tagihan: 780000,
+    status: 2,
+    kasKeluarDetail: [{ keterangan: "ATK", jumlah: 120000 }],
+  },
+];
 
 
 export default function VerifikasiSetoranPage() {
@@ -87,7 +115,7 @@ export default function VerifikasiSetoranPage() {
                 {s.id} - {s.outlet}
               </div>
               <div className="text-xs text-gray-500 mb-2">
-                {new Date(s.date).toLocaleString("id-ID")}
+                {s.dateText}
               </div>
               <div className="mb-2">
                 <div className="text-sm font-semibold">Omzet Cash: <span className="font-normal">Rp {s.omzet.toLocaleString("id-ID")}</span></div>
@@ -135,7 +163,7 @@ export default function VerifikasiSetoranPage() {
                   <span className="font-bold text-lg text-blue-900">{s.outlet}</span>
                 </div>
                 <div className="text-xs text-gray-500 mb-2">
-                  {new Date(s.date).toLocaleString("id-ID")}
+                  {s.dateText}
                 </div>
                 <div className="mb-2 flex flex-wrap gap-4">
                   <div className="text-sm font-semibold">Tagihan Setoran: <span className="text-teal-700 font-bold text-lg">Rp {s.tagihan.toLocaleString("id-ID")}</span></div>

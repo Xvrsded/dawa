@@ -41,6 +41,8 @@ export default function LoginPage() {
       router.replace("/admin/data-master/user");
     } else if (role === "management" || role.includes("management")) {
       router.replace("/dashboard");
+    } else if (role === "collector" || role.includes("collector") || role === "ar" || role.includes("collector/ar") || role.includes("collector / ar")) {
+      router.replace("/collection/collector-ar/dashboard");
     } else if (role === "investor") {
       router.replace("/investor/dashboard");
     } else if (role.includes("penjaga")) {
@@ -93,6 +95,14 @@ export default function LoginPage() {
           normalizedRole.includes("management")
         ) {
           router.push("/dashboard");
+        } else if (
+          normalizedRole === "collector" ||
+          normalizedRole.includes("collector") ||
+          normalizedRole === "ar" ||
+          normalizedRole.includes("collector/ar") ||
+          normalizedRole.includes("collector / ar")
+        ) {
+          router.push("/collection/collector-ar/dashboard");
         } else if (
           normalizedRole === "investor"
         ) {
